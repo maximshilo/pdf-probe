@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from pypdf import PdfReader
+from pypdf.errors import PyPdfError
 
-from pdf_probe.errors import DecryptionError
+from pdf_probe.errors import DecryptionError, PdfProbeError
 from pdf_probe.pipeline.data import PipelineData
 from pdf_probe.pipeline.stage import Stage
 from pdf_probe.values import PdfValueFormatter
@@ -21,15 +22,23 @@ class LoadDocumentStage(Stage):
 
     def run(self, data: PipelineData) -> None:
         config = self._context.config
-        reader = PdfReader(str(config.pdf_path), strict=False)
+        try:
+            reader = PdfReader(str(config.pdf_path), strict=False)
+        except PyPdfError as exc:
+            raise PdfProbeError(
+                f"the file is damaged or not a PDF ({type(exc).__name__}: {exc})",
+                component=self.name,
+                cause=exc,
+            ) from exc
 
         if reader.is_encrypted:
             if reader.decrypt(config.password) == 0:
-                raise DecryptionError(
-                    "The PDF is encrypted and could not be decrypted with the "
-                    "provided password.",
-                    component=self.name,
+                message = (
+                    "the PDF is encrypted and the password given with --password is wrong"
+                    if config.password
+                    else "the PDF is encrypted; pass its password with --password"
                 )
+                raise DecryptionError(message, component=self.name)
 
         data.reader = reader
         data.is_encrypted = reader.is_encrypted

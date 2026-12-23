@@ -114,6 +114,12 @@ for every section.
 | `--full` | Write the exhaustive report instead of the slim one. |
 | `-v`, `--verbose` | Debug logging on stderr. stdout only ever contains the output path. |
 
+Exit codes: `0` success, `2` usage error (including a missing input file),
+`3` the file couldn't be analysed (damaged, wrong password, or the report
+couldn't be written). pdf-probe fails closed: on `2` or `3` it prints one
+line on stderr and writes no report. `1` is reserved for findings, once
+detection lands.
+
 From Python:
 
 ```python

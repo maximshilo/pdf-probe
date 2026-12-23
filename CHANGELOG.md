@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Exit codes now follow a documented scheme, and pdf-probe fails closed. A missing or non-file input exits `2` (usage error). A file that can't be analysed (damaged or not a PDF, encrypted with a missing or wrong password, or an internal failure), or a report that can't be written, exits `3` instead of `1`. On failure pdf-probe prints one `pdf-probe: error: ...` line saying what happened (with a hint such as `pass its password with --password`), writes no report, and shows the traceback only with `--verbose`. Exit code `1` is reserved for findings in a future release.
+- A failure in an optional step (metadata, outline, attachments and form fields, page inspection, or external tools) no longer aborts the run. The report gains an "Analysis Gaps" section naming the failed step and why, and values that depend on it read `Unknown`.
+- Reports are written atomically, so a failed write never leaves a partial or truncated report behind.
+- pypdf's warnings about malformed PDFs are no longer printed to stderr unless `--verbose` is given.
 - The slim report is now deterministic: the same PDF always produces a byte-identical report. Its "Source File" section no longer shows the generation time or the file's modification time. The `--full` report still includes both.
 - Extracted text is now compact. pdf-probe uses reading-order extraction instead of layout mode, which padded text with spaces and blank lines to mimic the page and interleaved the lines of multi-column pages. Runs of spaces collapse to one, trailing whitespace is stripped, and runs of blank lines collapse to one. On the 2026-12-23 demo PDF the slim report shrinks by 6% (1,769 to 1,658 characters, with about 125 blank lines removed). On a 12-page two-column arXiv paper it shrinks by 21% (57,981 to 45,777 characters). "Total extracted characters" in the slim report now counts the normalised text, so it is smaller than before.
 - pdf-probe now requires Python 3.11 or newer. Python 3.9 and 3.10 have reached end of life. CI tests Python 3.11 to 3.14.

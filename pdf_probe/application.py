@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import sys
+import traceback
 from collections.abc import Sequence
 from pathlib import Path
 
 from pdf_probe.cli import parse_args
 from pdf_probe.config import Config
 from pdf_probe.context import ExecutionContext
-from pdf_probe.errors import PdfProbeError
+from pdf_probe.errors import PdfProbeError, StageExecutionError
 from pdf_probe.pipeline.data import PipelineData
 from pdf_probe.pipeline.pipeline import Pipeline
+
+EXIT_OK = 0
+EXIT_USAGE = 2
+EXIT_NOT_ANALYSED = 3
 
 
 class Application:
@@ -30,27 +35,60 @@ class Application:
     def run(self) -> int:
         """Validate the input, render the report, and write it to disk.
 
-        Mirrors the CLI's contract exactly: on success, prints only the
-        output path to stdout and returns 0; on failure, prints a diagnostic
-        to stderr and returns 1.
+        Mirrors the CLI's contract exactly (exit codes per D-008): on
+        success, prints only the output path to stdout and returns
+        `EXIT_OK`. Otherwise prints a one-line diagnostic to stderr, writes
+        no output file, and returns `EXIT_USAGE` for a missing or non-file
+        input or `EXIT_NOT_ANALYSED` when the file couldn't be analysed or
+        the report couldn't be written (fail closed, D-007). The traceback is
+        shown only with `--verbose`.
         """
         pdf_path = self._config.pdf_path
         if not pdf_path.exists():
-            print(f"PDF not found: {pdf_path}", file=sys.stderr)
-            return 1
+            return self._fail(EXIT_USAGE, f"PDF not found: {pdf_path}")
         if not pdf_path.is_file():
-            print(f"Not a file: {pdf_path}", file=sys.stderr)
-            return 1
+            return self._fail(EXIT_USAGE, f"not a file: {pdf_path}")
 
         try:
             report_text = self.render_report()
-        except PdfProbeError as exc:
-            print(f"Failed to extract PDF data: {exc}", file=sys.stderr)
-            return 1
+        except Exception as exc:
+            return self._fail(
+                EXIT_NOT_ANALYSED, f"could not analyse {pdf_path.name}: {_describe(exc)}", exc
+            )
 
-        self._context.artifacts.save_report(report_text, self._config.output_path)
-        print(self._config.output_path)
-        return 0
+        output_path = self._config.output_path
+        try:
+            self._context.artifacts.save_report(report_text, output_path)
+        except OSError as exc:
+            return self._fail(
+                EXIT_NOT_ANALYSED,
+                f"could not write the report to {output_path}: {exc.strerror or exc}",
+                exc,
+            )
+        print(output_path)
+        return EXIT_OK
+
+    def _fail(self, code: int, message: str, exc: BaseException | None = None) -> int:
+        if exc is not None and self._config.verbose:
+            traceback.print_exception(exc, file=sys.stderr)
+        hint = "" if self._config.verbose or exc is None else " (run with --verbose for details)"
+        print(f"pdf-probe: error: {message}{hint}", file=sys.stderr)
+        return code
+
+
+def _describe(exc: BaseException) -> str:
+    """`exc` as a short, single-line reason.
+
+    pdf-probe's own errors carry a message written for the user. Anything
+    else (including an unexpected exception wrapped by the pipeline) is
+    shown with its type, which is what makes it recognisable.
+    """
+    if isinstance(exc, StageExecutionError) and exc.cause is not None:
+        exc = exc.cause
+    message = " ".join(str(exc).split())
+    if isinstance(exc, PdfProbeError):
+        return message or type(exc).__name__
+    return f"{type(exc).__name__}: {message}" if message else type(exc).__name__
 
 
 def build_report(pdf_path: Path, output_path: Path, password: str, full: bool) -> str:

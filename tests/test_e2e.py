@@ -11,6 +11,8 @@ from pathlib import Path
 import pytest
 
 from pdf_probe import application, build_report
+from pdf_probe.artifacts import ArtifactManager
+from pdf_probe.pipeline.stages.outline import OutlineStage
 from tests.conftest import SamplePdfFactory
 
 pytestmark = pytest.mark.e2e
@@ -152,11 +154,18 @@ class TestMainCli:
 
 
 class TestMainCliEncrypted:
-    def test_wrong_password_fails(self, encrypted_pdf, run_cli):
+    def test_missing_password_fails_closed_with_a_hint(self, encrypted_pdf, run_cli):
         exit_code, _out, err = run_cli([str(encrypted_pdf)])
 
-        assert exit_code == 1
-        assert err.strip() != ""
+        assert exit_code == 3
+        assert "pass its password with --password" in err
+        assert not encrypted_pdf.with_suffix(".md").exists()
+
+    def test_wrong_password_fails_closed(self, encrypted_pdf, run_cli):
+        exit_code, _out, err = run_cli([str(encrypted_pdf), "--password", "wrong"])
+
+        assert exit_code == 3
+        assert "password given with --password is wrong" in err
         assert not encrypted_pdf.with_suffix(".md").exists()
 
     def test_correct_password_succeeds(self, encrypted_pdf, run_cli):
@@ -169,3 +178,130 @@ class TestMainCliEncrypted:
         assert out.strip() == str(expected_output)
         content = expected_output.read_text()
         assert "Password supplied: Yes" in content
+
+
+def error_lines(err: str) -> list[str]:
+    """stderr lines other than progress-bar output."""
+    return [line for line in err.splitlines() if not line.startswith("[")]
+
+
+class TestExitCodes:
+    """Exit codes and fail-closed behaviour (D-007, D-008)."""
+
+    def test_success_exits_0(self, sample_pdf, run_cli):
+        exit_code, _out, _err = run_cli([str(sample_pdf)])
+
+        assert exit_code == 0
+
+    def test_missing_file_is_a_usage_error(self, tmp_path, run_cli):
+        missing = tmp_path / "missing.pdf"
+
+        exit_code, out, err = run_cli([str(missing)])
+
+        assert exit_code == 2
+        assert out == ""
+        assert error_lines(err) == [f"pdf-probe: error: PDF not found: {missing}"]
+
+    def test_directory_is_a_usage_error(self, tmp_path, run_cli):
+        exit_code, _out, err = run_cli([str(tmp_path)])
+
+        assert exit_code == 2
+        assert "not a file" in err
+
+    def test_corrupt_pdf_exits_3_with_one_line_and_no_output(self, tmp_path, run_cli):
+        corrupt = tmp_path / "corrupt.pdf"
+        corrupt.write_bytes(bytes(range(256)) * 8)
+        output = tmp_path / "corrupt.md"
+
+        exit_code, out, err = run_cli([str(corrupt), "-o", str(output)])
+
+        assert exit_code == 3
+        assert out == ""
+        assert not output.exists()
+        lines = error_lines(err)
+        assert len(lines) == 1
+        assert lines[0].startswith("pdf-probe: error: could not analyse corrupt.pdf: ")
+        assert "damaged or not a PDF" in lines[0]
+        assert lines[0].endswith("(run with --verbose for details)")
+        assert "Traceback" not in err
+
+    def test_corrupt_pdf_traceback_only_with_verbose(self, tmp_path, run_cli):
+        corrupt = tmp_path / "corrupt.pdf"
+        corrupt.write_bytes(b"%PDF-1.4\nnot really a pdf")
+
+        exit_code, _out, err = run_cli([str(corrupt), "-v"])
+
+        assert exit_code == 3
+        assert "Traceback" in err
+        assert err.rstrip().splitlines()[-1].startswith("pdf-probe: error: could not analyse")
+
+    def test_write_failure_exits_3_and_leaves_no_file(self, sample_pdf, tmp_path, run_cli):
+        output = tmp_path / "missing-dir" / "report.md"
+
+        exit_code, out, err = run_cli([str(sample_pdf), "-o", str(output)])
+
+        assert exit_code == 3
+        assert out == ""
+        assert not output.exists()
+        assert error_lines(err)[0].startswith(
+            f"pdf-probe: error: could not write the report to {output}"
+        )
+
+    def test_unexpected_write_error_exits_3(self, sample_pdf, tmp_path, run_cli, monkeypatch):
+        def disk_full(self, content, path):
+            raise OSError(28, "No space left on device")
+
+        monkeypatch.setattr(ArtifactManager, "save_report", disk_full)
+
+        exit_code, _out, err = run_cli([str(sample_pdf), "-o", str(tmp_path / "r.md")])
+
+        assert exit_code == 3
+        assert "No space left on device" in err
+
+
+class TestAnalysisGaps:
+    """A failing optional stage is reported, never silently dropped (D-007)."""
+
+    @pytest.fixture
+    def broken_outline(self, monkeypatch):
+        def explode(self, data):
+            raise KeyError("/Outlines")
+
+        monkeypatch.setattr(OutlineStage, "run", explode)
+
+    @pytest.mark.parametrize("full", [False, True])
+    def test_failed_optional_stage_still_produces_a_report(
+        self, sample_pdf, tmp_path, broken_outline, full
+    ):
+        report = build_report(sample_pdf, tmp_path / "r.md", password="", full=full)
+
+        assert "## Analysis Gaps" in report
+        assert "- Outline and Destinations: KeyError: '/Outlines'" in report
+        assert SamplePdfFactory.PAGE_TEXTS[0] in report
+
+    def test_slim_report_marks_dependent_values_unknown(self, sample_pdf, tmp_path, broken_outline):
+        report = build_report(sample_pdf, tmp_path / "r.md", password="", full=False)
+
+        assert "- Bookmarks: Unknown" in report
+        assert "- Named destinations: Unknown" in report
+        assert "- Embedded attachments: `1`" in report
+
+    def test_full_report_marks_dependent_dumps_unavailable(
+        self, sample_pdf, tmp_path, broken_outline
+    ):
+        report = build_report(sample_pdf, tmp_path / "r.md", password="", full=True)
+
+        outline_section = report.split("## Bookmarks / Outline", 1)[1].split("##", 1)[0]
+        assert "Not available" in outline_section
+
+    def test_cli_exits_0_and_summary_reports_the_failure(self, sample_pdf, run_cli, broken_outline):
+        exit_code, _out, err = run_cli([str(sample_pdf)])
+
+        assert exit_code == 0
+        assert "Pipeline complete: 8/9 stages succeeded" in err
+        assert "optional stages failed: Outline and Destinations" in err
+
+    def test_no_gaps_section_when_everything_succeeds(self, sample_pdf, tmp_path):
+        report = build_report(sample_pdf, tmp_path / "r.md", password="", full=False)
+
+        assert "Analysis Gaps" not in report

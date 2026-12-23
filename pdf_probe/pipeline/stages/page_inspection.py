@@ -14,6 +14,8 @@ from pdf_probe.values import PdfValueFormatter
 class PageInspectionStage(Stage):
     """Builds a per-page overview, and (in --full mode) full per-page metadata."""
 
+    critical = False
+
     def get_stage_name(self) -> str:
         return "Page Inspection"
 

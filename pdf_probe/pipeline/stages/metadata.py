@@ -14,6 +14,8 @@ from pdf_probe.values import PdfValueFormatter
 class MetadataStage(Stage):
     """Normalizes the document info dictionary, XMP metadata, and /Lang."""
 
+    critical = False
+
     def get_stage_name(self) -> str:
         return "Metadata Extraction"
 

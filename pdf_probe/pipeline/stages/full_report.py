@@ -3,12 +3,20 @@
 from __future__ import annotations
 
 import json
+from functools import partial
 
 from pdf_probe.markdown import MarkdownReport
 from pdf_probe.pipeline.data import PipelineData
 from pdf_probe.pipeline.stage import Stage
+from pdf_probe.pipeline.stages.embedded_content import EmbeddedContentStage
+from pdf_probe.pipeline.stages.metadata import MetadataStage
+from pdf_probe.pipeline.stages.outline import OutlineStage
+from pdf_probe.pipeline.stages.page_inspection import PageInspectionStage
+from pdf_probe.pipeline.stages.report_sections import add_analysis_gaps
 from pdf_probe.tools import ToolResult
 from pdf_probe.values import PdfValueFormatter
+
+NOT_AVAILABLE = "Not available: this analysis step failed (see Analysis Gaps)."
 
 
 class FullReportStage(Stage):
@@ -52,6 +60,8 @@ class FullReportStage(Stage):
             "No source file details were available.",
         )
 
+        add_analysis_gaps(report, data.analysis_gaps)
+
         report.bullets(
             "PDF Summary",
             [
@@ -65,14 +75,15 @@ class FullReportStage(Stage):
             "No PDF summary data was available.",
         )
 
-        report.heading("Document Information Dictionary")
-        report.code_block(self._json(data.metadata), "json")
-
-        report.heading("XMP Metadata")
-        if data.xmp_metadata is not None:
-            report.code_block(self._json(data.xmp_metadata), "json")
-        else:
-            report.raw("No XMP metadata packet was found.")
+        dump = partial(self._dump, data)
+        dump("Document Information Dictionary", MetadataStage, data.metadata, present=True)
+        dump(
+            "XMP Metadata",
+            MetadataStage,
+            data.xmp_metadata,
+            present=data.xmp_metadata is not None,
+            empty="No XMP metadata packet was found.",
+        )
 
         report.heading("PDF Catalog")
         catalog = PdfValueFormatter.normalize(reader.trailer.get("/Root"))
@@ -82,32 +93,35 @@ class FullReportStage(Stage):
         trailer = PdfValueFormatter.normalize(reader.trailer)
         report.code_block(self._json(trailer), "json")
 
-        report.heading("Bookmarks / Outline")
-        if data.outline:
-            report.code_block(self._json(data.outline), "json")
-        else:
-            report.raw("No outline entries were found.")
-
-        report.heading("Named Destinations")
-        if data.named_destinations:
-            report.code_block(self._json(data.named_destinations), "json")
-        else:
-            report.raw("No named destinations were found.")
-
-        report.heading("Embedded Attachments")
-        if data.attachments:
-            report.code_block(self._json(data.attachments), "json")
-        else:
-            report.raw("No embedded attachments were found.")
-
-        report.heading("Form Fields")
-        if data.form_fields is not None:
-            report.code_block(self._json(data.form_fields), "json")
-        else:
-            report.raw("No AcroForm fields were found.")
-
-        report.heading("Per-Page Metadata")
-        report.code_block(self._json(data.page_metadata), "json")
+        dump(
+            "Bookmarks / Outline",
+            OutlineStage,
+            data.outline,
+            present=bool(data.outline),
+            empty="No outline entries were found.",
+        )
+        dump(
+            "Named Destinations",
+            OutlineStage,
+            data.named_destinations,
+            present=bool(data.named_destinations),
+            empty="No named destinations were found.",
+        )
+        dump(
+            "Embedded Attachments",
+            EmbeddedContentStage,
+            data.attachments,
+            present=bool(data.attachments),
+            empty="No embedded attachments were found.",
+        )
+        dump(
+            "Form Fields",
+            EmbeddedContentStage,
+            data.form_fields,
+            present=data.form_fields is not None,
+            empty="No AcroForm fields were found.",
+        )
+        dump("Per-Page Metadata", PageInspectionStage, data.page_metadata, present=True)
 
         report.heading("Text Content")
         report.raw(data.text_content or "")
@@ -123,6 +137,25 @@ class FullReportStage(Stage):
 
         report.heading("External Tool: qpdf --json")
         report.code_block(self._tool_output(data.qpdf_json), "json")
+
+    def _dump(
+        self,
+        data: PipelineData,
+        title: str,
+        stage: type[Stage],
+        value: object,
+        *,
+        present: bool,
+        empty: str = "",
+    ) -> None:
+        """A heading plus `value` as JSON, `empty` if absent, or a note if `stage` failed."""
+        data.report.heading(title)
+        if data.failed(stage.__name__):
+            data.report.raw(NOT_AVAILABLE)
+        elif present:
+            data.report.code_block(self._json(value), "json")
+        else:
+            data.report.raw(empty)
 
     @staticmethod
     def _tool_output(result: ToolResult | None) -> str:

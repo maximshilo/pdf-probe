@@ -22,6 +22,20 @@ class FileInfo:
     sha256: str
 
 
+@dataclass(frozen=True)
+class AnalysisGap:
+    """An optional analysis step that failed, so its part of the report is missing.
+
+    `stage` is the stage's class name (for code that needs to know which data
+    is missing); `title` is its human-readable name and `reason` a short,
+    single-line description of the failure, for the report.
+    """
+
+    stage: str
+    title: str
+    reason: str
+
+
 @dataclass
 class PipelineData:
     """Everything extracted from a single PDF over the life of one pipeline run.
@@ -36,6 +50,7 @@ class PipelineData:
 
     generated_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
     report: MarkdownReport = field(default_factory=MarkdownReport)
+    analysis_gaps: list[AnalysisGap] = field(default_factory=list)
 
     # LoadDocumentStage
     reader: PdfReader | None = None
@@ -78,6 +93,10 @@ class PipelineData:
     pdfinfo_fields: dict[str, str] = field(default_factory=dict)
     pdfinfo_meta: ToolResult | None = None
     qpdf_json: ToolResult | None = None
+
+    def failed(self, stage: str) -> bool:
+        """Whether the stage with class name `stage` failed and left its data unset."""
+        return any(gap.stage == stage for gap in self.analysis_gaps)
 
     def require_reader(self) -> PdfReader:
         """The loaded document, for stages that run after `LoadDocumentStage`."""

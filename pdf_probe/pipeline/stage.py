@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from typing import ClassVar
 
 from pdf_probe.context import ExecutionContext
 from pdf_probe.logging_ import Logger
@@ -18,7 +19,14 @@ class Stage(ABC):
     depends on from `data`, writes the fields it owns, and may append to
     `data.report`. Failures propagate as normal exceptions; the pipeline is
     responsible for routing them through the shared `ErrorHandler`.
+
+    `critical` decides what a failure means (D-007). A critical stage's
+    failure means the file could not be analysed, so the run fails. A
+    non-critical stage only enriches the report: its failure is recorded as
+    an analysis gap, shown in the report, and the run continues.
     """
+
+    critical: ClassVar[bool] = True
 
     def __init__(self, context: ExecutionContext) -> None:
         self._context = context

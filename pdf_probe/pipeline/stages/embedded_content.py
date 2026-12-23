@@ -14,6 +14,8 @@ from pdf_probe.values import PdfValueFormatter
 class EmbeddedContentStage(Stage):
     """Extracts embedded file attachments and form fields."""
 
+    critical = False
+
     def get_stage_name(self) -> str:
         return "Attachments and Form Fields"
 

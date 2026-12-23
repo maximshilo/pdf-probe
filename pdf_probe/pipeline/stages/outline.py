@@ -14,6 +14,8 @@ from pdf_probe.values import PdfValueFormatter
 class OutlineStage(Stage):
     """Extracts the bookmark tree and named destinations."""
 
+    critical = False
+
     def get_stage_name(self) -> str:
         return "Outline and Destinations"
 
