@@ -2,11 +2,76 @@
 
 Every pipeline stage that contributes to the final report writes through this
 class instead of assembling and joining raw string lists by hand.
+
+Most of what goes into a report comes from the PDF: page text, metadata,
+bookmark titles, attachment and form-field names, even the file name. That
+text is untrusted (D-009). If it reached the report unescaped, a document
+could write its own headings, list items, links or verdicts into the report
+an agent reads. So every section builder escapes the strings it is given by
+default. Only strings explicitly wrapped in :class:`Markdown` (the report's
+own markup, such as code spans built by :meth:`MarkdownReport.code`) pass
+through unchanged.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Sequence
+
+
+class Markdown(str):
+    """A string that is already safe, trusted Markdown and must not be escaped again.
+
+    Section builders escape plain ``str`` values; wrapping a value in
+    ``Markdown`` is the explicit opt-out, reserved for markup the report
+    itself generates.
+    """
+
+
+# Characters that start inline structure anywhere in a line: code spans,
+# emphasis, links and images (`[`), raw HTML and autolinks (`<`), table cells,
+# and GFM strikethrough. `!` and `>` are harmless mid-line once `[` and `<`
+# are escaped, so they are left alone to keep the output compact.
+_INLINE_SPECIALS = re.compile(r"[\\`*\[\]<|~]")
+# `_` only opens emphasis at a word boundary; inside `snake_case` it is inert.
+_UNDERSCORE_AT_BOUNDARY = re.compile(r"(?<![0-9A-Za-z])_|_(?![0-9A-Za-z])")
+# Characters that start block structure at the beginning of a line: ATX
+# headings, block quotes, bullet lists, thematic breaks and setext underlines.
+_LINE_START_MARKERS = frozenset("#>-+=")
+_ORDERED_LIST_MARKER = re.compile(r"^(\d{1,9})([.)])(?=\s|$)")
+
+
+def _escape_line(line: str) -> str:
+    escaped = _INLINE_SPECIALS.sub(lambda m: "\\" + m.group(0), line)
+    escaped = _UNDERSCORE_AT_BOUNDARY.sub(r"\\_", escaped)
+    if escaped[:1] in _LINE_START_MARKERS:
+        return "\\" + escaped
+    return _ORDERED_LIST_MARKER.sub(r"\1\\\2", escaped)
+
+
+def escape_inline(text: str) -> str:
+    """Escape untrusted text for a single-line context, such as a bullet value.
+
+    Whitespace runs, including newlines, collapse to single spaces so the
+    text can't end the line it is placed on. The result renders as the
+    original (collapsed) text and creates no Markdown structure.
+    """
+    return _escape_line(" ".join(text.split()))
+
+
+def escape_block(text: str) -> str:
+    """Escape untrusted multi-line text, such as a page of extracted text.
+
+    Line breaks are kept. Leading indentation is dropped, since it carries no
+    meaning in extracted text and four spaces would start a code block.
+    Every line is escaped so it can't start a heading, list, quote, fence,
+    table, HTML block or link reference definition.
+    """
+    return "\n".join(_escape_line(line.strip()) for line in text.splitlines())
+
+
+def _as_markdown(text: str) -> str:
+    return text if isinstance(text, Markdown) else escape_inline(text)
 
 
 class MarkdownReport:
@@ -16,8 +81,15 @@ class MarkdownReport:
         self._lines: list[str] = []
 
     @staticmethod
-    def escape(text: str) -> str:
-        return text.replace("\\", "\\\\").replace("`", "\\`")
+    def code(value: object) -> Markdown:
+        """`value` as an inline code span that no backtick inside it can close early."""
+        text = " ".join(str(value).split())
+        if not text:
+            return Markdown("")
+        longest_run = max((len(run) for run in re.findall(r"`+", text)), default=0)
+        fence = "`" * (longest_run + 1)
+        pad = " " if text.startswith("`") or text.endswith("`") else ""
+        return Markdown(f"{fence}{pad}{text}{pad}{fence}")
 
     @staticmethod
     def format_code_block(content: str | None, language: str = "") -> str:
@@ -31,21 +103,23 @@ class MarkdownReport:
         return f"{fence}\n{content.rstrip()}\n{fence}"
 
     def title(self, text: str) -> MarkdownReport:
-        self._lines.append(f"# {text}")
+        self._lines.append(f"# {_as_markdown(text)}")
         self._lines.append("")
         return self
 
     def heading(self, text: str, level: int = 2) -> MarkdownReport:
-        self._lines.append(f"{'#' * level} {text}")
+        self._lines.append(f"{'#' * level} {_as_markdown(text)}")
         self._lines.append("")
         return self
 
     def paragraph(self, text: str) -> MarkdownReport:
+        """Append a paragraph of the report's own prose. Not for PDF-derived text."""
         self._lines.append(text)
         self._lines.append("")
         return self
 
     def raw(self, text: str) -> MarkdownReport:
+        """Append `text` verbatim. The caller guarantees it is already escaped."""
         self._lines.append(text)
         self._lines.append("")
         return self
@@ -64,7 +138,9 @@ class MarkdownReport:
         level: int = 2,
     ) -> MarkdownReport:
         self.heading(title, level=level)
-        rendered = [f"- {label}: {value}" for label, value in items if value]
+        rendered = [
+            f"- {_as_markdown(label)}: {_as_markdown(value)}" for label, value in items if value
+        ]
         if rendered:
             self._lines.extend(rendered)
         else:
@@ -78,7 +154,7 @@ class MarkdownReport:
         self.heading(title, level=level)
         items = list(items)
         if items:
-            self._lines.extend(f"- {item}" for item in items)
+            self._lines.extend(f"- {_as_markdown(item)}" for item in items)
         else:
             self._lines.append(empty_message)
         self._lines.append("")

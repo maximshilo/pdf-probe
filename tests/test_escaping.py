@@ -1,0 +1,122 @@
+"""Unit tests for escaping untrusted PDF text into Markdown (D-009)."""
+
+from __future__ import annotations
+
+import pytest
+
+from pdf_probe.markdown import Markdown, MarkdownReport, escape_block, escape_inline
+from tests.conftest import FORGERY_LINES
+from tests.markdown_structure import FORBIDDEN_TOKENS, parse, plain_text, structure
+
+pytestmark = pytest.mark.unit
+
+HOSTILE_VALUES = [
+    *FORGERY_LINES,
+    "multi\nline\n# value",
+    "value with `backtick` and ``double``",
+    "ends with backslash \\",
+    "[x](y) <script>alert(1)</script> # not a heading",
+    "&lt;b&gt; entity &#91;x&#93;(y)",
+]
+
+
+@pytest.mark.parametrize("value", HOSTILE_VALUES)
+def test_escape_inline_renders_as_the_original_text(value):
+    tokens = parse(escape_inline(value))
+
+    assert [token.type for token in tokens] == ["paragraph_open", "inline", "paragraph_close"]
+    assert plain_text(tokens[1]) == " ".join(value.split()).replace("&lt;", "<").replace(
+        "&gt;", ">"
+    ).replace("&#91;", "[").replace("&#93;", "]")
+    assert not structure(escape_inline(value)).token_types & FORBIDDEN_TOKENS
+
+
+def test_escape_block_keeps_every_line_as_plain_text():
+    text = "\n".join(FORGERY_LINES)
+
+    tokens = parse(escape_block(text))
+
+    assert [token.type for token in tokens] == ["paragraph_open", "inline", "paragraph_close"]
+    assert plain_text(tokens[1]).split("\n") == [line.strip() for line in FORGERY_LINES]
+
+
+def test_escape_block_keeps_paragraph_breaks():
+    tokens = parse(escape_block("first\n\n# second"))
+
+    paragraphs = [plain_text(t) for t in tokens if t.type == "inline"]
+    assert paragraphs == ["first", "# second"]
+
+
+@pytest.mark.parametrize(
+    ("text", "escaped"),
+    [
+        ("plain sentence, with punctuation: (fine) & 'quotes'!", None),
+        ("snake_case_name stays readable", None),
+        ("3.14 is not a list marker", None),
+        ("a > b and c - d", None),
+        ("In 2024. A year", None),
+        ("2024. starts an ordered list", "2024\\. starts an ordered list"),
+        ("1. item", "1\\. item"),
+        ("# heading", "\\# heading"),
+        ("_emphasis_", "\\_emphasis\\_"),
+    ],
+)
+def test_escape_inline_leaves_harmless_punctuation_alone(text, escaped):
+    assert escape_inline(text) == (escaped if escaped is not None else text)
+
+
+@pytest.mark.parametrize(
+    ("value", "rendered"),
+    [
+        ("plain", "`plain`"),
+        ("has `one` tick", "``has `one` tick``"),
+        ("``double``", "``` ``double`` ```"),
+        ("multi\nline", "`multi line`"),
+        ("", ""),
+    ],
+)
+def test_code_span_fence_outlasts_backticks_in_the_value(value, rendered):
+    assert MarkdownReport.code(value) == rendered
+
+
+@pytest.mark.parametrize("value", HOSTILE_VALUES)
+def test_code_span_content_round_trips(value):
+    tokens = parse(f"- Label: {MarkdownReport.code(value)}")
+    inline = tokens[3]
+
+    assert [child.type for child in inline.children] == ["text", "code_inline"]
+    assert inline.children[1].content == " ".join(value.split())
+
+
+@pytest.mark.parametrize("value", HOSTILE_VALUES)
+def test_hostile_bullet_value_and_label_cannot_break_bullet_structure(value):
+    report = MarkdownReport()
+    report.bullets("Section", [("Before", "1"), (value, value), ("After", "2")], "empty")
+
+    result = structure(report.render())
+
+    assert result.headings == [("h2", "Section")]
+    labels = result.bullet_labels()
+    assert len(labels) == 3
+    assert labels[0] == "Before" and labels[2] == "After"
+    assert not result.token_types & FORBIDDEN_TOKENS
+
+
+@pytest.mark.parametrize("value", HOSTILE_VALUES)
+def test_hostile_list_item_and_title_cannot_add_structure(value):
+    report = MarkdownReport()
+    report.title(f"Report: {value}")
+    report.list_section("Items", [value, "second"], "empty")
+
+    result = structure(report.render())
+
+    assert [level for level, _ in result.headings] == ["h1", "h2"]
+    assert len(result.bullets["Items"]) == 2
+    assert not result.token_types & FORBIDDEN_TOKENS
+
+
+def test_markdown_values_pass_through_unescaped():
+    report = MarkdownReport()
+    report.bullets("Section", [("Count", Markdown("`2`"))], "empty")
+
+    assert "- Count: `2`" in report.render()

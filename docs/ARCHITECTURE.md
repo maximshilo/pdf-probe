@@ -100,7 +100,7 @@ By default, a live progress bar (`ProgressBarReporter`, `pdf_probe/progress.py`)
 
 ### Reporting & artifacts
 
-`MarkdownReport` (`pdf_probe/markdown.py`) builds the output document section by section. `PdfValueFormatter` (`pdf_probe/values.py`) normalizes and humanizes raw extracted values (dates, booleans, dictionaries) for display. `ArtifactManager` (`pdf_probe/artifacts.py`) is the one place output is written to disk — today that's exactly one artifact per run (the Markdown report), but funneling every write through it gives future artifact types one consistent place to land.
+`MarkdownReport` (`pdf_probe/markdown.py`) builds the output document section by section. PDF-derived text is untrusted (D-009), so its section builders (`title`, `heading`, `bullets`, `list_section`) escape every plain `str` they receive. Only values wrapped in `Markdown`, such as code spans from `MarkdownReport.code()`, pass through unchanged. `escape_block()` escapes multi-line page text (used by `TextExtractionStage`). `paragraph()` and `raw()` take trusted text only. `PdfValueFormatter` (`pdf_probe/values.py`) normalizes and humanizes raw extracted values (dates, booleans, dictionaries) for display. `ArtifactManager` (`pdf_probe/artifacts.py`) is the one place output is written to disk — today that's exactly one artifact per run (the Markdown report), but funneling every write through it gives future artifact types one consistent place to land.
 
 ## Testing
 

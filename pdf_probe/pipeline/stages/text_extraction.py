@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from pdf_probe.markdown import escape_block
 from pdf_probe.pipeline.data import PipelineData
 from pdf_probe.pipeline.stage import Stage
 from pdf_probe.tools import ExternalTool
@@ -66,11 +67,12 @@ class TextExtractionStage(Stage):
         if all(item.get("page_number") is not None for item in page_texts):
             rendered_pages = []
             for item in page_texts:
-                page_text = (item.get("text") or "").strip()
+                page_text = escape_block(item.get("text") or "").strip()
                 rendered_pages.append(
                     f"### Page {item['page_number']}\n\n"
                     f"{page_text or '_No text extracted on this page._'}"
                 )
             return "\n\n".join(rendered_pages)
-        text = "\n\n".join((item.get("text") or "").strip() for item in page_texts).strip()
+        text = "\n\n".join(escape_block(item.get("text") or "").strip() for item in page_texts)
+        text = text.strip()
         return text or "_No text extracted from the PDF._"

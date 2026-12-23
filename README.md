@@ -74,6 +74,9 @@ The default **slim report** contains:
   images, annotations
 - the full extracted text, page by page
 
+Text from the PDF is escaped, so a document can't add headings, lists,
+links or HTML to the report.
+
 Excerpt:
 
 ```markdown

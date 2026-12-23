@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pdf_probe.markdown import MarkdownReport
+from pdf_probe.markdown import Markdown, MarkdownReport
 from pdf_probe.pipeline.data import PipelineData
 from pdf_probe.pipeline.stage import Stage
 from pdf_probe.values import PdfValueFormatter
@@ -42,7 +42,7 @@ class SlimReportStage(Stage):
         attachment_files = sum(item["file_count"] for item in data.attachment_summary)
         bookmark_highlights = self._summarize_outline_titles(data.outline)
 
-        report.title(f"PDF Report: {MarkdownReport.escape(config.pdf_path.name)}")
+        report.title(f"PDF Report: {config.pdf_path.name}")
         report.paragraph(
             "This is the default slim report: a human-readable summary of the "
             "document and its metadata, followed by the full extracted text."
@@ -52,12 +52,12 @@ class SlimReportStage(Stage):
             "Source File",
             [
                 ("Report mode", "slim"),
-                ("Absolute path", f"`{config.pdf_path}`"),
-                ("Output Markdown", f"`{config.output_path}`"),
-                ("Generated at (UTC)", f"`{data.generated_at}`"),
-                ("File size (bytes)", f"`{file_info.size}`"),
-                ("Last modified (UTC)", f"`{file_info.last_modified}`"),
-                ("SHA256", f"`{file_info.sha256}`"),
+                ("Absolute path", MarkdownReport.code(config.pdf_path)),
+                ("Output Markdown", MarkdownReport.code(config.output_path)),
+                ("Generated at (UTC)", MarkdownReport.code(data.generated_at)),
+                ("File size (bytes)", MarkdownReport.code(file_info.size)),
+                ("Last modified (UTC)", MarkdownReport.code(file_info.last_modified)),
+                ("SHA256", MarkdownReport.code(file_info.sha256)),
             ],
             "No source file details were available.",
         )
@@ -79,8 +79,8 @@ class SlimReportStage(Stage):
         report.bullets(
             "Technical Summary",
             [
-                ("PDF header", f"`{data.pdf_header}`"),
-                ("Number of pages", f"`{data.page_count}`"),
+                ("PDF header", MarkdownReport.code(data.pdf_header)),
+                ("Number of pages", MarkdownReport.code(data.page_count)),
                 ("Encrypted", PdfValueFormatter.humanize(data.is_encrypted)),
                 (
                     "User access permissions",
@@ -100,7 +100,7 @@ class SlimReportStage(Stage):
         report.bullets(
             "Extraction Notes",
             [
-                ("Text extraction source", f"`{data.text_source}`"),
+                ("Text extraction source", MarkdownReport.code(data.text_source)),
                 (
                     "Fallback extractor used",
                     PdfValueFormatter.humanize(data.text_source != "pypdf"),
@@ -109,7 +109,9 @@ class SlimReportStage(Stage):
                 (
                     "Pages with extracted text",
                     (
-                        f"`{len(text_stats['pages_with_text'])}/{data.page_count}`"
+                        MarkdownReport.code(
+                            f"{len(text_stats['pages_with_text'])}/{data.page_count}"
+                        )
                         if text_stats["coverage_known"]
                         else "Unknown"
                     ),
@@ -122,7 +124,7 @@ class SlimReportStage(Stage):
                         else "Unknown"
                     ),
                 ),
-                ("Total extracted characters", f"`{text_stats['total_characters']}`"),
+                ("Total extracted characters", MarkdownReport.code(text_stats["total_characters"])),
             ],
             "No extraction notes were available.",
         )
@@ -130,19 +132,17 @@ class SlimReportStage(Stage):
         report.bullets(
             "Structure Summary",
             [
-                ("Bookmarks", f"`{len(data.outline)}`"),
-                ("Named destinations", f"`{data.named_destinations_count}`"),
-                ("Embedded attachments", f"`{attachment_files}`"),
-                ("Form fields", f"`{len(data.form_field_names)}`"),
+                ("Bookmarks", MarkdownReport.code(len(data.outline))),
+                ("Named destinations", MarkdownReport.code(data.named_destinations_count)),
+                ("Embedded attachments", MarkdownReport.code(attachment_files)),
+                ("Form fields", MarkdownReport.code(len(data.form_field_names))),
                 (
                     "Pages with images",
-                    f"`{len(pages_with_images)}/{data.page_count}` "
-                    f"({self._format_page_numbers(pages_with_images)})",
+                    self._page_ratio(pages_with_images, data.page_count),
                 ),
                 (
                     "Pages with annotations",
-                    f"`{len(pages_with_annotations)}/{data.page_count}` "
-                    f"({self._format_page_numbers(pages_with_annotations)})",
+                    self._page_ratio(pages_with_annotations, data.page_count),
                 ),
             ],
             "No structure summary data was available.",
@@ -197,6 +197,11 @@ class SlimReportStage(Stage):
             "coverage_known": coverage_known,
             "total_characters": total_characters,
         }
+
+    @classmethod
+    def _page_ratio(cls, pages: list[int], page_count: int | None) -> Markdown:
+        ratio = MarkdownReport.code(f"{len(pages)}/{page_count}")
+        return Markdown(f"{ratio} ({cls._format_page_numbers(pages)})")
 
     @staticmethod
     def _format_page_numbers(page_numbers: list[int]) -> str:
