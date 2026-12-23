@@ -6,13 +6,15 @@ For how the codebase itself is organized, see [docs/ARCHITECTURE.md](docs/ARCHIT
 
 ## Setup
 
+Development needs **Python 3.11 or newer**: nox and the repository scripts use `tomllib`. The package itself still supports Python 3.9+, and CI tests every supported version.
+
 Install the package with its dev dependencies, ideally inside a virtualenv:
 
 ```bash
 pip install -e ".[dev]"
 ```
 
-This pulls in `pytest`, `pytest-cov`, `black`, `ruff`, `nox`, and `pre-commit` on top of the runtime dependency (`pypdf`).
+This pulls in `pytest`, `pytest-cov`, `black`, `ruff`, `nox`, `pre-commit`, and `pyyaml` on top of the runtime dependency (`pypdf`).
 
 Then install the git hooks, so formatting and lint run on every commit:
 
@@ -46,6 +48,12 @@ This runs four sessions, each in its own isolated environment:
 
 A pull request should pass all four.
 
+To auto-fix formatting and lint issues instead of just checking them:
+
+```bash
+nox -s format
+```
+
 ### Keeping the repository consistent
 
 Several facts are written in more than one place. `nox -s consistency`
@@ -67,12 +75,6 @@ copies disagree. It covers:
 List the checks with
 `python scripts/check_repo_consistency.py --list-checks`. If your change
 adds a new fact that's restated in several places, add a check for it.
-
-To auto-fix formatting and lint issues instead of just checking them:
-
-```bash
-nox -s format
-```
 
 CI also checks Markdown links weekly and on pull requests that touch docs (`lychee`; see `.github/workflows/links.yml`). If a link is intentionally unverifiable (e.g. it needs sign-in), add it to [`.lycheeignore`](.lycheeignore).
 
@@ -120,9 +122,18 @@ User-facing changes (bug fixes, new flags, behavior changes) should get an entry
 ## Submitting a change
 
 1. Make sure `nox` passes.
-2. Update `README.md` if user-facing behavior changed, or `docs/ARCHITECTURE.md` if internal structure changed.
+2. Update the docs that describe what you changed:
+   - `README.md` and the wiki pages in `docs/wiki/` for user-facing behaviour
+   - `docs/ARCHITECTURE.md` for internal structure
+
+   The GitHub wiki is generated from `docs/wiki/` on every merge to `main`.
+   Edit it there, never in the wiki UI.
 3. Add a `CHANGELOG.md` entry for anything user-visible.
-4. Open a pull request describing the change and why it's needed.
+4. If you edit brand imagery, change the SVG in `docs/brand/` and run
+   `scripts/render_brand_assets.sh` (see [BRAND.md](docs/brand/BRAND.md)).
+5. Open a pull request describing the change and why it's needed. The
+   template's checklist includes running the CLI on a real PDF when output
+   or behaviour changes.
 
 ## Releasing (maintainers)
 

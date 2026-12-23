@@ -116,3 +116,42 @@ The test suite mirrors the architecture above:
 - **Integration tests** (`test_integration.py`) run one or more stages directly against a real `PdfReader`, skipping the CLI/`Application` layer.
 - **End-to-end tests** (`test_e2e.py`) run the full CLI against real, on-disk PDFs built by `SamplePdfFactory` (`tests/conftest.py`).
 - `TestManager` (`tests/framework/runner.py`) runs each category through pytest and logs the result — runnable directly as `python -m tests.framework.runner --category <unit|integration|e2e>`.
+- **Script tests** (`tests/scripts/`) cover the repository tooling below. They load each script from `scripts/` by path (it isn't a package) through the `load_script` fixture, and never touch the network or GitHub.
+
+## Repository tooling
+
+Outside the `pdf_probe` package, the repository carries tooling that keeps
+it healthy and its public face accurate. None of it ships in the wheel.
+
+```
+scripts/
+├── check_licenses.py           # dependency-licence gate (nox -s licenses; D-003)
+├── check_repo_consistency.py   # cross-file consistency checks (nox -s consistency; D-015)
+├── changelog_section.py        # extracts a version's CHANGELOG section (release notes)
+├── backfill_release.sh         # notes-only GitHub Release for an old tag (dry run unless --yes)
+├── github_settings.py          # diff/apply .github/repository.toml against GitHub
+└── render_brand_assets.sh      # docs/brand/*.svg -> PNGs + assets.lock
+
+.github/
+├── repository.toml             # GitHub settings as code: About, topics, labels, rulesets, security
+├── workflows/                  # tests+lint, CodeQL, Scorecard, links, release, wiki-sync
+├── scripts/sync_wiki.sh        # mirrors docs/wiki/ into the GitHub wiki
+├── ISSUE_TEMPLATE/             # issue forms (bug, detection gap, false positive, ...)
+└── dependabot.yml
+
+docs/
+├── brand/                      # logo/banner/social SVG sources, generated PNGs, BRAND.md
+└── wiki/                       # source of the GitHub wiki (published by wiki-sync.yml)
+```
+
+Single sources of truth:
+
+- **Formatting and linting:** `.pre-commit-config.yaml`, which runs on
+  commit, in `nox -s lint`, and in CI.
+- **GitHub settings:** `.github/repository.toml`.
+- **Wiki:** `docs/wiki/`.
+- **Brand images:** `docs/brand/*.svg`.
+
+`nox -s consistency` fails when restated facts drift apart. Every GitHub
+Actions workflow pins its actions to commit SHAs and declares
+least-privilege permissions.
