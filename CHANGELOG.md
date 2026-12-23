@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Reports on PDFs with many or large images are much faster: pdf-probe no longer decodes every image just to count them. A 10-page scanned document went from 15 s to under 1 s, with an identical report. Untrusted image data is also no longer decoded at all outside `--full`.
 - `pdf-probe --help` now gives both defaults for `--output` (`<pdf>.md`, or `<pdf>.full.md` with `--full`), shows the option's argument as `PATH` as the documentation does, and lists the exit codes.
 
 ### Security
