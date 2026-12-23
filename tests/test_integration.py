@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from pypdf import PageObject
 
 from pdf_probe.context import ExecutionContext
 from pdf_probe.errors import PdfProbeError
@@ -19,7 +20,7 @@ from pdf_probe.pipeline.stages.outline import OutlineStage
 from pdf_probe.pipeline.stages.page_inspection import PageInspectionStage
 from pdf_probe.pipeline.stages.text_extraction import TextExtractionStage
 from pdf_probe.tools import ExternalTool, ToolResult
-from tests.conftest import SamplePdfFactory, load_reader, write_demo_attack_pdf
+from tests.conftest import SamplePdfFactory, load_reader, write_demo_attack_pdf, write_image_pdf
 
 pytestmark = pytest.mark.integration
 
@@ -117,6 +118,30 @@ class TestIndividualStages:
         assert [page["page_number"] for page in data.page_overview] == [1, 2]
         assert all(page["image_count"] == 0 for page in data.page_overview)
         assert all(page["annotation_count"] == 0 for page in data.page_overview)
+
+    def test_page_inspection_counts_nested_images(self, tmp_path, make_context):
+        pdf = write_image_pdf(tmp_path / "images.pdf")
+        data = loaded_data(pdf)
+
+        PageInspectionStage(make_context(pdf)).run(data)
+
+        page = data.page_overview[0]
+        assert page["image_count"] == 3 == len(data.require_reader().pages[0].images)
+        assert page["image_names"] == ["ImA", "ImB", "Fm1/Inner"]
+
+    def test_page_inspection_never_decodes_images(self, tmp_path, make_context, monkeypatch):
+        """Regression (T020): counting images used to decode every one (15 s on a scan)."""
+        pdf = write_image_pdf(tmp_path / "images.pdf")
+        data = loaded_data(pdf)
+
+        def refuse(*args, **kwargs):
+            raise AssertionError("an image was decoded")
+
+        monkeypatch.setattr(PageObject, "_get_image", refuse)
+        PageInspectionStage(make_context(pdf)).run(data)
+
+        assert data.page_overview[0]["image_count"] == 3
+        assert "image_error" not in data.page_overview[0]
 
     def test_metadata_catalog_language_absent(self, sample_pdf, make_context):
         context = make_context(sample_pdf)

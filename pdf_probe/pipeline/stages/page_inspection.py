@@ -36,10 +36,14 @@ class PageInspectionStage(Stage):
             image_names: list[str] = []
             image_error = None
             try:
-                for image in page.images:
-                    image_names.append(
-                        getattr(image, "name", None) or f"image-{len(image_names) + 1}"
-                    )
+                # `keys()` lists the page's images (XObjects, including those
+                # nested in form XObjects, and inline images) without decoding
+                # them. Iterating `page.images` would decode every one: slow on
+                # scans and needless exposure to untrusted image data.
+                for key in page.images.keys():
+                    parts = [key] if isinstance(key, str) else key
+                    name = "/".join(part.lstrip("/") for part in parts)
+                    image_names.append(name or f"image-{len(image_names) + 1}")
             except Exception as exc:  # pragma: no cover - defensive path
                 image_error = str(exc)
 

@@ -13,6 +13,7 @@ from pypdf.generic import (
     DecodedStreamObject,
     DictionaryObject,
     NameObject,
+    NumberObject,
     TextStringObject,
 )
 
@@ -282,3 +283,56 @@ def load_reader(pdf_path: Path, *, password: str = "") -> PdfReader:
     if reader.is_encrypted:
         reader.decrypt(password)
     return reader
+
+
+def write_image_pdf(path: Path) -> Path:
+    """One page showing two image XObjects directly and a third inside a form XObject."""
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=200, height=200)
+
+    def gray_image(shade: int) -> object:
+        image = DecodedStreamObject()
+        image.set_data(bytes([shade]) * 16)
+        image.update(
+            {
+                NameObject("/Type"): NameObject("/XObject"),
+                NameObject("/Subtype"): NameObject("/Image"),
+                NameObject("/Width"): NumberObject(4),
+                NameObject("/Height"): NumberObject(4),
+                NameObject("/ColorSpace"): NameObject("/DeviceGray"),
+                NameObject("/BitsPerComponent"): NumberObject(8),
+            }
+        )
+        return writer._add_object(image)
+
+    form = DecodedStreamObject()
+    form.set_data(b"q 10 0 0 10 0 0 cm /Inner Do Q")
+    form.update(
+        {
+            NameObject("/Type"): NameObject("/XObject"),
+            NameObject("/Subtype"): NameObject("/Form"),
+            NameObject("/BBox"): ArrayObject([NumberObject(0)] * 2 + [NumberObject(10)] * 2),
+            NameObject("/Resources"): DictionaryObject(
+                {NameObject("/XObject"): DictionaryObject({NameObject("/Inner"): gray_image(64)})}
+            ),
+        }
+    )
+    page[NameObject("/Resources")] = DictionaryObject(
+        {
+            NameObject("/XObject"): DictionaryObject(
+                {
+                    NameObject("/ImA"): gray_image(0),
+                    NameObject("/ImB"): gray_image(255),
+                    NameObject("/Fm1"): writer._add_object(form),
+                }
+            )
+        }
+    )
+    content = DecodedStreamObject()
+    content.set_data(
+        b"q 20 0 0 20 10 10 cm /ImA Do Q q 20 0 0 20 50 10 cm /ImB Do Q "
+        b"q 1 0 0 1 100 10 cm /Fm1 Do Q"
+    )
+    page[NameObject("/Contents")] = writer._add_object(content)
+    writer.write(path)
+    return path
