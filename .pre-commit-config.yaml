@@ -44,4 +44,4 @@ repos:
       - id: mypy
         files: ^(pdf_probe|bench)/
         pass_filenames: false
-        additional_dependencies: ["pypdf>=7.4.2"]
+        additional_dependencies: ["pypdf>=7.4.2", "pillow>=11.0"]

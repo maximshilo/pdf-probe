@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Callable, Sequence
+from pathlib import Path
 
 Handler = Callable[[argparse.Namespace], int]
 
@@ -17,6 +18,19 @@ def _not_implemented(command: str) -> Handler:
     return handler
 
 
+def _generate(args: argparse.Namespace) -> int:
+    from bench.generate import MANIFEST_NAME, generate
+
+    entries = generate(args.seed, args.out)
+    pairs = len({entry.pair_id for entry in entries if entry.pair_id})
+    print(
+        f"Wrote {len(entries)} PDFs ({pairs} injected/benign pairs) and "
+        f"{MANIFEST_NAME} to {args.out}",
+        file=sys.stderr,
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m bench",
@@ -26,6 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
+    subparsers: dict[str, argparse.ArgumentParser] = {}
     for name, summary in [
         ("generate", "generate the synthetic attack corpus"),
         ("fetch", "download a pinned corpus (benign, crackedpdfs)"),
@@ -35,6 +50,21 @@ def build_parser() -> argparse.ArgumentParser:
     ]:
         command = commands.add_parser(name, help=summary, description=summary)
         command.set_defaults(handler=_not_implemented(name))
+        subparsers[name] = command
+
+    from bench.generate import DEFAULT_OUT, DEFAULT_SEED
+
+    generate = subparsers["generate"]
+    generate.add_argument(
+        "--seed", type=int, default=DEFAULT_SEED, help=f"random seed (default: {DEFAULT_SEED})"
+    )
+    generate.add_argument(
+        "--out",
+        type=Path,
+        default=DEFAULT_OUT,
+        help="output directory (default: bench/.cache/synthetic)",
+    )
+    generate.set_defaults(handler=_generate)
     return parser
 
 

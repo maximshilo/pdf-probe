@@ -44,7 +44,9 @@ dev = [
 ]
 
 # The benchmark harness in bench/ (not shipped in the wheel).
-bench = []
+bench = [
+    "pillow>=11.0",
+]
 
 [project.scripts]
 pdf-probe = "pdf_probe.__main__:main"

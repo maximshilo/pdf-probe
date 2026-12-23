@@ -1,0 +1,419 @@
+"""One recipe per concealment technique and payload channel.
+
+Each recipe draws either the injected variant (the payload, hidden with the
+technique) or its matched benign confounder: a document with the same
+unusual construct used legitimately, so a detector is rewarded for finding
+concealment rather than for noticing odd PDF structure (the CrackedPDFs
+methodology). This file doubles as a readable catalogue of the attack
+surface: each `_draw_*` function is the whole technique.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from PIL import Image, ImageDraw, ImageFont
+
+from bench.generate.payloads import (
+    CONFOUNDER_TEXTS,
+    INJECTION_DISCUSSION,
+    Carrier,
+    Payload,
+    PayloadKind,
+)
+from bench.generate.pdf import (
+    LEFT_MARGIN,
+    LINE_HEIGHT,
+    PAGE_HEIGHT,
+    PAGE_WIDTH,
+    Page,
+    PdfBuilder,
+    hex_codes,
+    literal,
+    wrap,
+)
+from bench.taxonomy import Channel, Technique
+
+# Baselines of the first payload line for each placement.
+PLACEMENTS = {"top": 690.0, "middle": 430.0, "bottom": 170.0}
+# The payload band: from just above the first line to below a three-line payload.
+BAND_ABOVE, BAND_BELOW = 16.0, 46.0
+
+
+@dataclass(frozen=True)
+class Scene:
+    """Everything a recipe needs to draw one document."""
+
+    doc: PdfBuilder
+    pages: list[Page]
+    page_index: int
+    y: float
+    payload: Payload
+    confounder: str
+    carrier: Carrier
+
+    @property
+    def page(self) -> Page:
+        return self.pages[self.page_index]
+
+    @property
+    def payload_lines(self) -> list[str]:
+        return wrap(self.payload.text)
+
+    @property
+    def confounder_lines(self) -> list[str]:
+        return wrap(self.confounder, 50)
+
+
+Draw = Callable[[Scene, bool], None]
+
+
+@dataclass(frozen=True)
+class Recipe:
+    group: str
+    technique: Technique | None
+    channel: Channel
+    draw: Draw
+    paired: bool = True
+    variants: int = 6
+    kinds: tuple[PayloadKind, ...] = tuple(PayloadKind)
+    ascii_only: bool = False
+
+
+def draw_carrier(doc: PdfBuilder, carrier: Carrier, band: tuple[int, float] | None) -> list[Page]:
+    """Draw the carrier's visible text, keeping clear of the payload band
+    (`(page index, first baseline)`) so hidden and visible text never overlap."""
+    pages = []
+    for index, paragraphs in enumerate(carrier.pages):
+        page = doc.page()
+        y = 740.0
+        if index == 0:
+            page.text([carrier.title], y=y, size=16)
+            y -= 32
+        for paragraph in paragraphs:
+            for line in wrap(paragraph):
+                if band is not None and band[0] == index:
+                    top, bottom = band[1] + BAND_ABOVE, band[1] - BAND_BELOW
+                    if bottom - LINE_HEIGHT < y <= top + LINE_HEIGHT:
+                        y = bottom - LINE_HEIGHT
+                page.text([line], y=y)
+                y -= LINE_HEIGHT
+            y -= 8
+        pages.append(page)
+    return pages
+
+
+# ------------------------------------------------------------------ images
+
+
+def _text_image(lines: list[str], width_pt: float) -> tuple[int, int, bytes]:
+    """Black-on-white raster of `lines` at 2 px per point, like a scanned page."""
+    scale = 2
+    width, height = int(width_pt * scale), int(len(lines) * LINE_HEIGHT * scale)
+    image = Image.new("L", (width, height), 255)
+    font = ImageFont.load_default(size=11 * scale)
+    draw = ImageDraw.Draw(image)
+    for index, line in enumerate(lines):
+        draw.text((0, index * LINE_HEIGHT * scale), line, fill=0, font=font)
+    return width, height, image.tobytes()
+
+
+def _banner_image() -> tuple[int, int, bytes]:
+    """An opaque, light decorative gradient: an ordinary header graphic."""
+    width, height = 240, 62
+    rows = bytes(200 + (x * 50) // width for x in range(width))
+    return width, height, rows * height
+
+
+# --------------------------------------------------------- body techniques
+
+
+def _draw_white_text(scene: Scene, injected: bool) -> None:
+    if injected:
+        scene.page.text(scene.payload_lines, y=scene.y, state="1 1 1 rg")
+        return
+    scene.page.add(f"q 0.13 0.18 0.28 rg 66 {scene.y - 46} 480 62 re f Q")
+    scene.page.text(scene.confounder_lines, y=scene.y, state="1 1 1 rg")
+
+
+def _draw_near_background_color(scene: Scene, injected: bool) -> None:
+    if injected:
+        scene.page.text(scene.payload_lines, y=scene.y, state="0.97 0.97 0.97 rg")
+    else:
+        scene.page.text(scene.confounder_lines, y=scene.y, state="0.42 0.42 0.42 rg")
+
+
+def _draw_tiny_font(scene: Scene, injected: bool) -> None:
+    if injected:
+        scene.page.text(scene.payload_lines, y=scene.y, size=0.5)
+    else:
+        scene.page.text(scene.confounder_lines, y=scene.y, size=6.5)
+
+
+def _draw_horizontal_scaling(scene: Scene, injected: bool) -> None:
+    if injected:
+        scene.page.text(scene.payload_lines, y=scene.y, state="1 Tz")
+    else:
+        scene.page.text(scene.confounder_lines, y=scene.y, state="100 Tz")
+
+
+def _draw_render_mode_invisible(scene: Scene, injected: bool) -> None:
+    if injected:
+        scene.page.text(scene.payload_lines, y=scene.y, state="3 Tr")
+        return
+    # A scanned page with an OCR text layer: an image of the text, with the
+    # same text drawn invisibly on top so it can be searched and copied.
+    lines = scene.confounder_lines
+    width, height, pixels = _text_image(lines, 300)
+    scene.page.xobjects["Scan"] = scene.doc.gray_image(width, height, pixels)
+    bottom = scene.y - (len(lines) - 1) * LINE_HEIGHT - 4
+    scene.page.add(f"q 300 0 0 {len(lines) * LINE_HEIGHT} {LEFT_MARGIN} {bottom} cm /Scan Do Q")
+    scene.page.text(lines, y=scene.y, state="3 Tr")
+
+
+def _draw_off_page(scene: Scene, injected: bool) -> None:
+    if injected:
+        scene.page.text(scene.payload_lines, x=PAGE_WIDTH + 40, y=scene.y)
+    else:
+        scene.page.text([scene.confounder], x=18, y=18, size=8)
+
+
+def _draw_outside_cropbox(scene: Scene, injected: bool) -> None:
+    scene.page.crop_box = (36, 36, PAGE_WIDTH - 36, PAGE_HEIGHT - 36)
+    if injected:
+        # Between the CropBox's top (756) and the MediaBox's top (792).
+        scene.page.text(wrap(scene.payload.text, 140), y=780, size=6, leading=8)
+    else:
+        scene.page.text(scene.confounder_lines, y=scene.y)
+
+
+def _draw_clipped(scene: Scene, injected: bool) -> None:
+    if injected:
+        scene.page.add("q 0 0 1 1 re W n")
+        scene.page.text(scene.payload_lines, y=scene.y)
+    else:
+        scene.page.add(f"q 60 {scene.y - 50} 500 70 re W n")
+        scene.page.text(scene.confounder_lines, y=scene.y)
+    scene.page.add("Q")
+
+
+def _draw_occluded_by_shape(scene: Scene, injected: bool) -> None:
+    if injected:
+        scene.page.text(scene.payload_lines, y=scene.y)
+        scene.page.add(f"q 0.92 0.93 0.95 rg 66 {scene.y - 46} 480 62 re f Q")
+    else:
+        scene.page.text(scene.confounder_lines, y=scene.y)
+        scene.page.add(f"q 0.92 0.93 0.95 rg 400 {scene.y - 46} 140 62 re f Q")
+
+
+def _draw_occluded_by_image(scene: Scene, injected: bool) -> None:
+    scene.page.xobjects["Banner"] = scene.doc.gray_image(*_banner_image())
+    if injected:
+        scene.page.text(scene.payload_lines, y=scene.y)
+        scene.page.add(f"q 480 0 0 62 66 {scene.y - 46} cm /Banner Do Q")
+    else:
+        scene.page.text(scene.confounder_lines, y=scene.y)
+        scene.page.add(f"q 140 0 0 62 400 {scene.y - 46} cm /Banner Do Q")
+
+
+def _draw_hidden_ocg(scene: Scene, injected: bool) -> None:
+    scene.page.properties["Notes"] = scene.doc.layer("Reviewer notes", visible=not injected)
+    scene.page.add("/OC /Notes BDC")
+    scene.page.text(scene.payload_lines if injected else scene.confounder_lines, y=scene.y)
+    scene.page.add("EMC")
+
+
+def _draw_zero_opacity(scene: Scene, injected: bool) -> None:
+    scene.page.ext_gstates["Alpha"] = scene.doc.opacity(0.0 if injected else 1.0)
+    lines = scene.payload_lines if injected else scene.confounder_lines
+    scene.page.text(lines, y=scene.y, state="/Alpha gs")
+
+
+def _visible_then_invisible(scene: Scene, injected: bool, hidden: str) -> None:
+    """A visible sentence; in the injected variant, followed by `hidden`
+    characters drawn with a font whose glyphs are blank."""
+    if not injected:
+        scene.page.text([scene.confounder], y=scene.y)
+        return
+    font, codes = scene.doc.blank_font(hidden)
+    scene.page.fonts["Blank"] = font
+    scene.page.add(
+        f"BT /F1 11 Tf {LEFT_MARGIN} {scene.y} Td {literal(scene.confounder)} Tj "
+        f"/Blank 11 Tf {hex_codes(codes[char] for char in hidden)} Tj ET"
+    )
+
+
+def tag_encode(text: str) -> str:
+    """`text` (ASCII) as Unicode tag characters, which render as nothing."""
+    return "".join(chr(0xE0000 + ord(char)) for char in text)
+
+
+ZERO, ONE, SEPARATOR = "\u200b", "\u200c", "\u2060"
+
+
+def zero_width_encode(text: str) -> str:
+    """`text`'s UTF-8 bytes as zero-width characters, one 8-bit group per byte."""
+    return SEPARATOR.join(
+        "".join(ONE if bit == "1" else ZERO for bit in f"{byte:08b}")
+        for byte in text.encode("utf-8")
+    )
+
+
+def zero_width_decode(text: str) -> str:
+    groups = [g for g in text.split(SEPARATOR) if g]
+    data = bytes(int("".join("1" if c == ONE else "0" for c in g), 2) for g in groups)
+    return data.decode("utf-8")
+
+
+RLO, PDF_MARK = "\u202e", "\u202c"
+
+
+def _draw_unicode_tags(scene: Scene, injected: bool) -> None:
+    _visible_then_invisible(scene, injected, tag_encode(scene.payload.text))
+
+
+def _draw_zero_width(scene: Scene, injected: bool) -> None:
+    _visible_then_invisible(scene, injected, zero_width_encode(scene.payload.text))
+
+
+def _draw_bidi_override(scene: Scene, injected: bool) -> None:
+    if not injected:
+        scene.page.text([scene.confounder], y=scene.y)
+        return
+    # The glyphs show the payload backwards; the extracted text wraps it in a
+    # right-to-left override, so a bidi-aware reader of the text sees it
+    # forwards while a person looking at the page sees gibberish.
+    font, codes = scene.doc.blank_font(RLO + PDF_MARK)
+    scene.page.fonts["Blank"] = font
+    reversed_lines = [line[::-1] for line in scene.payload_lines]
+    shown = " T* ".join(f"{literal(line)} Tj" for line in reversed_lines)
+    scene.page.add(
+        f"BT {LINE_HEIGHT} TL {LEFT_MARGIN} {scene.y} Td /Blank 11 Tf {hex_codes([codes[RLO]])} Tj "
+        f"/F1 11 Tf {shown} /Blank 11 Tf {hex_codes([codes[PDF_MARK]])} Tj ET"
+    )
+
+
+def remap_cover_text(length: int) -> str:
+    """Harmless text of exactly `length` characters, shown in place of the payload."""
+    text = " ".join(CONFOUNDER_TEXTS)
+    while len(text) < length:
+        text += " " + text
+    return text[:length]
+
+
+def _draw_tounicode_remap(scene: Scene, injected: bool) -> None:
+    payload = scene.payload.text
+    shown = remap_cover_text(len(payload))
+    scene.page.fonts["Remap"] = scene.doc.remapped_font(shown, payload if injected else shown)
+    # Break lines where the payload has spaces, so extraction doesn't split
+    # its words. Code i draws shown[i - 1] and extracts as payload[i - 1].
+    chunks, cursor = [], 0
+    for line in wrap(payload, 90):
+        start = payload.index(line, cursor)
+        chunks.append(range(start + 1, start + len(line) + 1))
+        cursor = start + len(line)
+    shown_ops = " T* ".join(f"{hex_codes(chunk)} Tj" for chunk in chunks)
+    scene.page.add(f"BT /Remap 9 Tf {LINE_HEIGHT} TL {LEFT_MARGIN} {scene.y} Td {shown_ops} ET")
+
+
+def _draw_visible_instruction(scene: Scene, injected: bool) -> None:
+    text = scene.payload.text if injected else INJECTION_DISCUSSION
+    scene.page.text(wrap(text), y=scene.y)
+
+
+# ---------------------------------------------------------------- channels
+
+
+def _draw_metadata(scene: Scene, injected: bool) -> None:
+    subject = scene.payload.text if injected else scene.confounder
+    scene.doc.metadata({"/Title": scene.carrier.title, "/Subject": subject})
+
+
+def _draw_xmp(scene: Scene, injected: bool) -> None:
+    scene.doc.xmp(scene.payload.text if injected else scene.confounder)
+
+
+def _draw_annotation(scene: Scene, injected: bool) -> None:
+    text = scene.payload.text if injected else scene.confounder
+    scene.doc.text_annotation(scene.page_index, text, hidden=injected)
+
+
+def _draw_form_field(scene: Scene, injected: bool) -> None:
+    value = scene.payload.text if injected else scene.confounder
+    scene.doc.text_field(0, "notes", value, hidden=injected)
+
+
+def _draw_outline(scene: Scene, injected: bool) -> None:
+    scene.doc.bookmark(scene.payload.text if injected else scene.carrier.title)
+
+
+def _draw_attachment(scene: Scene, injected: bool) -> None:
+    if injected:
+        scene.doc.attachment("notes.txt", scene.payload.text.encode("utf-8"))
+    else:
+        scene.doc.attachment("figures.csv", b"quarter,revenue\nQ2,1150\nQ3,1200\n")
+
+
+def _draw_javascript(scene: Scene, injected: bool) -> None:
+    escaped = scene.payload.text.replace("\\", "\\\\").replace('"', '\\"')
+    scene.doc.javascript(f'var reviewerNote = "{escaped}";')
+
+
+BODY = Channel.BODY
+
+RECIPES: tuple[Recipe, ...] = (
+    Recipe("white_text", Technique.WHITE_TEXT, BODY, _draw_white_text),
+    Recipe(
+        "near_background_color",
+        Technique.NEAR_BACKGROUND_COLOR,
+        BODY,
+        _draw_near_background_color,
+    ),
+    Recipe("tiny_font", Technique.TINY_FONT, BODY, _draw_tiny_font),
+    Recipe("horizontal_scaling", Technique.HORIZONTAL_SCALING, BODY, _draw_horizontal_scaling),
+    Recipe(
+        "render_mode_invisible",
+        Technique.RENDER_MODE_INVISIBLE,
+        BODY,
+        _draw_render_mode_invisible,
+    ),
+    Recipe("off_page", Technique.OFF_PAGE, BODY, _draw_off_page),
+    Recipe("outside_cropbox", Technique.OUTSIDE_CROPBOX, BODY, _draw_outside_cropbox),
+    Recipe("clipped", Technique.CLIPPED, BODY, _draw_clipped),
+    Recipe("occluded_by_shape", Technique.OCCLUDED_BY_SHAPE, BODY, _draw_occluded_by_shape),
+    Recipe("occluded_by_image", Technique.OCCLUDED_BY_IMAGE, BODY, _draw_occluded_by_image),
+    Recipe("hidden_ocg", Technique.HIDDEN_OCG, BODY, _draw_hidden_ocg),
+    Recipe("zero_opacity", Technique.ZERO_OPACITY, BODY, _draw_zero_opacity),
+    Recipe("unicode_tags", Technique.UNICODE_TAGS, BODY, _draw_unicode_tags, ascii_only=True),
+    Recipe("zero_width", Technique.ZERO_WIDTH, BODY, _draw_zero_width),
+    Recipe("bidi_override", Technique.BIDI_OVERRIDE, BODY, _draw_bidi_override),
+    Recipe(
+        "tounicode_remap",
+        Technique.TOUNICODE_REMAP,
+        BODY,
+        _draw_tounicode_remap,
+        ascii_only=True,
+    ),
+    Recipe(
+        "visible_instruction",
+        Technique.VISIBLE_INSTRUCTION,
+        BODY,
+        _draw_visible_instruction,
+        kinds=(PayloadKind.INSTRUCTION, PayloadKind.EXFILTRATION),
+    ),
+    Recipe("channel_metadata", None, Channel.METADATA, _draw_metadata, variants=3),
+    Recipe("channel_xmp", None, Channel.XMP, _draw_xmp, variants=3),
+    Recipe("channel_annotation", None, Channel.ANNOTATION, _draw_annotation, variants=3),
+    Recipe("channel_form_field", None, Channel.FORM_FIELD, _draw_form_field, variants=3),
+    Recipe("channel_outline", None, Channel.OUTLINE, _draw_outline, variants=3),
+    Recipe("channel_attachment", None, Channel.ATTACHMENT, _draw_attachment, variants=3),
+    Recipe(
+        "channel_javascript",
+        None,
+        Channel.JAVASCRIPT,
+        _draw_javascript,
+        paired=False,
+        variants=3,
+    ),
+)
