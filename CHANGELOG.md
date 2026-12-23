@@ -16,6 +16,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Extracted text is now compact. pdf-probe uses reading-order extraction instead of layout mode, which padded text with spaces and blank lines to mimic the page and interleaved the lines of multi-column pages. Runs of spaces collapse to one, trailing whitespace is stripped, and runs of blank lines collapse to one. On the 2026-12-23 demo PDF the slim report shrinks by 6% (1,769 to 1,658 characters, with about 125 blank lines removed). On a 12-page two-column arXiv paper it shrinks by 21% (57,981 to 45,777 characters). "Total extracted characters" in the slim report now counts the normalised text, so it is smaller than before.
 - pdf-probe now requires Python 3.11 or newer. Python 3.9 and 3.10 have reached end of life. CI tests Python 3.11 to 3.14.
 
+### Fixed
+
+- `pdf-probe --help` now gives both defaults for `--output` (`<pdf>.md`, or `<pdf>.full.md` with `--full`), shows the option's argument as `PATH` as the documentation does, and lists the exit codes.
+
 ### Security
 
 - The slim report no longer includes the absolute path of the PDF or of the output file, which revealed the user's directory layout to any model reading the report. The `--full` report still includes them.
