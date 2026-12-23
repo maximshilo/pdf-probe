@@ -6,6 +6,8 @@ from email.message import Message
 
 import pytest
 
+pytestmark = pytest.mark.unit
+
 ALLOWED = {"Apache-2.0", "MIT", "BSD-3-Clause", "MPL-2.0"}
 
 

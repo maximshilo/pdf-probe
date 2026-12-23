@@ -6,13 +6,12 @@ from __future__ import annotations
 import logging
 import sys
 import time
+from collections.abc import Callable, Iterator
 from io import StringIO
 
 import pytest
 
 from pdf_probe.artifacts import ArtifactManager
-from pdf_probe.config import Config
-from pdf_probe.context import ExecutionContext
 from pdf_probe.errors import ErrorHandler, PdfProbeError, StageExecutionError
 from pdf_probe.logging_ import Logger, LogLevel
 from pdf_probe.pipeline.data import PipelineData
@@ -20,35 +19,83 @@ from pdf_probe.pipeline.pipeline import Pipeline
 from pdf_probe.pipeline.stage import Stage
 from pdf_probe.progress import LoggingProgressReporter, ProgressBarReporter, ProgressReporter
 from pdf_probe.tools import ExternalTool
-from tests.framework import UnitTestCase
+
+pytestmark = pytest.mark.unit
 
 
-class TestLogger(UnitTestCase):
+class _CapturingHandler(logging.Handler):
+    """Collects emitted records for direct inspection.
+
+    Not `caplog`: `Logger.configure()` sets `propagate = False` on the
+    `pdf_probe` logger (so pdf-probe doesn't double-log through a host
+    application's root logger), which also means pytest's root-attached
+    `caplog` handler never sees these records. Attaching our own handler
+    directly to the `pdf_probe` logger sidesteps that entirely.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.records: list[logging.LogRecord] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.records.append(record)
+
+
+@pytest.fixture
+def capture_logs() -> Iterator[Callable[[], _CapturingHandler]]:
+    """Attach a capturing handler to the `pdf_probe` logger on demand.
+
+    A factory rather than a plain fixture because `Logger.configure()` (run
+    by `ExecutionContext.create`) clears the logger's handlers: tests must
+    attach the handler *after* building their context.
+    """
+    logger = logging.getLogger("pdf_probe")
+    handlers: list[_CapturingHandler] = []
+
+    def attach() -> _CapturingHandler:
+        handler = _CapturingHandler()
+        logger.addHandler(handler)
+        handlers.append(handler)
+        return handler
+
+    yield attach
+    for handler in handlers:
+        logger.removeHandler(handler)
+
+
+@pytest.fixture
+def debug_logging() -> Iterator[None]:
+    Logger.configure(LogLevel.DEBUG)
+    yield
+    Logger.configure(LogLevel.INFO)
+
+
+class TestLogger:
     def test_get_nests_under_shared_root(self):
         logger = Logger.get("Widget")
-        self.assertEqual(logger._logger.name, "pdf_probe.Widget")
+        assert logger._logger.name == "pdf_probe.Widget"
 
     def test_configure_sets_root_level(self):
         Logger.configure(LogLevel.DEBUG)
-        self.assertEqual(logging.getLogger("pdf_probe").level, logging.DEBUG)
+        assert logging.getLogger("pdf_probe").level == logging.DEBUG
         Logger.configure(LogLevel.INFO)
-        self.assertEqual(logging.getLogger("pdf_probe").level, logging.INFO)
+        assert logging.getLogger("pdf_probe").level == logging.INFO
 
 
-class TestErrorHandler(UnitTestCase):
+class TestErrorHandler:
     def test_handling_reraises_fatal_pdf_probe_error(self):
         handler = ErrorHandler(Logger.get("test"))
-        with self.assertRaises(PdfProbeError):
+        with pytest.raises(PdfProbeError):
             with handler.handling("Component"):
                 raise PdfProbeError("boom")
 
     def test_handling_wraps_unexpected_exceptions(self):
         handler = ErrorHandler(Logger.get("test"))
-        with self.assertRaises(StageExecutionError) as ctx:
+        with pytest.raises(StageExecutionError) as excinfo:
             with handler.handling("Component"):
                 raise ValueError("kaboom")
-        self.assertEqual(ctx.exception.component, "Component")
-        self.assertIsInstance(ctx.exception.cause, ValueError)
+        assert excinfo.value.component == "Component"
+        assert isinstance(excinfo.value.cause, ValueError)
 
     def test_recoverable_error_is_suppressed(self):
         handler = ErrorHandler(Logger.get("test"))
@@ -58,63 +105,58 @@ class TestErrorHandler(UnitTestCase):
     def test_component_defaults_to_handling_context(self):
         handler = ErrorHandler(Logger.get("test"))
         error = PdfProbeError("boom")
-        with self.assertRaises(PdfProbeError):
+        with pytest.raises(PdfProbeError):
             with handler.handling("MyComponent"):
                 raise error
-        self.assertEqual(error.component, "MyComponent")
+        assert error.component == "MyComponent"
 
 
-class TestArtifactManager(UnitTestCase):
-    @pytest.fixture(autouse=True)
-    def _inject_tmp_path(self, tmp_path):
-        self.tmp_path = tmp_path
-
-    def test_save_writes_content_and_returns_path(self):
+class TestArtifactManager:
+    def test_save_writes_content_and_returns_path(self, tmp_path):
         manager = ArtifactManager(Logger.get("test"))
-        path = self.tmp_path / "out.md"
+        path = tmp_path / "out.md"
         result = manager.save(path, "hello")
-        self.assertEqual(result, path)
-        self.assertEqual(path.read_text(), "hello")
+        assert result == path
+        assert path.read_text() == "hello"
 
-    def test_save_report_delegates_to_save(self):
+    def test_save_report_delegates_to_save(self, tmp_path):
         manager = ArtifactManager(Logger.get("test"))
-        path = self.tmp_path / "report.md"
+        path = tmp_path / "report.md"
         manager.save_report("content", path)
-        self.assertEqual(path.read_text(), "content")
+        assert path.read_text() == "content"
 
 
-class TestExternalTool(UnitTestCase):
+class TestExternalTool:
     def test_unavailable_tool_reports_unavailable(self):
         tool = ExternalTool("definitely-not-a-real-binary-xyz", Logger.get("test"))
         result = tool.run("--version")
-        self.assertFalse(result.available)
-        self.assertFalse(result.succeeded())
+        assert not result.available
+        assert not result.succeeded()
 
     def test_available_tool_runs(self):
         tool = ExternalTool("python3", Logger.get("test"))
         result = tool.run("--version")
-        self.assertTrue(result.available)
-        self.assertTrue(result.succeeded())
-        self.assertIn("Python", result.stdout + result.stderr)
+        assert result.available
+        assert result.succeeded()
+        assert "Python" in result.stdout + result.stderr
 
     def test_password_args_uses_upw_flag_for_poppler_tools(self):
-        self.assertEqual(
-            ExternalTool("pdfinfo", Logger.get("test")).password_args("secret"),
-            ["-upw", "secret"],
-        )
-        self.assertEqual(
-            ExternalTool("pdftotext", Logger.get("test")).password_args("secret"),
-            ["-upw", "secret"],
-        )
+        assert ExternalTool("pdfinfo", Logger.get("test")).password_args("secret") == [
+            "-upw",
+            "secret",
+        ]
+        assert ExternalTool("pdftotext", Logger.get("test")).password_args("secret") == [
+            "-upw",
+            "secret",
+        ]
 
     def test_password_args_uses_password_flag_for_qpdf(self):
-        self.assertEqual(
-            ExternalTool("qpdf", Logger.get("test")).password_args("secret"),
-            ["--password=secret"],
-        )
+        assert ExternalTool("qpdf", Logger.get("test")).password_args("secret") == [
+            "--password=secret"
+        ]
 
     def test_password_args_empty_when_no_password(self):
-        self.assertEqual(ExternalTool("qpdf", Logger.get("test")).password_args(""), [])
+        assert ExternalTool("qpdf", Logger.get("test")).password_args("") == []
 
     def test_run_times_out_and_reports_failure_instead_of_hanging(self):
         tool = ExternalTool(sys.executable, Logger.get("test"))
@@ -124,49 +166,38 @@ class TestExternalTool(UnitTestCase):
         result = tool.run("-c", "import time; time.sleep(5)")
         elapsed = time.monotonic() - start
 
-        self.assertTrue(result.available)
-        self.assertFalse(result.succeeded())
-        self.assertIn("Timed out", result.stderr)
-        self.assertLess(elapsed, 4.0)
+        assert result.available
+        assert not result.succeeded()
+        assert "Timed out" in result.stderr
+        assert elapsed < 4.0
 
     def test_redact_masks_upw_password(self):
         command = ["pdfinfo", "-upw", "hunter2", "file.pdf"]
-        self.assertEqual(ExternalTool._redact(command), ["pdfinfo", "-upw", "***", "file.pdf"])
+        assert ExternalTool._redact(command) == ["pdfinfo", "-upw", "***", "file.pdf"]
 
     def test_redact_masks_qpdf_password_flag(self):
         command = ["qpdf", "--password=hunter2", "--json", "file.pdf"]
-        self.assertEqual(
-            ExternalTool._redact(command), ["qpdf", "--password=***", "--json", "file.pdf"]
-        )
+        assert ExternalTool._redact(command) == ["qpdf", "--password=***", "--json", "file.pdf"]
 
     def test_redact_leaves_command_without_password_untouched(self):
         command = ["pdfinfo", "file.pdf"]
-        self.assertEqual(ExternalTool._redact(command), command)
+        assert ExternalTool._redact(command) == command
 
-    def _capture_logs(self) -> _CapturingHandler:
-        Logger.configure(LogLevel.DEBUG)
-        self.addCleanup(Logger.configure, LogLevel.INFO)
-        handler = _CapturingHandler()
-        logger = logging.getLogger("pdf_probe")
-        logger.addHandler(handler)
-        self.addCleanup(logger.removeHandler, handler)
-        return handler
-
-    def test_timeout_logs_a_warning_without_leaking_the_command(self):
-        handler = self._capture_logs()
+    def test_timeout_logs_a_warning_without_leaking_the_command(self, debug_logging, capture_logs):
+        handler = capture_logs()
         tool = ExternalTool(sys.executable, Logger.get("test"))
         tool._TIMEOUT_SECONDS = 0.5
 
         tool.run("-c", "import time; time.sleep(5)", "-upw", "hunter2")
 
         warnings = [r for r in handler.records if r.levelno == logging.WARNING]
-        self.assertEqual(len(warnings), 1)
+        assert len(warnings) == 1
         message = warnings[0].getMessage()
-        self.assertIn("timed out", message.lower())
-        self.assertNotIn("hunter2", message)
+        assert "timed out" in message.lower()
+        assert "hunter2" not in message
 
-    def test_running_line_is_logged_with_password_redacted(self):
-        handler = self._capture_logs()
+    def test_running_line_is_logged_with_password_redacted(self, debug_logging, capture_logs):
+        handler = capture_logs()
         tool = ExternalTool(sys.executable, Logger.get("test"))
 
         tool.run("-upw", "hunter2", "--version")
@@ -174,9 +205,9 @@ class TestExternalTool(UnitTestCase):
         running_lines = [
             r.getMessage() for r in handler.records if r.getMessage().startswith("Running:")
         ]
-        self.assertEqual(len(running_lines), 1)
-        self.assertNotIn("hunter2", running_lines[0])
-        self.assertIn("-upw ***", running_lines[0])
+        assert len(running_lines) == 1
+        assert "hunter2" not in running_lines[0]
+        assert "-upw ***" in running_lines[0]
 
 
 class _RecordingStage(Stage):
@@ -203,62 +234,29 @@ class _RecordingStage(Stage):
             self._on_run(data)
 
 
-class _CapturingHandler(logging.Handler):
-    """Collects emitted records for direct inspection.
-
-    Not `caplog`: `Logger.configure()` sets `propagate = False` on the
-    `pdf_probe` logger (so pdf-probe doesn't double-log through a host
-    application's root logger), which also means pytest's root-attached
-    `caplog` handler never sees these records. Attaching our own handler
-    directly to the `pdf_probe` logger sidesteps that entirely.
-    """
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.records: list[logging.LogRecord] = []
-
-    def emit(self, record: logging.LogRecord) -> None:
-        self.records.append(record)
-
-
-class TestPipeline(UnitTestCase):
-    @pytest.fixture(autouse=True)
-    def _inject_tmp_path(self, tmp_path):
-        self.tmp_path = tmp_path
-
-    def _make_context(self, *, verbose: bool = False) -> ExecutionContext:
-        config = Config(
-            pdf_path=self.tmp_path / "x.pdf", output_path=self.tmp_path / "x.md", verbose=verbose
-        )
-        return ExecutionContext.create(config)
-
-    def _capture_logs(self) -> _CapturingHandler:
-        handler = _CapturingHandler()
-        logger = logging.getLogger("pdf_probe")
-        logger.addHandler(handler)
-        self.addCleanup(logger.removeHandler, handler)
-        return handler
-
-    def test_stages_run_in_order(self):
-        context = self._make_context()
+class TestPipeline:
+    def test_stages_run_in_order(self, make_context, tmp_path):
+        context = make_context(tmp_path / "x.pdf")
         data = PipelineData()
         stages = [_RecordingStage(context, "A"), _RecordingStage(context, "B")]
         Pipeline(stages, context).execute(data)
-        self.assertEqual([entry["stage"] for entry in data.text_pages], ["A", "B"])
+        assert [entry["stage"] for entry in data.text_pages] == ["A", "B"]
 
-    def test_stage_error_propagates_as_pdf_probe_error(self):
-        context = self._make_context()
+    def test_stage_error_propagates_as_pdf_probe_error(self, make_context, tmp_path):
+        context = make_context(tmp_path / "x.pdf")
 
         def boom(data):
             raise ValueError("nope")
 
         stages = [_RecordingStage(context, "Boom", on_run=boom)]
-        with self.assertRaises(PdfProbeError):
+        with pytest.raises(PdfProbeError):
             Pipeline(stages, context).execute(PipelineData())
 
-    def test_verbose_mode_logs_stage_lines_at_debug_only(self):
-        context = self._make_context(verbose=True)
-        handler = self._capture_logs()
+    def test_verbose_mode_logs_stage_lines_at_debug_only(
+        self, make_context, capture_logs, tmp_path
+    ):
+        context = make_context(tmp_path / "x.pdf", verbose=True)
+        handler = capture_logs()
         stages = [_RecordingStage(context, "A"), _RecordingStage(context, "B")]
         Pipeline(stages, context).execute(PipelineData())
 
@@ -266,56 +264,47 @@ class TestPipeline(UnitTestCase):
         debug_messages = [r.getMessage() for r in handler.records if r.levelno == logging.DEBUG]
 
         # Per-stage detail is DEBUG-only; INFO carries just the final summary.
-        self.assertTrue(any("Pipeline complete: 2/2" in m for m in info_messages))
-        self.assertFalse(any("Running stage" in m or "Stage succeeded" in m for m in info_messages))
-        self.assertTrue(
-            any("[1/2]" in m and "A" in m and "Running stage" in m for m in debug_messages)
-        )
-        self.assertTrue(
-            any("[1/2]" in m and "A" in m and "Stage succeeded" in m for m in debug_messages)
-        )
-        self.assertTrue(
-            any("[2/2]" in m and "B" in m and "Running stage" in m for m in debug_messages)
-        )
-        self.assertTrue(
-            any("[2/2]" in m and "B" in m and "Stage succeeded" in m for m in debug_messages)
-        )
+        assert any("Pipeline complete: 2/2" in m for m in info_messages)
+        assert not any("Running stage" in m or "Stage succeeded" in m for m in info_messages)
+        assert any("[1/2]" in m and "A" in m and "Running stage" in m for m in debug_messages)
+        assert any("[1/2]" in m and "A" in m and "Stage succeeded" in m for m in debug_messages)
+        assert any("[2/2]" in m and "B" in m and "Running stage" in m for m in debug_messages)
+        assert any("[2/2]" in m and "B" in m and "Stage succeeded" in m for m in debug_messages)
 
-    def test_default_mode_uses_progress_bar_not_the_logger(self):
-        context = self._make_context(verbose=False)
-        handler = self._capture_logs()
+    def test_default_mode_uses_progress_bar_not_the_logger(
+        self, make_context, capture_logs, tmp_path
+    ):
+        context = make_context(tmp_path / "x.pdf", verbose=False)
+        handler = capture_logs()
         stages = [_RecordingStage(context, "A")]
         Pipeline(stages, context).execute(PipelineData())
 
         messages = [r.getMessage() for r in handler.records]
-        self.assertFalse(any("Running stage" in m or "Stage succeeded" in m for m in messages))
-        self.assertTrue(any("Pipeline complete: 1/1" in m for m in messages))
+        assert not any("Running stage" in m or "Stage succeeded" in m for m in messages)
+        assert any("Pipeline complete: 1/1" in m for m in messages)
 
-    def test_default_reporter_is_progress_bar(self):
-        context = self._make_context(verbose=False)
-        self.assertIsInstance(Pipeline._default_progress_reporter(context), ProgressBarReporter)
+    def test_default_reporter_is_progress_bar(self, make_context, tmp_path):
+        context = make_context(tmp_path / "x.pdf", verbose=False)
+        assert isinstance(Pipeline._default_progress_reporter(context), ProgressBarReporter)
 
-    def test_verbose_reporter_is_logging_reporter(self):
-        context = self._make_context(verbose=True)
-        self.assertIsInstance(Pipeline._default_progress_reporter(context), LoggingProgressReporter)
+    def test_verbose_reporter_is_logging_reporter(self, make_context, tmp_path):
+        context = make_context(tmp_path / "x.pdf", verbose=True)
+        assert isinstance(Pipeline._default_progress_reporter(context), LoggingProgressReporter)
 
-    def test_drives_progress_reporter_hooks_in_order(self):
-        context = self._make_context()
+    def test_drives_progress_reporter_hooks_in_order(self, make_context, tmp_path):
+        context = make_context(tmp_path / "x.pdf")
         fake = _FakeProgressReporter()
         stages = [_RecordingStage(context, "A"), _RecordingStage(context, "B")]
         Pipeline(stages, context, progress=fake).execute(PipelineData())
 
-        self.assertEqual(
-            fake.calls,
-            [
-                ("start", 2),
-                ("stage_started", 1, 2, "A", "A"),
-                ("stage_finished", 1, 2, "A", "A"),
-                ("stage_started", 2, 2, "B", "B"),
-                ("stage_finished", 2, 2, "B", "B"),
-                ("finish", 2),
-            ],
-        )
+        assert fake.calls == [
+            ("start", 2),
+            ("stage_started", 1, 2, "A", "A"),
+            ("stage_finished", 1, 2, "A", "A"),
+            ("stage_started", 2, 2, "B", "B"),
+            ("stage_finished", 2, 2, "B", "B"),
+            ("finish", 2),
+        ]
 
 
 class _FakeProgressReporter(ProgressReporter):
@@ -342,34 +331,22 @@ class _FakeTtyStream(StringIO):
         return True
 
 
-class TestLoggingProgressReporter(UnitTestCase):
-    def setUp(self) -> None:
-        super().setUp()
-        Logger.configure(LogLevel.DEBUG)
-        self.addCleanup(Logger.configure, LogLevel.INFO)
-
-    def _capture_logs(self):
-        handler = _CapturingHandler()
-        logger = logging.getLogger("pdf_probe")
-        logger.addHandler(handler)
-        self.addCleanup(logger.removeHandler, handler)
-        return handler
-
-    def test_logs_use_stage_name_not_action_string(self):
-        handler = self._capture_logs()
+class TestLoggingProgressReporter:
+    def test_logs_use_stage_name_not_action_string(self, debug_logging, capture_logs):
+        handler = capture_logs()
         reporter = LoggingProgressReporter(Logger.get("test"))
 
         reporter.stage_started(1, 3, "File Inspection", "Inspecting file")
         reporter.stage_finished(1, 3, "File Inspection", "Inspecting file")
 
         messages = [r.getMessage() for r in handler.records]
-        self.assertIn("[1/3] Running stage: File Inspection", messages)
-        self.assertIn("[1/3] Stage succeeded: File Inspection", messages)
-        self.assertFalse(any("Inspecting file" in m for m in messages))
-        self.assertTrue(all(r.levelno == logging.DEBUG for r in handler.records))
+        assert "[1/3] Running stage: File Inspection" in messages
+        assert "[1/3] Stage succeeded: File Inspection" in messages
+        assert not any("Inspecting file" in m for m in messages)
+        assert all(r.levelno == logging.DEBUG for r in handler.records)
 
 
-class TestProgressBarReporter(UnitTestCase):
+class TestProgressBarReporter:
     def test_uses_action_string_not_stage_name(self):
         stream = StringIO()
         reporter = ProgressBarReporter(stream=stream)
@@ -378,8 +355,8 @@ class TestProgressBarReporter(UnitTestCase):
         reporter.stage_finished(1, 1, "File Inspection", "Inspecting file")
 
         output = stream.getvalue()
-        self.assertIn("Inspecting file", output)
-        self.assertNotIn("File Inspection", output)
+        assert "Inspecting file" in output
+        assert "File Inspection" not in output
 
     def test_dots_animate_over_time_on_a_tty(self):
         stream = _FakeTtyStream()
@@ -393,9 +370,9 @@ class TestProgressBarReporter(UnitTestCase):
         reporter.finish(1)
 
         output = stream.getvalue()
-        self.assertIn("Working.", output)
-        self.assertIn("Working..", output)
-        self.assertIn("Working...", output)
+        assert "Working." in output
+        assert "Working.." in output
+        assert "Working..." in output
 
     def test_animation_thread_stops_after_finish(self):
         stream = _FakeTtyStream()
@@ -403,12 +380,12 @@ class TestProgressBarReporter(UnitTestCase):
 
         reporter.start(1)
         thread = reporter._thread
-        self.assertIsNotNone(thread)
-        self.assertTrue(thread.is_alive())
+        assert thread is not None
+        assert thread.is_alive()
 
         reporter.finish(1)
 
-        self.assertFalse(thread.is_alive())
+        assert not thread.is_alive()
 
     def test_non_tty_falls_back_to_plain_lines(self):
         stream = StringIO()
@@ -420,10 +397,10 @@ class TestProgressBarReporter(UnitTestCase):
         reporter.finish(2)
 
         output = stream.getvalue()
-        self.assertNotIn("\r", output)
-        self.assertIn("0/2 Starting", output)
-        self.assertIn("1/2 A", output)
-        self.assertIn("2/2 B", output)
+        assert "\r" not in output
+        assert "0/2 Starting" in output
+        assert "1/2 A" in output
+        assert "2/2 B" in output
 
     def test_tty_redraws_in_place(self):
         stream = _FakeTtyStream()
@@ -433,8 +410,8 @@ class TestProgressBarReporter(UnitTestCase):
         reporter.stage_finished(1, 1, "Stage A", "A")
 
         output = stream.getvalue()
-        self.assertIn("\r\x1b[K", output)
-        self.assertIn("1/1 A", output)
+        assert "\r\x1b[K" in output
+        assert "1/1 A" in output
 
     def test_finish_clears_the_line_instead_of_leaving_the_bar_visible(self):
         stream = _FakeTtyStream()
@@ -448,7 +425,7 @@ class TestProgressBarReporter(UnitTestCase):
 
         # finish() appends exactly one more clear sequence and nothing else -
         # no bar characters, no trailing newline pushing past the cleared line.
-        self.assertEqual(after_finish, before_finish + "\r\x1b[K")
+        assert after_finish == before_finish + "\r\x1b[K"
 
     def test_bar_fill_reflects_progress(self):
         stream = StringIO()
@@ -458,4 +435,4 @@ class TestProgressBarReporter(UnitTestCase):
         reporter.stage_finished(5, 10, "Halfway Stage", "Halfway")
 
         line = stream.getvalue().strip().splitlines()[-1]
-        self.assertIn("[#####-----] 5/10 Halfway", line)
+        assert "[#####-----] 5/10 Halfway" in line

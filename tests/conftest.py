@@ -1,12 +1,16 @@
-"""Shared fixtures: real, on-disk PDFs built with pypdf for integration/e2e tests."""
+"""Shared fixtures: real, on-disk PDFs built with pypdf, and pipeline contexts."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from pypdf import PdfWriter
+from pypdf import PdfReader, PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+from pdf_probe.config import Config
+from pdf_probe.context import ExecutionContext
 
 
 class SamplePdfFactory:
@@ -47,7 +51,7 @@ class SamplePdfFactory:
                 "/Keywords": "test, pdf-probe, e2e",
             }
         )
-        writer.add_outline_item(self.BOOKMARK_TITLE, 0)
+        writer.add_outline_item(title=self.BOOKMARK_TITLE, page_number=0)
         writer.add_attachment(self.ATTACHMENT_NAME, self.ATTACHMENT_DATA)
         return writer
 
@@ -89,3 +93,37 @@ def sample_pdf(tmp_path: Path, pdf_factory: SamplePdfFactory) -> Path:
 @pytest.fixture
 def encrypted_pdf(tmp_path: Path, pdf_factory: SamplePdfFactory) -> Path:
     return pdf_factory.write_encrypted(tmp_path / "encrypted.pdf")
+
+
+MakeContext = Callable[..., ExecutionContext]
+
+
+@pytest.fixture
+def make_context() -> MakeContext:
+    """Build an `ExecutionContext` for `pdf_path`, as the CLI would.
+
+    Lets integration tests run one stage, or a short explicit chain of
+    stages, without going through `Application` or argument parsing.
+    """
+
+    def _make(
+        pdf_path: Path, *, password: str = "", full: bool = False, verbose: bool = False
+    ) -> ExecutionContext:
+        config = Config(
+            pdf_path=pdf_path,
+            output_path=pdf_path.with_suffix(".md"),
+            password=password,
+            full=full,
+            verbose=verbose,
+        )
+        return ExecutionContext.create(config)
+
+    return _make
+
+
+def load_reader(pdf_path: Path, *, password: str = "") -> PdfReader:
+    """Open `pdf_path` the way `LoadDocumentStage` does, decrypting if needed."""
+    reader = PdfReader(str(pdf_path), strict=False)
+    if reader.is_encrypted:
+        reader.decrypt(password)
+    return reader

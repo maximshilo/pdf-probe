@@ -90,17 +90,21 @@ CI also checks Markdown links weekly and on pull requests that touch docs (`lych
 
 ## Running a subset of tests
 
-To run just one category of tests (unit, integration, or end-to-end) through the shared test orchestrator:
+Every test module is marked with its category, so you can run one category at a time:
 
 ```bash
-python -m tests.framework.runner --category unit
+pytest -m unit          # single classes and functions, plus the scripts/ tooling
+pytest -m integration   # pipeline stages against real PDFs
+pytest -m e2e           # the full pipeline and CLI
 ```
 
-Or run pytest directly, as usual:
+Or select by file or name, as usual:
 
 ```bash
-pytest tests/test_integration.py -v
+pytest tests/test_integration.py -k outline
 ```
+
+Tests are plain pytest: use `assert`, fixtures from `tests/conftest.py`, and `pytest.mark.parametrize`. Build fixture PDFs in code (see `SamplePdfFactory`); never commit binary PDFs.
 
 ## Code style
 

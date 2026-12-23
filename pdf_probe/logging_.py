@@ -1,4 +1,4 @@
-"""Unified logging used by the application, the pipeline, and the tests.
+"""Unified logging used by the application and the pipeline.
 
 ``Logger`` is a thin, injectable wrapper around the standard library's
 ``logging`` module rather than a from-scratch implementation: components
