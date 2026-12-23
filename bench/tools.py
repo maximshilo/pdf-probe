@@ -64,7 +64,22 @@ def _run(command: list[str], env: dict[str, str] | None = None) -> subprocess.Co
 
 
 def install(pin: ToolPin, tools_dir: Path = TOOLS_DIR, *, run: Runner = _run) -> tuple[bool, str]:
-    """(Re)build `pin`'s virtualenv. Returns (success, message)."""
+    """(Re)build `pin`'s virtualenv. Returns (success, message).
+
+    Never raises for a failed install (a step that times out, a missing
+    interpreter, unreadable probe output): the tool is reported unavailable
+    and its half-built venv removed, so the other tools still install.
+    """
+    try:
+        ok, message = _install(pin, tools_dir, run=run)
+    except (subprocess.TimeoutExpired, OSError, ValueError) as exc:
+        ok, message = False, f"install failed: {type(exc).__name__}: {exc}"
+    if not ok:
+        shutil.rmtree(tools_dir / pin.name, ignore_errors=True)
+    return ok, message
+
+
+def _install(pin: ToolPin, tools_dir: Path, *, run: Runner) -> tuple[bool, str]:
     venv = tools_dir / pin.name
     if venv.exists():
         shutil.rmtree(venv)
