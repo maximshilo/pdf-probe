@@ -37,6 +37,7 @@ dev = [
     "black>=23.0",
     "ruff>=0.1.0",
     "nox>=2024.4.15",
+    "pre-commit>=4.0",
 ]
 
 [project.scripts]

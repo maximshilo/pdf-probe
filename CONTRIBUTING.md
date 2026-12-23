@@ -12,29 +12,46 @@ Install the package with its dev dependencies, ideally inside a virtualenv:
 pip install -e ".[dev]"
 ```
 
-This pulls in `pytest`, `pytest-cov`, `black`, `ruff`, and `nox` on top of the runtime dependency (`pypdf`).
+This pulls in `pytest`, `pytest-cov`, `black`, `ruff`, `nox`, and `pre-commit` on top of the runtime dependency (`pypdf`).
 
-Optionally, enable the repo's pre-commit hook to auto-format staged Python files with `black` before every commit:
+Then install the git hooks, so formatting and lint run on every commit:
 
 ```bash
-git config core.hooksPath .githooks
+pre-commit install
 ```
+
+The hooks are defined once in [`.pre-commit-config.yaml`](.pre-commit-config.yaml), and the same configuration runs locally, in `nox -s lint`, and in CI:
+
+- `ruff` and `black`
+- whitespace and line-ending hygiene
+- YAML/TOML validation
+- `actionlint` and `zizmor` for GitHub Actions workflows
+
+Your editor should pick up [`.editorconfig`](.editorconfig) automatically.
 
 ## Running checks
 
-Run the full check suite (tests with coverage, then formatting and lint) with a single command:
+Run the full check suite with a single command:
 
 ```bash
 nox
 ```
 
-This runs `pytest`, then `black --check`, then `ruff check`, each in its own isolated `nox` environment. A pull request should pass all three.
+This runs three sessions, each in its own isolated environment:
+
+- `tests`: `pytest` with coverage
+- `lint`: every pre-commit hook on all files
+- `licenses`: the dependency-licence gate
+
+A pull request should pass all three.
 
 To auto-fix formatting and lint issues instead of just checking them:
 
 ```bash
 nox -s format
 ```
+
+CI also checks Markdown links weekly and on pull requests that touch docs (`lychee`; see `.github/workflows/links.yml`). If a link is intentionally unverifiable (e.g. it needs sign-in), add it to [`.lycheeignore`](.lycheeignore).
 
 ## Running a subset of tests
 

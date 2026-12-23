@@ -14,16 +14,16 @@ def tests(session):
 
 @nox.session
 def lint(session):
-    session.install("-e", ".[dev]")
-    session.run("black", "--check", "pdf_probe", "tests", "scripts", "noxfile.py")
-    session.run("ruff", "check", "pdf_probe", "tests", "scripts", "noxfile.py")
+    """Run every pre-commit hook (formatting, linting, workflow checks) on all files."""
+    session.install("pre-commit")
+    session.run("pre-commit", "run", "--all-files", "--show-diff-on-failure")
 
 
 @nox.session
 def format(session):
-    session.install("-e", ".[dev]")
-    session.run("black", "pdf_probe", "tests", "scripts", "noxfile.py")
-    session.run("ruff", "check", "--fix", "pdf_probe", "tests", "scripts", "noxfile.py")
+    """Apply the auto-fixing hooks (black, ruff --fix, whitespace) to all files."""
+    session.install("pre-commit")
+    session.run("pre-commit", "run", "--all-files", success_codes=[0, 1])
 
 
 @nox.session

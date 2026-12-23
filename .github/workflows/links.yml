@@ -1,0 +1,53 @@
+name: Links
+
+on:
+  pull_request:
+    paths: ['**/*.md', '.lycheeignore', '.github/workflows/links.yml']
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check Markdown links
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # check out the docs
+      issues: write # open or update the broken-links issue on scheduled runs
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check links with lychee
+        id: lychee
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: >-
+            --no-progress --include-fragments
+            --exclude-path .nox --exclude-path scratch
+            './**/*.md'
+          fail: true
+          output: lychee-report.md
+
+      - name: Open or update the broken-links issue
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          title="Broken links in documentation"
+          number=$(gh issue list --repo "$REPO" --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$REPO" --body-file lychee-report.md
+          else
+            gh issue create --repo "$REPO" --title "$title" --label documentation --body-file lychee-report.md
+          fi
