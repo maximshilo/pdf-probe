@@ -2,8 +2,9 @@
 
 ### Can I rely on pdf-probe to make an untrusted PDF safe for my AI agent?
 
-**Not yet.** Version 0.2.x extracts text and metadata but doesn't detect
-hidden or injected content. Detection arrives with 0.4 (see [[Roadmap]]).
+**Not yet.** Version 0.3.x extracts text and metadata, and text from the PDF
+can't alter the report's structure, but it doesn't detect hidden or injected
+content. Detection arrives with 0.4 (see [[Roadmap]]).
 Even then, treat its verdict as a risk assessment, not a guarantee.
 
 ### Does pdf-probe send my documents anywhere?

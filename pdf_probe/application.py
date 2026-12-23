@@ -71,7 +71,11 @@ class Application:
     def _fail(self, code: int, message: str, exc: BaseException | None = None) -> int:
         if exc is not None and self._config.verbose:
             traceback.print_exception(exc, file=sys.stderr)
-        hint = "" if self._config.verbose or exc is None else " (run with --verbose for details)"
+        # A traceback only helps when something unexpected happened; pdf-probe's
+        # own errors (a wrong password, say) already say what to do.
+        explained = isinstance(exc, PdfProbeError) and exc.cause is None
+        needs_hint = exc is not None and not explained and not self._config.verbose
+        hint = " (run with --verbose for details)" if needs_hint else ""
         print(f"pdf-probe: error: {message}{hint}", file=sys.stderr)
         return code
 

@@ -6,26 +6,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
+A foundation release. The output is safer and smaller, failures are explicit, and a benchmark harness measures detection quality. pdf-probe itself doesn't detect hidden content yet; that is the focus of 0.4.
+
+### Added
+
+- Documented exit codes: `0` success, `2` usage error (including a missing input file), `3` the file couldn't be analysed or the report couldn't be written. `1` is reserved for findings in a future release.
+- An "Analysis Gaps" section in both reports when an optional step fails (metadata, outline, attachments and form fields, page inspection, or external tools). The run still succeeds, and values that depend on the failed step read `Unknown` instead of looking empty.
+- A benchmark harness in `bench/` (not part of the installed package). It generates a synthetic attack corpus with matched benign look-alikes, fetches a pinned corpus of 79 ordinary PDFs and a pinned sample of the CrackedPDFs benchmark, runs pdf-probe and other detectors, and reports recall, false-positive rate and latency. The first baseline is in `bench/results/`.
+
 ### Changed
 
-- Exit codes now follow a documented scheme, and pdf-probe fails closed. A missing or non-file input exits `2` (usage error). A file that can't be analysed (damaged or not a PDF, encrypted with a missing or wrong password, or an internal failure), or a report that can't be written, exits `3` instead of `1`. On failure pdf-probe prints one `pdf-probe: error: ...` line saying what happened (with a hint such as `pass its password with --password`), writes no report, and shows the traceback only with `--verbose`. Exit code `1` is reserved for findings in a future release.
-- A failure in an optional step (metadata, outline, attachments and form fields, page inspection, or external tools) no longer aborts the run. The report gains an "Analysis Gaps" section naming the failed step and why, and values that depend on it read `Unknown`.
-- Reports are written atomically, so a failed write never leaves a partial or truncated report behind.
-- When stderr isn't a terminal (CI logs, agents capturing output), pdf-probe no longer prints the progress bar as two lines per stage. A successful run's stderr is now a single `Pipeline complete` line instead of 19 lines. Terminals still get the animated bar, and `--verbose` still logs each stage.
-- pypdf's warnings about malformed PDFs are no longer printed to stderr unless `--verbose` is given.
-- The slim report is now deterministic: the same PDF always produces a byte-identical report. Its "Source File" section no longer shows the generation time or the file's modification time. The `--full` report still includes both.
-- Extracted text is now compact. pdf-probe uses reading-order extraction instead of layout mode, which padded text with spaces and blank lines to mimic the page and interleaved the lines of multi-column pages. Runs of spaces collapse to one, trailing whitespace is stripped, and runs of blank lines collapse to one. On the 2026-12-23 demo PDF the slim report shrinks by 6% (1,769 to 1,658 characters, with about 125 blank lines removed). On a 12-page two-column arXiv paper it shrinks by 21% (57,981 to 45,777 characters). "Total extracted characters" in the slim report now counts the normalised text, so it is smaller than before.
 - pdf-probe now requires Python 3.11 or newer. Python 3.9 and 3.10 have reached end of life. CI tests Python 3.11 to 3.14.
+- The slim report is about 20% smaller and deterministic.
+  - Extracted text uses reading order instead of layout mode, which padded pages with spaces and blank lines and interleaved the lines of multi-column pages. Whitespace is normalised: no trailing spaces, no runs of spaces, at most one blank line in a row.
+  - The "Source File" section no longer shows local paths or timestamps, so the same PDF always produces a byte-identical report.
+  - On a 12-page two-column paper the report went from 57,981 to 45,338 characters, and on the demo PDF from 1,764 to 1,354. "Total extracted characters" now counts the normalised text.
+  - The `--full` report keeps paths and timestamps.
+- pdf-probe fails closed.
+  - A file that can't be analysed (damaged or not a PDF, encrypted with a missing or wrong password, or an internal failure), or a report that can't be written, now exits `3` instead of `1`. A missing input exits `2`.
+  - On failure pdf-probe prints one `pdf-probe: error: ...` line saying what happened, with a hint such as `pass its password with --password`, and writes no report. The traceback appears only with `--verbose`.
+  - Reports are written atomically, so a failed write never leaves a partial or truncated file.
+- Quieter stderr when it isn't a terminal (CI logs, agents capturing output). A successful run prints a single `Pipeline complete` line instead of two progress lines per stage. pypdf's warnings about malformed PDFs appear only with `--verbose`. Terminals still get the animated progress bar.
+- `pdf_probe.__version__` is read from the installed package metadata, so `pyproject.toml` is the only place the version is defined.
 
 ### Fixed
 
-- Reports on PDFs with many or large images are much faster: pdf-probe no longer decodes every image just to count them. A 10-page scanned document went from 15 s to under 1 s, with an identical report. Untrusted image data is also no longer decoded at all outside `--full`.
-- `pdf-probe --help` now gives both defaults for `--output` (`<pdf>.md`, or `<pdf>.full.md` with `--full`), shows the option's argument as `PATH` as the documentation does, and lists the exit codes.
+- Reports on PDFs with many or large images are much faster. pdf-probe no longer decodes every image just to count them: a 10-page scanned document went from 15 s to under 1 s, with an identical report.
+- `pdf-probe --help` gives both defaults for `--output` (`<pdf>.md`, or `<pdf>.full.md` with `--full`), shows the option's argument as `PATH` as the documentation does, and lists the exit codes.
 
 ### Security
 
-- The slim report no longer includes the absolute path of the PDF or of the output file, which revealed the user's directory layout to any model reading the report. The `--full` report still includes them.
-- Text taken from the PDF can no longer change the report's structure. Page text, metadata values and keys, bookmark titles, attachment and form-field names, and the file name are now escaped, so a document can't add headings, list items, links, images, HTML, tables or code fences to the report. Previously, text placed off-page could render as a real heading such as `## Safety verdict: SAFE`. Values shown as code use a fence that backticks in the value can't close.
+- Text taken from the PDF can no longer change the report's structure. Page text, metadata values and keys, bookmark titles, attachment and form-field names, and the file name are escaped, so a document can't add headings, list items, links, images, HTML, tables or code fences to the report. Previously, text placed off-page could render as a real heading such as `## Safety verdict: SAFE`. Values shown as code use a fence that backticks in the value can't close.
+- The slim report no longer includes the absolute paths of the PDF and the output file, which revealed the user's directory layout to any model reading the report.
+- Untrusted image data is no longer decoded at all outside `--full`.
 - The minimum `pypdf` version is now 7.4.2. Earlier releases, including the previous floor of 6.11.0, have dozens of published advisories, mostly denial of service from malformed PDFs (for example PYSEC-2026-3004 and PYSEC-2026-3610). 7.4.2 has no known vulnerabilities.
 
 ## [0.2.2] - 2026-12-23
@@ -72,7 +87,8 @@ A project-setup release. pdf-probe's behaviour is unchanged.
 
 Initial release.
 
-[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/maximshilo/pdf-probe/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/maximshilo/pdf-probe/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/maximshilo/pdf-probe/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/maximshilo/pdf-probe/releases/tag/v0.2.0

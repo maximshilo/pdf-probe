@@ -9,13 +9,14 @@
 
 **pdf-probe** turns PDFs into Markdown for AI agents and people. It
 extracts a document's text and metadata into a compact, readable Markdown
-report.
+report that the PDF can't tamper with.
 
 > [!IMPORTANT]
-> **Project status:** pdf-probe is in early development (0.2.x). Today it
+> **Project status:** pdf-probe is in early development (0.3.x). Today it
 > extracts text and metadata. It does **not yet detect hidden text or
 > prompt-injection attempts**, so don't rely on it to make an untrusted PDF
-> safe. Detection is the focus of the next releases. See [[Roadmap]].
+> safe. Detection is the focus of 0.4; a benchmark harness already measures
+> it against other tools. See [[Roadmap]].
 
 ## Where it's heading
 

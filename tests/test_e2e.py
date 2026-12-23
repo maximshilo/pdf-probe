@@ -152,7 +152,10 @@ class TestMainCliEncrypted:
         exit_code, _out, err = run_cli([str(encrypted_pdf)])
 
         assert exit_code == 3
-        assert "pass its password with --password" in err
+        assert err.splitlines() == [
+            "pdf-probe: error: could not analyse encrypted.pdf: "
+            "the PDF is encrypted; pass its password with --password"
+        ]
         assert not encrypted_pdf.with_suffix(".md").exists()
 
     def test_wrong_password_fails_closed(self, encrypted_pdf, run_cli):

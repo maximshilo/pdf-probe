@@ -23,11 +23,14 @@ gateway that reports hidden and injected content before it reaches your
 agent.
 
 > [!IMPORTANT]
-> **Project status: early development (0.2.x).** pdf-probe currently
-> extracts a PDF's text and metadata into a Markdown report. It does **not
-> yet detect hidden text or prompt-injection attempts**, so don't rely on it
-> to make untrusted PDFs safe. Detection is the focus of the next releases;
-> see the [roadmap](https://github.com/maximshilo/pdf-probe/wiki/Roadmap).
+> **Project status: early development (0.3.x).** pdf-probe extracts a PDF's
+> text and metadata into a compact Markdown report that the PDF can't
+> tamper with. It does **not yet detect hidden text or prompt-injection
+> attempts**, so don't rely on it to make untrusted PDFs safe. Detection is
+> the focus of 0.4. A [benchmark harness](bench/README.md) already measures
+> detection quality against other tools, and its
+> [baseline](bench/results/2026-12-23-baseline.md) sets the bar 0.4 has to
+> beat. See the [roadmap](https://github.com/maximshilo/pdf-probe/wiki/Roadmap).
 
 ## Why pdf-probe
 
@@ -55,6 +58,7 @@ GitHub:
 
 ```bash
 pip install "git+https://github.com/maximshilo/pdf-probe.git"
+# or, from a clone: pip install .
 ```
 
 Then point it at a PDF:

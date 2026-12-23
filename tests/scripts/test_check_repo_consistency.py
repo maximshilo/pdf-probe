@@ -41,7 +41,11 @@ def repo(tmp_path: Path) -> Path:
         ]
     """,
     )
-    write(tmp_path, "pdf_probe/__init__.py", '__version__ = "1.2.3"\n')
+    write(
+        tmp_path,
+        "pdf_probe/__init__.py",
+        'from importlib.metadata import version\n__version__ = version("demo")\n',
+    )
     write(
         tmp_path,
         "CITATION.cff",
@@ -156,7 +160,14 @@ def test_consistent_repository_passes(consistency, repo):
     "mutate, expected",
     [
         (lambda r: replace(r, "CITATION.cff", "version: 1.2.3", "version: 1.2.2"), "version"),
-        (lambda r: replace(r, "pdf_probe/__init__.py", "1.2.3", "1.0.0"), "version"),
+        (
+            lambda r: write(r, "pdf_probe/__init__.py", '__version__ = "1.2.3"\n'),
+            "version",
+        ),
+        (
+            lambda r: replace(r, "pdf_probe/__init__.py", 'version("demo")', 'version("other")'),
+            "version",
+        ),
         (
             lambda r: replace(
                 r, "CHANGELOG.md", "## [1.2.3] - 2026-01-01", "## [1.2.2] - 2026-01-01"
@@ -212,15 +223,6 @@ def test_consistent_repository_passes(consistency, repo):
 def test_each_drift_is_reported_by_its_check(consistency, repo, mutate, expected):
     mutate(repo)
     assert failing(consistency, repo) == {expected}
-
-
-def test_single_sourced_version_has_nothing_to_compare(consistency, repo):
-    write(
-        repo,
-        "pdf_probe/__init__.py",
-        'from importlib.metadata import version\n__version__ = version("demo")\n',
-    )
-    assert failing(consistency, repo) == set()
 
 
 def test_real_repository_is_consistent(consistency):
