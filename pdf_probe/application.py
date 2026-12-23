@@ -13,6 +13,7 @@ from pdf_probe.context import ExecutionContext
 from pdf_probe.errors import PdfProbeError, StageExecutionError
 from pdf_probe.pipeline.data import PipelineData
 from pdf_probe.pipeline.pipeline import Pipeline
+from pdf_probe.text import for_terminal
 
 EXIT_OK = 0
 EXIT_USAGE = 2
@@ -65,7 +66,9 @@ class Application:
                 f"could not write the report to {output_path}: {exc.strerror or exc}",
                 exc,
             )
-        print(output_path)
+        # stdout carries the exact path for scripts; only a person's terminal
+        # gets the sanitised form (the default output name comes from the PDF's).
+        print(for_terminal(str(output_path)) if sys.stdout.isatty() else output_path)
         return EXIT_OK
 
     def _fail(self, code: int, message: str, exc: BaseException | None = None) -> int:
@@ -76,7 +79,7 @@ class Application:
         explained = isinstance(exc, PdfProbeError) and exc.cause is None
         needs_hint = exc is not None and not explained and not self._config.verbose
         hint = " (run with --verbose for details)" if needs_hint else ""
-        print(f"pdf-probe: error: {message}{hint}", file=sys.stderr)
+        print(f"pdf-probe: error: {for_terminal(message)}{hint}", file=sys.stderr)
         return code
 
 

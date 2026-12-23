@@ -14,11 +14,21 @@ import sys
 from enum import Enum
 from typing import TextIO
 
+from pdf_probe.text import for_terminal
+
 _ROOT_NAME = "pdf_probe"
 # pypdf logs a warning for every malformed structure it recovers from. Those
 # are useful when investigating a file (--verbose) but noise otherwise, and
 # without a handler Python would print them to stderr unformatted.
 _PYPDF_LOGGER = "pypdf"
+
+
+class _TerminalSafeFormatter(logging.Formatter):
+    """Log lines can quote PDF content (pypdf warnings, tool errors), so they're
+    made terminal-safe like every other diagnostic."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        return for_terminal(super().format(record))
 
 
 class LogLevel(Enum):
@@ -47,7 +57,7 @@ class Logger:
         swapped out (e.g. by pytest's `capsys`).
         """
         handler = logging.StreamHandler(stream if stream is not None else sys.stderr)
-        handler.setFormatter(logging.Formatter("[%(levelname)s] %(name)s: %(message)s"))
+        handler.setFormatter(_TerminalSafeFormatter("[%(levelname)s] %(name)s: %(message)s"))
         quiet_level = level.value if level == LogLevel.DEBUG else logging.ERROR
         for name, logger_level in ((_ROOT_NAME, level.value), (_PYPDF_LOGGER, quiet_level)):
             logger = logging.getLogger(name)

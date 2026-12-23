@@ -6,17 +6,24 @@ class instead of assembling and joining raw string lists by hand.
 Most of what goes into a report comes from the PDF: page text, metadata,
 bookmark titles, attachment and form-field names, even the file name. That
 text is untrusted (D-009). If it reached the report unescaped, a document
-could write its own headings, list items, links or verdicts into the report
-an agent reads. So every section builder escapes the strings it is given by
+could write its own headings, list items, Markdown links or verdicts into
+the report an agent reads. So every section builder escapes the strings it is given by
 default. Only strings explicitly wrapped in :class:`Markdown` (the report's
 own markup, such as code spans built by :meth:`MarkdownReport.code`) pass
-through unchanged.
+through unchanged. Control characters in untrusted text are replaced with
+U+FFFD wherever it lands, code blocks included.
+
+Bare URLs are left as text: CommonMark doesn't link them, but GitHub-flavoured
+renderers autolink them. Neutralising URLs is planned with the agent-facing
+output (D-012).
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Sequence
+
+from pdf_probe.text import neutralise_controls
 
 
 class Markdown(str):
@@ -50,13 +57,17 @@ _TASK_LIST_MARKER = re.compile(r"^\[(?=[ xX]\](?:\s|$))")
 
 
 def _escape_line(line: str) -> str:
-    escaped = _INLINE_SPECIALS.sub(lambda m: "\\" + m.group(0), line)
+    escaped = _INLINE_SPECIALS.sub(lambda m: "\\" + m.group(0), neutralise_controls(line))
     escaped = _LINK_BRACKETS.sub(lambda m: "\\" + m.group(0), escaped)
     escaped = _UNDERSCORE_AT_BOUNDARY.sub(r"\\_", escaped)
     if escaped[:1] in _LINE_START_MARKERS:
         return "\\" + escaped
     escaped = _TASK_LIST_MARKER.sub(r"\\[", escaped)
-    return _ORDERED_LIST_MARKER.sub(r"\1\\\2", escaped)
+    escaped = _ORDERED_LIST_MARKER.sub(r"\1\\\2", escaped)
+    # A line ending in ` #` would lose it as an ATX heading's closing sequence.
+    if escaped.endswith("#") and not escaped.endswith("\\#"):
+        escaped = escaped[:-1] + "\\#"
+    return escaped
 
 
 def escape_inline(text: str) -> str:
@@ -93,7 +104,7 @@ class MarkdownReport:
     @staticmethod
     def code(value: object) -> Markdown:
         """`value` as an inline code span that no backtick inside it can close early."""
-        text = " ".join(str(value).split())
+        text = neutralise_controls(" ".join(str(value).split()))
         if not text:
             return Markdown("")
         longest_run = max((len(run) for run in re.findall(r"`+", text)), default=0)
@@ -103,8 +114,7 @@ class MarkdownReport:
 
     @staticmethod
     def format_code_block(content: str | None, language: str = "") -> str:
-        if content is None:
-            content = ""
+        content = neutralise_controls(content or "")
         fence = "```"
         while fence in content:
             fence += "`"
