@@ -1,16 +1,37 @@
 name: Tests
 
+# Pushes and pull requests test on Ubuntu and Windows. macOS runners are scarce
+# (queued jobs often time out), so macOS joins the matrix only when asked:
+# releases call this workflow with `macos: true` (see release.yml), and manual
+# runs (`gh workflow run tests.yml`) include it by default.
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Include macOS in the test matrix
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      macos:
+        description: Include macOS in the test matrix
+        type: boolean
+        default: true
+    secrets:
+      CODECOV_TOKEN:
+        required: false
 
 permissions:
   contents: read
 
+# Not `github.workflow`: when called from release.yml that is "Release", which
+# would collide with the caller's own (case-insensitive) concurrency group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: tests-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -20,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(inputs.macos && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
         python-version: ['3.9', '3.10', '3.11', '3.12']
         exclude:
           # ubuntu-latest (26.04) ships no Python 3.9 builds; 3.9 support ends with P001-T001.
