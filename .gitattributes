@@ -1,0 +1,9 @@
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.pdf binary
+*.ttf binary
+
+# Generated from SVG sources by scripts/render_brand_assets.sh.
+docs/brand/*.png linguist-generated=true
