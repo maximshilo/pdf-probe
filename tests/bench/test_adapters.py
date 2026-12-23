@@ -92,7 +92,7 @@ def test_venv_tool_environment_comes_from_installed_json(tmp_path):
     pif = Pif(tmp_path)
     (tmp_path / "pif").mkdir()
     (tmp_path / "pif" / "installed.json").write_text(
-        '{"version": "2.0.0", "env": {"PIF_MODEL_DIR": "models"}}'
+        '{"version": "2.0.0", "env": {"PIF_MODEL_DIR": "models"}}', encoding="utf-8"
     )
 
     assert pif.environment()["PIF_MODEL_DIR"] == str(tmp_path / "pif" / "models")

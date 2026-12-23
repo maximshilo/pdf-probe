@@ -59,7 +59,14 @@ def load_pins(path: Path = TOOLS_TOML) -> list[ToolPin]:
 
 def _run(command: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        command, capture_output=True, text=True, check=False, timeout=1800, env=env
+        command,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+        timeout=1800,
+        env=env,
     )
 
 

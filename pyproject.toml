@@ -66,6 +66,9 @@ python_files = "test_*.py"
 python_classes = "Test*"
 python_functions = "test_*"
 addopts = "--verbose --strict-markers"
+# With PYTHONWARNDEFAULTENCODING=1 (set by nox and CI), any file or pipe opened
+# without an explicit encoding fails the tests: on Windows the default is not UTF-8.
+filterwarnings = ["error::EncodingWarning"]
 markers = [
     "unit: a single class or function in isolation, no PDF on disk",
     "integration: pipeline stages run directly against real PDFs",

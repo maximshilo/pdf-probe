@@ -110,7 +110,7 @@ class TestMainCli:
         assert exit_code == 0
         assert out.strip() == str(expected_output)
         assert expected_output.exists()
-        assert "E2E Sample PDF" in expected_output.read_text()
+        assert "E2E Sample PDF" in expected_output.read_text(encoding="utf-8")
 
     def test_writes_default_output_path_full(self, sample_pdf, run_cli):
         exit_code, out, _err = run_cli([str(sample_pdf), "--full"])
@@ -119,7 +119,7 @@ class TestMainCli:
         assert exit_code == 0
         assert out.strip() == str(expected_output)
         assert expected_output.exists()
-        assert "## Document Information Dictionary" in expected_output.read_text()
+        assert "## Document Information Dictionary" in expected_output.read_text(encoding="utf-8")
 
     def test_verbose_logs_to_stderr_only(self, sample_pdf, run_cli):
         exit_code, out, err = run_cli([str(sample_pdf), "-v"])
@@ -175,7 +175,7 @@ class TestMainCliEncrypted:
         expected_output = encrypted_pdf.with_suffix(".md")
         assert exit_code == 0
         assert out.strip() == str(expected_output)
-        content = expected_output.read_text()
+        content = expected_output.read_text(encoding="utf-8")
         assert "Password supplied: Yes" in content
 
 
