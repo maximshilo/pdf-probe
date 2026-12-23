@@ -88,6 +88,17 @@ def test_competitors_run_isolated_and_are_unavailable_until_installed(tmp_path):
         assert not adapter.available()
 
 
+def test_venv_tool_environment_comes_from_installed_json(tmp_path):
+    pif = Pif(tmp_path)
+    (tmp_path / "pif").mkdir()
+    (tmp_path / "pif" / "installed.json").write_text(
+        '{"version": "2.0.0", "env": {"PIF_MODEL_DIR": "models"}}'
+    )
+
+    assert pif.environment()["PIF_MODEL_DIR"] == str(tmp_path / "pif" / "models")
+    assert PromptGuard(tmp_path).environment() is None
+
+
 def test_pdf_probe_never_flags_and_exit_3_is_an_error():
     adapter = PdfProbe()
 

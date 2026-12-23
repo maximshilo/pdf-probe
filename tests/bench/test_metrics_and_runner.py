@@ -229,7 +229,7 @@ class TestInstall:
     PIN = ToolPin("demo", "demo==1.0", "demo", "3.13", "MIT", "https://example.org")
 
     def test_records_the_installed_version(self, tmp_path):
-        def fake_run(command):
+        def fake_run(command, env=None):
             if "-c" in command:
                 info = {"version": "1.0", "python": "3.13.1", "packages": ["demo==1.0"]}
                 return subprocess.CompletedProcess(command, 0, json.dumps(info), "")
@@ -242,13 +242,43 @@ class TestInstall:
         assert recorded["requirement"] == "demo==1.0" and recorded["license"] == "MIT"
 
     def test_a_failed_install_is_reported_not_raised(self, tmp_path):
-        def failing_run(command):
+        def failing_run(command, env=None):
             return subprocess.CompletedProcess(command, 1, "", "No matching distribution\n")
 
         ok, message = install(self.PIN, tmp_path, run=failing_run)
 
         assert not ok and "No matching distribution" in message
         assert not (tmp_path / "demo" / "installed.json").exists()
+
+    def test_constraints_post_install_and_env(self, tmp_path):
+        pin = ToolPin(
+            "demo",
+            "demo==1.0",
+            "demo",
+            "3.13",
+            "MIT",
+            "https://example.org",
+            constraints=("dep<1",),
+            post_install=(("models", "download", "small"),),
+            env={"DEMO_MODELS": "models"},
+        )
+        calls = []
+
+        def fake_run(command, env=None):
+            calls.append((command, env))
+            if command[-1].startswith("import importlib.metadata"):
+                info = {"version": "1.0", "python": "3.13.1", "packages": []}
+                return subprocess.CompletedProcess(command, 0, json.dumps(info), "")
+            return subprocess.CompletedProcess(command, 0, "", "")
+
+        ok, _ = install(pin, tmp_path, run=fake_run)
+
+        assert ok
+        assert any(command[-2:] == ["demo==1.0", "dep<1"] for command, _ in calls)
+        post = next((c, e) for c, e in calls if c[-3:] == ["models", "download", "small"])
+        assert post[0][1] == "-I" and post[1]["DEMO_MODELS"] == str(tmp_path / "demo" / "models")
+        recorded = json.loads((tmp_path / "demo" / "installed.json").read_text())
+        assert recorded["env"] == {"DEMO_MODELS": "models"}
 
     def test_committed_pins_are_exact(self):
         from bench.tools import load_pins
@@ -257,3 +287,4 @@ class TestInstall:
         assert set(pins) == {"palimpsesto", "prompt-guard", "pif"}
         assert all("==" in p.requirement or "@" in p.requirement for p in pins.values())
         assert pins["pif"].license.startswith("AGPL")
+        assert "[ml,ocr]" in pins["pif"].requirement and pins["pif"].post_install
