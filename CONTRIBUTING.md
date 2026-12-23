@@ -119,3 +119,20 @@ Releases are cut from `main` and fully automated after the tag is pushed:
 To create a release for an older tag that has none, run
 `scripts/backfill_release.sh vX.Y.Z`. It prints what it would do; add
 `--yes` to actually create it.
+
+## Repository settings (maintainers)
+
+GitHub settings are managed as code in
+[`.github/repository.toml`](.github/repository.toml): the About text and
+topics, features, merge options, security toggles, labels and rulesets.
+Change them by editing that file, never only in the GitHub UI:
+
+```bash
+python scripts/github_settings.py           # dry run: shows what differs
+python scripts/github_settings.py --apply   # applies, then verifies
+```
+
+The `description` must match `pyproject.toml`, and every pyproject
+`keywords` entry must also be a topic. The social preview image is the one
+setting without an API; upload `docs/brand/social-preview.png` manually
+under Settings → General.
