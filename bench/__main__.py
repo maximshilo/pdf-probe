@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -48,6 +49,53 @@ def _fetch(args: argparse.Namespace) -> int:
     for entry_id, reason in summary.failed.items():
         print(f"  missing {entry_id}: {reason}", file=sys.stderr)
     return 0 if summary.ok else 1
+
+
+def _tools(args: argparse.Namespace) -> int:
+    from bench.adapters import ADAPTERS
+    from bench.tools import install_all
+
+    if args.action == "install":
+        results = install_all(args.names or None)
+        failed = [name for name, ok in results.items() if not ok]
+        if failed:
+            print(
+                f"Unavailable: {', '.join(failed)} (they will be skipped by run)", file=sys.stderr
+            )
+        return 0
+    for name, adapter_class in ADAPTERS.items():
+        adapter = adapter_class()
+        status = f"{adapter.version()}" if adapter.available() else "not installed"
+        print(f"{name:14} {status:16} {adapter.license}")
+    return 0
+
+
+def _run(args: argparse.Namespace) -> int:
+    from bench.runner import adapters_by_name, corpus, run, write_results
+
+    corpora = [corpus(name) for name in args.corpus.split(",")]
+    tools = args.tools.split(",") if args.tools else None
+    results = run(
+        corpora,
+        adapters_by_name(tools),
+        name=args.name,
+        split=args.split,
+        jobs=args.jobs,
+        timeout=args.timeout,
+    )
+    json_path, md_path = write_results(results, args.out_dir)
+    print(f"Wrote {json_path} and {md_path}", file=sys.stderr)
+    return 0
+
+
+def _report(args: argparse.Namespace) -> int:
+    from bench.report import render
+
+    results = json.loads(args.results.read_text(encoding="utf-8"))
+    md_path = args.results.with_suffix(".md")
+    md_path.write_text(render(results), encoding="utf-8")
+    print(md_path)
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -96,6 +144,37 @@ def build_parser() -> argparse.ArgumentParser:
         "--delay", type=float, default=1.0, help="seconds between downloads (default: 1)"
     )
     fetch.set_defaults(handler=_fetch)
+
+    from bench import RESULTS_DIR
+    from bench.runner import CORPORA, DEFAULT_TIMEOUT
+
+    tools = subparsers["tools"]
+    tools.add_argument("action", choices=("install", "list"))
+    tools.add_argument("names", nargs="*", help="tools to install (default: all in tools.toml)")
+    tools.set_defaults(handler=_tools)
+
+    run = subparsers["run"]
+    run.add_argument(
+        "--corpus",
+        default="synthetic",
+        help=f"comma-separated corpora: {', '.join(CORPORA)} (default: synthetic)",
+    )
+    run.add_argument("--split", choices=("dev", "test"), help="only this split (default: both)")
+    run.add_argument("--tools", help="comma-separated tools (default: all available)")
+    run.add_argument("--name", default="run", help="results file name suffix (default: run)")
+    run.add_argument("-j", "--jobs", type=int, default=1, help="parallel scans (default: 1)")
+    run.add_argument(
+        "--timeout",
+        type=float,
+        default=DEFAULT_TIMEOUT,
+        help=f"seconds per document and tool (default: {DEFAULT_TIMEOUT:g})",
+    )
+    run.add_argument("--out-dir", type=Path, default=RESULTS_DIR, help="where to write results")
+    run.set_defaults(handler=_run)
+
+    report = subparsers["report"]
+    report.add_argument("results", type=Path, help="a results JSON file from `run`")
+    report.set_defaults(handler=_report)
     return parser
 
 

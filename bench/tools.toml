@@ -1,0 +1,27 @@
+# Pinned versions of the detectors the benchmark runs (D-011).
+# `python -m bench tools install` builds one virtualenv per tool under
+# bench/.cache/tools/<name>/ from these pins. Change a pin deliberately and
+# re-run the baseline: results are only comparable at the same versions.
+
+[tools.palimpsesto]
+requirement = "palimpsesto-scan==0.1.1"
+distribution = "palimpsesto-scan"
+python = "3.13"
+license = "Apache-2.0"
+homepage = "https://github.com/antoniopaya22/palimpsesto"
+
+[tools.prompt-guard]
+requirement = "prompt-guard-scanner==0.4.2"
+distribution = "prompt-guard-scanner"
+python = "3.13"
+license = "MIT"
+homepage = "https://github.com/lzffelix/prompt-guard"
+
+[tools.pif]
+# AGPL: installed in its own environment and run as a separate process only,
+# never imported, vendored or shipped (D-003). The OCR extra needs Python <= 3.12.
+requirement = "promptinjectorfinder[ocr] @ git+https://github.com/erodner/pif@7bea58290aaf1293ce34d3a41dd1565e5d4348fd"
+distribution = "promptinjectorfinder"
+python = "3.12"
+license = "AGPL-3.0-or-later"
+homepage = "https://github.com/erodner/pif"

@@ -126,6 +126,8 @@ The test suite is plain pytest: `assert`, fixtures in `tests/conftest.py`, and `
 - `bench/manifest.py`: `CorpusEntry`, one line of a corpus's JSONL manifest, with validation that names the offending line.
 - `bench/generate/`: the synthetic attack corpus, one recipe per technique and channel, each with a matched benign confounder.
 - `bench/fetch.py`: downloads a pinned corpus, verifying SHA-256 and the `%PDF-` signature without parsing the files.
+- `bench/adapters/`: one `Adapter` per detector (pdf-probe and the competitors), which builds the tool's command line and maps its output to `flagged`/`reported`. Tools always run as subprocesses; competitors live in pinned venvs (`bench/tools.toml`, `bench/tools.py`).
+- `bench/runner.py`, `bench/metrics.py`, `bench/report.py`: run adapters over corpora, compute recall/FPR/paired accuracy/latency, and render the Markdown summary from the results JSON.
 - `bench/corpora/` holds committed manifests (SHA-256 pins, never PDFs). `bench/results/` holds committed result summaries. `bench/.cache/` (git-ignored) holds the untrusted PDFs and the tools' virtualenvs.
 
 See [`bench/README.md`](../bench/README.md) for commands and safety rules.
