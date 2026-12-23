@@ -136,21 +136,15 @@ class TestMainCli:
         assert "Stage succeeded: File Inspection" in err
         assert "Running stage: Inspecting file" not in err
 
-    def test_default_verbosity_shows_progress_bar_not_debug_detail(self, sample_pdf, run_cli):
+    def test_default_non_tty_stderr_is_one_summary_line(self, sample_pdf, run_cli):
         exit_code, out, err = run_cli([str(sample_pdf)])
 
         expected_output = sample_pdf.with_suffix(".md")
         assert exit_code == 0
         assert out.strip() == str(expected_output)
-        # capsys isn't a terminal, so the bar falls back to one plain line per
-        # event, using each stage's readable action string, rather than
-        # redrawing with carriage returns.
-        assert "0/9 Starting" in err
-        assert "1/9 Loading document" in err
-        assert "9/9 Generating slim report" in err
-        assert "Running stage" not in err
-        assert "Stage succeeded" not in err
-        assert "Pipeline complete: 9/9 stages succeeded" in err
+        # capsys isn't a terminal: no progress bar lines, no per-stage detail,
+        # just the outcome (T017).
+        assert err.splitlines() == ["[INFO] pdf_probe: Pipeline complete: 9/9 stages succeeded"]
 
 
 class TestMainCliEncrypted:
@@ -218,7 +212,7 @@ class TestExitCodes:
         assert exit_code == 3
         assert out == ""
         assert not output.exists()
-        lines = error_lines(err)
+        lines = err.splitlines()
         assert len(lines) == 1
         assert lines[0].startswith("pdf-probe: error: could not analyse corrupt.pdf: ")
         assert "damaged or not a PDF" in lines[0]

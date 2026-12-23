@@ -473,11 +473,12 @@ class TestLoggingProgressReporter:
 
 class TestProgressBarReporter:
     def test_uses_action_string_not_stage_name(self):
-        stream = StringIO()
+        stream = _FakeTtyStream()
         reporter = ProgressBarReporter(stream=stream)
 
         reporter.start(1)
         reporter.stage_finished(1, 1, "File Inspection", "Inspecting file")
+        reporter.finish(1)
 
         output = stream.getvalue()
         assert "Inspecting file" in output
@@ -512,20 +513,18 @@ class TestProgressBarReporter:
 
         assert not thread.is_alive()
 
-    def test_non_tty_falls_back_to_plain_lines(self):
+    def test_non_tty_draws_nothing(self):
         stream = StringIO()
         reporter = ProgressBarReporter(stream=stream)
 
         reporter.start(2)
+        reporter.stage_started(1, 2, "Stage A", "A")
         reporter.stage_finished(1, 2, "Stage A", "A")
         reporter.stage_finished(2, 2, "Stage B", "B")
         reporter.finish(2)
 
-        output = stream.getvalue()
-        assert "\r" not in output
-        assert "0/2 Starting" in output
-        assert "1/2 A" in output
-        assert "2/2 B" in output
+        assert stream.getvalue() == ""
+        assert reporter._thread is None
 
     def test_tty_redraws_in_place(self):
         stream = _FakeTtyStream()
@@ -553,14 +552,15 @@ class TestProgressBarReporter:
         assert after_finish == before_finish + "\r\x1b[K"
 
     def test_bar_fill_reflects_progress(self):
-        stream = StringIO()
-        reporter = ProgressBarReporter(stream=stream, width=10)
+        stream = _FakeTtyStream()
+        reporter = ProgressBarReporter(stream=stream, width=10, tick_seconds=60)
 
         reporter.start(10)
         reporter.stage_finished(5, 10, "Halfway Stage", "Halfway")
+        reporter.finish(10)
 
-        line = stream.getvalue().strip().splitlines()[-1]
-        assert "[#####-----] 5/10 Halfway" in line
+        frames = stream.getvalue().split("\r\x1b[K")
+        assert "[#####-----] 5/10 Halfway" in frames
 
 
 class TestStageCriticality:

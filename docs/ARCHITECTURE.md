@@ -92,7 +92,7 @@ Every stage has a class attribute `critical` (default `True`). A critical stage'
 
 ### Progress reporting
 
-By default, a live progress bar (`ProgressBarReporter`, `pdf_probe/progress.py`) redraws in place on stderr as each stage runs, with an animated `.`/`..`/`...` suffix on the current action, and disappears cleanly once the run finishes. Under `--verbose`, the bar is replaced by `LoggingProgressReporter`, which emits one `DEBUG`-level log line per stage instead (a redrawing bar would just collide with detailed log output). Both fall back to plain, non-animated lines when stderr isn't a terminal. A final summary (`"Pipeline complete: N/M stages succeeded"`, naming any optional stages that failed) is always logged at `INFO` regardless of which reporter is in use. pypdf's own warnings about malformed files are routed through the same handler and shown only with `--verbose`.
+By default, a live progress bar (`ProgressBarReporter`, `pdf_probe/progress.py`) redraws in place on stderr as each stage runs, with an animated `.`/`..`/`...` suffix on the current action, and disappears cleanly once the run finishes. Under `--verbose`, the bar is replaced by `LoggingProgressReporter`, which emits one `DEBUG`-level log line per stage instead (a redrawing bar would just collide with detailed log output). When stderr isn't a terminal (CI logs, agents capturing output), the bar draws nothing at all, so a default run's stderr is just the summary line. A final summary (`"Pipeline complete: N/M stages succeeded"`, naming any optional stages that failed) is always logged at `INFO` regardless of which reporter is in use. pypdf's own warnings about malformed files are routed through the same handler and shown only with `--verbose`.
 
 ### External tools
 
