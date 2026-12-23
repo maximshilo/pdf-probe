@@ -134,3 +134,10 @@ dmypy.json
 !CONTRIBUTING.md
 !CHANGELOG.md
 !docs/**/*.md
+
+# MacOS fs
+*.DS_Store
+
+# Local-only planning system and agent guide
+.plans/
+CLAUDE.md
