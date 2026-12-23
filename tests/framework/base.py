@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import unittest
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Iterator
 
 from pdf_probe.errors import ErrorHandler
 from pdf_probe.logging_ import Logger

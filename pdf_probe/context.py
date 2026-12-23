@@ -25,7 +25,7 @@ class ExecutionContext:
     artifacts: ArtifactManager
 
     @classmethod
-    def create(cls, config: Config) -> "ExecutionContext":
+    def create(cls, config: Config) -> ExecutionContext:
         Logger.configure(LogLevel.DEBUG if config.verbose else LogLevel.INFO)
         logger = Logger("pdf_probe")
         return cls(

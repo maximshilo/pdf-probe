@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 import threading
-from typing import Optional, TextIO
+from typing import TextIO
 
 from pdf_probe.logging_ import Logger
 
@@ -74,7 +74,7 @@ class ProgressBarReporter(ProgressReporter):
     """
 
     def __init__(
-        self, stream: Optional[TextIO] = None, *, width: int = 24, tick_seconds: float = 1.0
+        self, stream: TextIO | None = None, *, width: int = 24, tick_seconds: float = 1.0
     ) -> None:
         self._stream = stream if stream is not None else sys.stderr
         self._width = width
@@ -88,7 +88,7 @@ class ProgressBarReporter(ProgressReporter):
         self._dots = 0
 
         self._stop_event = threading.Event()
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
 
     def start(self, total: int) -> None:
         with self._lock:

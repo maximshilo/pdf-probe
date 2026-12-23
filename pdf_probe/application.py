@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Optional, Sequence
 
 from pdf_probe.cli import parse_args
 from pdf_probe.config import Config
@@ -17,7 +17,7 @@ from pdf_probe.pipeline.pipeline import Pipeline
 class Application:
     """Drives one pdf-probe run: validate input, run the pipeline, write output."""
 
-    def __init__(self, config: Config, context: Optional[ExecutionContext] = None) -> None:
+    def __init__(self, config: Config, context: ExecutionContext | None = None) -> None:
         self._config = config
         self._context = context or ExecutionContext.create(config)
 
@@ -63,6 +63,6 @@ def build_report(pdf_path: Path, output_path: Path, password: str, full: bool) -
     return Application(config).render_report()
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     config = parse_args(argv)
     return Application(config).run()

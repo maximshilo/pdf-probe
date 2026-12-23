@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import List, Optional
-
 from pdf_probe.context import ExecutionContext
 from pdf_probe.pipeline.data import PipelineData
 from pdf_probe.pipeline.stage import Stage
@@ -37,9 +35,9 @@ class Pipeline:
 
     def __init__(
         self,
-        stages: List[Stage],
+        stages: list[Stage],
         context: ExecutionContext,
-        progress: Optional[ProgressReporter] = None,
+        progress: ProgressReporter | None = None,
     ) -> None:
         self._stages = stages
         self._context = context
@@ -52,8 +50,8 @@ class Pipeline:
         return ProgressBarReporter()
 
     @classmethod
-    def build(cls, context: ExecutionContext) -> "Pipeline":
-        stages: List[Stage] = [
+    def build(cls, context: ExecutionContext) -> Pipeline:
+        stages: list[Stage] = [
             LoadDocumentStage(context),
             FileInspectionStage(context),
             TextExtractionStage(context),

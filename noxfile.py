@@ -1,7 +1,7 @@
+import tomllib
 from pathlib import Path
 
 import nox
-import tomllib
 
 nox.options.sessions = ["tests", "lint", "licenses", "consistency"]
 

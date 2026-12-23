@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Optional, Sequence
 
 from pdf_probe.config import Config
 
@@ -41,7 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def parse_args(argv: Optional[Sequence[str]] = None) -> Config:
+def parse_args(argv: Sequence[str] | None = None) -> Config:
     args = build_parser().parse_args(argv)
 
     pdf_path = Path(args.pdf).expanduser().resolve()

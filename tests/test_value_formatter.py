@@ -71,7 +71,7 @@ class TestFormatDate(UnitTestCase):
 
 class TestDecodeBytes(UnitTestCase):
     def test_utf8_text(self):
-        result = PdfValueFormatter.decode_bytes("héllo".encode("utf-8"))
+        result = PdfValueFormatter.decode_bytes("héllo".encode())
         self.assertEqual(result["text"], "héllo")
         self.assertEqual(result["type"], "bytes")
 

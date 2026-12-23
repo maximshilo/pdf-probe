@@ -2,8 +2,8 @@
 
 ## Requirements
 
-- Python 3.9 or newer
-- [`pypdf`](https://pypi.org/project/pypdf/) 6.11 or newer, installed
+- Python 3.11 or newer
+- [`pypdf`](https://pypi.org/project/pypdf/) 7.4.2 or newer, installed
   automatically
 
 ## Install

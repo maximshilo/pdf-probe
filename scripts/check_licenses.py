@@ -16,14 +16,14 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Iterable
 from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Set
 
 ROOT_DISTRIBUTION = "pdf-probe"
 
-CLASSIFIER_TO_SPDX: Dict[str, str] = {
+CLASSIFIER_TO_SPDX: dict[str, str] = {
     "License :: OSI Approved :: Apache Software License": "Apache-2.0",
     "License :: OSI Approved :: MIT License": "MIT",
     "License :: OSI Approved :: MIT No Attribution License (MIT-0)": "MIT-0",
@@ -39,7 +39,7 @@ CLASSIFIER_TO_SPDX: Dict[str, str] = {
     "License :: OSI Approved :: GNU Affero General Public License v3": "AGPL-3.0-only",
 }
 
-FREEFORM_TO_SPDX: Dict[str, str] = {
+FREEFORM_TO_SPDX: dict[str, str] = {
     "mit": "MIT",
     "mit license": "MIT",
     "bsd": "BSD-3-Clause",
@@ -59,12 +59,12 @@ FREEFORM_TO_SPDX: Dict[str, str] = {
 @dataclass(frozen=True)
 class LicenceVerdict:
     distribution: str
-    licence: Optional[str]
+    licence: str | None
     allowed: bool
     reason: str
 
 
-def expression_allowed(expression: str, allowed: Set[str]) -> bool:
+def expression_allowed(expression: str, allowed: set[str]) -> bool:
     """Evaluate a simple SPDX expression: OR needs one allowed term, AND needs all."""
     expression = expression.strip()
     while expression.startswith("(") and expression.endswith(")"):
@@ -79,7 +79,7 @@ def expression_allowed(expression: str, allowed: Set[str]) -> bool:
     return licence_id in allowed
 
 
-def resolve_licence(dist_metadata: metadata.PackageMetadata) -> Optional[str]:
+def resolve_licence(dist_metadata: metadata.PackageMetadata) -> str | None:
     expression = dist_metadata.get("License-Expression")
     if expression:
         return expression.strip()
@@ -93,8 +93,8 @@ def resolve_licence(dist_metadata: metadata.PackageMetadata) -> Optional[str]:
 def evaluate(
     name: str,
     dist_metadata: metadata.PackageMetadata,
-    allowed: Set[str],
-    exceptions: Dict[str, str],
+    allowed: set[str],
+    exceptions: dict[str, str],
 ) -> LicenceVerdict:
     licence = resolve_licence(dist_metadata)
     if canonical(name) in exceptions:
@@ -110,12 +110,12 @@ def canonical(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
-def dependency_closure(root: str, extras: Iterable[str]) -> List[str]:
+def dependency_closure(root: str, extras: Iterable[str]) -> list[str]:
     """Names of installed distributions reachable from `root` with `extras`."""
     from packaging.requirements import Requirement
 
-    seen: Set[str] = set()
-    order: List[str] = []
+    seen: set[str] = set()
+    order: list[str] = []
     queue = [(root, set(extras))]
     while queue:
         name, active_extras = queue.pop(0)
@@ -139,7 +139,7 @@ def dependency_closure(root: str, extras: Iterable[str]) -> List[str]:
     return order
 
 
-def load_policy(path: Path) -> tuple[Set[str], Dict[str, str], Set[str]]:
+def load_policy(path: Path) -> tuple[set[str], dict[str, str], set[str]]:
     import tomllib
 
     data = tomllib.loads(path.read_text(encoding="utf-8"))
@@ -148,7 +148,7 @@ def load_policy(path: Path) -> tuple[Set[str], Dict[str, str], Set[str]]:
     return set(policy.get("allowed", [])), exceptions, set(policy.get("excluded_extras", []))
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     repo = Path(__file__).resolve().parent.parent
     allowed, exceptions, excluded = load_policy(repo / "licenses.toml")
     root_extras = set(metadata.metadata(ROOT_DISTRIBUTION).get_all("Provides-Extra") or [])

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Iterator, Optional
 
 from pdf_probe.logging_ import Logger
 
@@ -22,7 +22,7 @@ class PdfProbeError(Exception):
         *,
         component: str = "",
         recoverable: bool = False,
-        cause: Optional[BaseException] = None,
+        cause: BaseException | None = None,
     ) -> None:
         super().__init__(message)
         self.component = component

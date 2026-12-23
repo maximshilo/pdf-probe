@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from pdf_probe.pipeline.data import FileInfo, PipelineData
 from pdf_probe.pipeline.stage import Stage
 
-UTC = timezone.utc
+UTC = UTC
 
 
 class FileInspectionStage(Stage):

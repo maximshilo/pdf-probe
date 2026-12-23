@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 import sys
 from enum import Enum
-from typing import Optional, TextIO
+from typing import TextIO
 
 _ROOT_NAME = "pdf_probe"
 
@@ -33,7 +33,7 @@ class Logger:
         self._logger = logging.getLogger(name)
 
     @classmethod
-    def configure(cls, level: LogLevel = LogLevel.INFO, stream: Optional[TextIO] = None) -> None:
+    def configure(cls, level: LogLevel = LogLevel.INFO, stream: TextIO | None = None) -> None:
         """Configure the shared handler/formatter/level once for the whole run.
 
         Verbose output must never touch stdout: pdf-probe's CLI contract is
@@ -51,7 +51,7 @@ class Logger:
         root.propagate = False
 
     @classmethod
-    def get(cls, name: str) -> "Logger":
+    def get(cls, name: str) -> Logger:
         """Return a `Logger` for `name`, nested under the shared root."""
         return cls(f"{_ROOT_NAME}.{name}")
 
