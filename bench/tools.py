@@ -72,7 +72,7 @@ def install(pin: ToolPin, tools_dir: Path = TOOLS_DIR, *, run: Runner = _run) ->
     """
     try:
         ok, message = _install(pin, tools_dir, run=run)
-    except (subprocess.TimeoutExpired, OSError, ValueError) as exc:
+    except (subprocess.TimeoutExpired, OSError, ValueError, KeyError, TypeError) as exc:
         ok, message = False, f"install failed: {type(exc).__name__}: {exc}"
     if not ok:
         shutil.rmtree(tools_dir / pin.name, ignore_errors=True)
@@ -140,10 +140,16 @@ def _install(pin: ToolPin, tools_dir: Path, *, run: Runner) -> tuple[bool, str]:
     if probe.returncode != 0:
         return False, f"installed, but its version couldn't be read: {probe.stderr.strip()}"
     info = json.loads(probe.stdout)
+    if not isinstance(info, dict) or not all(
+        isinstance(info.get(key), str) for key in ("version", "python")
+    ):
+        return False, f"installed, but its version probe printed {probe.stdout.strip()[:80]!r}"
     info |= {"requirement": pin.requirement, "license": pin.license, "env": pin.env}
+    message = f"{pin.name} {info['version']} (Python {info['python']})"
+    # Written last: its presence is what marks the tool as available.
     venv.mkdir(parents=True, exist_ok=True)
     (venv / INSTALLED_FILE).write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
-    return True, f"{pin.name} {info['version']} (Python {info['python']})"
+    return True, message
 
 
 def install_all(

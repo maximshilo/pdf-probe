@@ -391,3 +391,50 @@ class TestCliErrors:
         assert main(["report", str(path)]) == 2
         err = capsys.readouterr().err
         assert err.count("\n") == 1 and "Traceback" not in err
+
+
+class TestRoundTwoFixes:
+    PIN = TestInstall.PIN
+
+    @pytest.mark.parametrize("probe_output", ["null", "[]", '{"version": "1.0"}'])
+    def test_malformed_probe_output_leaves_no_installed_marker(self, tmp_path, probe_output):
+        def probe(command, env=None):
+            (tmp_path / "demo").mkdir(exist_ok=True)
+            out = probe_output if command[-1].startswith("import importlib.metadata") else ""
+            return subprocess.CompletedProcess(command, 0, out, "")
+
+        ok, _ = install(self.PIN, tmp_path, run=probe)
+
+        assert not ok
+        assert not (tmp_path / "demo" / "installed.json").exists()
+
+    def test_duplicate_names_run_once(self, monkeypatch, tmp_path):
+        import bench.runner
+        from bench.__main__ import main
+
+        seen = {}
+
+        def record(corpora, adapters, **kwargs):
+            seen["corpora"] = [c.name for c in corpora]
+            seen["tools"] = [a.name for a in adapters]
+            raise SystemExit(0)
+
+        monkeypatch.setattr(bench.runner, "run", record)
+        with pytest.raises(SystemExit):
+            main(["run", "--corpus", "synthetic,synthetic", "--tools", "pif,pif,pdf-probe"])
+
+        assert seen == {"corpora": ["synthetic"], "tools": ["pif", "pdf-probe"]}
+
+    def test_report_render_bugs_are_not_disguised_as_bad_input(self, tmp_path, monkeypatch):
+        import bench.report
+        from bench.__main__ import main
+
+        path = tmp_path / "results.json"
+        path.write_text('{"documents": [], "environment": {}, "config": {}}')
+
+        def broken(results):
+            raise KeyError("renamed")
+
+        monkeypatch.setattr(bench.report, "render", broken)
+        with pytest.raises(KeyError):
+            main(["report", str(path)])

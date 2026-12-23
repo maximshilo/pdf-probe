@@ -16,7 +16,8 @@ def _names(kind: str, choices: Sequence[str]) -> Callable[[str], list[str]]:
     """An argparse type for a comma-separated list of `choices`."""
 
     def parse(value: str) -> list[str]:
-        names = [name.strip() for name in value.split(",") if name.strip()]
+        # Deduplicated, in order: a repeated name would count its results twice.
+        names = list(dict.fromkeys(name.strip() for name in value.split(",") if name.strip()))
         unknown = [name for name in names if name not in choices]
         if unknown or not names:
             given = ", ".join(unknown) or repr(value)
@@ -112,12 +113,23 @@ def _report(args: argparse.Namespace) -> int:
 
     try:
         results = json.loads(args.results.read_text(encoding="utf-8"))
-        markdown = render(results)
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        print(f"bench report: can't read {args.results} as results JSON: {exc}", file=sys.stderr)
+    except (OSError, ValueError) as exc:
+        print(f"bench report: can't read {args.results} as JSON: {exc}", file=sys.stderr)
         return 2
+    required = ("documents", "environment", "config")
+    if not isinstance(results, dict) or not all(key in results for key in required):
+        print(
+            f"bench report: {args.results} isn't a results file from `python -m bench run`",
+            file=sys.stderr,
+        )
+        return 2
+    markdown = render(results)
     md_path = args.results.with_suffix(".md")
-    md_path.write_text(markdown, encoding="utf-8")
+    try:
+        md_path.write_text(markdown, encoding="utf-8")
+    except OSError as exc:
+        print(f"bench report: can't write {md_path}: {exc.strerror or exc}", file=sys.stderr)
+        return 1
     print(md_path)
     return 0
 
