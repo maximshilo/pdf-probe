@@ -100,3 +100,22 @@ User-facing changes (bug fixes, new flags, behavior changes) should get an entry
 2. Update `README.md` if user-facing behavior changed, or `docs/ARCHITECTURE.md` if internal structure changed.
 3. Add a `CHANGELOG.md` entry for anything user-visible.
 4. Open a pull request describing the change and why it's needed.
+
+## Releasing (maintainers)
+
+Releases are cut from `main` and fully automated after the tag is pushed:
+
+1. Make sure `pyproject.toml`'s version and the `CHANGELOG.md` section
+   `## [X.Y.Z] - YYYY-MM-DD` agree. Leave `[Unreleased]` empty and update
+   the compare links at the bottom of the changelog.
+2. Create an annotated tag `vX.Y.Z` on the release commit and push it.
+3. `.github/workflows/release.yml` then:
+   - verifies the tag matches the package version
+   - builds the sdist and wheel
+   - attests their build provenance
+   - publishes a GitHub Release whose notes come from the changelog section
+     (`scripts/changelog_section.py`)
+
+To create a release for an older tag that has none, run
+`scripts/backfill_release.sh vX.Y.Z`. It prints what it would do; add
+`--yes` to actually create it.
