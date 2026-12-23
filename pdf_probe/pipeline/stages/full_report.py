@@ -9,6 +9,7 @@ from pdf_probe.markdown import MarkdownReport
 from pdf_probe.pipeline.data import PipelineData
 from pdf_probe.pipeline.stage import Stage
 from pdf_probe.pipeline.stages.embedded_content import EmbeddedContentStage
+from pdf_probe.pipeline.stages.external_tools import ExternalToolsStage
 from pdf_probe.pipeline.stages.metadata import MetadataStage
 from pdf_probe.pipeline.stages.outline import OutlineStage
 from pdf_probe.pipeline.stages.page_inspection import PageInspectionStage
@@ -129,14 +130,9 @@ class FullReportStage(Stage):
         report.heading("Text Content Snapshot")
         report.code_block(self._json(data.text_pages), "json")
 
-        report.heading("External Tool: pdfinfo")
-        report.code_block(self._tool_output(data.pdfinfo), "text")
-
-        report.heading("External Tool: pdfinfo -meta")
-        report.code_block(self._tool_output(data.pdfinfo_meta), "xml")
-
-        report.heading("External Tool: qpdf --json")
-        report.code_block(self._tool_output(data.qpdf_json), "json")
+        self._tool_section(data, "External Tool: pdfinfo", data.pdfinfo, "text")
+        self._tool_section(data, "External Tool: pdfinfo -meta", data.pdfinfo_meta, "xml")
+        self._tool_section(data, "External Tool: qpdf --json", data.qpdf_json, "json")
 
     def _dump(
         self,
@@ -156,6 +152,15 @@ class FullReportStage(Stage):
             data.report.code_block(self._json(value), "json")
         else:
             data.report.raw(empty)
+
+    def _tool_section(
+        self, data: PipelineData, title: str, result: ToolResult | None, language: str
+    ) -> None:
+        data.report.heading(title)
+        if data.failed(ExternalToolsStage.__name__):
+            data.report.raw(NOT_AVAILABLE)
+        else:
+            data.report.code_block(self._tool_output(result), language)
 
     @staticmethod
     def _tool_output(result: ToolResult | None) -> str:

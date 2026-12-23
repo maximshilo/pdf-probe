@@ -28,7 +28,7 @@ A foundation release. The output is safer and smaller, failures are explicit, an
   - A file that can't be analysed (damaged or not a PDF, encrypted with a missing or wrong password, or an internal failure), or a report that can't be written, now exits `3` instead of `1`. A missing input exits `2`.
   - On failure pdf-probe prints one `pdf-probe: error: ...` line saying what happened, with a hint such as `pass its password with --password`, and writes no report. The traceback appears only with `--verbose`.
   - Reports are written atomically, so a failed write never leaves a partial or truncated file. The report still gets the permissions a plain write would give it, and an output path that is a symlink is written through.
-- Quieter stderr when it isn't a terminal (CI logs, agents capturing output). A successful run prints a single `Pipeline complete` line instead of two progress lines per stage. pypdf's warnings about malformed PDFs appear only with `--verbose`. Terminals still get the animated progress bar.
+- Quieter stderr when it isn't a terminal (CI logs, agents capturing output). A successful run prints a single `Pipeline complete` line instead of two progress lines per stage. pypdf's warnings about malformed PDFs appear only with `--verbose` (when used as a library, pdf-probe leaves an application's own logging setup alone). Terminals still get the animated progress bar.
 - `pdf_probe.__version__` is read from the installed package metadata, so `pyproject.toml` is the only place the version is defined.
 
 ### Fixed

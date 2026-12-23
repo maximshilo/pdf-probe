@@ -13,6 +13,7 @@ from pypdf import PdfWriter
 
 from pdf_probe import application, build_report
 from pdf_probe.artifacts import ArtifactManager
+from pdf_probe.pipeline.stages.external_tools import ExternalToolsStage
 from pdf_probe.pipeline.stages.outline import OutlineStage
 from tests.conftest import SamplePdfFactory
 
@@ -298,6 +299,25 @@ class TestAnalysisGaps:
         assert exit_code == 0
         assert "Pipeline complete: 8/9 stages succeeded" in err
         assert "optional stages failed: Outline and Destinations" in err
+
+    @pytest.fixture
+    def broken_tools(self, monkeypatch):
+        def explode(self, data):
+            raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+
+        monkeypatch.setattr(ExternalToolsStage, "run", explode)
+
+    def test_failed_external_tools_read_unknown_and_not_available(
+        self, sample_pdf, tmp_path, broken_tools
+    ):
+        slim = build_report(sample_pdf, tmp_path / "r.md", password="", full=False)
+        full = build_report(sample_pdf, tmp_path / "f.md", password="", full=True)
+
+        for label in ("Tagged PDF", "Optimized", "Page size"):
+            assert f"- {label}: Unknown" in slim
+        for title in ("pdfinfo", "pdfinfo -meta", "qpdf --json"):
+            section = full.split(f"## External Tool: {title}\n", 1)[1].split("##", 1)[0]
+            assert "Not available" in section and "Tool unavailable" not in section
 
     def test_no_gaps_section_when_everything_succeeds(self, sample_pdf, tmp_path):
         report = build_report(sample_pdf, tmp_path / "r.md", password="", full=False)
