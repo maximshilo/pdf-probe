@@ -128,12 +128,8 @@ dmypy.json
 *.swp
 *.swo
 
-# Generated PDF reports
-*.md
-!README.md
-!CONTRIBUTING.md
-!CHANGELOG.md
-!docs/**/*.md
+# Ad-hoc pdf-probe output and experiments (e.g. `pdf-probe x.pdf -o scratch/x.md`)
+/scratch/
 
 # MacOS fs
 *.DS_Store
