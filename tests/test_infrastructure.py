@@ -4,6 +4,8 @@ ExternalTool, and Pipeline orchestration (against stub stages)."""
 from __future__ import annotations
 
 import logging
+import os
+import stat
 import sys
 import time
 from collections.abc import Callable, Iterator
@@ -159,6 +161,41 @@ class TestArtifactManager:
         path = tmp_path / "report.md"
         manager.save_report("content", path)
         assert path.read_text() == "content"
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="POSIX permission bits")
+    def test_new_file_gets_the_umask_mode_not_owner_only(self, tmp_path):
+        previous = os.umask(0o022)
+        try:
+            path = ArtifactManager(Logger.get("test")).save(tmp_path / "out.md", "x")
+        finally:
+            os.umask(previous)
+
+        assert stat.S_IMODE(path.stat().st_mode) == 0o644
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="POSIX permission bits")
+    def test_existing_file_keeps_its_mode(self, tmp_path):
+        path = tmp_path / "out.md"
+        path.write_text("old")
+        path.chmod(0o640)
+
+        ArtifactManager(Logger.get("test")).save(path, "new")
+
+        assert path.read_text() == "new"
+        assert stat.S_IMODE(path.stat().st_mode) == 0o640
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
+    def test_symlinked_output_is_written_through(self, tmp_path):
+        target = tmp_path / "real" / "report.md"
+        target.parent.mkdir()
+        target.write_text("old")
+        link = tmp_path / "report.md"
+        link.symlink_to(target)
+
+        ArtifactManager(Logger.get("test")).save(link, "new")
+
+        assert link.is_symlink()
+        assert target.read_text() == "new"
+        assert sorted(p.name for p in target.parent.iterdir()) == ["report.md"]
 
     def test_failed_write_leaves_no_partial_file_and_keeps_the_old_one(self, tmp_path, monkeypatch):
         manager = ArtifactManager(Logger.get("test"))
