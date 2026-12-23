@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Community health files: a code of conduct, a support guide, a security policy with private vulnerability reporting, issue forms (including dedicated "detection gap" and "false positive" reports), and a pull request template.
+- Release automation: pushing a version tag publishes a GitHub Release with notes from this changelog, the built distributions, and build-provenance attestations.
+
+### Changed
+
+- Package metadata now uses a PEP 639 SPDX licence expression (`Apache-2.0`), and distributions include a `NOTICE` file.
+
+### Security
+
+- Hardened CI: actions pinned to commit SHAs, least-privilege workflow permissions, CodeQL and OpenSSF Scorecard scanning, Dependabot updates with a cooldown, and a dependency-licence gate that rejects GPL/AGPL and unknown licences.
+
 ## [0.2.1] - 2026-08-10
 
 ### Fixed
@@ -26,3 +39,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [0.1.0]
 
 Initial release.
+
+[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/maximshilo/pdf-probe/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/maximshilo/pdf-probe/releases/tag/v0.2.0
+[0.1.0]: https://github.com/maximshilo/pdf-probe/tree/3cc1146
