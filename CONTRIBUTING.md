@@ -189,7 +189,7 @@ Change them by editing that file, never only in the GitHub UI:
 
 ```bash
 python scripts/github_settings.py           # dry run: shows what differs
-python scripts/github_settings.py --apply   # applies, then verifies
+python scripts/github_settings.py --apply   # applies, then verifies (retrying through GitHub API lag)
 ```
 
 The `description` must match `pyproject.toml`, and every pyproject

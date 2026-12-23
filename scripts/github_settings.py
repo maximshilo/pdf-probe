@@ -3,7 +3,8 @@
 The TOML file is the single source of truth for the repository's About
 section, features, merge settings, security toggles, labels, and rulesets
 (D-015). By default this script only *reads* GitHub and prints what differs;
-``--apply`` makes the changes and then re-reads to verify nothing is left.
+``--apply`` makes the changes and then re-reads to verify nothing is left,
+retrying briefly because GitHub can serve stale values just after a write.
 Settings that aren't declared in the file are never touched, and labels that
 exist on GitHub but not in the file are kept.
 
@@ -20,7 +21,9 @@ import argparse
 import json
 import subprocess
 import sys
+import time
 import urllib.parse
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -270,6 +273,32 @@ def apply_plan(client: Any, plan: Plan) -> None:
         client.request(call.method, call.path, call.body)
 
 
+VERIFY_DELAYS = (1.0, 2.0, 4.0, 8.0)
+
+
+def verify(
+    client: Any,
+    config: dict[str, Any],
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+    delays: Sequence[float] = VERIFY_DELAYS,
+) -> Plan:
+    """Re-read GitHub until it matches `config` or the retries run out.
+
+    Right after a write, GitHub's API can briefly serve the old values: on
+    2026-12-23 a correct apply re-read five settings as unchanged, and a dry
+    run seconds later showed everything matched. So only differences that
+    persist across every retry are reported.
+    """
+    remaining = plan_changes(config, fetch_state(client))
+    for delay in delays:
+        if not remaining.changes:
+            break
+        sleep(delay)
+        remaining = plan_changes(config, fetch_state(client))
+    return remaining
+
+
 # ------------------------------------------------------------------------- main
 
 
@@ -279,14 +308,19 @@ def load_config(path: Path) -> dict[str, Any]:
     return tomllib.loads(path.read_text(encoding="utf-8"))
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(
+    argv: list[str] | None = None,
+    *,
+    client: Any = None,
+    sleep: Callable[[float], None] = time.sleep,
+) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--apply", action="store_true", help="apply the changes (default: dry run)")
     parser.add_argument("--config", type=Path, default=CONFIG_PATH)
     args = parser.parse_args(argv)
 
     config = load_config(args.config)
-    client = GhClient(config["repository"])
+    client = client or GhClient(config["repository"])
     try:
         plan = plan_changes(config, fetch_state(client))
     except GitHubError as exc:
@@ -305,7 +339,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         apply_plan(client, plan)
-        remaining = plan_changes(config, fetch_state(client))
+        remaining = verify(client, config, sleep=sleep)
     except GitHubError as exc:
         print(f"error while applying: {exc}")
         return 2
