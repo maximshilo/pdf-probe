@@ -208,9 +208,9 @@ class TestRunner:
         json_path, md_path = write_results(results, tmp_path / "out")
 
         assert json_path.name.endswith("-t.json") and md_path.name.endswith("-t.md")
-        reloaded = json.loads(json_path.read_text())
-        assert render(reloaded) == md_path.read_text()
-        markdown = md_path.read_text()
+        reloaded = json.loads(json_path.read_text(encoding="utf-8"))
+        assert render(reloaded) == md_path.read_text(encoding="utf-8")
+        markdown = md_path.read_text(encoding="utf-8")
         assert "| fake | 100.0% | 100.0% | 0.0% | 0.0% | 100.0% of 1 |" in markdown
         assert "| missing | – | MIT | skipped: not installed |" in markdown
         assert "### Recall by technique" in markdown
@@ -239,7 +239,7 @@ class TestInstall:
         ok, message = install(self.PIN, tmp_path, run=fake_run)
 
         assert ok and message == "demo 1.0 (Python 3.13.1)"
-        recorded = json.loads((tmp_path / "demo" / "installed.json").read_text())
+        recorded = json.loads((tmp_path / "demo" / "installed.json").read_text(encoding="utf-8"))
         assert recorded["requirement"] == "demo==1.0" and recorded["license"] == "MIT"
 
     def test_a_failed_install_is_reported_not_raised(self, tmp_path):
@@ -278,7 +278,7 @@ class TestInstall:
         assert any(command[-2:] == ["demo==1.0", "dep<1"] for command, _ in calls)
         post = next((c, e) for c, e in calls if c[-3:] == ["models", "download", "small"])
         assert post[0][1] == "-I" and post[1]["DEMO_MODELS"] == str(tmp_path / "demo" / "models")
-        recorded = json.loads((tmp_path / "demo" / "installed.json").read_text())
+        recorded = json.loads((tmp_path / "demo" / "installed.json").read_text(encoding="utf-8"))
         assert recorded["env"] == {"DEMO_MODELS": "models"}
 
     def test_committed_pins_are_exact(self):
@@ -386,7 +386,7 @@ class TestCliErrors:
 
         path = tmp_path / "results.json"
         if content is not None:
-            path.write_text(content)
+            path.write_text(content, encoding="utf-8")
 
         assert main(["report", str(path)]) == 2
         err = capsys.readouterr().err
@@ -455,7 +455,7 @@ class TestRoundTwoFixes:
         results = run([_corpus(tmp_path)], [FakeTool()], name="t", log=lambda m: None)
         drop(results)
         path = tmp_path / "partial.json"
-        path.write_text(json.dumps(results))
+        path.write_text(json.dumps(results), encoding="utf-8")
 
         assert main(["report", str(path)]) == 2
         err = capsys.readouterr().err

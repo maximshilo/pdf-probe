@@ -158,7 +158,7 @@ def test_regenerating_replaces_the_previous_corpus(tmp_path):
 
 
 def test_refuses_to_write_into_a_foreign_non_empty_directory(tmp_path):
-    (tmp_path / "keep.txt").write_text("not ours")
+    (tmp_path / "keep.txt").write_text("not ours", encoding="utf-8")
 
     with pytest.raises(FileExistsError, match="not empty"):
         generate(1, tmp_path)

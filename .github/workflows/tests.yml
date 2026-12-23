@@ -62,6 +62,9 @@ jobs:
 
       - name: Run tests with pytest
         run: pytest tests/ --cov=pdf_probe --cov-report=xml
+        env:
+          # Same as nox: implicit-encoding I/O fails the tests (see pyproject).
+          PYTHONWARNDEFAULTENCODING: "1"
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1

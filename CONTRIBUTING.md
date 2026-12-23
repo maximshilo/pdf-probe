@@ -143,6 +143,7 @@ Without `-o`, pdf-probe writes its report next to the input PDF, so running it o
 
 - Formatting: `black`, line length 100 (`pyproject.toml`'s `[tool.black]`).
 - Linting: `ruff`, rules `E`, `F`, `W`, `I`, `UP`, `B` (`pyproject.toml`'s `[tool.ruff]`).
+- Always pass an explicit `encoding` when opening files or text pipes (`read_text`, `write_text`, `open`, `subprocess.run(text=True)`). Windows doesn't default to UTF-8, and the test suite fails on implicit-encoding I/O (`PYTHONWARNDEFAULTENCODING=1` in nox and CI).
 - No inline comments unless they capture a non-obvious *why* (a constraint, an invariant, a workaround) — see the existing modules for the expected level of documentation in docstrings vs. comments.
 - New behavior should come with test coverage in the matching category (unit for a single class/function, integration for a stage or a few stages against a real `PdfReader`, end-to-end for full CLI runs against on-disk PDFs) — see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#testing) for how the test suite is organized.
 
