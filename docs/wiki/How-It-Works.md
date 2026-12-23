@@ -7,7 +7,9 @@ one job and records its results. The final stage renders the report.
    decrypts it if needed.
 2. **File inspection:** size, modification time and SHA-256 of the file.
 3. **Text extraction:** text per page with `pypdf`, falling back to
-   `pdftotext` when `pypdf` finds none.
+   `pdftotext` when `pypdf` finds none. Both run in reading-order mode, and
+   the text is whitespace-normalised: no trailing spaces, no runs of spaces,
+   at most one blank line in a row.
 4. **Metadata:** document information dictionary, XMP metadata, catalog
    language.
 5. **Outline:** bookmarks and named destinations.
