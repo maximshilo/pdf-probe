@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import List, Optional
+from collections.abc import Sequence
 
 from pdf_probe.context import ExecutionContext
-from pdf_probe.pipeline.data import PipelineData
+from pdf_probe.errors import PdfProbeError
+from pdf_probe.pipeline.data import AnalysisGap, PipelineData
 from pdf_probe.pipeline.stage import Stage
 from pdf_probe.pipeline.stages.embedded_content import EmbeddedContentStage
 from pdf_probe.pipeline.stages.external_tools import ExternalToolsStage
@@ -32,18 +33,22 @@ class Pipeline:
     (visible at INFO level, no `-v` needed), or one DEBUG-level line per
     stage under `--verbose`, where the bar would otherwise collide with
     detailed log output. A final summary is always logged at INFO regardless
-    of which reporter is in use.
+    of which reporter is in use, counting any optional stages that failed.
     """
 
     def __init__(
         self,
-        stages: List[Stage],
+        stages: list[Stage],
         context: ExecutionContext,
-        progress: Optional[ProgressReporter] = None,
+        progress: ProgressReporter | None = None,
     ) -> None:
         self._stages = stages
         self._context = context
         self._progress = progress or self._default_progress_reporter(context)
+
+    @property
+    def stages(self) -> Sequence[Stage]:
+        return tuple(self._stages)
 
     @staticmethod
     def _default_progress_reporter(context: ExecutionContext) -> ProgressReporter:
@@ -52,8 +57,8 @@ class Pipeline:
         return ProgressBarReporter()
 
     @classmethod
-    def build(cls, context: ExecutionContext) -> "Pipeline":
-        stages: List[Stage] = [
+    def build(cls, context: ExecutionContext) -> Pipeline:
+        stages: list[Stage] = [
             LoadDocumentStage(context),
             FileInspectionStage(context),
             TextExtractionStage(context),
@@ -67,14 +72,58 @@ class Pipeline:
         return cls(stages, context)
 
     def execute(self, data: PipelineData) -> None:
+        """Run every stage against `data`.
+
+        A critical stage's failure propagates as a `PdfProbeError`. A
+        non-critical stage's failure is appended to `data.analysis_gaps` and
+        the run continues (D-007).
+        """
         total = len(self._stages)
         self._progress.start(total)
-        for position, stage in enumerate(self._stages, start=1):
-            stage_name = stage.get_stage_name()
-            action = stage.get_action_string()
-            self._progress.stage_started(position, total, stage_name, action)
-            with self._context.error_handler.handling(stage.name):
+        try:
+            for position, stage in enumerate(self._stages, start=1):
+                stage_name = stage.get_stage_name()
+                action = stage.get_action_string()
+                self._progress.stage_started(position, total, stage_name, action)
+                self._run_stage(stage, data)
+                self._progress.stage_finished(position, total, stage_name, action)
+        finally:
+            self._progress.finish(total)
+        self._log_summary(total, data)
+
+    def _run_stage(self, stage: Stage, data: PipelineData) -> None:
+        handler = self._context.error_handler
+        if stage.critical:
+            with handler.handling(stage.name):
                 stage.run(data)
-            self._progress.stage_finished(position, total, stage_name, action)
-        self._progress.finish(total)
-        self._context.logger.info(f"Pipeline complete: {total}/{total} stages succeeded")
+            return
+        error = handler.attempt(stage.name, lambda: stage.run(data))
+        if error is not None:
+            data.analysis_gaps.append(
+                AnalysisGap(stage=stage.name, title=stage.get_stage_name(), reason=_reason(error))
+            )
+
+    def _log_summary(self, total: int, data: PipelineData) -> None:
+        failed = len(data.analysis_gaps)
+        summary = f"Pipeline complete: {total - failed}/{total} stages succeeded"
+        if failed:
+            names = ", ".join(gap.title for gap in data.analysis_gaps)
+            summary += f"; optional stages failed: {names} (see Analysis Gaps in the report)"
+        self._context.logger.info(summary)
+
+
+_MAX_REASON_LENGTH = 200
+
+
+def _reason(error: PdfProbeError) -> str:
+    """A short, single-line description of `error` for the report.
+
+    Exception messages can quote PDF content, so the report escapes this
+    like any other untrusted text; here it is only shortened.
+    """
+    cause = error.cause if error.cause is not None else error
+    message = " ".join(str(cause).split())
+    reason = f"{type(cause).__name__}: {message}" if message else type(cause).__name__
+    if len(reason) > _MAX_REASON_LENGTH:
+        reason = reason[: _MAX_REASON_LENGTH - 1] + "…"
+    return reason

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Dict
-
 from pdf_probe.pipeline.data import PipelineData
 from pdf_probe.pipeline.stage import Stage
 from pdf_probe.tools import ExternalTool
@@ -16,6 +14,8 @@ class ExternalToolsStage(Stage):
     Core Metadata sections, so it always runs; the two extra full-mode
     invocations only produce raw dumps that the slim report never shows.
     """
+
+    critical = False
 
     def get_stage_name(self) -> str:
         return "External Tools"
@@ -40,8 +40,8 @@ class ExternalToolsStage(Stage):
             data.qpdf_json = qpdf.run("--json", *qpdf.password_args(password), str(pdf_path))
 
     @staticmethod
-    def _parse_pdfinfo_output(output: str) -> Dict[str, str]:
-        fields: Dict[str, str] = {}
+    def _parse_pdfinfo_output(output: str) -> dict[str, str]:
+        fields: dict[str, str] = {}
         for line in output.splitlines():
             if ":" not in line:
                 continue

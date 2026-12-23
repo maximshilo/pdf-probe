@@ -7,7 +7,9 @@ one job and records its results. The final stage renders the report.
    decrypts it if needed.
 2. **File inspection:** size, modification time and SHA-256 of the file.
 3. **Text extraction:** text per page with `pypdf`, falling back to
-   `pdftotext` when `pypdf` finds none.
+   `pdftotext` when `pypdf` finds none. Both run in reading-order mode, and
+   the text is whitespace-normalised: no trailing spaces, no runs of spaces,
+   at most one blank line in a row.
 4. **Metadata:** document information dictionary, XMP metadata, catalog
    language.
 5. **Outline:** bookmarks and named destinations.
@@ -16,6 +18,11 @@ one job and records its results. The final stage renders the report.
 8. **External tools:** `pdfinfo`, plus `pdfinfo -meta` and `qpdf --json` in
    full mode, each with a 30-second timeout.
 9. **Report:** the slim or full Markdown report.
+
+Steps 4–8 only enrich the report. If one of them fails, the run carries on
+and the report lists it under **Analysis Gaps**. If loading, inspection,
+text extraction or rendering fails, pdf-probe stops with exit code `3` and
+writes nothing (see [[Exit codes|Exit-Codes]]).
 
 Everything runs locally. pdf-probe makes no network requests.
 

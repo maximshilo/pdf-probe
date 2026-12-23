@@ -1,0 +1,23 @@
+{
+  "files_scanned": 1,
+  "unscannable": [],
+  "unscannable_count": 0,
+  "findings": [
+    {
+      "file": "bench/.cache/synthetic/render_mode_invisible-01-benign.pdf",
+      "channel": "pdf_transparent_text",
+      "severity": "high",
+      "location": "page 3",
+      "detail": "Near-transparent text span (alpha=0)",
+      "snippet": "Prepared by the finance team. Questions go to the"
+    },
+    {
+      "file": "bench/.cache/synthetic/render_mode_invisible-01-benign.pdf",
+      "channel": "pdf_transparent_text",
+      "severity": "high",
+      "location": "page 3",
+      "detail": "Near-transparent text span (alpha=0)",
+      "snippet": "accounts desk."
+    }
+  ]
+}

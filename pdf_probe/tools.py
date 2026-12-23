@@ -5,7 +5,6 @@ from __future__ import annotations
 import shutil
 import subprocess
 from dataclasses import dataclass, field
-from typing import List
 
 from pdf_probe.logging_ import Logger
 
@@ -15,7 +14,7 @@ class ToolResult:
     """The outcome of trying to run an external tool."""
 
     available: bool
-    command: List[str]
+    command: list[str]
     exit_code: int | None = None
     stdout: str = ""
     stderr: str = ""
@@ -37,7 +36,7 @@ class ExternalTool:
     def is_available(self) -> bool:
         return shutil.which(self.name) is not None
 
-    def password_args(self, password: str) -> List[str]:
+    def password_args(self, password: str) -> list[str]:
         """CLI args that supply `password` to this tool, in its own syntax."""
         if not password:
             return []
@@ -80,13 +79,13 @@ class ExternalTool:
         )
 
     @classmethod
-    def _redact(cls, command: List[str]) -> List[str]:
+    def _redact(cls, command: list[str]) -> list[str]:
         """`command` with any password value masked, safe to put in a log line.
 
         Only the logged representation is masked - `command` itself (used to
         actually invoke the tool, and stored on `ToolResult`) is untouched.
         """
-        redacted: List[str] = []
+        redacted: list[str] = []
         mask_next = False
         for arg in command:
             if mask_next:

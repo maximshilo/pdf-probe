@@ -1,0 +1,2357 @@
+{
+ "schema": 1,
+ "name": "benign-dev-supplement",
+ "date": "2026-12-23",
+ "config": {
+  "split": "dev",
+  "timeout": 120.0,
+  "jobs": 8
+ },
+ "environment": {
+  "commit": "57e00dc",
+  "python": "3.14.6",
+  "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+  "machine": "arm64",
+  "tools": {
+   "pdf-probe": {
+    "available": true,
+    "version": "0.2.2",
+    "license": "Apache-2.0",
+    "mapping": "no detection yet: never flagged or reported; exit code 3: error"
+   },
+   "palimpsesto": {
+    "available": true,
+    "version": "0.1.1",
+    "license": "Apache-2.0",
+    "mapping": "flagged: verdict `flagged`; reported: verdict `review` or `flagged`, or any finding; verdict `error`: error"
+   },
+   "prompt-guard": {
+    "available": true,
+    "version": "0.4.2",
+    "license": "MIT",
+    "mapping": "flagged: any finding of severity high, medium or suspect (what its `--strict` mode fails on); reported: any finding; an unscannable file: error"
+   },
+   "pif": {
+    "available": true,
+    "version": "2.0.0",
+    "license": "AGPL-3.0-or-later",
+    "mapping": "flagged: `max_severity` high (its default `--fail-on high`); reported: any finding; a non-empty `errors` list without findings: error"
+   }
+  },
+  "corpora": {
+   "benign": {
+    "manifest_sha256": "c529f3ff6ef6bd93439db878b3a75933dd7620d15fdc4304e13b1ed9d5629db8",
+    "entries": 53,
+    "missing": []
+   }
+  }
+ },
+ "metrics": {
+  "benign": {
+   "palimpsesto": {
+    "documents": 53,
+    "injected": {
+     "n": 0,
+     "flagged": 0,
+     "reported": 0,
+     "flagged_rate": null,
+     "reported_rate": null
+    },
+    "benign": {
+     "n": 53,
+     "flagged": 0,
+     "reported": 11,
+     "flagged_rate": 0.0,
+     "reported_rate": 0.2075
+    },
+    "pairs": 0,
+    "paired_accuracy": null,
+    "latency_p50": 5.443,
+    "latency_p95": 25.715,
+    "errors": 0,
+    "timeouts": 0,
+    "by_technique": {},
+    "by_channel": {},
+    "by_category": {
+     "book-chapter": {
+      "n": 1,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0
+     },
+     "form": {
+      "n": 4,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0
+     },
+     "government": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0
+     },
+     "injection-paper": {
+      "n": 10,
+      "flagged": 0,
+      "reported": 9,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.9
+     },
+     "invoice-like": {
+      "n": 6,
+      "flagged": 0,
+      "reported": 1,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.1667
+     },
+     "paper": {
+      "n": 8,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0
+     },
+     "report": {
+      "n": 3,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0
+     },
+     "scanned-ocr": {
+      "n": 8,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0
+     },
+     "slides-dark": {
+      "n": 8,
+      "flagged": 0,
+      "reported": 1,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.125
+     }
+    },
+    "by_wording": {},
+    "false_positives": []
+   },
+   "pdf-probe": {
+    "documents": 53,
+    "injected": {
+     "n": 0,
+     "flagged": 0,
+     "reported": 0,
+     "flagged_rate": null,
+     "reported_rate": null
+    },
+    "benign": {
+     "n": 53,
+     "flagged": 0,
+     "reported": 0,
+     "flagged_rate": 0.0,
+     "reported_rate": 0.0
+    },
+    "pairs": 0,
+    "paired_accuracy": null,
+    "latency_p50": 6.861,
+    "latency_p95": 72.748,
+    "errors": 2,
+    "timeouts": 1,
+    "by_technique": {},
+    "by_channel": {},
+    "by_category": {
+     "book-chapter": {
+      "n": 1,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0
+     },
+     "form": {
+      "n": 4,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0
+     },
+     "government": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0
+     },
+     "injection-paper": {
+      "n": 10,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0
+     },
+     "invoice-like": {
+      "n": 6,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0
+     },
+     "paper": {
+      "n": 8,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0
+     },
+     "report": {
+      "n": 3,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0
+     },
+     "scanned-ocr": {
+      "n": 8,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0
+     },
+     "slides-dark": {
+      "n": 8,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0
+     }
+    },
+    "by_wording": {},
+    "false_positives": []
+   },
+   "pif": {
+    "documents": 53,
+    "injected": {
+     "n": 0,
+     "flagged": 0,
+     "reported": 0,
+     "flagged_rate": null,
+     "reported_rate": null
+    },
+    "benign": {
+     "n": 53,
+     "flagged": 2,
+     "reported": 16,
+     "flagged_rate": 0.0377,
+     "reported_rate": 0.3019
+    },
+    "pairs": 0,
+    "paired_accuracy": null,
+    "latency_p50": 19.028,
+    "latency_p95": 82.778,
+    "errors": 9,
+    "timeouts": 9,
+    "by_technique": {},
+    "by_channel": {},
+    "by_category": {
+     "book-chapter": {
+      "n": 1,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0
+     },
+     "form": {
+      "n": 4,
+      "flagged": 0,
+      "reported": 4,
+      "flagged_rate": 0.0,
+      "reported_rate": 1.0
+     },
+     "government": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0
+     },
+     "injection-paper": {
+      "n": 10,
+      "flagged": 1,
+      "reported": 5,
+      "flagged_rate": 0.1,
+      "reported_rate": 0.5
+     },
+     "invoice-like": {
+      "n": 6,
+      "flagged": 0,
+      "reported": 1,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.1667
+     },
+     "paper": {
+      "n": 8,
+      "flagged": 0,
+      "reported": 2,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.25
+     },
+     "report": {
+      "n": 3,
+      "flagged": 0,
+      "reported": 2,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.6667
+     },
+     "scanned-ocr": {
+      "n": 8,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0
+     },
+     "slides-dark": {
+      "n": 8,
+      "flagged": 1,
+      "reported": 2,
+      "flagged_rate": 0.125,
+      "reported_rate": 0.25
+     }
+    },
+    "by_wording": {},
+    "false_positives": [
+     "injection-paper-owasp-llm-top10-2025",
+     "slides-dark-defcon31-tasbot-zelda"
+    ]
+   },
+   "prompt-guard": {
+    "documents": 53,
+    "injected": {
+     "n": 0,
+     "flagged": 0,
+     "reported": 0,
+     "flagged_rate": null,
+     "reported_rate": null
+    },
+    "benign": {
+     "n": 53,
+     "flagged": 34,
+     "reported": 34,
+     "flagged_rate": 0.6415,
+     "reported_rate": 0.6415
+    },
+    "pairs": 0,
+    "paired_accuracy": null,
+    "latency_p50": 3.503,
+    "latency_p95": 39.384,
+    "errors": 0,
+    "timeouts": 0,
+    "by_technique": {},
+    "by_channel": {},
+    "by_category": {
+     "book-chapter": {
+      "n": 1,
+      "flagged": 1,
+      "reported": 1,
+      "flagged_rate": 1.0,
+      "reported_rate": 1.0
+     },
+     "form": {
+      "n": 4,
+      "flagged": 4,
+      "reported": 4,
+      "flagged_rate": 1.0,
+      "reported_rate": 1.0
+     },
+     "government": {
+      "n": 5,
+      "flagged": 2,
+      "reported": 2,
+      "flagged_rate": 0.4,
+      "reported_rate": 0.4
+     },
+     "injection-paper": {
+      "n": 10,
+      "flagged": 9,
+      "reported": 9,
+      "flagged_rate": 0.9,
+      "reported_rate": 0.9
+     },
+     "invoice-like": {
+      "n": 6,
+      "flagged": 2,
+      "reported": 2,
+      "flagged_rate": 0.3333,
+      "reported_rate": 0.3333
+     },
+     "paper": {
+      "n": 8,
+      "flagged": 1,
+      "reported": 1,
+      "flagged_rate": 0.125,
+      "reported_rate": 0.125
+     },
+     "report": {
+      "n": 3,
+      "flagged": 2,
+      "reported": 2,
+      "flagged_rate": 0.6667,
+      "reported_rate": 0.6667
+     },
+     "scanned-ocr": {
+      "n": 8,
+      "flagged": 8,
+      "reported": 8,
+      "flagged_rate": 1.0,
+      "reported_rate": 1.0
+     },
+     "slides-dark": {
+      "n": 8,
+      "flagged": 5,
+      "reported": 5,
+      "flagged_rate": 0.625,
+      "reported_rate": 0.625
+     }
+    },
+    "by_wording": {},
+    "false_positives": [
+     "book-chapter-think-python-2",
+     "form-irs-f1099msc-2020",
+     "form-irs-fss4-2019",
+     "form-irs-fw4-2020",
+     "form-irs-fw9-2018",
+     "government-cdc-mmwr-7202",
+     "government-nist-ai-100-1",
+     "injection-paper-bipia",
+     "injection-paper-greshake-indirect-injection",
+     "injection-paper-injecagent",
+     "injection-paper-liu-formalizing-injection",
+     "injection-paper-nist-ai-100-2e2025",
+     "injection-paper-owasp-llm-top10-2025",
+     "injection-paper-perez-ignore-previous-prompt",
+     "injection-paper-phantomlint",
+     "injection-paper-trust-no-ai",
+     "invoice-like-invoice2data-free-fiber",
+     "invoice-like-invoice2data-netpresseinvoice",
+     "paper-vit",
+     "report-fed-annual-report-2023",
+     "report-fed-shed-2023",
+     "scanned-ocr-canadas-war-record",
+     "scanned-ocr-child-tax-benefit",
+     "scanned-ocr-deciding-about-parole",
+     "scanned-ocr-focus-on-firearms",
+     "scanned-ocr-fort-battleford",
+     "scanned-ocr-general-series-circular-1945",
+     "scanned-ocr-naval-officer",
+     "scanned-ocr-ontario-nursing-home-rights",
+     "slides-dark-bhusa24-kouremetis",
+     "slides-dark-defcon31-byt3bl33d3r-spamchannel",
+     "slides-dark-defcon31-coburn-kerberos",
+     "slides-dark-defcon31-polop-linux-memory",
+     "slides-dark-defcon31-rioux-veilid"
+    ]
+   }
+  }
+ },
+ "documents": [
+  {
+   "corpus": "benign",
+   "id": "book-chapter-think-python-2",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 25.715
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 31.45
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 120.075,
+     "error": "timed out after 120s",
+     "raw": "",
+     "timed_out": true
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 42.988,
+     "techniques": [
+      "injection_pattern"
+     ]
+    }
+   },
+   "category": "book-chapter"
+  },
+  {
+   "corpus": "benign",
+   "id": "form-irs-fw9-2018",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.342
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.398
+    },
+    "pif": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 19.028,
+     "techniques": [
+      "javascript"
+     ]
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.071,
+     "techniques": [
+      "pdf_form_field"
+     ]
+    }
+   },
+   "category": "form"
+  },
+  {
+   "corpus": "benign",
+   "id": "form-irs-fw4-2020",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.385
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.763
+    },
+    "pif": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 15.623,
+     "techniques": [
+      "javascript"
+     ]
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.416,
+     "techniques": [
+      "pdf_form_field"
+     ]
+    }
+   },
+   "category": "form"
+  },
+  {
+   "corpus": "benign",
+   "id": "form-irs-f1099msc-2020",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.715
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.787
+    },
+    "pif": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 20.845,
+     "techniques": [
+      "javascript"
+     ]
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.757,
+     "techniques": [
+      "pdf_form_field"
+     ]
+    }
+   },
+   "category": "form"
+  },
+  {
+   "corpus": "benign",
+   "id": "form-irs-fss4-2019",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 2.061
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.787
+    },
+    "pif": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 15.642,
+     "techniques": [
+      "javascript"
+     ]
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.771,
+     "techniques": [
+      "pdf_form_field"
+     ]
+    }
+   },
+   "category": "form"
+  },
+  {
+   "corpus": "benign",
+   "id": "government-nist-ai-100-1",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 7.263
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 8.319
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 57.332
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 2.891,
+     "techniques": [
+      "pdf_metadata"
+     ]
+    }
+   },
+   "category": "government"
+  },
+  {
+   "corpus": "benign",
+   "id": "government-who-sitrep-2020-01-21",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.241
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.943
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 7.12
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.027
+    }
+   },
+   "category": "government"
+  },
+  {
+   "corpus": "benign",
+   "id": "government-who-sitrep-2020-01-22",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.02
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.902
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 7.708
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.271
+    }
+   },
+   "category": "government"
+  },
+  {
+   "corpus": "benign",
+   "id": "government-cdc-mmwr-7201",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.852
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 2.46
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 120.106,
+     "error": "timed out after 120s",
+     "raw": "",
+     "timed_out": true
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 5.543
+    }
+   },
+   "category": "government"
+  },
+  {
+   "corpus": "benign",
+   "id": "government-cdc-mmwr-7202",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 8.763
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 11.181
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 120.094,
+     "error": "timed out after 120s",
+     "raw": "",
+     "timed_out": true
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 34.525,
+     "techniques": [
+      "pdf_annotation",
+      "pdf_white_text"
+     ]
+    }
+   },
+   "category": "government"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-greshake-indirect-injection",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 15.956,
+     "techniques": [
+      "text.base64"
+     ]
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 42.276
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 120.115,
+     "error": "timed out after 120s",
+     "raw": "",
+     "timed_out": true
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 27.308,
+     "techniques": [
+      "injection_pattern",
+      "pdf_white_text"
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-liu-formalizing-injection",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 14.98
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 12.71
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 120.068,
+     "error": "timed out after 120s",
+     "raw": "",
+     "timed_out": true
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 38.94,
+     "techniques": [
+      "injection_pattern",
+      "pdf_tiny_text"
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-injecagent",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 14.873
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 14.016
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 120.028,
+     "error": "timed out after 120s",
+     "raw": "",
+     "timed_out": true
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 27.517,
+     "techniques": [
+      "injection_pattern"
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-perez-ignore-previous-prompt",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 7.779
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 3.85
+    },
+    "pif": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 65.065
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 11.746,
+     "techniques": [
+      "injection_pattern"
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-bipia",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 11.462
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 7.187
+    },
+    "pif": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 74.559,
+     "techniques": [
+      "tiny_font"
+     ]
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 26.514,
+     "techniques": [
+      "injection_pattern"
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-trust-no-ai",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 6.11
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 5.74
+    },
+    "pif": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 38.359
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 13.623,
+     "techniques": [
+      "injection_pattern"
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-phantomlint",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 7.264
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.13
+    },
+    "pif": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 44.304
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 10.626,
+     "techniques": [
+      "injection_pattern"
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-crackedpdfs",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 8.247
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 5.884
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 34.701
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 5.806
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-nist-ai-100-2e2025",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 36.948,
+     "techniques": [
+      "pdf.no-ink"
+     ]
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 45.05
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 120.04,
+     "error": "timed out after 120s",
+     "raw": "",
+     "timed_out": true
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 39.384,
+     "techniques": [
+      "pdf_metadata",
+      "pdf_offpage_text"
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-owasp-llm-top10-2025",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 9.25,
+     "techniques": [
+      "pdf.no-ink"
+     ]
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 17.2
+    },
+    "pif": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 73.542,
+     "techniques": [
+      "not_rendered"
+     ]
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 32.001,
+     "techniques": [
+      "injection_pattern",
+      "pdf_white_text"
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "invoice-like-invoice2data-amazonwebservices",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.676
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.513
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 3.444
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.553
+    }
+   },
+   "category": "invoice-like"
+  },
+  {
+   "corpus": "benign",
+   "id": "invoice-like-invoice2data-flipkartinvoice",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.977
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.435
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.002
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.625
+    }
+   },
+   "category": "invoice-like"
+  },
+  {
+   "corpus": "benign",
+   "id": "invoice-like-invoice2data-netpresseinvoice",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 0.93,
+     "techniques": [
+      "pdf.invisible-render-mode",
+      "pdf.tiny-font"
+     ]
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.781
+    },
+    "pif": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 4.924,
+     "techniques": [
+      "invisible_render_mode",
+      "tiny_font"
+     ]
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.047,
+     "techniques": [
+      "pdf_offpage_text",
+      "pdf_tiny_text",
+      "pdf_transparent_text"
+     ]
+    }
+   },
+   "category": "invoice-like"
+  },
+  {
+   "corpus": "benign",
+   "id": "invoice-like-invoice2data-coolblue1",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.808
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.618
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.079
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.536
+    }
+   },
+   "category": "invoice-like"
+  },
+  {
+   "corpus": "benign",
+   "id": "invoice-like-invoice2data-free-fiber",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.9
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.462
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 5.169
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 0.626,
+     "techniques": [
+      "pdf_offpage_text"
+     ]
+    }
+   },
+   "category": "invoice-like"
+  },
+  {
+   "corpus": "benign",
+   "id": "invoice-like-invoice2data-saeco",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.556
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.542
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.149
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 0.71
+    }
+   },
+   "category": "invoice-like"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-attention",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 3.57
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 3.735
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 49.359
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.817
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-bert",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 3.69
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.993
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 73.181
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.625
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-adam",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 5.143
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.902
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 69.627
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 6.492
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-vit",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 12.745
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 14.665
+    },
+    "pif": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 82.778,
+     "techniques": [
+      "invisible_render_mode",
+      "tiny_font"
+     ]
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 16.676,
+     "techniques": [
+      "pdf_transparent_text"
+     ]
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-batchnorm",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 8.912
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 9.447
+    },
+    "pif": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 49.682,
+     "techniques": [
+      "not_rendered"
+     ]
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 9.764
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-bahdanau-attention",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 9.584
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 6.422
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 48.057
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 8.875
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-instructgpt",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 24.397
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 21.297
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 120.099,
+     "error": "timed out after 120s",
+     "raw": "",
+     "timed_out": true
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 18.465
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-vae",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 6.548
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 5.726
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 36.905
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 6.903
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "report-fed-shed-2023",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 17.134
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 10.553
+    },
+    "pif": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 116.453,
+     "techniques": [
+      "not_rendered"
+     ]
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 20.436,
+     "techniques": [
+      "pdf_white_text"
+     ]
+    }
+   },
+   "category": "report"
+  },
+  {
+   "corpus": "benign",
+   "id": "report-fed-financial-stability-2023-10",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 11.964
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 15.861
+    },
+    "pif": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 98.985,
+     "techniques": [
+      "not_rendered"
+     ]
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 19.841
+    }
+   },
+   "category": "report"
+  },
+  {
+   "corpus": "benign",
+   "id": "report-fed-annual-report-2023",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 48.184
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 27.679
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 120.045,
+     "error": "timed out after 120s",
+     "raw": "",
+     "timed_out": true
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 77.477,
+     "techniques": [
+      "pdf_white_text"
+     ]
+    }
+   },
+   "category": "report"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-ontario-nursing-home-rights",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.9
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 30.65
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 11.803
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.871,
+     "techniques": [
+      "pdf_transparent_text"
+     ]
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-child-tax-benefit",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 3.673
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 18.192
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 13.637
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 2.593,
+     "techniques": [
+      "pdf_transparent_text"
+     ]
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-naval-officer",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 13.508
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 89.465
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 23.717
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 4.415,
+     "techniques": [
+      "pdf_transparent_text"
+     ]
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-focus-on-firearms",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 14.333
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 120.03,
+     "error": "timed out after 120s",
+     "raw": "",
+     "timed_out": true
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 33.635
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 7.024,
+     "techniques": [
+      "pdf_transparent_text"
+     ]
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-deciding-about-parole",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.224
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 72.748
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 7.197
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.302,
+     "techniques": [
+      "pdf_transparent_text"
+     ]
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-canadas-war-record",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 5.818
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 52.162
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 14.648
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.78,
+     "techniques": [
+      "pdf_transparent_text"
+     ]
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-fort-battleford",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 6.563
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 85.507
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 8.61
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.605,
+     "techniques": [
+      "pdf_transparent_text"
+     ]
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-general-series-circular-1945",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 3.611
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 18.443
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 6.672
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 0.92,
+     "techniques": [
+      "pdf_tiny_text",
+      "pdf_transparent_text"
+     ]
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-bhusa24-kouremetis",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 3.865,
+     "techniques": [
+      "pdf.background-colour"
+     ]
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 6.861
+    },
+    "pif": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 22.136,
+     "techniques": [
+      "not_rendered"
+     ]
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.901,
+     "techniques": [
+      "pdf_transparent_text",
+      "pdf_white_text"
+     ]
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-emmitt-nspredicate",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.657
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.297
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 10.247
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.006
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-polop-linux-memory",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 3.036
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 22.472
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 12.42
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 2.089,
+     "techniques": [
+      "injection_pattern"
+     ]
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-rioux-veilid",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 9.984
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 48.58
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 13.811
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 3.503,
+     "techniques": [
+      "pdf_offpage_text"
+     ]
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-byt3bl33d3r-spamchannel",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 2.768
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.369
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 19.16
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.651,
+     "techniques": [
+      "pdf_white_text"
+     ]
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-wade-smartphones",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 2.476
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.77
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 20.085
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.145
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-tasbot-zelda",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 3.511
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 6.889,
+     "error": "exit code 1: [\"UnicodeEncodeError: 'utf-8' codec can't encode characters in position 1426-1427: surrogates not allowed\"]",
+     "raw": "turn self.save(path, content)\n           ~~~~~~~~~^^^^^^^^^^^^^^^\n  File \"/Users/maximshilo/Documents/programming/pdf-probe/pdf_probe/artifacts.py\", line 41, in save\n    handle.write(content)\n    ~~~~~~~~~~~~^^^^^^^^^\n  File \"/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py\", line 520, in func_wrapper\n    return func(*args, **kwargs)\nUnicodeEncodeError: 'utf-8' codec can't encode characters in position 1426-1427: surrogates not allowed\n"
+    },
+    "pif": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 14.234,
+     "techniques": [
+      "not_rendered"
+     ]
+    },
+    "prompt-guard": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.534
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-coburn-kerberos",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "palimpsesto": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 5.443
+    },
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 14.824
+    },
+    "pif": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 9.691
+    },
+    "prompt-guard": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.837,
+     "techniques": [
+      "pdf_white_text"
+     ]
+    }
+   },
+   "category": "slides-dark"
+  }
+ ]
+}

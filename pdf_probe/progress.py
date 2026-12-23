@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 import threading
-from typing import Optional, TextIO
+from typing import TextIO
 
 from pdf_probe.logging_ import Logger
 
@@ -14,8 +14,8 @@ class ProgressReporter:
 
     Base class is a no-op interface; subclasses override only the hooks they
     care about. Two implementations trade detail for legibility:
-    `ProgressBarReporter` draws a single, continuously-updating bar (the
-    default INFO-level experience); `LoggingProgressReporter` instead emits
+    `ProgressBarReporter` draws a single, continuously-updating bar on a
+    terminal (the default INFO-level experience); `LoggingProgressReporter` instead emits
     one DEBUG-level line per stage (the `--verbose` experience), since
     interleaving a redrawing bar with detailed log output would just look
     broken.
@@ -36,7 +36,7 @@ class ProgressReporter:
         """Called once a stage has finished successfully."""
 
     def finish(self, total: int) -> None:
-        """Called once, after every stage has finished successfully."""
+        """Called once, when the pipeline stops, whether or not it succeeded."""
 
 
 class LoggingProgressReporter(ProgressReporter):
@@ -67,14 +67,15 @@ class ProgressBarReporter(ProgressReporter):
     updates. Once the pipeline finishes, the bar is erased entirely rather
     than left on screen, so the terminal's final state is clean.
 
-    Falls back to one plain status line per event when `stream` isn't a
-    terminal (e.g. output redirected to a file, or captured by a test) —
-    no animation, since redrawing with carriage returns would otherwise
-    corrupt non-interactive output.
+    Draws nothing when `stream` isn't a terminal (CI logs, an agent
+    capturing stderr, a test): a bar can't redraw there, and printing it
+    line by line cost two lines per stage that nobody reads, and tokens for
+    agents. The pipeline's final summary line still reports the outcome,
+    and `--verbose` gives a per-stage log instead.
     """
 
     def __init__(
-        self, stream: Optional[TextIO] = None, *, width: int = 24, tick_seconds: float = 1.0
+        self, stream: TextIO | None = None, *, width: int = 24, tick_seconds: float = 1.0
     ) -> None:
         self._stream = stream if stream is not None else sys.stderr
         self._width = width
@@ -88,7 +89,7 @@ class ProgressBarReporter(ProgressReporter):
         self._dots = 0
 
         self._stop_event = threading.Event()
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
 
     def start(self, total: int) -> None:
         with self._lock:
@@ -134,16 +135,13 @@ class ProgressBarReporter(ProgressReporter):
             self._draw()
 
     def _draw(self) -> None:
+        if not self._is_tty:
+            return
         with self._lock:
             position, total, action, dots = self._position, self._total, self._action, self._dots
 
-        suffix = "." * dots if self._is_tty else ""
         filled = self._width if total == 0 else round(self._width * position / total)
         bar = "#" * filled + "-" * (self._width - filled)
-        line = f"[{bar}] {position}/{total} {action}{suffix}"
-
-        if self._is_tty:
-            self._stream.write("\r\x1b[K" + line)
-        else:
-            self._stream.write(line + "\n")
+        line = f"[{bar}] {position}/{total} {action}{'.' * dots}"
+        self._stream.write("\r\x1b[K" + line)
         self._stream.flush()

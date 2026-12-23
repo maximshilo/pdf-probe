@@ -8,16 +8,14 @@ functions) makes that dependency explicit and easy to substitute in tests.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Optional
-
-UTC = timezone.utc
+from typing import Any
 
 
 class PdfValueFormatter:
     @classmethod
-    def humanize(cls, value: Any) -> Optional[str]:
+    def humanize(cls, value: Any) -> str | None:
         """Coerce an arbitrary scalar/collection into a short display string."""
         if value is None:
             return None
@@ -36,7 +34,7 @@ class PdfValueFormatter:
         return normalized or None
 
     @classmethod
-    def _humanize_dict(cls, value: dict) -> Optional[str]:
+    def _humanize_dict(cls, value: dict) -> str | None:
         if not value:
             return None
         if "x-default" in value and len(value) == 1:
@@ -49,12 +47,12 @@ class PdfValueFormatter:
         return "; ".join(parts) or None
 
     @classmethod
-    def _humanize_sequence(cls, value: Any) -> Optional[str]:
+    def _humanize_sequence(cls, value: Any) -> str | None:
         parts = [text for text in (cls.humanize(item) for item in value) if text]
         return ", ".join(parts) or None
 
     @classmethod
-    def pick_first(cls, *values: Any) -> Optional[str]:
+    def pick_first(cls, *values: Any) -> str | None:
         """Return the first value that humanizes to something non-empty."""
         for value in values:
             text = cls.humanize(value)
@@ -63,7 +61,7 @@ class PdfValueFormatter:
         return None
 
     @classmethod
-    def format_date(cls, value: Any) -> Optional[str]:
+    def format_date(cls, value: Any) -> str | None:
         """Parse a PDF date string (``D:YYYYMMDDHHmmSS+HH'mm``) to ISO 8601."""
         text = cls.humanize(value)
         if not text or not text.startswith("D:"):
@@ -91,7 +89,7 @@ class PdfValueFormatter:
         return parsed.isoformat()
 
     @staticmethod
-    def get_mapping_value(mapping: Optional[dict], *keys: str) -> Any:
+    def get_mapping_value(mapping: dict | None, *keys: str) -> Any:
         if not isinstance(mapping, dict):
             return None
         for key in keys:
@@ -129,7 +127,7 @@ class PdfValueFormatter:
         cls,
         value: Any,
         depth: int = 0,
-        seen: Optional[set] = None,
+        seen: set | None = None,
         _skip_wrap: bool = False,
     ) -> Any:
         """Recursively turn a pypdf object graph into plain JSON-able data."""

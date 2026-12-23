@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.unit
+
 pytest.importorskip("tomllib")
 pytest.importorskip("yaml")
 
@@ -39,7 +41,28 @@ def repo(tmp_path: Path) -> Path:
         ]
     """,
     )
-    write(tmp_path, "pdf_probe/__init__.py", '__version__ = "1.2.3"\n')
+    write(
+        tmp_path,
+        "pdf_probe/exit_codes.py",
+        "EXIT_OK = 0\nEXIT_FINDINGS = 1\nEXIT_USAGE = 2\nEXIT_NOT_ANALYSED = 3\n",
+    )
+    write(
+        tmp_path,
+        "docs/wiki/Exit-Codes.md",
+        """
+        | Code | Meaning |
+        |---|---|
+        | `0` | Success. |
+        | `1` | Reserved for findings. |
+        | `2` | Usage error. |
+        | `3` | The file couldn't be analysed. |
+        """,
+    )
+    write(
+        tmp_path,
+        "pdf_probe/__init__.py",
+        'from importlib.metadata import version\n__version__ = version("demo")\n',
+    )
     write(
         tmp_path,
         "CITATION.cff",
@@ -105,7 +128,9 @@ def repo(tmp_path: Path) -> Path:
     write(
         tmp_path,
         "README.md",
-        "![Tests](https://github.com/o/r/actions/workflows/tests.yml/badge.svg)\n",
+        "![Tests](https://github.com/o/r/actions/workflows/tests.yml/badge.svg)\n"
+        "Exit codes: `0` success, `2` usage error,\n`3` the file couldn't be analysed.\n"
+        "`1` is reserved for findings.\n",
     )
     write(tmp_path, "docs/brand/logo.svg", "<svg/>\n")
     write(tmp_path, "docs/brand/logo.png", "png")
@@ -113,7 +138,7 @@ def repo(tmp_path: Path) -> Path:
     write(tmp_path, "docs/brand/assets.lock", f"# header\nlogo.png logo.svg {digest}\n")
     write(tmp_path, "docs/wiki/Home.md", "See [[Usage]].\n")
     write(tmp_path, "docs/wiki/Usage.md", "Back to [[Start|Home]].\n")
-    write(tmp_path, "docs/wiki/_Sidebar.md", "- [[Home]]\n- [[Usage]]\n")
+    write(tmp_path, "docs/wiki/_Sidebar.md", "- [[Home]]\n- [[Usage]]\n- [[Exit-Codes]]\n")
     write(tmp_path, ".github/ISSUE_TEMPLATE/bug.yml", "name: Bug\nlabels: [bug]\nbody: []\n")
     write(tmp_path, ".github/ISSUE_TEMPLATE/config.yml", "blank_issues_enabled: false\n")
     write(tmp_path, ".github/dependabot.yml", "version: 2\nupdates:\n  - labels: [dependencies]\n")
@@ -154,7 +179,14 @@ def test_consistent_repository_passes(consistency, repo):
     "mutate, expected",
     [
         (lambda r: replace(r, "CITATION.cff", "version: 1.2.3", "version: 1.2.2"), "version"),
-        (lambda r: replace(r, "pdf_probe/__init__.py", "1.2.3", "1.0.0"), "version"),
+        (
+            lambda r: write(r, "pdf_probe/__init__.py", '__version__ = "1.2.3"\n'),
+            "version",
+        ),
+        (
+            lambda r: replace(r, "pdf_probe/__init__.py", 'version("demo")', 'version("other")'),
+            "version",
+        ),
         (
             lambda r: replace(
                 r, "CHANGELOG.md", "## [1.2.3] - 2026-01-01", "## [1.2.2] - 2026-01-01"
@@ -205,20 +237,22 @@ def test_consistent_repository_passes(consistency, repo):
             "labels",
         ),
         (lambda r: (r / "SUPPORT.md").unlink(), "community-files"),
+        (
+            lambda r: replace(
+                r, "pdf_probe/exit_codes.py", "EXIT_NOT_ANALYSED = 3", "EXIT_NOT_ANALYSED = 4"
+            ),
+            "exit-codes",
+        ),
+        (lambda r: replace(r, "README.md", "`2` usage error", "`2` bad usage"), "exit-codes"),
+        (
+            lambda r: replace(r, "docs/wiki/Exit-Codes.md", "| `1` | Reserved", "| `1` | Findings"),
+            "exit-codes",
+        ),
     ],
 )
 def test_each_drift_is_reported_by_its_check(consistency, repo, mutate, expected):
     mutate(repo)
     assert failing(consistency, repo) == {expected}
-
-
-def test_single_sourced_version_has_nothing_to_compare(consistency, repo):
-    write(
-        repo,
-        "pdf_probe/__init__.py",
-        'from importlib.metadata import version\n__version__ = version("demo")\n',
-    )
-    assert failing(consistency, repo) == set()
 
 
 def test_real_repository_is_consistent(consistency):

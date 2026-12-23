@@ -28,8 +28,9 @@ workdir="$(mktemp -d)"
 trap 'rm -rf "$workdir"' EXIT
 
 if ! git "${git_auth[@]}" clone --quiet --depth 1 "$wiki_url" "$workdir/wiki" 2>/dev/null; then
-    echo "::error::Could not clone the wiki repository." >&2
-    echo "GitHub only creates it after a first page exists: create any page in the" >&2
+    echo "::error::The wiki repository could not be reached." >&2
+    echo "Make sure the wiki is enabled (has_wiki in .github/repository.toml, applied with" >&2
+    echo "scripts/github_settings.py --apply). If it still fails, create any page in the" >&2
     echo "repository's Wiki tab once, then re-run this workflow." >&2
     exit 1
 fi

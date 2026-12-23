@@ -3,7 +3,8 @@
 The TOML file is the single source of truth for the repository's About
 section, features, merge settings, security toggles, labels, and rulesets
 (D-015). By default this script only *reads* GitHub and prints what differs;
-``--apply`` makes the changes and then re-reads to verify nothing is left.
+``--apply`` makes the changes and then re-reads to verify nothing is left,
+retrying briefly because GitHub can serve stale values just after a write.
 Settings that aren't declared in the file are never touched, and labels that
 exist on GitHub but not in the file are kept.
 
@@ -20,10 +21,12 @@ import argparse
 import json
 import subprocess
 import sys
+import time
 import urllib.parse
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 CONFIG_PATH = Path(__file__).resolve().parent.parent / ".github" / "repository.toml"
 
@@ -51,7 +54,7 @@ class GhClient:
     def __init__(self, repository: str) -> None:
         self.repository = repository
 
-    def _run(self, args: List[str], body: Optional[Any] = None) -> subprocess.CompletedProcess:
+    def _run(self, args: list[str], body: Any | None = None) -> subprocess.CompletedProcess:
         command = ["gh", "api", *args]
         if body is not None:
             command += ["--input", "-"]
@@ -63,7 +66,7 @@ class GhClient:
             check=False,
         )
 
-    def request(self, method: str, path: str, body: Optional[Any] = None) -> Any:
+    def request(self, method: str, path: str, body: Any | None = None) -> Any:
         args = ["-X", method, path, "-H", "Accept: application/vnd.github+json"]
         if method == "GET":
             args.append("--paginate")
@@ -97,11 +100,11 @@ class GhClient:
 # ----------------------------------------------------------------- reading state
 
 
-def fetch_state(client: Any) -> Dict[str, Any]:
+def fetch_state(client: Any) -> dict[str, Any]:
     repo = f"repos/{client.repository}"
     info = client.request("GET", repo)
     security = info.get("security_and_analysis") or {}
-    state: Dict[str, Any] = {
+    state: dict[str, Any] = {
         section: {name: info.get(name) for name in fields}
         for section, fields in REPO_FIELDS.items()
     }
@@ -132,7 +135,7 @@ def fetch_state(client: Any) -> Dict[str, Any]:
     return state
 
 
-def normalize_ruleset(ruleset: Dict[str, Any]) -> Dict[str, Any]:
+def normalize_ruleset(ruleset: dict[str, Any]) -> dict[str, Any]:
     ref_name = (ruleset.get("conditions") or {}).get("ref_name") or {}
     return {
         "target": ruleset.get("target"),
@@ -142,7 +145,7 @@ def normalize_ruleset(ruleset: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def desired_ruleset(declared: Dict[str, Any]) -> Dict[str, Any]:
+def desired_ruleset(declared: dict[str, Any]) -> dict[str, Any]:
     return {
         "target": declared["target"],
         "enforcement": declared.get("enforcement", "active"),
@@ -151,7 +154,7 @@ def desired_ruleset(declared: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def ruleset_payload(name: str, declared: Dict[str, Any]) -> Dict[str, Any]:
+def ruleset_payload(name: str, declared: dict[str, Any]) -> dict[str, Any]:
     wanted = desired_ruleset(declared)
     return {
         "name": name,
@@ -184,20 +187,20 @@ class Call:
 
     method: str
     path: str
-    body: Optional[Any] = None
+    body: Any | None = None
 
 
 @dataclass
 class Plan:
-    changes: List[Change] = field(default_factory=list)
-    calls: List[Call] = field(default_factory=list)
+    changes: list[Change] = field(default_factory=list)
+    calls: list[Call] = field(default_factory=list)
 
 
-def plan_changes(config: Dict[str, Any], state: Dict[str, Any]) -> Plan:
+def plan_changes(config: dict[str, Any], state: dict[str, Any]) -> Plan:
     repo = f"repos/{config['repository']}"
     plan = Plan()
 
-    repo_patch: Dict[str, Any] = {}
+    repo_patch: dict[str, Any] = {}
     for section, fields in REPO_FIELDS.items():
         for name in fields:
             if name not in config.get(section, {}):
@@ -208,7 +211,7 @@ def plan_changes(config: Dict[str, Any], state: Dict[str, Any]) -> Plan:
                 plan.changes.append(Change(section, name, current, wanted))
 
     security = config.get("security", {})
-    scanning: Dict[str, Any] = {}
+    scanning: dict[str, Any] = {}
     for name in SECRET_SCANNING_FIELDS:
         if name in security and security[name] != state["security"][name]:
             scanning[name] = {"status": "enabled" if security[name] else "disabled"}
@@ -226,7 +229,7 @@ def plan_changes(config: Dict[str, Any], state: Dict[str, Any]) -> Plan:
             plan.calls.append(Call("PUT", f"{repo}/topics", {"names": topics}))
 
     # Order matters: Dependabot security updates require alerts to be enabled.
-    toggles: List[Tuple[str, str]] = [
+    toggles: list[tuple[str, str]] = [
         ("private_vulnerability_reporting", "private-vulnerability-reporting"),
         ("dependabot_alerts", "vulnerability-alerts"),
         ("dependabot_security_updates", "automated-security-fixes"),
@@ -270,23 +273,54 @@ def apply_plan(client: Any, plan: Plan) -> None:
         client.request(call.method, call.path, call.body)
 
 
+VERIFY_DELAYS = (1.0, 2.0, 4.0, 8.0)
+
+
+def verify(
+    client: Any,
+    config: dict[str, Any],
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+    delays: Sequence[float] = VERIFY_DELAYS,
+) -> Plan:
+    """Re-read GitHub until it matches `config` or the retries run out.
+
+    Right after a write, GitHub's API can briefly serve the old values: on
+    2026-12-23 a correct apply re-read five settings as unchanged, and a dry
+    run seconds later showed everything matched. So only differences that
+    persist across every retry are reported.
+    """
+    remaining = plan_changes(config, fetch_state(client))
+    for delay in delays:
+        if not remaining.changes:
+            break
+        sleep(delay)
+        remaining = plan_changes(config, fetch_state(client))
+    return remaining
+
+
 # ------------------------------------------------------------------------- main
 
 
-def load_config(path: Path) -> Dict[str, Any]:
+def load_config(path: Path) -> dict[str, Any]:
     import tomllib
 
     return tomllib.loads(path.read_text(encoding="utf-8"))
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(
+    argv: list[str] | None = None,
+    *,
+    client: Any = None,
+    sleep: Callable[[float], None] = time.sleep,
+) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--apply", action="store_true", help="apply the changes (default: dry run)")
     parser.add_argument("--config", type=Path, default=CONFIG_PATH)
     args = parser.parse_args(argv)
 
     config = load_config(args.config)
-    client = GhClient(config["repository"])
+    client = client or GhClient(config["repository"])
     try:
         plan = plan_changes(config, fetch_state(client))
     except GitHubError as exc:
@@ -305,7 +339,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     try:
         apply_plan(client, plan)
-        remaining = plan_changes(config, fetch_state(client))
+        remaining = verify(client, config, sleep=sleep)
     except GitHubError as exc:
         print(f"error while applying: {exc}")
         return 2

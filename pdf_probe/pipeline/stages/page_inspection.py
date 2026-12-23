@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any
 
 from pypdf import PdfReader
 
@@ -14,6 +14,8 @@ from pdf_probe.values import PdfValueFormatter
 class PageInspectionStage(Stage):
     """Builds a per-page overview, and (in --full mode) full per-page metadata."""
 
+    critical = False
+
     def get_stage_name(self) -> str:
         return "Page Inspection"
 
@@ -21,23 +23,27 @@ class PageInspectionStage(Stage):
         return "Inspecting pages"
 
     def run(self, data: PipelineData) -> None:
-        reader = data.reader
+        reader = data.require_reader()
         data.page_overview = self._build_overview(reader)
         if self._context.config.full:
             data.page_metadata = self._build_full_metadata(reader)
 
     @staticmethod
-    def _build_overview(reader: PdfReader) -> List[Dict[str, Any]]:
-        pages: List[Dict[str, Any]] = []
+    def _build_overview(reader: PdfReader) -> list[dict[str, Any]]:
+        pages: list[dict[str, Any]] = []
         page_labels = list(getattr(reader, "page_labels", []))
         for index, page in enumerate(reader.pages, start=1):
-            image_names: List[str] = []
+            image_names: list[str] = []
             image_error = None
             try:
-                for image in page.images:
-                    image_names.append(
-                        getattr(image, "name", None) or f"image-{len(image_names) + 1}"
-                    )
+                # `keys()` lists the page's images (XObjects, including those
+                # nested in form XObjects, and inline images) without decoding
+                # them. Iterating `page.images` would decode every one: slow on
+                # scans and needless exposure to untrusted image data.
+                for key in page.images.keys():
+                    parts = [key] if isinstance(key, str) else key
+                    name = "/".join(part.lstrip("/") for part in parts)
+                    image_names.append(name or f"image-{len(image_names) + 1}")
             except Exception as exc:  # pragma: no cover - defensive path
                 image_error = str(exc)
 
@@ -57,15 +63,15 @@ class PageInspectionStage(Stage):
         return pages
 
     @staticmethod
-    def _build_full_metadata(reader: PdfReader) -> List[Dict[str, Any]]:
-        pages: List[Dict[str, Any]] = []
+    def _build_full_metadata(reader: PdfReader) -> list[dict[str, Any]]:
+        pages: list[dict[str, Any]] = []
         for index, page in enumerate(reader.pages, start=1):
-            images: List[Dict[str, Any]]
+            images: list[dict[str, Any]]
             try:
                 images = [
                     {
                         "name": getattr(image, "name", None),
-                        "data": PdfValueFormatter.decode_bytes(image.data),
+                        "data": PdfValueFormatter.decode_bytes(image.data or b""),
                     }
                     for image in page.images
                 ]

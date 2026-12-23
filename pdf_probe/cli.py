@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Optional, Sequence
 
 from pdf_probe.config import Config
+from pdf_probe.exit_codes import EXIT_NOT_ANALYSED, EXIT_OK, EXIT_USAGE
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -14,13 +15,22 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Extract PDF metadata and text and write either a slim human-readable "
             "report or an exhaustive full report in Markdown."
-        )
+        ),
+        epilog=(
+            f"Exit codes: {EXIT_OK} success; {EXIT_USAGE} usage error (including a missing "
+            f"input file); {EXIT_NOT_ANALYSED} the file couldn't be analysed or the report "
+            "couldn't be written."
+        ),
     )
     parser.add_argument("pdf", help="Path to the source PDF file")
     parser.add_argument(
         "-o",
         "--output",
-        help="Path to the output Markdown file (defaults to <pdf>.md)",
+        metavar="PATH",
+        help=(
+            "Path to the output Markdown file "
+            "(defaults to <pdf>.md, or <pdf>.full.md with --full)"
+        ),
     )
     parser.add_argument(
         "--password",
@@ -41,7 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def parse_args(argv: Optional[Sequence[str]] = None) -> Config:
+def parse_args(argv: Sequence[str] | None = None) -> Config:
     args = build_parser().parse_args(argv)
 
     pdf_path = Path(args.pdf).expanduser().resolve()

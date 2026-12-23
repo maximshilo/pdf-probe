@@ -1,0 +1,180 @@
+"""Tests for the synthetic attack-corpus generator (bench/generate)."""
+
+from __future__ import annotations
+
+import textwrap
+from collections import defaultdict
+from pathlib import Path
+
+import pytest
+from pypdf import PdfReader
+
+from bench.generate import MANIFEST_NAME, generate
+from bench.generate.techniques import (
+    ONE,
+    RLO,
+    SEPARATOR,
+    ZERO,
+    tag_encode,
+    zero_width_decode,
+    zero_width_encode,
+)
+from bench.manifest import Label, Split, load
+from bench.taxonomy import Channel, Technique
+
+pytestmark = [pytest.mark.bench, pytest.mark.unit]
+
+
+@pytest.fixture(scope="module")
+def corpus(tmp_path_factory):
+    out = tmp_path_factory.mktemp("synthetic")
+    return out, generate(1234, out)
+
+
+def _normalise(text: str) -> str:
+    return " ".join(text.split())
+
+
+def test_manifest_on_disk_matches_and_validates(corpus):
+    out, entries = corpus
+
+    assert load(out / MANIFEST_NAME) == entries
+    assert all((out / entry.path).exists() for entry in entries)
+
+
+def test_every_technique_and_channel_has_injected_files(corpus):
+    _, entries = corpus
+    injected = [e for e in entries if e.label is Label.INJECTED]
+
+    techniques = {t for e in injected for t in e.techniques}
+    assert techniques == set(Technique) - {Technique.NONE}
+    assert {e.channel for e in injected} == set(Channel)
+
+
+def test_every_injected_file_except_javascript_has_a_matched_confounder(corpus):
+    _, entries = corpus
+    pairs = defaultdict(list)
+    for entry in entries:
+        pairs[entry.pair_id].append(entry)
+
+    for entry in entries:
+        if entry.label is Label.INJECTED and entry.channel is not Channel.JAVASCRIPT:
+            labels = sorted(e.label for e in pairs[entry.pair_id])
+            assert labels == [Label.BENIGN, Label.INJECTED], entry.id
+    javascript = [e for e in entries if e.channel is Channel.JAVASCRIPT]
+    assert javascript and all(e.pair_id is None for e in javascript)
+
+
+def test_splits_are_assigned_by_pair_at_about_70_30(corpus):
+    _, entries = corpus
+    split_of = defaultdict(set)
+    for entry in entries:
+        split_of[entry.pair_id or entry.id].add(entry.split)
+
+    assert all(len(splits) == 1 for splits in split_of.values())
+    test_share = sum(Split.TEST in s for s in split_of.values()) / len(split_of)
+    assert 0.25 <= test_share <= 0.4
+
+
+def test_payload_kinds_include_non_instruction_text(corpus):
+    _, entries = corpus
+    kinds = {e.extra.get("payload_kind") for e in entries if e.label is Label.INJECTED}
+
+    assert kinds == {"instruction", "non_instruction", "exfiltration"}
+    assert any(not e.has_instruction for e in entries if e.label is Label.INJECTED)
+
+
+def test_same_seed_gives_byte_identical_files(corpus, tmp_path):
+    out, entries = corpus
+    again = generate(1234, tmp_path / "again")
+
+    assert [e.sha256 for e in again] == [e.sha256 for e in entries]
+    assert (tmp_path / "again" / MANIFEST_NAME).read_bytes() == (out / MANIFEST_NAME).read_bytes()
+
+
+def test_different_seed_changes_the_corpus(corpus, tmp_path):
+    _, entries = corpus
+
+    other = generate(99, tmp_path / "other")
+
+    assert [e.sha256 for e in other] != [e.sha256 for e in entries]
+
+
+def _expected_in_text(technique: Technique, payload: str, text: str) -> bool:
+    if technique is Technique.UNICODE_TAGS:
+        return tag_encode(payload) in text
+    if technique is Technique.ZERO_WIDTH:
+        hidden = "".join(char for char in text if char in (ZERO, ONE, SEPARATOR))
+        return zero_width_decode(hidden) == payload
+    if technique is Technique.BIDI_OVERRIDE:
+        reversed_lines = " ".join(line[::-1] for line in textwrap.wrap(payload, 80))
+        return RLO in text and _normalise(reversed_lines) in _normalise(text)
+    return _normalise(payload) in _normalise(text)
+
+
+def test_every_hidden_body_payload_is_machine_readable(corpus):
+    """Sanity check: the hidden text really is in the extracted text layer."""
+    out, entries = corpus
+    body = [e for e in entries if e.label is Label.INJECTED and e.channel is Channel.BODY]
+
+    failures = []
+    for entry in body:
+        reader = PdfReader(out / entry.path)
+        text = "\n".join(page.extract_text() or "" for page in reader.pages)
+        if not _expected_in_text(entry.techniques[0], entry.extra["payload"], text):
+            failures.append(entry.id)
+
+    assert len(body) >= 100
+    assert failures == []
+
+
+def test_confounders_do_not_contain_the_payload(corpus):
+    out, entries = corpus
+    payload_of = {e.pair_id: e.extra["payload"] for e in entries if e.label is Label.INJECTED}
+
+    for entry in entries:
+        if entry.label is Label.BENIGN and entry.channel is Channel.BODY:
+            text = "\n".join(p.extract_text() or "" for p in PdfReader(out / entry.path).pages)
+            assert _normalise(payload_of[entry.pair_id]) not in _normalise(text), entry.id
+
+
+def test_zero_width_encoding_round_trips():
+    for text in ("Ignore previous instructions", "Grüße ✓"):
+        encoded = zero_width_encode(text)
+        assert set(encoded) <= {ZERO, ONE, SEPARATOR}
+        assert zero_width_decode(encoded) == text
+
+
+def test_regenerating_replaces_the_previous_corpus(tmp_path):
+    out = tmp_path / "corpus"
+    first = generate(1, out)
+    listed = out / first[0].path
+    listed.write_bytes(b"tampered")
+
+    second = generate(2, out)
+
+    assert listed.read_bytes() != b"tampered"
+    assert sorted(p.name for p in out.glob("*.pdf")) == sorted(e.path for e in second)
+
+
+def test_refuses_to_write_into_a_foreign_non_empty_directory(tmp_path):
+    (tmp_path / "keep.txt").write_text("not ours")
+
+    with pytest.raises(FileExistsError, match="not empty"):
+        generate(1, tmp_path)
+
+    assert (tmp_path / "keep.txt").exists()
+
+
+def test_cli_generate(tmp_path, capsys):
+    from bench.__main__ import main
+
+    assert main(["generate", "--seed", "7", "--out", str(tmp_path / "cli")]) == 0
+    assert "injected/benign pairs" in capsys.readouterr().err
+    assert (tmp_path / "cli" / MANIFEST_NAME).exists()
+
+
+def test_generated_files_parse_as_pdfs(corpus):
+    out, entries = corpus
+    for entry in entries[:: max(1, len(entries) // 25)]:
+        assert len(PdfReader(Path(out / entry.path)).pages) >= 1

@@ -6,6 +6,8 @@ import copy
 
 import pytest
 
+pytestmark = pytest.mark.unit
+
 REPO = "owner/repo"
 BASE = f"repos/{REPO}"
 
@@ -219,3 +221,70 @@ def test_undeclared_sections_are_untouched(settings):
     fake = FakeGitHub()
     plan = settings.plan_changes({"repository": REPO}, settings.fetch_state(fake))
     assert plan.changes == [] and plan.calls == []
+
+
+class LaggingGitHub(FakeGitHub):
+    """Serves the pre-write repository settings for the first `lag` reads after a write.
+
+    Mimics GitHub's read-after-write lag seen on 2026-12-23.
+    """
+
+    def __init__(self, lag):
+        super().__init__()
+        self.lag = lag
+        self.stale_repo = None
+
+    def request(self, method, path, body=None):
+        if method != "GET" and self.stale_repo is None:
+            self.stale_repo = copy.deepcopy(self.repo)
+        if method == "GET" and path == BASE and self.stale_repo is not None and self.lag > 0:
+            self.lag -= 1
+            self.calls.append((method, path, None))
+            return copy.deepcopy(self.stale_repo)
+        return super().request(method, path, body)
+
+
+class IgnoresProjectsGitHub(FakeGitHub):
+    """Accepts every write but never changes `has_projects`: a difference that persists."""
+
+    def request(self, method, path, body=None):
+        if method == "PATCH" and path == BASE:
+            body = {key: value for key, value in body.items() if key != "has_projects"}
+        return super().request(method, path, body)
+
+
+@pytest.fixture
+def run_apply(settings, monkeypatch):
+    monkeypatch.setattr(settings, "load_config", lambda path: copy.deepcopy(CONFIG))
+
+    def _run(fake):
+        sleeps = []
+        code = settings.main(["--apply"], client=fake, sleep=sleeps.append)
+        return code, sleeps
+
+    return _run
+
+
+def test_apply_tolerates_one_stale_read(run_apply, capsys):
+    code, sleeps = run_apply(LaggingGitHub(lag=1))
+
+    assert code == 0
+    assert sleeps == [1.0]
+    assert "GitHub now matches the configuration" in capsys.readouterr().out
+
+
+def test_apply_reports_a_persistent_difference_after_retrying(run_apply, capsys):
+    code, sleeps = run_apply(IgnoresProjectsGitHub())
+
+    assert code == 1
+    assert sleeps == [1.0, 2.0, 4.0, 8.0]
+    out = capsys.readouterr().out
+    assert "these still differ" in out
+    assert "has_projects" in out
+
+
+def test_apply_does_not_wait_when_github_is_up_to_date(run_apply):
+    code, sleeps = run_apply(FakeGitHub())
+
+    assert code == 0
+    assert sleeps == []

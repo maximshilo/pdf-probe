@@ -14,21 +14,20 @@ import argparse
 import re
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional
 
 HEADING = re.compile(r"^## \[(?P<version>[^\]]+)\](?:\s+-\s+(?P<date>\S+))?\s*$")
 LINK_DEFINITION = re.compile(r"^\[(?P<label>[^\]]+)\]:\s+(?P<url>\S+)\s*$")
 
 
-def versions(text: str) -> List[str]:
+def versions(text: str) -> list[str]:
     """Every version heading in order, including ``Unreleased``."""
     return [m.group("version") for m in map(HEADING.match, text.splitlines()) if m]
 
 
-def section(text: str, version: str) -> Optional[str]:
+def section(text: str, version: str) -> str | None:
     """The body under ``## [version]``, without trailing link definitions, or None."""
     lines = text.splitlines()
-    body: List[str] = []
+    body: list[str] = []
     inside = False
     for line in lines:
         match = HEADING.match(line)
@@ -46,14 +45,14 @@ def section(text: str, version: str) -> Optional[str]:
     return "\n".join(body).strip()
 
 
-def link_definitions(text: str) -> Dict[str, str]:
+def link_definitions(text: str) -> dict[str, str]:
     """Reference-style link definitions, e.g. ``[0.2.1]: https://...``."""
     return {
         m.group("label"): m.group("url") for m in map(LINK_DEFINITION.match, text.splitlines()) if m
     }
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("version", help="version without the leading v, e.g. 0.2.2")
     parser.add_argument(

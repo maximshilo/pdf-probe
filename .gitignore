@@ -49,10 +49,6 @@ coverage.xml
 *.mo
 *.pot
 
-# Local development prompts
-prompts/working/
-prompts/.local/
-
 # Django stuff:
 *.log
 local_settings.py
@@ -127,6 +123,9 @@ dmypy.json
 .idea/
 *.swp
 *.swo
+
+# Benchmark corpora (generated and downloaded PDFs) and tool environments
+bench/.cache/
 
 # Ad-hoc pdf-probe output and experiments (e.g. `pdf-probe x.pdf -o scratch/x.md`)
 /scratch/

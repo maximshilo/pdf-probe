@@ -22,10 +22,11 @@ import argparse
 import hashlib
 import re
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -49,14 +50,14 @@ COMMUNITY_FILES = [
 class Check:
     name: str
     summary: str
-    run: Callable[["Repo"], List[str]]
+    run: Callable[[Repo], list[str]]
 
 
-CHECKS: List[Check] = []
+CHECKS: list[Check] = []
 
 
-def check(name: str, summary: str) -> Callable[[Callable[["Repo"], List[str]]], Any]:
-    def register(func: Callable[["Repo"], List[str]]) -> Callable[["Repo"], List[str]]:
+def check(name: str, summary: str) -> Callable[[Callable[[Repo], list[str]]], Any]:
+    def register(func: Callable[[Repo], list[str]]) -> Callable[[Repo], list[str]]:
         CHECKS.append(Check(name, summary, func))
         return func
 
@@ -75,7 +76,7 @@ class Repo:
     def text(self, relative: str) -> str:
         return self.path(relative).read_text(encoding="utf-8")
 
-    def toml(self, relative: str) -> Dict[str, Any]:
+    def toml(self, relative: str) -> dict[str, Any]:
         import tomllib
 
         return tomllib.loads(self.text(relative))
@@ -86,15 +87,15 @@ class Repo:
         return yaml.safe_load(self.text(relative))
 
     @cached_property
-    def pyproject(self) -> Dict[str, Any]:
+    def pyproject(self) -> dict[str, Any]:
         return self.toml("pyproject.toml")["project"]
 
     @cached_property
-    def settings(self) -> Dict[str, Any]:
+    def settings(self) -> dict[str, Any]:
         return self.toml(".github/repository.toml")
 
     @cached_property
-    def citation(self) -> Dict[str, Any]:
+    def citation(self) -> dict[str, Any]:
         return self.yaml("CITATION.cff")
 
     @cached_property
@@ -102,7 +103,7 @@ class Repo:
         return str(self.pyproject["version"])
 
     @cached_property
-    def workflows(self) -> Dict[str, str]:
+    def workflows(self) -> dict[str, str]:
         directory = self.path(".github/workflows")
         return {p.name: p.read_text(encoding="utf-8") for p in sorted(directory.glob("*.yml"))}
 
@@ -119,17 +120,20 @@ def _changelog_module() -> Any:
 # ------------------------------------------------------------------------ checks
 
 
-@check("version", "pyproject, pdf_probe.__version__, and CITATION.cff agree on the version")
-def check_version(repo: Repo) -> List[str]:
+@check("version", "the version lives only in pyproject; CITATION.cff agrees")
+def check_version(repo: Repo) -> list[str]:
     problems = []
     init = repo.text("pdf_probe/__init__.py")
-    match = re.search(r'^__version__\s*=\s*"([^"]+)"', init, re.MULTILINE)
-    # Once the version is single-sourced via importlib.metadata (P001-T015),
-    # there is no literal to compare and this half of the check passes.
-    if match and match.group(1) != repo.version:
+    literal = re.search(r'^__version__\s*=\s*["\']([^"\']+)', init, re.MULTILINE)
+    if literal:
         problems.append(
-            f"pdf_probe/__init__.py __version__ is {match.group(1)!r}, "
-            f"pyproject.toml is {repo.version!r}"
+            f"pdf_probe/__init__.py hard-codes __version__ = {literal.group(1)!r}; read it with "
+            "importlib.metadata so pyproject.toml stays the only source"
+        )
+    elif f'version("{repo.pyproject["name"]}")' not in init:
+        problems.append(
+            "pdf_probe/__init__.py must set __version__ from "
+            f'importlib.metadata.version("{repo.pyproject["name"]}")'
         )
     cited = str(repo.citation.get("version"))
     if cited != repo.version:
@@ -138,7 +142,7 @@ def check_version(repo: Repo) -> List[str]:
 
 
 @check("changelog", "CHANGELOG has [Unreleased], the current version, and compare links")
-def check_changelog(repo: Repo) -> List[str]:
+def check_changelog(repo: Repo) -> list[str]:
     changelog = _changelog_module()
     text = repo.text("CHANGELOG.md")
     versions = changelog.versions(text)
@@ -159,7 +163,7 @@ def check_changelog(repo: Repo) -> List[str]:
 
 
 @check("security-policy", "SECURITY.md lists the current minor version as supported")
-def check_security_policy(repo: Repo) -> List[str]:
+def check_security_policy(repo: Repo) -> list[str]:
     minor = ".".join(repo.version.split(".")[:2])
     pattern = rf"^\|\s*{re.escape(minor)}\.x\s*\|\s*✅"
     if re.search(pattern, repo.text("SECURITY.md"), re.MULTILINE):
@@ -168,7 +172,7 @@ def check_security_policy(repo: Repo) -> List[str]:
 
 
 @check("description", "pyproject, repository.toml, and CITATION.cff share one description")
-def check_description(repo: Repo) -> List[str]:
+def check_description(repo: Repo) -> list[str]:
     description = repo.pyproject["description"]
     problems = []
     if repo.settings["about"]["description"] != description:
@@ -181,7 +185,7 @@ def check_description(repo: Repo) -> List[str]:
 
 
 @check("topics", "pyproject keywords are GitHub topics, and topics are valid")
-def check_topics(repo: Repo) -> List[str]:
+def check_topics(repo: Repo) -> list[str]:
     topics = repo.settings["about"]["topics"]
     keywords = repo.pyproject.get("keywords", [])
     problems = []
@@ -200,8 +204,42 @@ def check_topics(repo: Repo) -> List[str]:
     return problems
 
 
+@check(
+    "exit-codes", "README and the wiki's Exit-Codes page state the codes in pdf_probe/exit_codes.py"
+)
+def check_exit_codes(repo: Repo) -> list[str]:
+    source = "pdf_probe/exit_codes.py"
+    codes = dict(re.findall(r"^(EXIT_[A-Z_]+) = (\d+)$", repo.text(source), re.MULTILINE))
+    names = ("EXIT_OK", "EXIT_FINDINGS", "EXIT_USAGE", "EXIT_NOT_ANALYSED")
+    missing = [name for name in names if name not in codes]
+    if missing:
+        return [f"{source} doesn't define {', '.join(missing)}"]
+    ok, findings, usage, not_analysed = (codes[name] for name in names)
+    expected = {
+        "README.md": [
+            f"`{ok}` success",
+            f"`{usage}` usage error",
+            f"`{not_analysed}` the file couldn't be analysed",
+            f"`{findings}` is reserved for findings",
+        ],
+        "docs/wiki/Exit-Codes.md": [
+            f"| `{ok}` | Success",
+            f"| `{findings}` | Reserved",
+            f"| `{usage}` | Usage error",
+            f"| `{not_analysed}` | The file couldn't be analysed",
+        ],
+    }
+    problems = []
+    for relative, phrases in expected.items():
+        text = " ".join(repo.text(relative).split())
+        for phrase in phrases:
+            if phrase not in text:
+                problems.append(f"{relative} should state {phrase!r} (codes from {source})")
+    return problems
+
+
 @check("python-versions", "requires-python, classifiers, and the CI test matrix agree")
-def check_python_versions(repo: Repo) -> List[str]:
+def check_python_versions(repo: Repo) -> list[str]:
     floor_match = re.search(r">=\s*3\.(\d+)", repo.pyproject.get("requires-python", ""))
     floor = int(floor_match.group(1)) if floor_match else None
     classified = sorted(
@@ -229,7 +267,7 @@ def check_python_versions(repo: Repo) -> List[str]:
 
 
 @check("workflows", "every action is pinned to a commit SHA; every workflow sets permissions")
-def check_workflows(repo: Repo) -> List[str]:
+def check_workflows(repo: Repo) -> list[str]:
     problems = []
     for name, text in repo.workflows.items():
         if not re.search(r"^permissions:", text, re.MULTILINE):
@@ -247,7 +285,7 @@ def check_workflows(repo: Repo) -> List[str]:
 
 
 @check("readme-badges", "README workflow badges point at existing workflows")
-def check_readme_badges(repo: Repo) -> List[str]:
+def check_readme_badges(repo: Repo) -> list[str]:
     referenced = set(
         re.findall(r"actions/workflows/([\w.-]+\.ya?ml)/badge\.svg", repo.text("README.md"))
     )
@@ -258,7 +296,7 @@ def check_readme_badges(repo: Repo) -> List[str]:
 
 
 @check("brand-assets", "generated brand PNGs are up to date with their SVG sources")
-def check_brand_assets(repo: Repo) -> List[str]:
+def check_brand_assets(repo: Repo) -> list[str]:
     brand = repo.path("docs/brand")
     lock = brand / "assets.lock"
     if not lock.exists():
@@ -282,10 +320,10 @@ def check_brand_assets(repo: Repo) -> List[str]:
 
 
 @check("wiki", "the wiki sidebar links every page, and every link resolves")
-def check_wiki(repo: Repo) -> List[str]:
+def check_wiki(repo: Repo) -> list[str]:
     wiki = repo.path("docs/wiki")
     pages = {p.stem for p in wiki.glob("*.md") if not p.stem.startswith("_")}
-    linked: Set[str] = set()
+    linked: set[str] = set()
     for target in re.findall(r"\[\[([^\]]+)\]\]", repo.text("docs/wiki/_Sidebar.md")):
         linked.add(target.split("|")[-1].strip().replace(" ", "-"))
     problems = [
@@ -301,9 +339,9 @@ def check_wiki(repo: Repo) -> List[str]:
 
 
 @check("labels", "labels used by issue forms and Dependabot exist in repository.toml")
-def check_labels(repo: Repo) -> List[str]:
+def check_labels(repo: Repo) -> list[str]:
     defined = {label["name"] for label in repo.settings.get("labels", [])}
-    used: Dict[str, str] = {}
+    used: dict[str, str] = {}
     for form in sorted(repo.path(".github/ISSUE_TEMPLATE").glob("*.yml")):
         for label in (repo.yaml(f".github/ISSUE_TEMPLATE/{form.name}") or {}).get("labels") or []:
             used.setdefault(label, f".github/ISSUE_TEMPLATE/{form.name}")
@@ -319,16 +357,16 @@ def check_labels(repo: Repo) -> List[str]:
 
 
 @check("community-files", "community health and project files exist")
-def check_community_files(repo: Repo) -> List[str]:
+def check_community_files(repo: Repo) -> list[str]:
     return [f"{name} is missing" for name in COMMUNITY_FILES if not repo.path(name).exists()]
 
 
 # -------------------------------------------------------------------------- main
 
 
-def run_checks(root: Path) -> Dict[str, List[str]]:
+def run_checks(root: Path) -> dict[str, list[str]]:
     repo = Repo(root)
-    results: Dict[str, List[str]] = {}
+    results: dict[str, list[str]] = {}
     for item in CHECKS:
         try:
             results[item.name] = item.run(repo)
@@ -337,7 +375,7 @@ def run_checks(root: Path) -> Dict[str, List[str]]:
     return results
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--list-checks", action="store_true", help="list checks and exit")
     parser.add_argument("--root", type=Path, default=REPO_ROOT, help=argparse.SUPPRESS)

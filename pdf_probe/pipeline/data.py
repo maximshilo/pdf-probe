@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from datetime import UTC, datetime
+from typing import Any
 
 from pypdf import PdfReader
 
+from pdf_probe.errors import PdfProbeError
 from pdf_probe.markdown import MarkdownReport
 from pdf_probe.tools import ToolResult
-
-UTC = timezone.utc
 
 
 @dataclass
@@ -19,8 +18,22 @@ class FileInfo:
     """Filesystem facts about the source PDF, independent of its contents."""
 
     size: int
-    last_modified: Optional[str]
+    last_modified: str | None
     sha256: str
+
+
+@dataclass(frozen=True)
+class AnalysisGap:
+    """An optional analysis step that failed, so its part of the report is missing.
+
+    `stage` is the stage's class name (for code that needs to know which data
+    is missing); `title` is its human-readable name and `reason` a short,
+    single-line description of the failure, for the report.
+    """
+
+    stage: str
+    title: str
+    reason: str
 
 
 @dataclass
@@ -37,45 +50,62 @@ class PipelineData:
 
     generated_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
     report: MarkdownReport = field(default_factory=MarkdownReport)
+    analysis_gaps: list[AnalysisGap] = field(default_factory=list)
 
     # LoadDocumentStage
-    reader: Optional[PdfReader] = None
-    is_encrypted: Optional[bool] = None
-    password_used: Optional[bool] = None
-    page_count: Optional[int] = None
-    pdf_header: Optional[str] = None
+    reader: PdfReader | None = None
+    is_encrypted: bool | None = None
+    password_used: bool | None = None
+    page_count: int | None = None
+    pdf_header: str | None = None
     user_access_permissions: Any = None
 
     # FileInspectionStage
-    file_info: Optional[FileInfo] = None
+    file_info: FileInfo | None = None
 
     # TextExtractionStage
-    text_source: Optional[str] = None
-    text_pages: List[Dict[str, Any]] = field(default_factory=list)
-    text_content: Optional[str] = None
+    text_source: str | None = None
+    text_pages: list[dict[str, Any]] = field(default_factory=list)
+    text_content: str | None = None
 
     # MetadataStage
     metadata: Any = None
-    xmp_metadata: Optional[Dict[str, Any]] = None
+    xmp_metadata: dict[str, Any] | None = None
     catalog_language: Any = None
 
     # OutlineStage
-    outline: List[Dict[str, Any]] = field(default_factory=list)
+    outline: list[dict[str, Any]] = field(default_factory=list)
     named_destinations_count: int = 0
-    named_destinations: Optional[Dict[str, Any]] = None
+    named_destinations: dict[str, Any] | None = None
 
     # EmbeddedContentStage
-    attachment_summary: List[Dict[str, Any]] = field(default_factory=list)
-    attachments: Optional[Dict[str, Any]] = None
-    form_field_names: List[str] = field(default_factory=list)
-    form_fields: Optional[Dict[str, Any]] = None
+    attachment_summary: list[dict[str, Any]] = field(default_factory=list)
+    attachments: dict[str, Any] | None = None
+    form_field_names: list[str] = field(default_factory=list)
+    form_fields: dict[str, Any] | None = None
 
     # PageInspectionStage
-    page_overview: List[Dict[str, Any]] = field(default_factory=list)
-    page_metadata: Optional[List[Dict[str, Any]]] = None
+    page_overview: list[dict[str, Any]] = field(default_factory=list)
+    page_metadata: list[dict[str, Any]] | None = None
 
     # ExternalToolsStage
-    pdfinfo: Optional[ToolResult] = None
-    pdfinfo_fields: Dict[str, str] = field(default_factory=dict)
-    pdfinfo_meta: Optional[ToolResult] = None
-    qpdf_json: Optional[ToolResult] = None
+    pdfinfo: ToolResult | None = None
+    pdfinfo_fields: dict[str, str] = field(default_factory=dict)
+    pdfinfo_meta: ToolResult | None = None
+    qpdf_json: ToolResult | None = None
+
+    def failed(self, stage: str) -> bool:
+        """Whether the stage with class name `stage` failed and left its data unset."""
+        return any(gap.stage == stage for gap in self.analysis_gaps)
+
+    def require_reader(self) -> PdfReader:
+        """The loaded document, for stages that run after `LoadDocumentStage`."""
+        if self.reader is None:
+            raise PdfProbeError("The document has not been loaded.")
+        return self.reader
+
+    def require_file_info(self) -> FileInfo:
+        """The file facts, for stages that run after `FileInspectionStage`."""
+        if self.file_info is None:
+            raise PdfProbeError("The file has not been inspected.")
+        return self.file_info

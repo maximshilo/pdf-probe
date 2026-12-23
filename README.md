@@ -23,11 +23,14 @@ gateway that reports hidden and injected content before it reaches your
 agent.
 
 > [!IMPORTANT]
-> **Project status: early development (0.2.x).** pdf-probe currently
-> extracts a PDF's text and metadata into a Markdown report. It does **not
-> yet detect hidden text or prompt-injection attempts**, so don't rely on it
-> to make untrusted PDFs safe. Detection is the focus of the next releases;
-> see the [roadmap](https://github.com/maximshilo/pdf-probe/wiki/Roadmap).
+> **Project status: early development (0.3.x).** pdf-probe extracts a PDF's
+> text and metadata into a compact Markdown report that the PDF can't
+> tamper with. It does **not yet detect hidden text or prompt-injection
+> attempts**, so don't rely on it to make untrusted PDFs safe. Detection is
+> the focus of 0.4. A [benchmark harness](bench/README.md) already measures
+> detection quality against other tools, and its
+> [baseline](bench/results/2026-12-23-baseline.md) sets the bar 0.4 has to
+> beat. See the [roadmap](https://github.com/maximshilo/pdf-probe/wiki/Roadmap).
 
 ## Why pdf-probe
 
@@ -50,11 +53,12 @@ All of it runs locally, with permissively licensed dependencies only.
 
 ## Quick start
 
-pdf-probe needs Python 3.9+. It isn't on PyPI yet, so install it from
+pdf-probe needs Python 3.11+. It isn't on PyPI yet, so install it from
 GitHub:
 
 ```bash
 pip install "git+https://github.com/maximshilo/pdf-probe.git"
+# or, from a clone: pip install .
 ```
 
 Then point it at a PDF:
@@ -73,6 +77,10 @@ The default **slim report** contains:
 - extraction notes and a structure summary: bookmarks, attachments, forms,
   images, annotations
 - the full extracted text, page by page
+
+Text from the PDF is escaped, so a document can't add headings, lists,
+Markdown links or HTML to the report, and control characters are made inert. The slim report has no local paths or
+timestamps: the same PDF always produces the same report.
 
 Excerpt:
 
@@ -109,6 +117,12 @@ for every section.
 | `--password PASSWORD` | Password for encrypted PDFs (never written to logs). |
 | `--full` | Write the exhaustive report instead of the slim one. |
 | `-v`, `--verbose` | Debug logging on stderr. stdout only ever contains the output path. |
+
+Exit codes: `0` success, `2` usage error (including a missing input file),
+`3` the file couldn't be analysed (damaged, wrong password, or the report
+couldn't be written). pdf-probe fails closed: on `2` or `3` it prints one
+line on stderr and writes no report. `1` is reserved for findings, once
+detection lands.
 
 From Python:
 

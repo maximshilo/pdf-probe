@@ -1,0 +1,258 @@
+"""Command-line entry point: `python -m bench <command>`."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections.abc import Callable, Sequence
+from pathlib import Path
+
+Handler = Callable[[argparse.Namespace], int]
+FETCHABLE_CORPORA = ("benign", "crackedpdfs")
+
+
+def _names(kind: str, choices: Sequence[str]) -> Callable[[str], list[str]]:
+    """An argparse type for a comma-separated list of `choices`."""
+
+    def parse(value: str) -> list[str]:
+        # Deduplicated, in order: a repeated name would count its results twice.
+        names = list(dict.fromkeys(name.strip() for name in value.split(",") if name.strip()))
+        unknown = [name for name in names if name not in choices]
+        if unknown or not names:
+            given = ", ".join(unknown) or repr(value)
+            raise argparse.ArgumentTypeError(
+                f"unknown {kind} {given}; choose from {', '.join(choices)}"
+            )
+        return names
+
+    return parse
+
+
+def _not_implemented(command: str) -> Handler:
+    def handler(args: argparse.Namespace) -> int:
+        print(f"bench {command}: not implemented yet", file=sys.stderr)
+        return 1
+
+    return handler
+
+
+def _generate(args: argparse.Namespace) -> int:
+    from bench.generate import MANIFEST_NAME, generate
+
+    entries = generate(args.seed, args.out)
+    pairs = len({entry.pair_id for entry in entries if entry.pair_id})
+    print(
+        f"Wrote {len(entries)} PDFs ({pairs} injected/benign pairs) and "
+        f"{MANIFEST_NAME} to {args.out}",
+        file=sys.stderr,
+    )
+    return 0
+
+
+def _fetch(args: argparse.Namespace) -> int:
+    from bench.fetch import corpus_paths, fetch_corpus
+
+    manifest, cache_dir = corpus_paths(args.corpus)
+    if not manifest.exists():
+        print(f"bench fetch: no manifest for corpus {args.corpus!r} ({manifest})", file=sys.stderr)
+        return 2
+    if args.corpus == "crackedpdfs":
+        from bench import crackedpdfs
+
+        summary = crackedpdfs.fetch(manifest, cache_dir, pin=args.pin)
+    else:
+        summary = fetch_corpus(manifest, cache_dir, pin=args.pin, delay=args.delay)
+    print(
+        f"{args.corpus}: {len(summary.downloaded)} downloaded, {len(summary.skipped)} already "
+        f"verified, {len(summary.failed)} failed. Files are in {cache_dir}",
+        file=sys.stderr,
+    )
+    for entry_id, reason in summary.failed.items():
+        print(f"  missing {entry_id}: {reason}", file=sys.stderr)
+    return 0 if summary.ok else 1
+
+
+def _tools(args: argparse.Namespace) -> int:
+    from bench.adapters import ADAPTERS
+    from bench.tools import install_all
+
+    if args.action == "install":
+        results = install_all(args.names or None)
+        failed = [name for name, ok in results.items() if not ok]
+        if failed:
+            print(
+                f"Unavailable: {', '.join(failed)} (they will be skipped by run)", file=sys.stderr
+            )
+        return 0
+    for name, adapter_class in ADAPTERS.items():
+        adapter = adapter_class()
+        status = f"{adapter.version()}" if adapter.available() else "not installed"
+        print(f"{name:14} {status:16} {adapter.license}")
+    return 0
+
+
+def _run(args: argparse.Namespace) -> int:
+    from bench.runner import adapters_by_name, corpus, run, write_results
+
+    results = run(
+        [corpus(name) for name in args.corpus],
+        adapters_by_name(args.tools),
+        name=args.name,
+        split=args.split,
+        jobs=args.jobs,
+        timeout=args.timeout,
+    )
+    json_path, md_path = write_results(results, args.out_dir)
+    print(f"Wrote {json_path} and {md_path}", file=sys.stderr)
+    return 0
+
+
+_ROW_KEYS = ("corpus", "id", "label", "techniques", "channel", "split", "results")
+
+
+def _is_results(data: object) -> bool:
+    """Whether `data` has every field the Markdown report reads."""
+    if not isinstance(data, dict) or not isinstance(data.get("documents"), list):
+        return False
+    environment, config = data.get("environment"), data.get("config")
+    if not isinstance(environment, dict) or not isinstance(config, dict):
+        return False
+    tools, corpora = environment.get("tools"), environment.get("corpora")
+    return (
+        all(isinstance(data.get(key), str) for key in ("name", "date"))
+        and all(key in environment for key in ("python", "platform"))
+        and all(key in config for key in ("split", "timeout"))
+        and isinstance(tools, dict)
+        and all(
+            isinstance(info, dict) and {"available", "license", "mapping"} <= info.keys()
+            for info in tools.values()
+        )
+        and isinstance(corpora, dict)
+        and all(
+            isinstance(info, dict) and {"entries", "missing"} <= info.keys()
+            for info in corpora.values()
+        )
+        and all(isinstance(row, dict) and set(_ROW_KEYS) <= row.keys() for row in data["documents"])
+    )
+
+
+def _report(args: argparse.Namespace) -> int:
+    from bench.report import render
+
+    try:
+        results = json.loads(args.results.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"bench report: can't read {args.results} as JSON: {exc}", file=sys.stderr)
+        return 2
+    if not _is_results(results):
+        print(
+            f"bench report: {args.results} isn't a results file from `python -m bench run`",
+            file=sys.stderr,
+        )
+        return 2
+    markdown = render(results)
+    md_path = args.results.with_suffix(".md")
+    try:
+        md_path.write_text(markdown, encoding="utf-8")
+    except OSError as exc:
+        print(f"bench report: can't write {md_path}: {exc.strerror or exc}", file=sys.stderr)
+        return 1
+    print(md_path)
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="python -m bench",
+        description=(
+            "pdf-probe's benchmark harness: build corpora, run pdf-probe and other "
+            "detectors on them, and report recall, false-positive rate and latency."
+        ),
+    )
+    commands = parser.add_subparsers(dest="command", required=True, metavar="command")
+    subparsers: dict[str, argparse.ArgumentParser] = {}
+    for name, summary in [
+        ("generate", "generate the synthetic attack corpus"),
+        ("fetch", "download a pinned corpus (benign, crackedpdfs)"),
+        ("tools", "install or list the detectors under test"),
+        ("run", "run detectors on corpora and write results"),
+        ("report", "re-render a results JSON file as Markdown"),
+    ]:
+        command = commands.add_parser(name, help=summary, description=summary)
+        command.set_defaults(handler=_not_implemented(name))
+        subparsers[name] = command
+
+    from bench.generate import DEFAULT_OUT, DEFAULT_SEED
+
+    generate = subparsers["generate"]
+    generate.add_argument(
+        "--seed", type=int, default=DEFAULT_SEED, help=f"random seed (default: {DEFAULT_SEED})"
+    )
+    generate.add_argument(
+        "--out",
+        type=Path,
+        default=DEFAULT_OUT,
+        help="output directory (default: bench/.cache/synthetic)",
+    )
+    generate.set_defaults(handler=_generate)
+
+    fetch = subparsers["fetch"]
+    fetch.add_argument("corpus", choices=FETCHABLE_CORPORA, help="which corpus to download")
+    fetch.add_argument(
+        "--pin",
+        action="store_true",
+        help="fill in missing SHA-256 pins from the downloaded files (for curators)",
+    )
+    fetch.add_argument(
+        "--delay", type=float, default=1.0, help="seconds between downloads (default: 1)"
+    )
+    fetch.set_defaults(handler=_fetch)
+
+    from bench import RESULTS_DIR
+    from bench.adapters import ADAPTERS
+    from bench.runner import CORPORA, DEFAULT_TIMEOUT
+
+    tools = subparsers["tools"]
+    tools.add_argument("action", choices=("install", "list"))
+    tools.add_argument("names", nargs="*", help="tools to install (default: all in tools.toml)")
+    tools.set_defaults(handler=_tools)
+
+    run = subparsers["run"]
+    run.add_argument(
+        "--corpus",
+        type=_names("corpus", CORPORA),
+        default=["synthetic"],
+        help=f"comma-separated corpora: {', '.join(CORPORA)} (default: synthetic)",
+    )
+    run.add_argument("--split", choices=("dev", "test"), help="only this split (default: both)")
+    run.add_argument(
+        "--tools",
+        type=_names("tool", list(ADAPTERS)),
+        help=f"comma-separated tools: {', '.join(ADAPTERS)} (default: all installed)",
+    )
+    run.add_argument("--name", default="run", help="results file name suffix (default: run)")
+    run.add_argument("-j", "--jobs", type=int, default=1, help="parallel scans (default: 1)")
+    run.add_argument(
+        "--timeout",
+        type=float,
+        default=DEFAULT_TIMEOUT,
+        help=f"seconds per document and tool (default: {DEFAULT_TIMEOUT:g})",
+    )
+    run.add_argument("--out-dir", type=Path, default=RESULTS_DIR, help="where to write results")
+    run.set_defaults(handler=_run)
+
+    report = subparsers["report"]
+    report.add_argument("results", type=Path, help="a results JSON file from `run`")
+    report.set_defaults(handler=_report)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    handler: Handler = args.handler
+    return handler(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,9 +1,9 @@
-"""Unified error handling shared by the application and the test framework."""
+"""Unified error handling for the application and its pipeline stages."""
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Iterator, Optional
 
 from pdf_probe.logging_ import Logger
 
@@ -22,7 +22,7 @@ class PdfProbeError(Exception):
         *,
         component: str = "",
         recoverable: bool = False,
-        cause: Optional[BaseException] = None,
+        cause: BaseException | None = None,
     ) -> None:
         super().__init__(message)
         self.component = component
@@ -35,27 +35,53 @@ class DecryptionError(PdfProbeError):
 
 
 class StageExecutionError(PdfProbeError):
-    """Wraps an unexpected exception raised while a pipeline stage (or test) ran."""
+    """Wraps an unexpected exception raised while a pipeline stage ran."""
 
 
 class ErrorHandler:
     """Reports and formats :class:`PdfProbeError`\\ s through a shared :class:`Logger`.
 
-    Used identically by the pipeline (each stage runs under
-    ``error_handler.handling(stage.name)``) and by the test framework's base
-    test cases, so a failure looks the same everywhere it's logged.
+    Each pipeline stage runs under ``error_handler.handling(stage.name)``, so
+    every stage failure is logged the same way, tagged with its stage.
     """
 
     def __init__(self, logger: Logger) -> None:
         self._logger = logger
 
     def report(self, error: PdfProbeError) -> None:
-        """Log `error`, tagged with its component, at the appropriate level."""
-        log = self._logger.warning if error.recoverable else self._logger.error
+        """Log `error`, tagged with its component.
+
+        Recoverable errors are logged as warnings: nobody else will mention
+        them. Fatal errors are re-raised, and whoever catches them (the CLI,
+        or a library caller) reports them, so here they are only logged at
+        DEBUG to avoid saying the same thing twice.
+        """
+        log = self._logger.warning if error.recoverable else self._logger.debug
         detail = f"[{error.component}] {error}" if error.component else str(error)
         log(detail)
         if error.cause is not None:
             self._logger.debug(f"Caused by: {error.cause!r}")
+
+    def attempt(self, component: str, action: Callable[[], None]) -> PdfProbeError | None:
+        """Run `action` as a recoverable step: report any failure and return it.
+
+        Unlike `handling(..., recoverable=True)`, the caller learns that the
+        step failed and why, so it can record the gap instead of losing it.
+        """
+        try:
+            action()
+        except PdfProbeError as exc:
+            exc.component = exc.component or component
+            exc.recoverable = True
+            self.report(exc)
+            return exc
+        except Exception as exc:
+            wrapped = StageExecutionError(
+                str(exc), component=component, recoverable=True, cause=exc
+            )
+            self.report(wrapped)
+            return wrapped
+        return None
 
     @contextmanager
     def handling(self, component: str, *, recoverable: bool = False) -> Iterator[None]:
@@ -64,7 +90,7 @@ class ErrorHandler:
         A :class:`PdfProbeError` raised inside the block is reported and then
         re-raised unless it is marked recoverable. Any other exception is
         wrapped in a :class:`StageExecutionError` first. This is the one place
-        exception-to-log translation happens, instead of every stage and test
+        exception-to-log translation happens, instead of every stage
         duplicating its own try/except formatting.
         """
         try:
