@@ -75,3 +75,6 @@ jobs:
 
       - name: Check dependency licences (D-003)
         run: nox -s licenses
+
+      - name: Check repository consistency (D-015)
+        run: nox -s consistency

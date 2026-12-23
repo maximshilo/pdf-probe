@@ -3,7 +3,7 @@ from pathlib import Path
 import nox
 import tomllib
 
-nox.options.sessions = ["tests", "lint", "licenses"]
+nox.options.sessions = ["tests", "lint", "licenses", "consistency"]
 
 
 @nox.session
@@ -38,3 +38,10 @@ def licenses(session):
     target = f".[{','.join(extras)}]" if extras else "."
     session.install(target, "packaging")
     session.run("python", "scripts/check_licenses.py")
+
+
+@nox.session
+def consistency(session):
+    """Check that public-facing facts agree across files (D-015)."""
+    session.install("pyyaml")
+    session.run("python", "scripts/check_repo_consistency.py")
