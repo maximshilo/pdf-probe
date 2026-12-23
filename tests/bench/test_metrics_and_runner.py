@@ -429,12 +429,34 @@ class TestRoundTwoFixes:
         import bench.report
         from bench.__main__ import main
 
-        path = tmp_path / "results.json"
-        path.write_text('{"documents": [], "environment": {}, "config": {}}')
+        results = run([_corpus(tmp_path)], [FakeTool()], name="t", log=lambda m: None)
+        json_path, _ = write_results(results, tmp_path / "out")
 
         def broken(results):
             raise KeyError("renamed")
 
         monkeypatch.setattr(bench.report, "render", broken)
         with pytest.raises(KeyError):
-            main(["report", str(path)])
+            main(["report", str(json_path)])
+
+    @pytest.mark.parametrize(
+        "drop",
+        [
+            lambda r: r.pop("name"),
+            lambda r: r["environment"].pop("tools"),
+            lambda r: r["config"].pop("timeout"),
+            lambda r: r.update(documents=5),
+            lambda r: r["documents"][0].pop("results"),
+        ],
+    )
+    def test_report_on_an_incomplete_results_file_is_one_line(self, tmp_path, drop, capsys):
+        from bench.__main__ import main
+
+        results = run([_corpus(tmp_path)], [FakeTool()], name="t", log=lambda m: None)
+        drop(results)
+        path = tmp_path / "partial.json"
+        path.write_text(json.dumps(results))
+
+        assert main(["report", str(path)]) == 2
+        err = capsys.readouterr().err
+        assert err.count("\n") == 1 and "isn't a results file" in err

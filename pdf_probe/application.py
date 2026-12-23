@@ -14,7 +14,7 @@ from pdf_probe.errors import PdfProbeError, StageExecutionError
 from pdf_probe.exit_codes import EXIT_NOT_ANALYSED, EXIT_OK, EXIT_USAGE
 from pdf_probe.pipeline.data import PipelineData
 from pdf_probe.pipeline.pipeline import Pipeline
-from pdf_probe.text import for_terminal
+from pdf_probe.text import for_terminal, for_terminal_lines
 
 
 class Application:
@@ -70,7 +70,7 @@ class Application:
 
     def _fail(self, code: int, message: str, exc: BaseException | None = None) -> int:
         if exc is not None and self._config.verbose:
-            traceback.print_exception(exc, file=sys.stderr)
+            sys.stderr.write(for_terminal_lines("".join(traceback.format_exception(exc))))
         # A traceback only helps when something unexpected happened; pdf-probe's
         # own errors (a wrong password, say) already say what to do.
         explained = isinstance(exc, PdfProbeError) and exc.cause is None

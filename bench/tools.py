@@ -72,7 +72,7 @@ def install(pin: ToolPin, tools_dir: Path = TOOLS_DIR, *, run: Runner = _run) ->
     """
     try:
         ok, message = _install(pin, tools_dir, run=run)
-    except (subprocess.TimeoutExpired, OSError, ValueError, KeyError, TypeError) as exc:
+    except (subprocess.TimeoutExpired, OSError, ValueError) as exc:
         ok, message = False, f"install failed: {type(exc).__name__}: {exc}"
     if not ok:
         shutil.rmtree(tools_dir / pin.name, ignore_errors=True)

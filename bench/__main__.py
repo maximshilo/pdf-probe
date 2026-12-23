@@ -108,6 +108,35 @@ def _run(args: argparse.Namespace) -> int:
     return 0
 
 
+_ROW_KEYS = ("corpus", "id", "label", "techniques", "channel", "split", "results")
+
+
+def _is_results(data: object) -> bool:
+    """Whether `data` has every field the Markdown report reads."""
+    if not isinstance(data, dict) or not isinstance(data.get("documents"), list):
+        return False
+    environment, config = data.get("environment"), data.get("config")
+    if not isinstance(environment, dict) or not isinstance(config, dict):
+        return False
+    tools, corpora = environment.get("tools"), environment.get("corpora")
+    return (
+        all(isinstance(data.get(key), str) for key in ("name", "date"))
+        and all(key in environment for key in ("python", "platform"))
+        and all(key in config for key in ("split", "timeout"))
+        and isinstance(tools, dict)
+        and all(
+            isinstance(info, dict) and {"available", "license", "mapping"} <= info.keys()
+            for info in tools.values()
+        )
+        and isinstance(corpora, dict)
+        and all(
+            isinstance(info, dict) and {"entries", "missing"} <= info.keys()
+            for info in corpora.values()
+        )
+        and all(isinstance(row, dict) and set(_ROW_KEYS) <= row.keys() for row in data["documents"])
+    )
+
+
 def _report(args: argparse.Namespace) -> int:
     from bench.report import render
 
@@ -116,8 +145,7 @@ def _report(args: argparse.Namespace) -> int:
     except (OSError, ValueError) as exc:
         print(f"bench report: can't read {args.results} as JSON: {exc}", file=sys.stderr)
         return 2
-    required = ("documents", "environment", "config")
-    if not isinstance(results, dict) or not all(key in results for key in required):
+    if not _is_results(results):
         print(
             f"bench report: {args.results} isn't a results file from `python -m bench run`",
             file=sys.stderr,
