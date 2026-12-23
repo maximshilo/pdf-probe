@@ -25,8 +25,11 @@ pdf-probe report.pdf --full                 # writes report.full.md
 pdf-probe locked.pdf --password 's3cret'    # encrypted PDF
 ```
 
-A progress bar is shown on stderr while pdf-probe runs. With `--verbose`,
-one log line per stage replaces it.
+When stderr is a terminal, a progress bar is shown while pdf-probe runs and
+erased when it finishes. When stderr is redirected or captured (CI logs,
+agents), there is no progress output: a successful run prints a single
+`Pipeline complete` line. With `--verbose`, one log line per stage is
+shown instead.
 
 If the PDF can't be analysed, pdf-probe prints a one-line error on stderr,
 writes no report, and exits with `3`. See [[Exit codes|Exit-Codes]].
