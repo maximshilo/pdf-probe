@@ -29,23 +29,33 @@ class Markdown(str):
 
 
 # Characters that start inline structure anywhere in a line: code spans,
-# emphasis, links and images (`[`), raw HTML and autolinks (`<`), table cells,
-# and GFM strikethrough. `!` and `>` are harmless mid-line once `[` and `<`
-# are escaped, so they are left alone to keep the output compact.
-_INLINE_SPECIALS = re.compile(r"[\\`*\[\]<|~]")
+# emphasis, raw HTML and autolinks (`<`), table cells, and GFM strikethrough.
+# `!` and `>` are harmless mid-line once links and `<` are neutralised, so
+# they are left alone to keep the output compact.
+_INLINE_SPECIALS = re.compile(r"[\\`*<|~]")
+# Brackets only form structure as `](` (inline link or image), `][` (full or
+# collapsed reference link), `]:` (link reference definition), `[^` (GFM
+# footnote), or a GFM task-list checkbox at the start of a list item
+# (`_TASK_LIST_MARKER`). A bare `[x]` can only link through a definition,
+# and none can be written, so citations such as `[10]` stay unescaped:
+# papers have hundreds of them.
+_LINK_BRACKETS = re.compile(r"\](?=[(\[:])|\[(?=\^)")
 # `_` only opens emphasis at a word boundary; inside `snake_case` it is inert.
 _UNDERSCORE_AT_BOUNDARY = re.compile(r"(?<![0-9A-Za-z])_|_(?![0-9A-Za-z])")
 # Characters that start block structure at the beginning of a line: ATX
 # headings, block quotes, bullet lists, thematic breaks and setext underlines.
 _LINE_START_MARKERS = frozenset("#>-+=")
 _ORDERED_LIST_MARKER = re.compile(r"^(\d{1,9})([.)])(?=\s|$)")
+_TASK_LIST_MARKER = re.compile(r"^\[(?=[ xX]\](?:\s|$))")
 
 
 def _escape_line(line: str) -> str:
     escaped = _INLINE_SPECIALS.sub(lambda m: "\\" + m.group(0), line)
+    escaped = _LINK_BRACKETS.sub(lambda m: "\\" + m.group(0), escaped)
     escaped = _UNDERSCORE_AT_BOUNDARY.sub(r"\\_", escaped)
     if escaped[:1] in _LINE_START_MARKERS:
         return "\\" + escaped
+    escaped = _TASK_LIST_MARKER.sub(r"\\[", escaped)
     return _ORDERED_LIST_MARKER.sub(r"\1\\\2", escaped)
 
 

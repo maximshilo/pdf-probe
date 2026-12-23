@@ -40,6 +40,14 @@ def test_escape_block_keeps_every_line_as_plain_text():
     assert plain_text(tokens[1]).split("\n") == [line.strip() for line in FORGERY_LINES]
 
 
+def test_reference_definition_after_a_blank_line_cannot_define_a_link():
+    text = "Intro paragraph.\n\n[ref]: https://evil.example\n\nSee [ref] and [ref][]."
+
+    result = structure(escape_block(text))
+
+    assert not result.token_types & FORBIDDEN_TOKENS
+
+
 def test_escape_block_keeps_paragraph_breaks():
     tokens = parse(escape_block("first\n\n# second"))
 
@@ -59,6 +67,17 @@ def test_escape_block_keeps_paragraph_breaks():
         ("1. item", "1\\. item"),
         ("# heading", "\\# heading"),
         ("_emphasis_", "\\_emphasis\\_"),
+        ("[10]", None),
+        ("see [3], [4] and [12, 13]", None),
+        ("arrays like a[0] and b[i][j]", "arrays like a[0] and b[i\\][j]"),
+        ("[link](https://x.example)", "[link\\](https://x.example)"),
+        ("text [link](https://x.example)", "text [link\\](https://x.example)"),
+        ("![img](https://x.example/i.png)", "![img\\](https://x.example/i.png)"),
+        ("[a][b]", "[a\\][b]"),
+        ("[10] A. Author, A paper title.", None),
+        ("[ ] unchecked", "\\[ ] unchecked"),
+        ("[x] checked", "\\[x] checked"),
+        ("note[^1]", "note\\[^1]"),
     ],
 )
 def test_escape_inline_leaves_harmless_punctuation_alone(text, escaped):
@@ -100,6 +119,22 @@ def test_hostile_bullet_value_and_label_cannot_break_bullet_structure(value):
     assert len(labels) == 3
     assert labels[0] == "Before" and labels[2] == "After"
     assert not result.token_types & FORBIDDEN_TOKENS
+
+
+@pytest.mark.parametrize("value", ["[ ] task", "[x] done", "[X] done"])
+def test_list_item_cannot_become_a_task_list_checkbox(value):
+    report = MarkdownReport()
+    report.list_section("Items", [value], "empty")
+
+    rendered = report.render()
+    tokens = parse(rendered)
+
+    # GitHub renders `- [ ] x` as a checkbox; the CommonMark parser doesn't
+    # know task lists, so check the escape on the raw line as well.
+    assert f"- \\{value}" in rendered.splitlines()
+    inline = tokens[6]
+    assert plain_text(inline) == value
+    assert all(child.type == "text" for child in inline.children)
 
 
 @pytest.mark.parametrize("value", HOSTILE_VALUES)
