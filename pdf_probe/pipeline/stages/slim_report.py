@@ -30,7 +30,7 @@ class SlimReportStage(Stage):
     def run(self, data: PipelineData) -> None:
         config = self._context.config
         report = data.report
-        file_info = data.file_info
+        file_info = data.require_file_info()
         text_stats = self._collect_text_stats(data.text_pages, data.page_count)
 
         pages_with_images = [
@@ -169,7 +169,7 @@ class SlimReportStage(Stage):
             )
 
         report.heading("Text Content")
-        report.raw(data.text_content)
+        report.raw(data.text_content or "")
 
     @staticmethod
     def _collect_text_stats(

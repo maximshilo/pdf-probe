@@ -21,7 +21,7 @@ class EmbeddedContentStage(Stage):
         return "Reading attachments and form fields"
 
     def run(self, data: PipelineData) -> None:
-        reader = data.reader
+        reader = data.require_reader()
         data.attachment_summary = self._summarize_attachments(reader)
         data.form_field_names = self._form_field_names(reader)
         if self._context.config.full:

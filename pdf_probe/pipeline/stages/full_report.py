@@ -7,6 +7,7 @@ import json
 from pdf_probe.markdown import MarkdownReport
 from pdf_probe.pipeline.data import PipelineData
 from pdf_probe.pipeline.stage import Stage
+from pdf_probe.tools import ToolResult
 from pdf_probe.values import PdfValueFormatter
 
 
@@ -27,7 +28,8 @@ class FullReportStage(Stage):
     def run(self, data: PipelineData) -> None:
         config = self._context.config
         report = data.report
-        reader = data.reader
+        reader = data.require_reader()
+        file_info = data.require_file_info()
 
         report.title(f"PDF Full Extraction Report: {MarkdownReport.escape(config.pdf_path.name)}")
         report.paragraph(
@@ -43,9 +45,9 @@ class FullReportStage(Stage):
                 ("Absolute path", f"`{config.pdf_path}`"),
                 ("Output Markdown", f"`{config.output_path}`"),
                 ("Generated at (UTC)", f"`{data.generated_at}`"),
-                ("File size (bytes)", f"`{data.file_info.size}`"),
-                ("Last modified (UTC)", f"`{data.file_info.last_modified}`"),
-                ("SHA256", f"`{data.file_info.sha256}`"),
+                ("File size (bytes)", f"`{file_info.size}`"),
+                ("Last modified (UTC)", f"`{file_info.last_modified}`"),
+                ("SHA256", f"`{file_info.sha256}`"),
             ],
             "No source file details were available.",
         )
@@ -108,23 +110,25 @@ class FullReportStage(Stage):
         report.code_block(self._json(data.page_metadata), "json")
 
         report.heading("Text Content")
-        report.raw(data.text_content)
+        report.raw(data.text_content or "")
 
         report.heading("Text Content Snapshot")
         report.code_block(self._json(data.text_pages), "json")
 
         report.heading("External Tool: pdfinfo")
-        report.code_block(data.pdfinfo.stdout or data.pdfinfo.stderr or "Tool unavailable.", "text")
+        report.code_block(self._tool_output(data.pdfinfo), "text")
 
         report.heading("External Tool: pdfinfo -meta")
-        report.code_block(
-            data.pdfinfo_meta.stdout or data.pdfinfo_meta.stderr or "Tool unavailable.", "xml"
-        )
+        report.code_block(self._tool_output(data.pdfinfo_meta), "xml")
 
         report.heading("External Tool: qpdf --json")
-        report.code_block(
-            data.qpdf_json.stdout or data.qpdf_json.stderr or "Tool unavailable.", "json"
-        )
+        report.code_block(self._tool_output(data.qpdf_json), "json")
+
+    @staticmethod
+    def _tool_output(result: ToolResult | None) -> str:
+        if result is None:
+            return "Tool unavailable."
+        return result.stdout or result.stderr or "Tool unavailable."
 
     @staticmethod
     def _json(value: object) -> str:

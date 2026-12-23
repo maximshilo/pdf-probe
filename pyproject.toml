@@ -39,6 +39,7 @@ dev = [
     "nox>=2024.4.15",
     "pre-commit>=4.0",
     "pyyaml>=6.0",
+    "mypy>=1.13",
 ]
 
 [project.scripts]
@@ -76,6 +77,18 @@ exclude_lines = [
 [tool.black]
 line-length = 100
 target-version = ['py311']
+
+[tool.mypy]
+python_version = "3.11"
+files = ["pdf_probe"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["pdf_probe.*"]
+disallow_untyped_defs = true
 
 [tool.ruff]
 line-length = 100

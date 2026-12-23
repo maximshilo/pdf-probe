@@ -37,4 +37,11 @@ repos:
     hooks:
       - id: zizmor
 
-  # mypy is added by P001-T002 (static type checking).
+  # Same files and settings as `nox -s typecheck` ([tool.mypy] in pyproject).
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v2.5.0
+    hooks:
+      - id: mypy
+        files: ^pdf_probe/
+        pass_filenames: false
+        additional_dependencies: ["pypdf>=7.4.2"]

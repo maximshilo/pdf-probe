@@ -19,7 +19,7 @@ class TextExtractionStage(Stage):
         return "Extracting text"
 
     def run(self, data: PipelineData) -> None:
-        reader = data.reader
+        reader = data.require_reader()
         pdf_path = self._context.config.pdf_path
 
         page_texts: list[dict[str, Any]] = []

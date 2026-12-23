@@ -21,7 +21,7 @@ class PageInspectionStage(Stage):
         return "Inspecting pages"
 
     def run(self, data: PipelineData) -> None:
-        reader = data.reader
+        reader = data.require_reader()
         data.page_overview = self._build_overview(reader)
         if self._context.config.full:
             data.page_metadata = self._build_full_metadata(reader)
@@ -65,7 +65,7 @@ class PageInspectionStage(Stage):
                 images = [
                     {
                         "name": getattr(image, "name", None),
-                        "data": PdfValueFormatter.decode_bytes(image.data),
+                        "data": PdfValueFormatter.decode_bytes(image.data or b""),
                     }
                     for image in page.images
                 ]

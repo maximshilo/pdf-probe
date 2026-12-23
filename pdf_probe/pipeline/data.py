@@ -8,10 +8,9 @@ from typing import Any
 
 from pypdf import PdfReader
 
+from pdf_probe.errors import PdfProbeError
 from pdf_probe.markdown import MarkdownReport
 from pdf_probe.tools import ToolResult
-
-UTC = UTC
 
 
 @dataclass
@@ -79,3 +78,15 @@ class PipelineData:
     pdfinfo_fields: dict[str, str] = field(default_factory=dict)
     pdfinfo_meta: ToolResult | None = None
     qpdf_json: ToolResult | None = None
+
+    def require_reader(self) -> PdfReader:
+        """The loaded document, for stages that run after `LoadDocumentStage`."""
+        if self.reader is None:
+            raise PdfProbeError("The document has not been loaded.")
+        return self.reader
+
+    def require_file_info(self) -> FileInfo:
+        """The file facts, for stages that run after `FileInspectionStage`."""
+        if self.file_info is None:
+            raise PdfProbeError("The file has not been inspected.")
+        return self.file_info
