@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any
 
 from pypdf import PdfReader
 
@@ -28,13 +28,13 @@ class OutlineStage(Stage):
             data.named_destinations = self._extract_named_destinations(reader)
 
     @classmethod
-    def _flatten_outline(cls, items: List[Any], depth: int = 0) -> List[Dict[str, Any]]:
-        flattened: List[Dict[str, Any]] = []
+    def _flatten_outline(cls, items: list[Any], depth: int = 0) -> list[dict[str, Any]]:
+        flattened: list[dict[str, Any]] = []
         for item in items:
             if isinstance(item, list):
                 flattened.extend(cls._flatten_outline(item, depth + 1))
                 continue
-            entry: Dict[str, Any] = {"depth": depth}
+            entry: dict[str, Any] = {"depth": depth}
             for attribute in ("title", "page", "color", "bold", "italic"):
                 if hasattr(item, attribute):
                     entry[attribute] = PdfValueFormatter.normalize(getattr(item, attribute))
@@ -44,10 +44,10 @@ class OutlineStage(Stage):
         return flattened
 
     @staticmethod
-    def _extract_named_destinations(reader: PdfReader) -> Dict[str, Any]:
-        destinations: Dict[str, Any] = {}
+    def _extract_named_destinations(reader: PdfReader) -> dict[str, Any]:
+        destinations: dict[str, Any] = {}
         for name, destination in reader.named_destinations.items():
-            entry: Dict[str, Any] = {}
+            entry: dict[str, Any] = {}
             for attribute in ("title", "page", "typ", "left", "right", "top", "bottom", "zoom"):
                 if hasattr(destination, attribute):
                     entry[attribute] = PdfValueFormatter.normalize(getattr(destination, attribute))

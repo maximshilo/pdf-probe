@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any
 
 from pypdf import PdfReader
 
@@ -27,12 +27,12 @@ class MetadataStage(Stage):
         data.catalog_language = self._extract_catalog_language(reader)
 
     @staticmethod
-    def _extract_xmp_metadata(reader: PdfReader) -> Optional[Dict[str, Any]]:
+    def _extract_xmp_metadata(reader: PdfReader) -> dict[str, Any] | None:
         xmp = reader.xmp_metadata
         if xmp is None:
             return None
 
-        data: Dict[str, Any] = {}
+        data: dict[str, Any] = {}
         for name in dir(xmp):
             if name.startswith("_"):
                 continue

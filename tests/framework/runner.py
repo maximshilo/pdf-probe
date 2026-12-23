@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Dict, Iterable, List, Optional
 
 import pytest
 
@@ -32,7 +32,7 @@ class TestManager:
     shared `Logger`.
     """
 
-    CATEGORIES: Dict[str, List[str]] = {
+    CATEGORIES: dict[str, list[str]] = {
         "unit": [
             "tests/test_markdown_report.py",
             "tests/test_value_formatter.py",
@@ -42,10 +42,10 @@ class TestManager:
         "e2e": ["tests/test_e2e.py"],
     }
 
-    def __init__(self, logger: Optional[Logger] = None) -> None:
+    def __init__(self, logger: Logger | None = None) -> None:
         self._logger = logger or Logger.get("TestManager")
 
-    def run(self, categories: Optional[Iterable[str]] = None) -> List[TestSuiteResult]:
+    def run(self, categories: Iterable[str] | None = None) -> list[TestSuiteResult]:
         selected = list(categories) if categories else list(self.CATEGORIES)
         results = []
         for name in selected:
@@ -59,7 +59,7 @@ class TestManager:
         return results
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run pdf-probe's test suites through pytest.")
     parser.add_argument(
         "--category",

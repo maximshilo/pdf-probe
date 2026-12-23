@@ -50,7 +50,7 @@ All of it runs locally, with permissively licensed dependencies only.
 
 ## Quick start
 
-pdf-probe needs Python 3.9+. It isn't on PyPI yet, so install it from
+pdf-probe needs Python 3.11+. It isn't on PyPI yet, so install it from
 GitHub:
 
 ```bash

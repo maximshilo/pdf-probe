@@ -143,7 +143,7 @@ class TestExternalTool(UnitTestCase):
         command = ["pdfinfo", "file.pdf"]
         self.assertEqual(ExternalTool._redact(command), command)
 
-    def _capture_logs(self) -> "_CapturingHandler":
+    def _capture_logs(self) -> _CapturingHandler:
         Logger.configure(LogLevel.DEBUG)
         self.addCleanup(Logger.configure, LogLevel.INFO)
         handler = _CapturingHandler()

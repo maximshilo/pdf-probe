@@ -6,7 +6,7 @@ class instead of assembling and joining raw string lists by hand.
 
 from __future__ import annotations
 
-from typing import Iterable, Optional, Sequence, Tuple
+from collections.abc import Iterable, Sequence
 
 
 class MarkdownReport:
@@ -20,7 +20,7 @@ class MarkdownReport:
         return text.replace("\\", "\\\\").replace("`", "\\`")
 
     @staticmethod
-    def format_code_block(content: Optional[str], language: str = "") -> str:
+    def format_code_block(content: str | None, language: str = "") -> str:
         if content is None:
             content = ""
         fence = "```"
@@ -30,27 +30,27 @@ class MarkdownReport:
             return f"{fence}{language}\n{content.rstrip()}\n{fence}"
         return f"{fence}\n{content.rstrip()}\n{fence}"
 
-    def title(self, text: str) -> "MarkdownReport":
+    def title(self, text: str) -> MarkdownReport:
         self._lines.append(f"# {text}")
         self._lines.append("")
         return self
 
-    def heading(self, text: str, level: int = 2) -> "MarkdownReport":
+    def heading(self, text: str, level: int = 2) -> MarkdownReport:
         self._lines.append(f"{'#' * level} {text}")
         self._lines.append("")
         return self
 
-    def paragraph(self, text: str) -> "MarkdownReport":
+    def paragraph(self, text: str) -> MarkdownReport:
         self._lines.append(text)
         self._lines.append("")
         return self
 
-    def raw(self, text: str) -> "MarkdownReport":
+    def raw(self, text: str) -> MarkdownReport:
         self._lines.append(text)
         self._lines.append("")
         return self
 
-    def code_block(self, content: Optional[str], language: str = "") -> "MarkdownReport":
+    def code_block(self, content: str | None, language: str = "") -> MarkdownReport:
         self._lines.append(self.format_code_block(content, language))
         self._lines.append("")
         return self
@@ -58,11 +58,11 @@ class MarkdownReport:
     def bullets(
         self,
         title: str,
-        items: Sequence[Tuple[str, Optional[str]]],
+        items: Sequence[tuple[str, str | None]],
         empty_message: str,
         *,
         level: int = 2,
-    ) -> "MarkdownReport":
+    ) -> MarkdownReport:
         self.heading(title, level=level)
         rendered = [f"- {label}: {value}" for label, value in items if value]
         if rendered:
@@ -74,7 +74,7 @@ class MarkdownReport:
 
     def list_section(
         self, title: str, items: Iterable[str], empty_message: str, *, level: int = 2
-    ) -> "MarkdownReport":
+    ) -> MarkdownReport:
         self.heading(title, level=level)
         items = list(items)
         if items:

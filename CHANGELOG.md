@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- pdf-probe now requires Python 3.11 or newer. Python 3.9 and 3.10 have reached end of life. CI tests Python 3.11 to 3.14.
+
+### Security
+
+- The minimum `pypdf` version is now 7.4.2. Earlier releases, including the previous floor of 6.11.0, have dozens of published advisories, mostly denial of service from malformed PDFs (for example PYSEC-2026-3004 and PYSEC-2026-3610). 7.4.2 has no known vulnerabilities.
+
 ## [0.2.2] - 2026-12-23
 
 A project-setup release. pdf-probe's behaviour is unchanged.

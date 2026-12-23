@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any
 
 from pdf_probe.pipeline.data import PipelineData
 from pdf_probe.pipeline.stage import Stage
@@ -22,8 +22,8 @@ class TextExtractionStage(Stage):
         reader = data.reader
         pdf_path = self._context.config.pdf_path
 
-        page_texts: List[Dict[str, Any]] = []
-        extracted_chunks: List[str] = []
+        page_texts: list[dict[str, Any]] = []
+        extracted_chunks: list[str] = []
         for index, page in enumerate(reader.pages, start=1):
             text = page.extract_text(extraction_mode="layout") or ""
             page_texts.append({"page_number": index, "source": "pypdf", "text": text})
@@ -53,14 +53,14 @@ class TextExtractionStage(Stage):
         data.text_content = "_No text extracted from the PDF._"
 
     @staticmethod
-    def _split_pdftotext_output(text: str) -> List[str]:
+    def _split_pdftotext_output(text: str) -> list[str]:
         pages = text.split("\f")
         while pages and not pages[-1].strip():
             pages.pop()
         return pages or [text]
 
     @staticmethod
-    def _render(page_texts: List[Dict[str, Any]]) -> str:
+    def _render(page_texts: list[dict[str, Any]]) -> str:
         if not page_texts:
             return "_No text extracted from the PDF._"
         if all(item.get("page_number") is not None for item in page_texts):

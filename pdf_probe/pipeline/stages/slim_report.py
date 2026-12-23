@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from pdf_probe.markdown import MarkdownReport
 from pdf_probe.pipeline.data import PipelineData
@@ -173,10 +173,10 @@ class SlimReportStage(Stage):
 
     @staticmethod
     def _collect_text_stats(
-        page_texts: List[Dict[str, Any]], page_count: Optional[int]
-    ) -> Dict[str, Any]:
-        pages_with_text: List[int] = []
-        pages_without_text: List[int] = []
+        page_texts: list[dict[str, Any]], page_count: int | None
+    ) -> dict[str, Any]:
+        pages_with_text: list[int] = []
+        pages_without_text: list[int] = []
         total_characters = 0
 
         for item in page_texts:
@@ -199,14 +199,14 @@ class SlimReportStage(Stage):
         }
 
     @staticmethod
-    def _format_page_numbers(page_numbers: List[int]) -> str:
+    def _format_page_numbers(page_numbers: list[int]) -> str:
         if not page_numbers:
             return "None"
         return ", ".join(str(number) for number in page_numbers)
 
     @classmethod
-    def _summarize_outline_titles(cls, outline: List[Dict[str, Any]]) -> List[str]:
-        entries: List[str] = []
+    def _summarize_outline_titles(cls, outline: list[dict[str, Any]]) -> list[str]:
+        entries: list[str] = []
         for item in outline:
             title = (
                 PdfValueFormatter.humanize(item.get("title")) if isinstance(item, dict) else None
@@ -223,7 +223,7 @@ class SlimReportStage(Stage):
         return entries
 
     @staticmethod
-    def _summarize_attachments(attachments: List[Dict[str, Any]]) -> List[str]:
+    def _summarize_attachments(attachments: list[dict[str, Any]]) -> list[str]:
         summaries = []
         for item in attachments:
             plural = "s" if item["file_count"] != 1 else ""
@@ -234,8 +234,8 @@ class SlimReportStage(Stage):
         return summaries
 
     @staticmethod
-    def _collect_core_metadata(data: PipelineData) -> List[Tuple[str, str]]:
-        items: List[Tuple[str, str]] = []
+    def _collect_core_metadata(data: PipelineData) -> list[tuple[str, str]]:
+        items: list[tuple[str, str]] = []
         metadata = data.metadata
         xmp_metadata = data.xmp_metadata
         pdfinfo_fields = data.pdfinfo_fields
@@ -323,7 +323,7 @@ class SlimReportStage(Stage):
         return items
 
     @staticmethod
-    def _collect_additional_metadata(metadata: Any) -> List[Tuple[str, str]]:
+    def _collect_additional_metadata(metadata: Any) -> list[tuple[str, str]]:
         if not isinstance(metadata, dict):
             return []
         standard_keys = {
@@ -337,7 +337,7 @@ class SlimReportStage(Stage):
             "/CreationDate",
             "/ModDate",
         }
-        items: List[Tuple[str, str]] = []
+        items: list[tuple[str, str]] = []
         for key in sorted(metadata):
             if key in standard_keys:
                 continue

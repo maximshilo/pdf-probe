@@ -6,7 +6,7 @@ For how the codebase itself is organized, see [docs/ARCHITECTURE.md](docs/ARCHIT
 
 ## Setup
 
-Development needs **Python 3.11 or newer**: nox and the repository scripts use `tomllib`. The package itself still supports Python 3.9+, and CI tests every supported version.
+Development needs **Python 3.11 or newer**, the same as the package itself. CI tests every supported version (3.11 to 3.14).
 
 Install the package with its dev dependencies, ideally inside a virtualenv:
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any
 
 from pypdf import PdfReader
 
@@ -27,11 +27,11 @@ class PageInspectionStage(Stage):
             data.page_metadata = self._build_full_metadata(reader)
 
     @staticmethod
-    def _build_overview(reader: PdfReader) -> List[Dict[str, Any]]:
-        pages: List[Dict[str, Any]] = []
+    def _build_overview(reader: PdfReader) -> list[dict[str, Any]]:
+        pages: list[dict[str, Any]] = []
         page_labels = list(getattr(reader, "page_labels", []))
         for index, page in enumerate(reader.pages, start=1):
-            image_names: List[str] = []
+            image_names: list[str] = []
             image_error = None
             try:
                 for image in page.images:
@@ -57,10 +57,10 @@ class PageInspectionStage(Stage):
         return pages
 
     @staticmethod
-    def _build_full_metadata(reader: PdfReader) -> List[Dict[str, Any]]:
-        pages: List[Dict[str, Any]] = []
+    def _build_full_metadata(reader: PdfReader) -> list[dict[str, Any]]:
+        pages: list[dict[str, Any]] = []
         for index, page in enumerate(reader.pages, start=1):
-            images: List[Dict[str, Any]]
+            images: list[dict[str, Any]]
             try:
                 images = [
                     {

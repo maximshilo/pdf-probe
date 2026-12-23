@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sys
-from typing import List, Tuple
 
 from pdf_probe import application
 from tests.framework.base import PdfProbeTestCase
@@ -17,7 +16,7 @@ class EndToEndTestCase(PdfProbeTestCase):
     can't receive fixtures as parameters directly) — see `test_e2e.py`.
     """
 
-    def run_cli(self, argv: List[str]) -> Tuple[int, str, str]:
+    def run_cli(self, argv: list[str]) -> tuple[int, str, str]:
         self.monkeypatch.setattr(sys, "argv", ["pdf-probe", *argv])
         exit_code = application.main()
         captured = self.capsys.readouterr()
