@@ -124,6 +124,8 @@ The test suite is plain pytest: `assert`, fixtures in `tests/conftest.py`, and `
 
 - `bench/taxonomy.py`: `Technique` (how a payload is hidden) and `Channel` (where it lives), the shared labels for corpora and results.
 - `bench/manifest.py`: `CorpusEntry`, one line of a corpus's JSONL manifest, with validation that names the offending line.
+- `bench/generate/`: the synthetic attack corpus, one recipe per technique and channel, each with a matched benign confounder.
+- `bench/fetch.py`: downloads a pinned corpus, verifying SHA-256 and the `%PDF-` signature without parsing the files.
 - `bench/corpora/` holds committed manifests (SHA-256 pins, never PDFs). `bench/results/` holds committed result summaries. `bench/.cache/` (git-ignored) holds the untrusted PDFs and the tools' virtualenvs.
 
 See [`bench/README.md`](../bench/README.md) for commands and safety rules.

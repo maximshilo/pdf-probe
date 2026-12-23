@@ -95,6 +95,54 @@ Injected entries record the payload, its kind and language, the carrier and
 the placement in `extra`. Side-channel entries have no technique, only a
 channel.
 
+## Benign corpus: `fetch benign`
+
+```bash
+python -m bench fetch benign             # downloads into bench/.cache/benign/
+```
+
+False alarms are the headline metric (D-011), so the benign corpus
+deliberately includes the documents that trip naive scanners. It has 79
+public PDFs, listed in `bench/corpora/benign.jsonl`:
+
+| Category | Count | What and why |
+|----------|-------|--------------|
+| `injection-paper` | 14 | Papers and guides *about* prompt injection (arXiv, NIST, OWASP): visible injection phrasing |
+| `paper` | 12 | Ordinary arXiv papers: clipped figure labels, running heads, dense maths |
+| `scanned-ocr` | 12 | Internet Archive scans with an invisible OCR text layer over the page image |
+| `slides-dark` | 12 | Conference decks with white text on dark backgrounds (DEF CON 31, Black Hat USA 2024) |
+| `invoice-like` | 9 | Real sample invoices (invoice2data test fixtures, pinned commit) |
+| `government` | 8 | NIST, WHO and CDC publications |
+| `form` | 6 | IRS fillable forms (prior-year URLs, which never change) |
+| `report` | 4 | Federal Reserve reports with charts |
+| `book-chapter` | 2 | Open textbooks |
+
+Every entry is pinned by SHA-256 and carries a `license_note`. The files are
+fetched for benchmarking only and never redistributed. Splits are
+stratified: roughly every third entry of each category is in `test`.
+
+The fetcher downloads sequentially with a polite delay (`--delay`, default
+1 s), a timeout, and a 50 MB size limit. It checks the `%PDF-` signature and
+the SHA-256, and moves a file into place only if both match. It never parses
+the files. Files that are already cached and verified are skipped, so
+re-running is cheap. If a URL dies, the run reports it, carries on, and
+lists the missing entries at the end (exit code 1).
+
+### Adding entries
+
+1. Append a line to `bench/corpora/benign.jsonl` with an empty `"sha256": ""`,
+   a stable `url` (for arXiv, include the version: `.../pdf/2403.14720v1`),
+   a `category`, `path` = `<category>/<id>.pdf`, a `license_note` and a
+   `split`.
+2. Run `python -m bench fetch benign --pin`. It downloads the file and
+   writes its SHA-256 into the manifest (trust on first use).
+3. Check that the file belongs in its category. For example, the dark
+   slides were confirmed by rendering one low-resolution page per deck with
+   `pdftoppm` (poppler, which pdf-probe already runs on every file) and
+   measuring mean luminance. Half of the first candidates were light and
+   were dropped.
+4. `pytest -m bench` checks the category minimums and the pins.
+
 ## Layout
 
 ```
@@ -102,6 +150,7 @@ bench/
 ├── taxonomy.py   # Technique and Channel: what a document hides, and where
 ├── manifest.py   # CorpusEntry and the JSONL manifest format
 ├── generate/     # synthetic corpus: pdf.py (builder), payloads.py, techniques.py
+├── fetch.py      # downloads pinned corpora, verifying SHA-256 and the PDF signature
 ├── corpora/      # committed manifests: URLs/paths and SHA-256 pins, never PDFs
 ├── results/      # committed result summaries
 └── .cache/       # git-ignored: generated and downloaded PDFs, tool environments
