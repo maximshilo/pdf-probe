@@ -289,3 +289,105 @@ class TestInstall:
         assert all("==" in p.requirement or "@" in p.requirement for p in pins.values())
         assert pins["pif"].license.startswith("AGPL")
         assert "[ml,ocr]" in pins["pif"].requirement and pins["pif"].post_install
+
+
+class Misbehaving(FakeTool):
+    """A parser that trips over output it doesn't expect (not a ParseError)."""
+
+    name = "misbehaving"
+
+    def parse(self, returncode, stdout, stderr):
+        return {}.get("x").get("y")  # AttributeError on None
+
+
+class TestRobustness:
+    def test_an_unexpected_parser_error_costs_one_document_not_the_run(self, tmp_path):
+        results = run(
+            [_corpus(tmp_path)], [Misbehaving(), FakeTool()], name="t", log=lambda m: None
+        )
+
+        rows = results["documents"]
+        assert len(rows) == 4
+        assert all(r["results"]["misbehaving"]["error"].startswith("AttributeError") for r in rows)
+        assert results["metrics"]["toy"]["fake"]["injected"]["flagged"] == 2
+
+    def test_missing_git_does_not_fail_the_run(self, tmp_path, monkeypatch):
+        import bench.runner as runner_module
+
+        real_run = runner_module.subprocess.run
+
+        def no_git(command, *args, **kwargs):
+            if command[0] == "git":
+                raise FileNotFoundError("git")
+            return real_run(command, *args, **kwargs)
+
+        monkeypatch.setattr(runner_module.subprocess, "run", no_git)
+
+        results = run([_corpus(tmp_path)], [FakeTool()], name="t", log=lambda m: None)
+
+        assert results["environment"]["commit"] is None
+
+
+class TestInstallRobustness:
+    PIN = TestInstall.PIN
+
+    @pytest.mark.parametrize(
+        ("failure", "message"),
+        [
+            (subprocess.TimeoutExpired(["uv"], 1800), "TimeoutExpired"),
+            (OSError("disk full"), "disk full"),
+        ],
+    )
+    def test_a_crashing_install_step_marks_the_tool_unavailable(self, tmp_path, failure, message):
+        def crashing_run(command, env=None):
+            (tmp_path / "demo").mkdir(exist_ok=True)
+            raise failure
+
+        ok, text = install(self.PIN, tmp_path, run=crashing_run)
+
+        assert not ok and message in text
+        assert not (tmp_path / "demo").exists(), "half-built venv removed"
+
+    def test_unreadable_version_probe_marks_the_tool_unavailable(self, tmp_path):
+        def garbage_probe(command, env=None):
+            return subprocess.CompletedProcess(command, 0, "not json", "")
+
+        ok, text = install(self.PIN, tmp_path, run=garbage_probe)
+
+        assert not ok and "JSONDecodeError" in text
+
+
+class TestCliErrors:
+    @pytest.mark.parametrize(
+        ("argv", "message"),
+        [
+            (["run", "--tools", "nonexistent"], "unknown tool nonexistent"),
+            (["run", "--corpus", "nope,benign"], "unknown corpus nope"),
+            (["run", "--corpus", ","], "unknown corpus"),
+        ],
+    )
+    def test_bad_names_are_usage_errors(self, argv, message, capsys, monkeypatch):
+        import bench.runner
+        from bench.__main__ import main
+
+        def must_not_run(*args, **kwargs):
+            raise AssertionError("a bad name must be rejected before any scan starts")
+
+        monkeypatch.setattr(bench.runner, "run", must_not_run)
+        with pytest.raises(SystemExit) as excinfo:
+            main(argv)
+
+        assert excinfo.value.code == 2
+        assert message in capsys.readouterr().err
+
+    @pytest.mark.parametrize("content", [None, "not json", '{"name": "x"}'])
+    def test_report_on_a_missing_or_invalid_file_is_one_line(self, tmp_path, content, capsys):
+        from bench.__main__ import main
+
+        path = tmp_path / "results.json"
+        if content is not None:
+            path.write_text(content)
+
+        assert main(["report", str(path)]) == 2
+        err = capsys.readouterr().err
+        assert err.count("\n") == 1 and "Traceback" not in err

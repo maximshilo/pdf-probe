@@ -12,6 +12,22 @@ Handler = Callable[[argparse.Namespace], int]
 FETCHABLE_CORPORA = ("benign", "crackedpdfs")
 
 
+def _names(kind: str, choices: Sequence[str]) -> Callable[[str], list[str]]:
+    """An argparse type for a comma-separated list of `choices`."""
+
+    def parse(value: str) -> list[str]:
+        names = [name.strip() for name in value.split(",") if name.strip()]
+        unknown = [name for name in names if name not in choices]
+        if unknown or not names:
+            given = ", ".join(unknown) or repr(value)
+            raise argparse.ArgumentTypeError(
+                f"unknown {kind} {given}; choose from {', '.join(choices)}"
+            )
+        return names
+
+    return parse
+
+
 def _not_implemented(command: str) -> Handler:
     def handler(args: argparse.Namespace) -> int:
         print(f"bench {command}: not implemented yet", file=sys.stderr)
@@ -78,11 +94,9 @@ def _tools(args: argparse.Namespace) -> int:
 def _run(args: argparse.Namespace) -> int:
     from bench.runner import adapters_by_name, corpus, run, write_results
 
-    corpora = [corpus(name) for name in args.corpus.split(",")]
-    tools = args.tools.split(",") if args.tools else None
     results = run(
-        corpora,
-        adapters_by_name(tools),
+        [corpus(name) for name in args.corpus],
+        adapters_by_name(args.tools),
         name=args.name,
         split=args.split,
         jobs=args.jobs,
@@ -96,9 +110,14 @@ def _run(args: argparse.Namespace) -> int:
 def _report(args: argparse.Namespace) -> int:
     from bench.report import render
 
-    results = json.loads(args.results.read_text(encoding="utf-8"))
+    try:
+        results = json.loads(args.results.read_text(encoding="utf-8"))
+        markdown = render(results)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"bench report: can't read {args.results} as results JSON: {exc}", file=sys.stderr)
+        return 2
     md_path = args.results.with_suffix(".md")
-    md_path.write_text(render(results), encoding="utf-8")
+    md_path.write_text(markdown, encoding="utf-8")
     print(md_path)
     return 0
 
@@ -151,6 +170,7 @@ def build_parser() -> argparse.ArgumentParser:
     fetch.set_defaults(handler=_fetch)
 
     from bench import RESULTS_DIR
+    from bench.adapters import ADAPTERS
     from bench.runner import CORPORA, DEFAULT_TIMEOUT
 
     tools = subparsers["tools"]
@@ -161,11 +181,16 @@ def build_parser() -> argparse.ArgumentParser:
     run = subparsers["run"]
     run.add_argument(
         "--corpus",
-        default="synthetic",
+        type=_names("corpus", CORPORA),
+        default=["synthetic"],
         help=f"comma-separated corpora: {', '.join(CORPORA)} (default: synthetic)",
     )
     run.add_argument("--split", choices=("dev", "test"), help="only this split (default: both)")
-    run.add_argument("--tools", help="comma-separated tools (default: all available)")
+    run.add_argument(
+        "--tools",
+        type=_names("tool", list(ADAPTERS)),
+        help=f"comma-separated tools: {', '.join(ADAPTERS)} (default: all installed)",
+    )
     run.add_argument("--name", default="run", help="results file name suffix (default: run)")
     run.add_argument("-j", "--jobs", type=int, default=1, help="parallel scans (default: 1)")
     run.add_argument(

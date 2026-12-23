@@ -52,14 +52,18 @@ def _stderr(message: str) -> None:
 
 
 def _git_commit() -> str | None:
-    completed = subprocess.run(
-        ["git", "rev-parse", "--short", "HEAD"],
-        capture_output=True,
-        text=True,
-        check=False,
-        cwd=BENCH_DIR,
-    )
-    return completed.stdout.strip() or None
+    """The repository commit, or None outside a git checkout or without git."""
+    try:
+        completed = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=False,
+            cwd=BENCH_DIR,
+        )
+    except OSError:
+        return None
+    return completed.stdout.strip() or None if completed.returncode == 0 else None
 
 
 def run(

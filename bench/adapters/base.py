@@ -130,7 +130,10 @@ class Adapter(ABC):
         elapsed = time.perf_counter() - start
         try:
             verdict = self.parse(completed.returncode, completed.stdout, completed.stderr)
-        except ParseError as exc:
+        except Exception as exc:
+            # Any parser failure, expected (ParseError) or not (a tool printing an
+            # unexpected JSON shape), costs this document only, never the run.
+            reason = str(exc) if isinstance(exc, ParseError) else f"{type(exc).__name__}: {exc}"
             raw = (completed.stderr or completed.stdout)[-RAW_LIMIT:]
-            return DocResult(False, False, elapsed, error=str(exc), raw=raw)
+            return DocResult(False, False, elapsed, error=reason, raw=raw)
         return DocResult(verdict.flagged, verdict.reported, elapsed, verdict.techniques)
