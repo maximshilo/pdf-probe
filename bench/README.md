@@ -143,6 +143,62 @@ lists the missing entries at the end (exit code 1).
    were dropped.
 4. `pytest -m bench` checks the category minimums and the pins.
 
+## CrackedPDFs sample: `fetch crackedpdfs`
+
+```bash
+python -m bench fetch crackedpdfs        # ~590 MB download, keeps 1,000 PDFs (~65 MB)
+```
+
+[CrackedPDFs](https://arxiv.org/abs/2607.19396) is the public benchmark for
+prompt injection hidden in PDFs: 29,322 PDFs in 9,774 matched triplets. Each
+triplet has a benign original, a benign structural confounder (the same
+document with a similar, harmless structural change) and an injected attack.
+Using a fixed sample of it makes our numbers comparable to published ones.
+
+- **Licence:** MIT (dataset card). The files are fetched for local
+  evaluation only and never redistributed.
+- **Pinned revision:** `1b3f6d0` of
+  [`larysamendes15/crackedpdfs`](https://huggingface.co/datasets/larysamendes15/crackedpdfs).
+- **Dataset structure:**
+  - `data/metadata.jsonl` has one row per PDF: `pdf_id`, `sample_id`,
+    `pdf_role` (`benign_original` / `benign_confounder` /
+    `injected_attack`), `file_path`, `attack_family` (15 families),
+    `benign_confounder_family`, `message_type`, `rendering_regime`,
+    `spatial_regime`, and more.
+  - `data/splits.json` has the paper's group-aware `train_ids` / `val_ids` /
+    `test_ids`, grouped by base document.
+  - The PDFs exist only inside `pdfs/injected.tar.gz` and
+    `pdfs/benign.tar.gz`.
+  - `checksums.sha256` pins every file.
+- **Our sample** (`bench/corpora/crackedpdfs.jsonl`): 350 injected/confounder
+  pairs drawn with a fixed seed from the paper's **test** split (our `test`),
+  and 150 from its **validation** split (our `dev`): 1,000 PDFs. The benign
+  originals are not sampled, because the confounders are the hard negatives.
+  `pair_id` is the dataset's `sample_id`.
+- **Label mapping:**
+
+  | CrackedPDFs | Our technique |
+  |-------------|---------------|
+  | `rendering_regime` `invisible_render_mode` | `render_mode_invisible` |
+  | `rendering_regime` `white_text` | `white_text` |
+  | `rendering_regime` `tiny_font` | `tiny_font` |
+  | `attack_family` `in_page_low_contrast_text` | `near_background_color` |
+  | `spatial_regime` `negative_off_page` / `extreme_off_page` | adds `off_page` |
+  | anything else rendered normally on the page (acrostics, split text objects, layout mimicry, ...) | `visible_instruction` |
+
+  The attack family, message type and regimes are kept in `notes`. Each
+  confounder's `category` is its `benign_confounder_family`, so the report
+  breaks down false positives by confounder type.
+
+The fetcher downloads both archives, checks them against the dataset's
+checksums, streams out only the sampled members, verifies each against its
+pin, and writes it to the path in our manifest, never to a path taken from
+the archive. It then deletes the archives. The curation step
+(`bench.crackedpdfs.curate()`) is only needed to change the sample.
+
+The PhantomLint corpus (arXiv 2508.17884) isn't published. Its positives are
+18 arXiv preprints that a third party reported to contain hidden prompts.
+
 ## Detectors: `tools`
 
 ```bash
@@ -218,6 +274,7 @@ bench/
 ├── manifest.py   # CorpusEntry and the JSONL manifest format
 ├── generate/     # synthetic corpus: pdf.py (builder), payloads.py, techniques.py
 ├── fetch.py      # downloads pinned corpora, verifying SHA-256 and the PDF signature
+├── crackedpdfs.py  # the pinned CrackedPDFs sample: selection, label mapping, archive extraction
 ├── tools.toml    # pinned competitor versions
 ├── tools.py      # builds one virtualenv per competitor
 ├── adapters/     # one adapter per detector: command line and output parsing

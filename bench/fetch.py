@@ -80,10 +80,17 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _download(
-    url: str, handle: IO[bytes], *, opener: Opener, timeout: float, max_bytes: int
+def download(
+    url: str,
+    handle: IO[bytes],
+    *,
+    opener: Opener,
+    timeout: float,
+    max_bytes: int,
+    require_pdf: bool = True,
 ) -> str:
-    """Stream `url` into `handle`; return its SHA-256. Enforces size and signature."""
+    """Stream `url` into `handle`; return its SHA-256. Enforces the size limit
+    and, with `require_pdf`, the PDF signature."""
     if not url.startswith(("https://", "http://")):
         raise FetchError(f"refusing non-HTTP URL: {url}")
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
@@ -104,7 +111,7 @@ def _download(
         raise
     except Exception as exc:  # network errors of every kind: report, don't crash the run
         raise FetchError(f"download failed: {exc}") from exc
-    if b"%PDF-" not in head:
+    if require_pdf and b"%PDF-" not in head:
         raise FetchError("not a PDF (no %PDF- signature in the first 1024 bytes)")
     return digest.hexdigest()
 
@@ -134,7 +141,7 @@ def fetch_entry(
     handle = tempfile.NamedTemporaryFile(dir=target.parent, suffix=".part", delete=False)
     try:
         with handle:
-            digest = _download(
+            digest = download(
                 entry.url, handle, opener=opener, timeout=timeout, max_bytes=max_bytes
             )
         if entry.sha256 and digest != entry.sha256:
