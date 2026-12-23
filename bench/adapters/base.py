@@ -99,6 +99,10 @@ class Adapter(ABC):
     def parse(self, returncode: int, stdout: str, stderr: str) -> Verdict:
         """Interpret one run. Raise `ParseError` if the tool failed."""
 
+    def environment(self) -> dict[str, str] | None:
+        """Environment for the tool's process; None inherits the harness's."""
+        return None
+
     def scan(self, path: Path, workdir: Path, *, timeout: float) -> DocResult:
         command = self.command(path.resolve(), workdir)
         start = time.perf_counter()
@@ -112,6 +116,7 @@ class Adapter(ABC):
                 timeout=timeout,
                 check=False,
                 cwd=workdir,
+                env=self.environment(),
             )
         except subprocess.TimeoutExpired:
             elapsed = time.perf_counter() - start

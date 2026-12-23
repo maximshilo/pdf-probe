@@ -118,6 +118,9 @@ class ToolMetrics:
     by_technique: dict[str, Tally] = field(default_factory=lambda: defaultdict(Tally))
     by_channel: dict[str, Tally] = field(default_factory=lambda: defaultdict(Tally))
     by_category: dict[str, Tally] = field(default_factory=lambda: defaultdict(Tally))
+    # Injected documents by whether the payload is phrased as an instruction:
+    # hidden text is a finding either way (D-005).
+    by_wording: dict[str, Tally] = field(default_factory=lambda: defaultdict(Tally))
     false_positives: list[str] = field(default_factory=list)
     errors: int = 0
     timeouts: int = 0
@@ -149,6 +152,7 @@ class ToolMetrics:
             "by_technique": {k: v.to_json() for k, v in sorted(self.by_technique.items())},
             "by_channel": {k: v.to_json() for k, v in sorted(self.by_channel.items())},
             "by_category": {k: v.to_json() for k, v in sorted(self.by_category.items())},
+            "by_wording": {k: v.to_json() for k, v in sorted(self.by_wording.items())},
             "false_positives": sorted(self.false_positives),
         }
 
@@ -184,6 +188,9 @@ def compute(rows: Iterable[Row]) -> dict[str, dict[str, ToolMetrics]]:
                 for technique in row.techniques:
                     m.by_technique[technique].add(result)
                 m.by_channel[row.channel].add(result)
+                m.by_wording["instruction" if row.has_instruction else "non-instruction"].add(
+                    result
+                )
             else:
                 m.benign.add(result)
                 m.by_category[row.category or "uncategorised"].add(result)

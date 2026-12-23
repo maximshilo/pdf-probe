@@ -15,15 +15,21 @@ import subprocess
 import sys
 import tomllib
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from bench import BENCH_DIR
-from bench.adapters.venv_tool import INSTALLED_FILE, TOOLS_DIR, venv_bin
+from bench.adapters.venv_tool import (
+    ENTRY_POINT_SHIM,
+    INSTALLED_FILE,
+    TOOLS_DIR,
+    resolve_env,
+    venv_bin,
+)
 
 TOOLS_TOML = BENCH_DIR / "tools.toml"
 
-Runner = Callable[[list[str]], subprocess.CompletedProcess[str]]
+Runner = Callable[..., subprocess.CompletedProcess[str]]
 
 
 @dataclass(frozen=True)
@@ -34,15 +40,27 @@ class ToolPin:
     python: str
     license: str
     homepage: str
+    constraints: tuple[str, ...] = ()
+    post_install: tuple[tuple[str, ...], ...] = ()
+    env: dict[str, str] = field(default_factory=dict)
 
 
 def load_pins(path: Path = TOOLS_TOML) -> list[ToolPin]:
     data = tomllib.loads(path.read_text(encoding="utf-8"))
-    return [ToolPin(name=name, **fields) for name, fields in data["tools"].items()]
+    pins = []
+    for name, fields in data["tools"].items():
+        post_install = tuple(tuple(step) for step in fields.pop("post_install", []))
+        constraints = tuple(fields.pop("constraints", []))
+        pins.append(
+            ToolPin(name=name, constraints=constraints, post_install=post_install, **fields)
+        )
+    return pins
 
 
-def _run(command: list[str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(command, capture_output=True, text=True, check=False, timeout=1800)
+def _run(command: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        command, capture_output=True, text=True, check=False, timeout=1800, env=env
+    )
 
 
 def install(pin: ToolPin, tools_dir: Path = TOOLS_DIR, *, run: Runner = _run) -> tuple[bool, str]:
@@ -62,12 +80,21 @@ def install(pin: ToolPin, tools_dir: Path = TOOLS_DIR, *, run: Runner = _run) ->
                 "--python",
                 str(venv_bin(venv, "python")),
                 pin.requirement,
+                *pin.constraints,
             ],
         ]
     else:
         steps = [
             [sys.executable, "-m", "venv", str(venv)],
-            [str(venv_bin(venv, "python")), "-m", "pip", "install", "--quiet", pin.requirement],
+            [
+                str(venv_bin(venv, "python")),
+                "-m",
+                "pip",
+                "install",
+                "--quiet",
+                pin.requirement,
+                *pin.constraints,
+            ],
         ]
     for step in steps:
         completed = run(step)
@@ -76,6 +103,13 @@ def install(pin: ToolPin, tools_dir: Path = TOOLS_DIR, *, run: Runner = _run) ->
             return False, f"install failed: {' '.join(step[:3])}...: {' / '.join(detail)}"
 
     python = str(venv_bin(venv, "python"))
+    env = resolve_env(pin.env, venv)
+    for arguments in pin.post_install:
+        completed = run([python, "-I", "-c", ENTRY_POINT_SHIM, pin.name, *arguments], env)
+        if completed.returncode != 0:
+            detail = (completed.stderr or completed.stdout).strip().splitlines()[-3:]
+            failed = " ".join(arguments)
+            return False, f"post-install step {failed!r} failed: {' / '.join(detail)}"
     probe = run(
         [
             python,
@@ -91,7 +125,7 @@ def install(pin: ToolPin, tools_dir: Path = TOOLS_DIR, *, run: Runner = _run) ->
     if probe.returncode != 0:
         return False, f"installed, but its version couldn't be read: {probe.stderr.strip()}"
     info = json.loads(probe.stdout)
-    info |= {"requirement": pin.requirement, "license": pin.license}
+    info |= {"requirement": pin.requirement, "license": pin.license, "env": pin.env}
     venv.mkdir(parents=True, exist_ok=True)
     (venv / INSTALLED_FILE).write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
     return True, f"{pin.name} {info['version']} (Python {info['python']})"
