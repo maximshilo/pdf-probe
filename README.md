@@ -1,115 +1,148 @@
-# pdf-probe
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.png">
+    <img alt="pdf-probe: safe, token-efficient PDFs for AI agents" src="docs/brand/banner.png" width="100%">
+  </picture>
+</p>
 
-`pdf-probe` is a command-line tool that inspects a PDF and writes a Markdown report containing extracted text plus document metadata.
+<p align="center">
+  <a href="https://github.com/maximshilo/pdf-probe/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/maximshilo/pdf-probe/actions/workflows/tests.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/maximshilo/pdf-probe/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/maximshilo/pdf-probe/actions/workflows/codeql.yml/badge.svg?branch=main"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/maximshilo/pdf-probe"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/maximshilo/pdf-probe/badge"></a>
+  <a href="https://codecov.io/gh/maximshilo/pdf-probe"><img alt="Coverage" src="https://codecov.io/gh/maximshilo/pdf-probe/branch/main/graph/badge.svg"></a>
+  <br>
+  <a href="https://github.com/maximshilo/pdf-probe/blob/main/pyproject.toml"><img alt="Python versions" src="https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fmaximshilo%2Fpdf-probe%2Fmain%2Fpyproject.toml"></a>
+  <a href="https://github.com/maximshilo/pdf-probe/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/maximshilo/pdf-probe"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/maximshilo/pdf-probe"></a>
+  <a href="https://github.com/astral-sh/ruff"><img alt="Ruff" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json"></a>
+</p>
 
-By default, it produces a slim, human-readable report with the key document details and full extracted text. With `--full`, it generates an exhaustive report that includes low-level PDF structure, normalized metadata dumps, per-page details, and output from optional external tools when available.
+**pdf-probe** turns PDFs into compact Markdown that AI agents can read at a
+fraction of the token cost of a raw document, and is growing into a safety
+gateway that reports hidden and injected content before it reaches your
+agent.
 
-## Features
+> [!IMPORTANT]
+> **Project status: early development (0.2.x).** pdf-probe currently
+> extracts a PDF's text and metadata into a Markdown report. It does **not
+> yet detect hidden text or prompt-injection attempts**, so don't rely on it
+> to make untrusted PDFs safe. Detection is the focus of the next releases;
+> see the [roadmap](https://github.com/maximshilo/pdf-probe/wiki/Roadmap).
 
-- Extracts text from each PDF page and writes it into a Markdown report.
-- Generates a slim summary report by default.
-- Supports a full forensic-style report with raw structured metadata.
-- Reads document info, XMP metadata, outline/bookmarks, named destinations, attachments, form fields, and page-level details.
-- Computes file details including SHA-256, file size, and modification timestamp.
-- Supports encrypted PDFs through the `--password` option.
-- Falls back to `pdftotext` if `pypdf` does not extract any text.
-- Uses `pdfinfo` and `qpdf` when installed to enrich the full report.
+## Why pdf-probe
 
-## Requirements
+PDFs are a common way to get instructions in front of an AI agent without
+anyone noticing: white-on-white text, text placed off the page, invisible
+layers, instructions in metadata. A person reviewing the document sees
+nothing unusual, while the model reads everything. Raw PDFs are also an
+expensive way to spend a context window.
 
-Python dependency:
+pdf-probe's goal is to sit between untrusted PDFs and your agents and hand
+over:
 
-- `pypdf>=6.11.0`
+1. **Clean Markdown** containing only what a human reader would actually
+   see.
+2. **A findings report** showing where hidden or injected content is, and
+   why it was flagged.
+3. **An explainable verdict**, so pipelines can decide what to do.
 
-Optional system tools:
+All of it runs locally, with permissively licensed dependencies only.
 
-- `pdfinfo`
-- `pdftotext`
-- `qpdf`
+## Quick start
 
-## Installation
-
-Install the Python dependency with pip:
+pdf-probe needs Python 3.9+. It isn't on PyPI yet, so install it from
+GitHub:
 
 ```bash
-pip install 'pypdf>=6.11.0'
+pip install "git+https://github.com/maximshilo/pdf-probe.git"
 ```
 
-If you want richer extraction in environments that support it, also install the optional command-line tools listed above.
+Then point it at a PDF:
+
+```bash
+pdf-probe report.pdf             # writes report.md and prints its path
+pdf-probe report.pdf --full      # exhaustive forensic report: report.full.md
+```
+
+## What you get today
+
+The default **slim report** contains:
+
+- the document's metadata: title, author, dates, producer
+- a technical summary: PDF version, page count, encryption, permissions
+- extraction notes and a structure summary: bookmarks, attachments, forms,
+  images, annotations
+- the full extracted text, page by page
+
+Excerpt:
+
+```markdown
+## Core Metadata
+
+- Title: E2E Sample PDF
+- Author: pdf-probe test suite
+
+## Technical Summary
+
+- PDF header: `%PDF-1.3`
+- Number of pages: `2`
+- Encrypted: No
+
+## Text Content
+
+### Page 1
+
+Page one content.
+```
+
+`--full` adds raw dumps of the document information dictionary, XMP
+metadata, the PDF catalog and trailer, per-page details and, when
+installed, the output of `pdfinfo` and `qpdf`. See
+[Output format](https://github.com/maximshilo/pdf-probe/wiki/Output-Format)
+for every section.
 
 ## Usage
 
-Basic usage:
+| Option | Description |
+|--------|-------------|
+| `-o`, `--output PATH` | Output path. Defaults to `<pdf>.md`, or `<pdf>.full.md` with `--full`. |
+| `--password PASSWORD` | Password for encrypted PDFs (never written to logs). |
+| `--full` | Write the exhaustive report instead of the slim one. |
+| `-v`, `--verbose` | Debug logging on stderr. stdout only ever contains the output path. |
 
-```bash
-python3 -m pdf_probe input.pdf
+From Python:
+
+```python
+from pathlib import Path
+from pdf_probe import build_report
+
+markdown = build_report(Path("report.pdf"), Path("report.md"), password="", full=False)
 ```
 
-Write a full report:
+The [wiki](https://github.com/maximshilo/pdf-probe/wiki) covers
+[installation](https://github.com/maximshilo/pdf-probe/wiki/Installation)
+(including the optional `pdfinfo`, `pdftotext` and `qpdf` tools),
+[usage](https://github.com/maximshilo/pdf-probe/wiki/Usage),
+[exit codes](https://github.com/maximshilo/pdf-probe/wiki/Exit-Codes),
+[how it works](https://github.com/maximshilo/pdf-probe/wiki/How-It-Works),
+and the [FAQ](https://github.com/maximshilo/pdf-probe/wiki/FAQ).
 
-```bash
-python3 -m pdf_probe input.pdf --full
-```
+## Contributing
 
-Choose a custom output path:
+Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+Found a PDF that hides content pdf-probe should have caught? Please open a
+[detection gap](https://github.com/maximshilo/pdf-probe/issues/new?template=detection_gap.yml)
+report. Questions go to
+[Discussions](https://github.com/maximshilo/pdf-probe/discussions).
 
-```bash
-python3 -m pdf_probe input.pdf -o report.md
-```
+This project follows a [code of conduct](CODE_OF_CONDUCT.md).
 
-Process an encrypted PDF:
+## Security
 
-```bash
-python3 -m pdf_probe protected.pdf --password secret
-```
-
-Command-line options:
-
-- `pdf`: path to the source PDF file.
-- `-o, --output`: output Markdown path. Defaults to the input filename with an `.md` extension.
-- `--password`: password for encrypted PDFs.
-- `--full`: write the exhaustive report instead of the default slim report.
-- `-v, --verbose`: enable debug-level logging on stderr (stdout still only ever prints the output path on success).
-
-## Output
-
-### Slim report
-
-The default report includes:
-
-- Source file details and output path.
-- Core metadata such as title, author, subject, keywords, creator, producer, and dates.
-- Technical summary including page count, encryption status, PDF header, permissions, and XMP presence.
-- Extraction notes such as text source, fallback usage, password usage, and text coverage.
-- Structure summary covering bookmarks, attachments, form fields, images, and annotations.
-- Extracted text content organized by page when available.
-
-### Full report
-
-The `--full` report adds:
-
-- Normalized document information dictionary.
-- XMP metadata dump.
-- PDF catalog and trailer dumps.
-- Full bookmark and named-destination data.
-- Embedded attachment details.
-- Form field data.
-- Per-page metadata including boxes, annotations, and image data.
-- Raw text extraction snapshot.
-- External tool output from `pdfinfo`, `pdfinfo -meta`, and `qpdf --json` when available.
-
-## Notes
-
-- If the PDF file does not exist or is not a regular file, the script exits with an error.
-- If an encrypted PDF cannot be decrypted with the supplied password, the script exits with an error.
-- The script prints the generated Markdown file path to standard output on success.
-
-## Documentation
-
-- [CHANGELOG.md](CHANGELOG.md) — notable changes by release.
-- [CONTRIBUTING.md](CONTRIBUTING.md) — development setup, tests, and lint/format checks.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — how `pdf_probe` is put together internally.
+Please report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 
 ## License
 
-This project is licensed under the Apache License 2.0. See the `LICENSE` file for the full license text.
+[Apache-2.0](LICENSE). pdf-probe depends only on permissively licensed
+packages, and CI enforces it. See [CHANGELOG.md](CHANGELOG.md) for release
+history and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it's built.
