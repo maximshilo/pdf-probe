@@ -124,6 +124,7 @@ def _corpus_section(name: str, by_tool: Mapping[str, ToolMetrics]) -> list[str]:
     for title, attribute in (
         ("Recall by technique", "by_technique"),
         ("Recall by channel", "by_channel"),
+        ("Recall by payload wording", "by_wording"),
         ("False positives by benign category", "by_category"),
     ):
         keys = sorted({key for m in by_tool.values() for key in getattr(m, attribute)})

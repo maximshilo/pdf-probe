@@ -63,6 +63,7 @@ class TestMetrics:
         assert m.by_technique["tiny_font"].reported == 1
         assert m.by_channel["metadata"].n == 1
         assert m.false_positives == ["b-ben"]
+        assert m.by_wording["non-instruction"].n == 4
 
     def test_errors_count_as_misses_and_are_reported(self):
         timed_out = DocResult(False, False, 120.0, error="timed out", timed_out=True)

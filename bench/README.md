@@ -256,8 +256,9 @@ uninstalled tools are listed in the results, not silently dropped.
 
 For each corpus and tool the summary shows:
 
-- **recall** on injected documents (flagged, and any report), overall and
-  per technique and channel;
+- **recall** on injected documents (flagged, and any report), overall, per
+  technique and channel, and by payload wording (instruction or not, since
+  hidden text is a finding either way, D-005);
 - the document-level **false-positive rate** on benign documents, overall
   and per category (for synthetic confounders, the technique they imitate);
 - **paired accuracy**: the attack is flagged *and* its matched confounder
@@ -265,6 +266,23 @@ For each corpus and tool the summary shows:
 - **latency** p50/p95, plus error and timeout counts.
 
 A document a tool failed on counts as not flagged.
+
+## Benchmarks
+
+Committed results live in [`results/`](results/). The **baseline**
+([summary](results/2026-12-23-baseline.md)) was run on 2026-12-23 on the
+test splits with a frozen configuration, before pdf-probe had any detector:
+
+| Tool | CrackedPDFs recall | CrackedPDFs confounder FPR | Synthetic recall | Ordinary-PDF FPR (79 benign) |
+|------|--------------------|----------------------------|------------------|------------------------------|
+| pdf-probe 0.2 | 0% | 0% | 0% | 0/79 |
+| palimpsesto 0.1.1 | 90.0% | 0.0% | 14.6% | 0/79 |
+| prompt-guard 0.4.2 | 100% | 100% | 61.0% | 48/79 |
+| pif 2.0.0 (rules + embedding) | 91.4% | 4.6% | 29.3% | 4/79 (12 timeouts) |
+
+Recall and FPR use each tool's own alarm (`flagged`). The ordinary-PDF
+column combines the benign test split with the
+[dev-split supplement](results/2026-12-23-benign-dev-supplement.md).
 
 ## Layout
 
