@@ -17,6 +17,11 @@ class SlimReportStage(Stage):
     "Technical Summary") synthesize data from several extraction stages at
     once, so it reads the fully-populated `PipelineData` rather than owning
     any single stage's extracted data.
+
+    The output is deterministic for a given PDF: no local paths (which leak
+    the user's filesystem layout to the model) and no timestamps (which
+    defeat caching and golden-file tests). The file name appears in the
+    title. `--full` keeps the paths and timestamps for forensic use.
     """
 
     _MAX_BOOKMARK_ENTRIES = 15
@@ -52,11 +57,7 @@ class SlimReportStage(Stage):
             "Source File",
             [
                 ("Report mode", "slim"),
-                ("Absolute path", MarkdownReport.code(config.pdf_path)),
-                ("Output Markdown", MarkdownReport.code(config.output_path)),
-                ("Generated at (UTC)", MarkdownReport.code(data.generated_at)),
                 ("File size (bytes)", MarkdownReport.code(file_info.size)),
-                ("Last modified (UTC)", MarkdownReport.code(file_info.last_modified)),
                 ("SHA256", MarkdownReport.code(file_info.sha256)),
             ],
             "No source file details were available.",
