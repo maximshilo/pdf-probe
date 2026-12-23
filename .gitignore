@@ -124,6 +124,9 @@ dmypy.json
 *.swp
 *.swo
 
+# Benchmark corpora (generated and downloaded PDFs) and tool environments
+bench/.cache/
+
 # Ad-hoc pdf-probe output and experiments (e.g. `pdf-probe x.pdf -o scratch/x.md`)
 /scratch/
 

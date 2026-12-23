@@ -52,7 +52,10 @@ tests/
 ├── test_e2e.py               # End-to-end tests: full CLI runs against on-disk PDFs
 ├── test_markdown_report.py   # Unit tests for MarkdownReport
 ├── test_value_formatter.py   # Unit tests for PdfValueFormatter
+├── bench/                    # Unit tests for the benchmark harness (marked bench and unit)
 └── scripts/                  # Unit tests for the repository tooling in scripts/
+
+bench/                        # Benchmark harness (not in the wheel); see "Benchmark harness"
 ```
 
 ## Pipeline & stages
@@ -114,6 +117,16 @@ The test suite is plain pytest: `assert`, fixtures in `tests/conftest.py`, and `
 - **Integration tests** (`test_integration.py`) run one or more stages directly against a real `PdfReader`, skipping the CLI/`Application` layer. The `make_context` fixture builds the `ExecutionContext` a stage needs.
 - **End-to-end tests** (`test_e2e.py`) run the full CLI against real, on-disk PDFs built by `SamplePdfFactory` (`tests/conftest.py`).
 - **Script tests** (`tests/scripts/`, marked `unit`) cover the repository tooling below. They load each script from `scripts/` by path (it isn't a package) through the `load_script` fixture, and never touch the network or GitHub.
+
+## Benchmark harness
+
+`bench/` measures detection quality (D-011): per-technique recall, document-level false-positive rate on benign documents, and latency, for pdf-probe and competing tools. It is a separate top-level package, excluded from the wheel (`[tool.setuptools.packages.find]` only includes `pdf_probe*`). It runs pdf-probe through its CLI like any other tool and never imports `pdf_probe` internals. Its code is linted, formatted and type-checked like the package. Its tests live in `tests/bench/`.
+
+- `bench/taxonomy.py`: `Technique` (how a payload is hidden) and `Channel` (where it lives), the shared labels for corpora and results.
+- `bench/manifest.py`: `CorpusEntry`, one line of a corpus's JSONL manifest, with validation that names the offending line.
+- `bench/corpora/` holds committed manifests (SHA-256 pins, never PDFs). `bench/results/` holds committed result summaries. `bench/.cache/` (git-ignored) holds the untrusted PDFs and the tools' virtualenvs.
+
+See [`bench/README.md`](../bench/README.md) for commands and safety rules.
 
 ## Repository tooling
 

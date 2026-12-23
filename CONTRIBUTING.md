@@ -96,6 +96,7 @@ Every test module is marked with its category, so you can run one category at a 
 pytest -m unit          # single classes and functions, plus the scripts/ tooling
 pytest -m integration   # pipeline stages against real PDFs
 pytest -m e2e           # the full pipeline and CLI
+pytest -m bench         # the benchmark harness in bench/ (also marked unit)
 ```
 
 Or select by file or name, as usual:

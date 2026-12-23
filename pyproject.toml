@@ -43,6 +43,9 @@ dev = [
     "markdown-it-py>=3.0",
 ]
 
+# The benchmark harness in bench/ (not shipped in the wheel).
+bench = []
+
 [project.scripts]
 pdf-probe = "pdf_probe.__main__:main"
 
@@ -64,6 +67,7 @@ markers = [
     "unit: a single class or function in isolation, no PDF on disk",
     "integration: pipeline stages run directly against real PDFs",
     "e2e: the full pipeline through build_report() or the CLI",
+    "bench: the benchmark harness in bench/",
 ]
 
 [tool.coverage.run]
@@ -86,14 +90,14 @@ target-version = ['py311']
 
 [tool.mypy]
 python_version = "3.11"
-files = ["pdf_probe"]
+files = ["pdf_probe", "bench"]
 warn_unused_ignores = true
 warn_redundant_casts = true
 no_implicit_optional = true
 check_untyped_defs = true
 
 [[tool.mypy.overrides]]
-module = ["pdf_probe.*"]
+module = ["pdf_probe.*", "bench.*"]
 disallow_untyped_defs = true
 
 [tool.ruff]
