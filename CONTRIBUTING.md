@@ -6,35 +6,77 @@ For how the codebase itself is organized, see [docs/ARCHITECTURE.md](docs/ARCHIT
 
 ## Setup
 
+Development needs **Python 3.11 or newer**: nox and the repository scripts use `tomllib`. The package itself still supports Python 3.9+, and CI tests every supported version.
+
 Install the package with its dev dependencies, ideally inside a virtualenv:
 
 ```bash
 pip install -e ".[dev]"
 ```
 
-This pulls in `pytest`, `pytest-cov`, `black`, `ruff`, and `nox` on top of the runtime dependency (`pypdf`).
+This pulls in `pytest`, `pytest-cov`, `black`, `ruff`, `nox`, `pre-commit`, and `pyyaml` on top of the runtime dependency (`pypdf`).
 
-Optionally, enable the repo's pre-commit hook to auto-format staged Python files with `black` before every commit:
+Then install the git hooks, so formatting and lint run on every commit:
 
 ```bash
-git config core.hooksPath .githooks
+pre-commit install
 ```
+
+The hooks are defined once in [`.pre-commit-config.yaml`](.pre-commit-config.yaml), and the same configuration runs locally, in `nox -s lint`, and in CI:
+
+- `ruff` and `black`
+- whitespace and line-ending hygiene
+- YAML/TOML validation
+- `actionlint` and `zizmor` for GitHub Actions workflows
+
+Your editor should pick up [`.editorconfig`](.editorconfig) automatically.
 
 ## Running checks
 
-Run the full check suite (tests with coverage, then formatting and lint) with a single command:
+Run the full check suite with a single command:
 
 ```bash
 nox
 ```
 
-This runs `pytest`, then `black --check`, then `ruff check`, each in its own isolated `nox` environment. A pull request should pass all three.
+This runs four sessions, each in its own isolated environment:
+
+- `tests`: `pytest` with coverage
+- `lint`: every pre-commit hook on all files
+- `licenses`: the dependency-licence gate
+- `consistency`: checks that public-facing facts agree across files
+
+A pull request should pass all four.
 
 To auto-fix formatting and lint issues instead of just checking them:
 
 ```bash
 nox -s format
 ```
+
+### Keeping the repository consistent
+
+Several facts are written in more than one place. `nox -s consistency`
+(`scripts/check_repo_consistency.py`) fails with the exact file to fix when
+copies disagree. It covers:
+
+- the version in pyproject, the package, CITATION.cff, SECURITY.md and
+  CHANGELOG
+- the description and topics across pyproject, `.github/repository.toml`
+  and CITATION.cff
+- the supported Python versions in pyproject and the CI matrix
+- SHA-pinned actions and workflow permissions
+- README badges
+- brand PNGs versus their SVG sources
+- wiki navigation
+- issue labels
+- community files
+
+List the checks with
+`python scripts/check_repo_consistency.py --list-checks`. If your change
+adds a new fact that's restated in several places, add a check for it.
+
+CI also checks Markdown links weekly and on pull requests that touch docs (`lychee`; see `.github/workflows/links.yml`). If a link is intentionally unverifiable (e.g. it needs sign-in), add it to [`.lycheeignore`](.lycheeignore).
 
 ## Running a subset of tests
 
@@ -57,6 +99,22 @@ pytest tests/test_integration.py -v
 - No inline comments unless they capture a non-obvious *why* (a constraint, an invariant, a workaround) — see the existing modules for the expected level of documentation in docstrings vs. comments.
 - New behavior should come with test coverage in the matching category (unit for a single class/function, integration for a stage or a few stages against a real `PdfReader`, end-to-end for full CLI runs against on-disk PDFs) — see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#testing) for how the test suite is organized.
 
+## Dependencies and licensing
+
+pdf-probe is Apache-2.0 and only depends on permissively licensed code.
+`nox -s licenses` (part of the default `nox` run and CI) installs pdf-probe
+with every runtime extra and checks each distribution in the dependency
+closure against the allowlist in [`licenses.toml`](licenses.toml).
+
+- **Never added:** GPL, AGPL, or non-commercial licences (this rules out
+  PyMuPDF/pymupdf4llm, MinerU and Marker).
+- **Fails the check:** a dependency whose licence can't be determined.
+- **Not covered:** development-only tools in the `dev` extra, because they
+  aren't distributed.
+- **Exceptions:** if you genuinely need a dependency outside the allowlist,
+  add an `[exceptions]` entry with a justification to `licenses.toml` and
+  explain it in your PR.
+
 ## Changelog
 
 User-facing changes (bug fixes, new flags, behavior changes) should get an entry under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md), following [Keep a Changelog](https://keepachangelog.com/) conventions.
@@ -64,6 +122,51 @@ User-facing changes (bug fixes, new flags, behavior changes) should get an entry
 ## Submitting a change
 
 1. Make sure `nox` passes.
-2. Update `README.md` if user-facing behavior changed, or `docs/ARCHITECTURE.md` if internal structure changed.
+2. Update the docs that describe what you changed:
+   - `README.md` and the wiki pages in `docs/wiki/` for user-facing behaviour
+   - `docs/ARCHITECTURE.md` for internal structure
+
+   The GitHub wiki is generated from `docs/wiki/` on every merge to `main`.
+   Edit it there, never in the wiki UI.
 3. Add a `CHANGELOG.md` entry for anything user-visible.
-4. Open a pull request describing the change and why it's needed.
+4. If you edit brand imagery, change the SVG in `docs/brand/` and run
+   `scripts/render_brand_assets.sh` (see [BRAND.md](docs/brand/BRAND.md)).
+5. Open a pull request describing the change and why it's needed. The
+   template's checklist includes running the CLI on a real PDF when output
+   or behaviour changes.
+
+## Releasing (maintainers)
+
+Releases are cut from `main` and fully automated after the tag is pushed:
+
+1. Make sure `pyproject.toml`'s version and the `CHANGELOG.md` section
+   `## [X.Y.Z] - YYYY-MM-DD` agree. Leave `[Unreleased]` empty and update
+   the compare links at the bottom of the changelog.
+2. Create an annotated tag `vX.Y.Z` on the release commit and push it.
+3. `.github/workflows/release.yml` then:
+   - verifies the tag matches the package version
+   - builds the sdist and wheel
+   - attests their build provenance
+   - publishes a GitHub Release whose notes come from the changelog section
+     (`scripts/changelog_section.py`)
+
+To create a release for an older tag that has none, run
+`scripts/backfill_release.sh vX.Y.Z`. It prints what it would do; add
+`--yes` to actually create it.
+
+## Repository settings (maintainers)
+
+GitHub settings are managed as code in
+[`.github/repository.toml`](.github/repository.toml): the About text and
+topics, features, merge options, security toggles, labels and rulesets.
+Change them by editing that file, never only in the GitHub UI:
+
+```bash
+python scripts/github_settings.py           # dry run: shows what differs
+python scripts/github_settings.py --apply   # applies, then verifies
+```
+
+The `description` must match `pyproject.toml`, and every pyproject
+`keywords` entry must also be a topic. The social preview image is the one
+setting without an API; upload `docs/brand/social-preview.png` manually
+under Settings → General.

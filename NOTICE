@@ -1,0 +1,8 @@
+pdf-probe
+Copyright 2026 Maxim Shilo
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product does not bundle third-party source code. Its runtime
+dependencies are installed separately and are distributed under their own
+licences; see licenses.toml for the licence policy enforced in CI.

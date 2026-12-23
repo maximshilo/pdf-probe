@@ -1,0 +1,7 @@
+# Pages that require sign-in or only exist after repository settings are
+# applied (see .github/repository.toml); lychee can't verify them anonymously.
+^https://github\.com/maximshilo/pdf-probe/security/advisories/new
+^https://github\.com/maximshilo/pdf-probe/discussions
+^https://github\.com/maximshilo/pdf-probe/issues/new
+^https://github\.com/maximshilo/pdf-probe/wiki
+^mailto:

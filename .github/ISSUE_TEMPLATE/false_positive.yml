@@ -1,0 +1,50 @@
+name: False positive
+description: pdf-probe flagged legitimate content as hidden or malicious.
+labels: ["false-positive"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        False positives matter as much as missed detections. Thanks for reporting one.
+        > **Never attach confidential documents.** Describe the document type and structure if you can't share it.
+  - type: input
+    id: version
+    attributes:
+      label: pdf-probe version
+      description: Output of `pip show pdf-probe` (the Version line).
+    validations:
+      required: true
+  - type: dropdown
+    id: document_type
+    attributes:
+      label: Document type
+      options:
+        - Scanned document with an OCR text layer
+        - Slides or presentation export
+        - Academic paper
+        - Form
+        - Report or book
+        - Invoice or business document
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: finding
+    attributes:
+      label: What was flagged?
+      description: Paste the finding(s) from the report.
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: why_legitimate
+    attributes:
+      label: Why is this content legitimate?
+      description: For example, "the white text sits on a dark banner and is clearly visible".
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: A non-confidential PDF that shows the problem, or how the document was produced (tool, export settings).

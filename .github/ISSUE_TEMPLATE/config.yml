@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/maximshilo/pdf-probe/security/advisories/new
+    about: Report vulnerabilities privately. Please don't open a public issue (see SECURITY.md).
+  - name: Ask a question
+    url: https://github.com/maximshilo/pdf-probe/discussions/categories/q-a
+    about: Usage questions and help belong in Discussions.

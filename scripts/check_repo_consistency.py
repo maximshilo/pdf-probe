@@ -1,0 +1,367 @@
+"""Check that the repository's public-facing facts agree with each other (D-015).
+
+Many facts are restated in several places: the version (pyproject, the
+package, CITATION.cff, SECURITY.md, CHANGELOG), the description and topics
+(pyproject, .github/repository.toml, CITATION.cff), supported Python
+versions (pyproject, CI), labels (issue forms, Dependabot, settings), brand
+images (SVG sources vs generated PNGs), and the wiki's navigation. Each
+check below compares one such fact and reports exactly what to edit when
+copies drift apart.
+
+Run with ``nox -s consistency`` (part of the default ``nox`` run and CI).
+Add a check whenever a change introduces a new fact that is restated in more
+than one place: write a function returning a list of problems and decorate
+it with ``@check``.
+
+Requires Python 3.11+ (tomllib) and PyYAML.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import re
+import sys
+from dataclasses import dataclass
+from functools import cached_property
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Set
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+COMMUNITY_FILES = [
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "SUPPORT.md",
+    "CITATION.cff",
+    "CHANGELOG.md",
+    ".github/CODEOWNERS",
+    ".github/pull_request_template.md",
+    ".github/ISSUE_TEMPLATE/config.yml",
+]
+
+
+@dataclass(frozen=True)
+class Check:
+    name: str
+    summary: str
+    run: Callable[["Repo"], List[str]]
+
+
+CHECKS: List[Check] = []
+
+
+def check(name: str, summary: str) -> Callable[[Callable[["Repo"], List[str]]], Any]:
+    def register(func: Callable[["Repo"], List[str]]) -> Callable[["Repo"], List[str]]:
+        CHECKS.append(Check(name, summary, func))
+        return func
+
+    return register
+
+
+class Repo:
+    """Lazy, cached access to the files the checks compare."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+
+    def path(self, relative: str) -> Path:
+        return self.root / relative
+
+    def text(self, relative: str) -> str:
+        return self.path(relative).read_text(encoding="utf-8")
+
+    def toml(self, relative: str) -> Dict[str, Any]:
+        import tomllib
+
+        return tomllib.loads(self.text(relative))
+
+    def yaml(self, relative: str) -> Any:
+        import yaml
+
+        return yaml.safe_load(self.text(relative))
+
+    @cached_property
+    def pyproject(self) -> Dict[str, Any]:
+        return self.toml("pyproject.toml")["project"]
+
+    @cached_property
+    def settings(self) -> Dict[str, Any]:
+        return self.toml(".github/repository.toml")
+
+    @cached_property
+    def citation(self) -> Dict[str, Any]:
+        return self.yaml("CITATION.cff")
+
+    @cached_property
+    def version(self) -> str:
+        return str(self.pyproject["version"])
+
+    @cached_property
+    def workflows(self) -> Dict[str, str]:
+        directory = self.path(".github/workflows")
+        return {p.name: p.read_text(encoding="utf-8") for p in sorted(directory.glob("*.yml"))}
+
+
+def _changelog_module() -> Any:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import changelog_section
+    finally:
+        sys.path.pop(0)
+    return changelog_section
+
+
+# ------------------------------------------------------------------------ checks
+
+
+@check("version", "pyproject, pdf_probe.__version__, and CITATION.cff agree on the version")
+def check_version(repo: Repo) -> List[str]:
+    problems = []
+    init = repo.text("pdf_probe/__init__.py")
+    match = re.search(r'^__version__\s*=\s*"([^"]+)"', init, re.MULTILINE)
+    # Once the version is single-sourced via importlib.metadata (P001-T015),
+    # there is no literal to compare and this half of the check passes.
+    if match and match.group(1) != repo.version:
+        problems.append(
+            f"pdf_probe/__init__.py __version__ is {match.group(1)!r}, "
+            f"pyproject.toml is {repo.version!r}"
+        )
+    cited = str(repo.citation.get("version"))
+    if cited != repo.version:
+        problems.append(f"CITATION.cff version is {cited!r}, pyproject.toml is {repo.version!r}")
+    return problems
+
+
+@check("changelog", "CHANGELOG has [Unreleased], the current version, and compare links")
+def check_changelog(repo: Repo) -> List[str]:
+    changelog = _changelog_module()
+    text = repo.text("CHANGELOG.md")
+    versions = changelog.versions(text)
+    links = changelog.link_definitions(text)
+    problems = []
+    if "Unreleased" not in versions:
+        problems.append("CHANGELOG.md has no '## [Unreleased]' section")
+    if repo.version not in versions:
+        problems.append(
+            f"CHANGELOG.md has no '## [{repo.version}]' section for the current version"
+        )
+    elif not changelog.section(text, repo.version):
+        problems.append(f"CHANGELOG.md section for {repo.version} is empty")
+    for version in versions:
+        if version not in links:
+            problems.append(f"CHANGELOG.md is missing a link definition '[{version}]: ...'")
+    return problems
+
+
+@check("security-policy", "SECURITY.md lists the current minor version as supported")
+def check_security_policy(repo: Repo) -> List[str]:
+    minor = ".".join(repo.version.split(".")[:2])
+    pattern = rf"^\|\s*{re.escape(minor)}\.x\s*\|\s*✅"
+    if re.search(pattern, repo.text("SECURITY.md"), re.MULTILINE):
+        return []
+    return [f"SECURITY.md's supported-versions table has no '| {minor}.x | ✅ |' row"]
+
+
+@check("description", "pyproject, repository.toml, and CITATION.cff share one description")
+def check_description(repo: Repo) -> List[str]:
+    description = repo.pyproject["description"]
+    problems = []
+    if repo.settings["about"]["description"] != description:
+        problems.append(
+            "the description in .github/repository.toml [about] differs from pyproject.toml"
+        )
+    if repo.citation.get("abstract") != description:
+        problems.append("CITATION.cff 'abstract' differs from the pyproject.toml description")
+    return problems
+
+
+@check("topics", "pyproject keywords are GitHub topics, and topics are valid")
+def check_topics(repo: Repo) -> List[str]:
+    topics = repo.settings["about"]["topics"]
+    keywords = repo.pyproject.get("keywords", [])
+    problems = []
+    missing = sorted(set(keywords) - set(topics))
+    if missing:
+        problems.append(
+            f"pyproject keywords missing from .github/repository.toml topics: {missing}"
+        )
+    if len(topics) > 20:
+        problems.append(f".github/repository.toml has {len(topics)} topics; GitHub allows 20")
+    invalid = [t for t in topics if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,49}", t)]
+    if invalid:
+        problems.append(f"invalid topics (lowercase letters, digits, hyphens only): {invalid}")
+    if sorted(repo.citation.get("keywords") or []) != sorted(keywords):
+        problems.append("CITATION.cff keywords differ from pyproject.toml keywords")
+    return problems
+
+
+@check("python-versions", "requires-python, classifiers, and the CI test matrix agree")
+def check_python_versions(repo: Repo) -> List[str]:
+    floor_match = re.search(r">=\s*3\.(\d+)", repo.pyproject.get("requires-python", ""))
+    floor = int(floor_match.group(1)) if floor_match else None
+    classified = sorted(
+        int(m.group(1))
+        for c in repo.pyproject.get("classifiers", [])
+        if (m := re.fullmatch(r"Programming Language :: Python :: 3\.(\d+)", c))
+    )
+    tests = repo.yaml(".github/workflows/tests.yml")
+    matrix = tests["jobs"]["test"]["strategy"]["matrix"]["python-version"]
+    tested = sorted(int(str(v).split(".")[1]) for v in matrix)
+    problems = []
+    if floor is None:
+        problems.append("pyproject.toml requires-python has no '>=3.N' floor")
+    elif classified and classified[0] != floor:
+        problems.append(
+            f"requires-python floor is 3.{floor} but the lowest classifier is 3.{classified[0]}"
+        )
+    if classified != tested:
+        problems.append(
+            "Python classifiers in pyproject.toml "
+            f"({', '.join(f'3.{v}' for v in classified)}) differ from the tests.yml matrix "
+            f"({', '.join(f'3.{v}' for v in tested)})"
+        )
+    return problems
+
+
+@check("workflows", "every action is pinned to a commit SHA; every workflow sets permissions")
+def check_workflows(repo: Repo) -> List[str]:
+    problems = []
+    for name, text in repo.workflows.items():
+        if not re.search(r"^permissions:", text, re.MULTILINE):
+            problems.append(f".github/workflows/{name} has no top-level 'permissions:'")
+        for number, line in enumerate(text.splitlines(), start=1):
+            match = re.search(r"uses:\s*([^\s#]+)", line)
+            if not match or match.group(1).startswith("./"):
+                continue
+            if not re.search(r"@[0-9a-f]{40}$", match.group(1)):
+                problems.append(
+                    f".github/workflows/{name}:{number}: '{match.group(1)}' is not pinned to a "
+                    "full commit SHA"
+                )
+    return problems
+
+
+@check("readme-badges", "README workflow badges point at existing workflows")
+def check_readme_badges(repo: Repo) -> List[str]:
+    referenced = set(
+        re.findall(r"actions/workflows/([\w.-]+\.ya?ml)/badge\.svg", repo.text("README.md"))
+    )
+    return [
+        f"README.md has a badge for .github/workflows/{name}, which doesn't exist"
+        for name in sorted(referenced - set(repo.workflows))
+    ]
+
+
+@check("brand-assets", "generated brand PNGs are up to date with their SVG sources")
+def check_brand_assets(repo: Repo) -> List[str]:
+    brand = repo.path("docs/brand")
+    lock = brand / "assets.lock"
+    if not lock.exists():
+        return ["docs/brand/assets.lock is missing; run scripts/render_brand_assets.sh"]
+    problems = []
+    for line in lock.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        png, svg, digest = line.split()
+        if not (brand / png).exists():
+            problems.append(f"docs/brand/{png} is missing; run scripts/render_brand_assets.sh")
+        if not (brand / svg).exists():
+            problems.append(f"docs/brand/{svg} (source of {png}) is missing")
+            continue
+        if hashlib.sha256((brand / svg).read_bytes()).hexdigest() != digest:
+            problems.append(
+                f"docs/brand/{svg} changed since {png} was rendered; "
+                "run scripts/render_brand_assets.sh and commit the results"
+            )
+    return problems
+
+
+@check("wiki", "the wiki sidebar links every page, and every link resolves")
+def check_wiki(repo: Repo) -> List[str]:
+    wiki = repo.path("docs/wiki")
+    pages = {p.stem for p in wiki.glob("*.md") if not p.stem.startswith("_")}
+    linked: Set[str] = set()
+    for target in re.findall(r"\[\[([^\]]+)\]\]", repo.text("docs/wiki/_Sidebar.md")):
+        linked.add(target.split("|")[-1].strip().replace(" ", "-"))
+    problems = [
+        f"docs/wiki/_Sidebar.md links to missing page '{p}'" for p in sorted(linked - pages)
+    ]
+    problems += [f"docs/wiki/{p}.md isn't linked from _Sidebar.md" for p in sorted(pages - linked)]
+    for page in sorted(wiki.glob("*.md")):
+        for target in re.findall(r"\[\[([^\]]+)\]\]", page.read_text(encoding="utf-8")):
+            name = target.split("|")[-1].strip().replace(" ", "-")
+            if name not in pages:
+                problems.append(f"docs/wiki/{page.name} links to missing page '{name}'")
+    return problems
+
+
+@check("labels", "labels used by issue forms and Dependabot exist in repository.toml")
+def check_labels(repo: Repo) -> List[str]:
+    defined = {label["name"] for label in repo.settings.get("labels", [])}
+    used: Dict[str, str] = {}
+    for form in sorted(repo.path(".github/ISSUE_TEMPLATE").glob("*.yml")):
+        for label in (repo.yaml(f".github/ISSUE_TEMPLATE/{form.name}") or {}).get("labels") or []:
+            used.setdefault(label, f".github/ISSUE_TEMPLATE/{form.name}")
+    dependabot = repo.yaml(".github/dependabot.yml") or {}
+    for update in dependabot.get("updates", []):
+        for label in update.get("labels", []):
+            used.setdefault(label, ".github/dependabot.yml")
+    return [
+        f"label '{label}' (used in {where}) isn't defined in .github/repository.toml"
+        for label, where in sorted(used.items())
+        if label not in defined
+    ]
+
+
+@check("community-files", "community health and project files exist")
+def check_community_files(repo: Repo) -> List[str]:
+    return [f"{name} is missing" for name in COMMUNITY_FILES if not repo.path(name).exists()]
+
+
+# -------------------------------------------------------------------------- main
+
+
+def run_checks(root: Path) -> Dict[str, List[str]]:
+    repo = Repo(root)
+    results: Dict[str, List[str]] = {}
+    for item in CHECKS:
+        try:
+            results[item.name] = item.run(repo)
+        except (FileNotFoundError, KeyError) as exc:
+            results[item.name] = [f"couldn't run: {type(exc).__name__}: {exc}"]
+    return results
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--list-checks", action="store_true", help="list checks and exit")
+    parser.add_argument("--root", type=Path, default=REPO_ROOT, help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
+
+    if args.list_checks:
+        for item in CHECKS:
+            print(f"{item.name:<16} {item.summary}")
+        return 0
+
+    results = run_checks(args.root)
+    failed = 0
+    for item in CHECKS:
+        problems = results[item.name]
+        print(f"{'✗' if problems else '✓'} {item.name}: {item.summary}")
+        for problem in problems:
+            print(f"    - {problem}")
+        failed += bool(problems)
+    if failed:
+        print(f"\n{failed} check(s) failed. Fix the files named above (see D-015).")
+        return 1
+    print(f"\nAll {len(CHECKS)} consistency checks passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
