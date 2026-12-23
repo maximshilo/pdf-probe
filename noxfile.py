@@ -9,6 +9,7 @@ nox.options.sessions = ["tests", "lint", "typecheck", "licenses", "consistency"]
 @nox.session
 def tests(session):
     session.install("-e", ".[dev,bench]")
+    session.env["PYTHONWARNDEFAULTENCODING"] = "1"
     session.run("pytest", "tests/", "--cov=pdf_probe", "--cov-report=term-missing")
 
 

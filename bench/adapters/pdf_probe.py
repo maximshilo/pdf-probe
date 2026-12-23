@@ -47,6 +47,8 @@ def _installed_version(python: str) -> str | None:
         [python, "-I", "-c", "import importlib.metadata as m; print(m.version('pdf-probe'))"],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     )
     return completed.stdout.strip() or None if completed.returncode == 0 else None
