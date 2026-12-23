@@ -4,7 +4,8 @@ The pdf-probe identity is **precise, trustworthy and technical**. The mark
 is a shield (protection) containing lines of a page (documents). One line
 is highlighted in amber: a *finding*, i.e. content pdf-probe surfaced.
 
-Concept "C – Shield", chosen by the maintainer on 2026-12-23.
+Concept "C – Shield", chosen by the maintainer on 2026-12-23, together with
+the minimal centred README banner and the night-grid social preview.
 
 ## Assets
 
@@ -18,7 +19,8 @@ render identically everywhere and need no fonts.
 | `mark.svg` | Mark only (avatars, favicons, small spaces), light backgrounds |
 | `mark-dark.svg` | Mark only, dark backgrounds |
 | `mark-mono.svg` | Single colour (`currentColor`), for one-colour contexts such as stamps, terminal UIs and watermarks |
-| `banner*.svg`, `social-preview.svg` | Sources of the README banners and the GitHub social preview |
+| `banner.svg`, `banner-dark.svg` | README banner sources, transparent, for light and dark themes (rendered at 2560×640) |
+| `social-preview.svg` | GitHub social preview source (rendered at 1280×640; uploaded manually under Settings → General) |
 | `*.png` | **Generated.** Never edit by hand. Run `scripts/render_brand_assets.sh`, which also updates `assets.lock` |
 
 ## Colour
