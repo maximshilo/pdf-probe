@@ -11,10 +11,10 @@ Development needs **Python 3.11 or newer**, the same as the package itself. CI t
 Install the package with its dev dependencies, ideally inside a virtualenv:
 
 ```bash
-pip install -e ".[dev]"
+pip install -e ".[dev,bench]"
 ```
 
-This pulls in `pytest`, `pytest-cov`, `black`, `ruff`, `nox`, `pre-commit`, `pyyaml`, and `mypy` on top of the runtime dependency (`pypdf`).
+This pulls in `pytest`, `pytest-cov`, `black`, `ruff`, `nox`, `pre-commit`, `pyyaml`, and `mypy` on top of the runtime dependency (`pypdf`), plus `pillow` for the benchmark harness in `bench/`.
 
 Then install the git hooks, so formatting and lint run on every commit:
 
