@@ -341,6 +341,16 @@ class TestTerminalSafety:
         assert "\x1b" not in err
         assert "\ufffd[2J\ufffd[31mFAKE.pdf" in err
 
+    @pytest.mark.skipif(sys.platform == "win32", reason="Windows forbids newlines in names")
+    def test_a_newline_in_a_file_name_cannot_forge_a_second_line(self, tmp_path, run_cli):
+        hostile = tmp_path / "x\npdf-probe: error: fake.pdf"
+        hostile.write_bytes(b"not a pdf")
+
+        exit_code, _out, err = run_cli([str(hostile), "-o", str(tmp_path / "out.md")])
+
+        assert exit_code == 3
+        assert len(err.splitlines()) == 1
+
     def test_control_characters_in_metadata_never_reach_the_report(self, tmp_path):
         writer = PdfWriter()
         writer.add_blank_page(width=100, height=100)

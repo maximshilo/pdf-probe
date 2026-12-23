@@ -138,6 +138,17 @@ class TestLogger:
         assert logging.getLogger("pypdf").isEnabledFor(logging.WARNING)
         Logger.configure(LogLevel.INFO)
 
+    def test_logging_configured_later_gets_pypdf_back(self, unconfigured_logging):
+        unconfigured_logging()
+        Logger.configure(LogLevel.INFO)  # first run: pdf-probe quiets pypdf
+        logging.getLogger().addHandler(logging.NullHandler())  # then the host configures logging
+
+        Logger.configure(LogLevel.INFO)
+
+        pypdf = logging.getLogger("pypdf")
+        assert pypdf.handlers == []
+        assert pypdf.propagate and pypdf.level == logging.NOTSET
+
     def test_configure_sets_root_level(self):
         Logger.configure(LogLevel.DEBUG)
         assert logging.getLogger("pdf_probe").level == logging.DEBUG
@@ -249,6 +260,35 @@ class TestArtifactManager:
         assert link.is_symlink()
         assert target.read_text() == "new"
         assert sorted(p.name for p in target.parent.iterdir()) == ["report.md"]
+
+    def test_save_never_changes_the_process_umask(self, tmp_path, monkeypatch):
+        def forbidden(mask):
+            raise AssertionError("os.umask must not be called: it races with other threads")
+
+        monkeypatch.setattr(os, "umask", forbidden)
+
+        ArtifactManager(Logger.get("test")).save(tmp_path / "out.md", "x")
+
+    @pytest.mark.skipif(
+        sys.platform == "win32" or os.geteuid() == 0, reason="POSIX permissions, non-root"
+    )
+    def test_read_only_target_is_refused_like_a_plain_write(self, tmp_path):
+        path = tmp_path / "out.md"
+        path.write_text("keep me")
+        path.chmod(0o444)
+
+        with pytest.raises(PermissionError):
+            ArtifactManager(Logger.get("test")).save(path, "new")
+
+        assert path.read_text() == "keep me"
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
+    def test_symlink_loop_is_an_os_error(self, tmp_path):
+        (tmp_path / "a").symlink_to(tmp_path / "b")
+        (tmp_path / "b").symlink_to(tmp_path / "a")
+
+        with pytest.raises(OSError):
+            ArtifactManager(Logger.get("test")).save(tmp_path / "a", "x")
 
     def test_failed_write_leaves_no_partial_file_and_keeps_the_old_one(self, tmp_path, monkeypatch):
         manager = ArtifactManager(Logger.get("test"))
