@@ -42,14 +42,17 @@ from pdf_probe import build_report
 
 markdown = build_report(
     pdf_path=Path("report.pdf"),
-    output_path=Path("report.md"),  # shown in the report; nothing is written
+    output_path=Path("report.md"),  # only shown in the --full report; nothing is written
     password="",
     full=False,
 )
 ```
 
-`build_report` returns the rendered Markdown without writing any file.
-Failures raise `pdf_probe.errors.PdfProbeError`.
+`build_report` returns the rendered Markdown without writing any file. If
+the file can't be analysed, it raises `pdf_probe.errors.PdfProbeError`. A
+failed optional step doesn't raise: it appears in the report's
+**Analysis Gaps** section (see [[Exit codes|Exit-Codes]]).
+`pdf_probe.__version__` gives the installed version.
 
 > [!NOTE]
 > The API will change in upcoming releases: a `scan()` function returning

@@ -19,6 +19,11 @@ one job and records its results. The final stage renders the report.
    full mode, each with a 30-second timeout.
 9. **Report:** the slim or full Markdown report.
 
+Steps 4–8 only enrich the report. If one of them fails, the run carries on
+and the report lists it under **Analysis Gaps**. If loading, inspection,
+text extraction or rendering fails, pdf-probe stops with exit code `3` and
+writes nothing (see [[Exit codes|Exit-Codes]]).
+
 Everything runs locally. pdf-probe makes no network requests.
 
 ## Where we're heading

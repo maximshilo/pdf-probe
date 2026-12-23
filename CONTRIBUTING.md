@@ -44,7 +44,7 @@ This runs five sessions, each in its own isolated environment:
 
 - `tests`: `pytest` with coverage
 - `lint`: every pre-commit hook on all files
-- `typecheck`: `mypy` over `pdf_probe`, configured in `[tool.mypy]` in `pyproject.toml`. New code must be fully typed; every `# type: ignore` needs an error code and a reason
+- `typecheck`: `mypy` over `pdf_probe` and `bench`, configured in `[tool.mypy]` in `pyproject.toml`. New code must be fully typed; every `# type: ignore` needs an error code and a reason
 - `licenses`: the dependency-licence gate
 - `consistency`: checks that public-facing facts agree across files
 
@@ -62,8 +62,9 @@ Several facts are written in more than one place. `nox -s consistency`
 (`scripts/check_repo_consistency.py`) fails with the exact file to fix when
 copies disagree. It covers:
 
-- the version in pyproject, the package, CITATION.cff, SECURITY.md and
-  CHANGELOG
+- the version: it is written only in pyproject (the package reads it from
+  the installed metadata), and CITATION.cff, SECURITY.md and CHANGELOG must
+  agree
 - the description and topics across pyproject, `.github/repository.toml`
   and CITATION.cff
 - the supported Python versions in pyproject and the CI matrix
@@ -107,6 +108,25 @@ pytest tests/test_integration.py -k outline
 
 Tests are plain pytest: use `assert`, fixtures from `tests/conftest.py`, and `pytest.mark.parametrize`. Build fixture PDFs in code (see `SamplePdfFactory`); never commit binary PDFs.
 
+## Benchmark harness
+
+`bench/` measures detection quality: recall per concealment technique,
+false-positive rate on ordinary PDFs, and latency, for pdf-probe and
+competing tools. See [bench/README.md](bench/README.md). Run it from the
+repository root:
+
+```bash
+python -m bench generate --seed 1234 && python -m bench fetch benign
+python -m bench tools install
+python -m bench run --corpus synthetic,benign --split dev --name my-change -j 4
+```
+
+Changes to detection must come with a benchmark run in the pull request:
+tune on the `dev` split only. Test-split numbers are produced once, with a
+frozen configuration. The corpora are untrusted, often adversarial PDFs:
+keep them in `bench/.cache/`, and don't open them with anything except the
+tools under benchmark.
+
 ## Trying out changes
 
 Put ad-hoc runs and experiments in `scratch/`, which git ignores:
@@ -135,7 +155,9 @@ closure against the allowlist in [`licenses.toml`](licenses.toml).
   PyMuPDF/pymupdf4llm, MinerU and Marker).
 - **Fails the check:** a dependency whose licence can't be determined.
 - **Not covered:** development-only tools in the `dev` extra, because they
-  aren't distributed.
+  aren't distributed. The `bench` extra is checked like a runtime extra.
+  Competing detectors that the benchmark runs live in their own virtualenvs
+  and are never dependencies (pif is AGPL).
 - **Exceptions:** if you genuinely need a dependency outside the allowlist,
   add an `[exceptions]` entry with a justification to `licenses.toml` and
   explain it in your PR.
@@ -164,9 +186,12 @@ User-facing changes (bug fixes, new flags, behavior changes) should get an entry
 
 Releases are cut from `main` and fully automated after the tag is pushed:
 
-1. Make sure `pyproject.toml`'s version and the `CHANGELOG.md` section
+1. Bump the version in `pyproject.toml`, the only place it is defined.
+   Then make `CITATION.cff` (`version`, `date-released`), the supported
+   versions in `SECURITY.md`, and the `CHANGELOG.md` section
    `## [X.Y.Z] - YYYY-MM-DD` agree. Leave `[Unreleased]` empty and update
-   the compare links at the bottom of the changelog.
+   the compare links at the bottom of the changelog. `nox -s consistency`
+   checks all of this.
 2. Create an annotated tag `vX.Y.Z` on the release commit and push it.
 3. `.github/workflows/release.yml` then:
    - runs the **full** test matrix, including macOS; nothing is published

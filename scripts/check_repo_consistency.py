@@ -120,17 +120,20 @@ def _changelog_module() -> Any:
 # ------------------------------------------------------------------------ checks
 
 
-@check("version", "pyproject, pdf_probe.__version__, and CITATION.cff agree on the version")
+@check("version", "the version lives only in pyproject; CITATION.cff agrees")
 def check_version(repo: Repo) -> list[str]:
     problems = []
     init = repo.text("pdf_probe/__init__.py")
-    match = re.search(r'^__version__\s*=\s*"([^"]+)"', init, re.MULTILINE)
-    # Once the version is single-sourced via importlib.metadata (P001-T015),
-    # there is no literal to compare and this half of the check passes.
-    if match and match.group(1) != repo.version:
+    literal = re.search(r'^__version__\s*=\s*["\']([^"\']+)', init, re.MULTILINE)
+    if literal:
         problems.append(
-            f"pdf_probe/__init__.py __version__ is {match.group(1)!r}, "
-            f"pyproject.toml is {repo.version!r}"
+            f"pdf_probe/__init__.py hard-codes __version__ = {literal.group(1)!r}; read it with "
+            "importlib.metadata so pyproject.toml stays the only source"
+        )
+    elif f'version("{repo.pyproject["name"]}")' not in init:
+        problems.append(
+            "pdf_probe/__init__.py must set __version__ from "
+            f'importlib.metadata.version("{repo.pyproject["name"]}")'
         )
     cited = str(repo.citation.get("version"))
     if cited != repo.version:

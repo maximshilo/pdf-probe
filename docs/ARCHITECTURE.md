@@ -40,18 +40,25 @@ pdf_probe/
         ├── metadata.py          # Document info dict, XMP, catalog/trailer
         ├── outline.py           # Bookmarks and named destinations
         ├── embedded_content.py  # Attachments and form fields
-        ├── page_inspection.py   # Per-page boxes, images, annotations
+        ├── page_inspection.py   # Per-page boxes, image counts (never decoded), annotations
         ├── external_tools.py    # Runs pdfinfo / qpdf to enrich the full report
         ├── slim_report.py       # Terminal stage: builds the default report
-        └── full_report.py       # Terminal stage: builds the --full report
+        ├── full_report.py       # Terminal stage: builds the --full report
+        └── report_sections.py   # Sections both reports share (Analysis Gaps)
 
 tests/
-├── conftest.py               # SamplePdfFactory PDF fixtures, make_context, load_reader
+├── conftest.py               # PDF fixtures (SamplePdfFactory, hostile payload PDFs), make_context
+├── markdown_structure.py     # Parses reports with a CommonMark parser to inspect real structure
 ├── test_infrastructure.py    # Unit tests: Logger, ErrorHandler, ExternalTool, Pipeline, progress
 ├── test_integration.py       # Integration tests: stages against a real PdfReader
-├── test_e2e.py               # End-to-end tests: full CLI runs against on-disk PDFs
+├── test_e2e.py               # End-to-end tests: full CLI runs, exit codes, analysis gaps
+├── test_report_forgery.py    # End-to-end: PDF content can't shape report structure (D-009)
+├── test_escaping.py          # Unit tests for escape_inline/escape_block/code spans
+├── test_text_normalization.py # Unit tests for whitespace normalisation of extracted text
 ├── test_markdown_report.py   # Unit tests for MarkdownReport
 ├── test_value_formatter.py   # Unit tests for PdfValueFormatter
+├── test_cli.py               # Unit tests for argument parsing and --help
+├── test_version.py           # The version comes from pyproject via installed metadata
 ├── bench/                    # Unit tests for the benchmark harness (marked bench and unit)
 └── scripts/                  # Unit tests for the repository tooling in scripts/
 
@@ -113,9 +120,9 @@ By default, a live progress bar (`ProgressBarReporter`, `pdf_probe/progress.py`)
 
 The test suite is plain pytest: `assert`, fixtures in `tests/conftest.py`, and `parametrize`. Each module declares its category with a registered marker (`pytestmark = pytest.mark.unit`, `integration`, or `e2e`), so `pytest -m <category>` runs one category. Together the three markers cover the whole suite.
 
-- **Unit tests** (`test_infrastructure.py`, `test_markdown_report.py`, `test_value_formatter.py`) exercise a single class or function in isolation.
+- **Unit tests** (`test_infrastructure.py`, `test_escaping.py`, `test_text_normalization.py`, `test_markdown_report.py`, `test_value_formatter.py`, `test_cli.py`, `test_version.py`) exercise a single class or function in isolation.
 - **Integration tests** (`test_integration.py`) run one or more stages directly against a real `PdfReader`, skipping the CLI/`Application` layer. The `make_context` fixture builds the `ExecutionContext` a stage needs.
-- **End-to-end tests** (`test_e2e.py`) run the full CLI against real, on-disk PDFs built by `SamplePdfFactory` (`tests/conftest.py`).
+- **End-to-end tests** (`test_e2e.py`, `test_report_forgery.py`) run the full CLI or `build_report()` against real, on-disk PDFs built in `tests/conftest.py`. The forgery tests build a hostile PDF and a benign twin with the same layout, parse both reports with markdown-it-py (`tests/markdown_structure.py`), and require identical headings, bullet labels and block structure.
 - **Script tests** (`tests/scripts/`, marked `unit`) cover the repository tooling below. They load each script from `scripts/` by path (it isn't a package) through the `load_script` fixture, and never touch the network or GitHub.
 
 ## Benchmark harness
@@ -126,6 +133,7 @@ The test suite is plain pytest: `assert`, fixtures in `tests/conftest.py`, and `
 - `bench/manifest.py`: `CorpusEntry`, one line of a corpus's JSONL manifest, with validation that names the offending line.
 - `bench/generate/`: the synthetic attack corpus, one recipe per technique and channel, each with a matched benign confounder.
 - `bench/fetch.py`: downloads a pinned corpus, verifying SHA-256 and the `%PDF-` signature without parsing the files.
+- `bench/crackedpdfs.py`: the pinned CrackedPDFs sample, with label mapping and safe streaming extraction of sampled members from the dataset's tarballs.
 - `bench/adapters/`: one `Adapter` per detector (pdf-probe and the competitors), which builds the tool's command line and maps its output to `flagged`/`reported`. Tools always run as subprocesses; competitors live in pinned venvs (`bench/tools.toml`, `bench/tools.py`).
 - `bench/runner.py`, `bench/metrics.py`, `bench/report.py`: run adapters over corpora, compute recall/FPR/paired accuracy/latency, and render the Markdown summary from the results JSON.
 - `bench/corpora/` holds committed manifests (SHA-256 pins, never PDFs). `bench/results/` holds committed result summaries. `bench/.cache/` (git-ignored) holds the untrusted PDFs and the tools' virtualenvs.
@@ -165,6 +173,9 @@ Single sources of truth:
 - **GitHub settings:** `.github/repository.toml`.
 - **Wiki:** `docs/wiki/`.
 - **Brand images:** `docs/brand/*.svg`.
+- **Version:** `pyproject.toml`. `pdf_probe.__version__` reads the installed
+  metadata, and CITATION.cff, SECURITY.md and CHANGELOG are checked against
+  it.
 
 `nox -s consistency` fails when restated facts drift apart. Every GitHub
 Actions workflow pins its actions to commit SHAs and declares

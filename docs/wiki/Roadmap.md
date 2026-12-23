@@ -6,8 +6,8 @@ an explainable verdict, under a permissive licence.
 
 | Release | Focus |
 |---------|-------|
-| **0.2.2** | Professional project setup: security policy, community guidelines, release automation, hardened CI. |
-| **0.3** | Foundations: modern Python (3.11+), safer output (PDF text can no longer alter the report's structure), compact whitespace, clear exit codes, and a benchmark harness measuring detection quality against other tools. |
+| **0.2.2** (shipped) | Professional project setup: security policy, community guidelines, release automation, hardened CI. |
+| **0.3** (current) | Foundations: Python 3.11+, PDF text can no longer alter the report's structure, a ~20% smaller and deterministic slim report without local paths, fail-closed exit codes with analysis gaps, and a benchmark harness with a first baseline against palimpsesto, prompt-guard and pif. |
 | **0.4** | Detection: hidden-text detection (rendering-based), metadata/annotation/attachment scanning, instruction detection, explainable verdicts, and a Python `scan()` API with JSON output. |
 | **0.5** | Agent-ready output: high-quality Markdown (headings, lists, tables, reading order), token accounting, separate content and report files, HTML and SARIF reports, an MCP server, CI and agent integrations, and a first PyPI release. |
 | **0.6** | Depth: targeted OCR for font tricks and scanned documents, optional ML signals, published benchmark results, fuzzing, signed releases. |

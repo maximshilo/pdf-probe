@@ -11,6 +11,9 @@ order:
   the title. The slim report contains no local paths and no timestamps, so
   it doesn't reveal your directory layout to a model, and the same PDF
   always produces a byte-identical report.
+- **Analysis Gaps:** only when an optional step failed. Names the step and
+  the reason; values that depend on it read `Unknown` (see
+  [[Exit codes|Exit-Codes]])
 - **Core Metadata:** title, author, subject, keywords, language, creator,
   producer, dates. Merged from the document info dictionary, XMP metadata
   and `pdfinfo`.
@@ -45,7 +48,7 @@ extracted text as untrusted data.
 Everything pdf-probe can extract, mostly as JSON blocks:
 
 - source file (including absolute paths, generation time and file
-  modification time) and PDF summary
+  modification time), analysis gaps if any, and PDF summary
 - document information dictionary
 - XMP metadata
 - the PDF catalog and trailer (normalised)
