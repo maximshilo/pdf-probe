@@ -1,0 +1,131 @@
+"""The common interface for every detector under benchmark.
+
+An adapter turns one tool into the same yes/no answers about one document,
+so tools can be compared on equal terms:
+
+- `flagged`: the tool's own alarm at its default threshold, the answer a
+  user who just runs it would act on;
+- `reported`: the tool reported anything at all, at any severity.
+
+Every tool runs as a separate process, with the document's path as an
+argument. Tools are never imported: some are AGPL (D-003), and a crash or
+hang in one mustn't take the harness down.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import time
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from pathlib import Path
+
+RAW_LIMIT = 500
+
+
+@dataclass(frozen=True)
+class Verdict:
+    """What an adapter parsed from one run of its tool."""
+
+    flagged: bool
+    reported: bool
+    techniques: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class DocResult:
+    flagged: bool
+    reported: bool
+    seconds: float
+    techniques: tuple[str, ...] = ()
+    error: str | None = None
+    timed_out: bool = False
+    raw: str = field(default="", compare=False)
+
+    def to_json(self) -> dict[str, object]:
+        data: dict[str, object] = {
+            "flagged": self.flagged,
+            "reported": self.reported,
+            "seconds": round(self.seconds, 3),
+        }
+        if self.techniques:
+            data["techniques"] = list(self.techniques)
+        if self.error is not None:
+            data["error"] = self.error
+            data["raw"] = self.raw
+        if self.timed_out:
+            data["timed_out"] = True
+        return data
+
+    @classmethod
+    def from_json(cls, data: dict[str, object]) -> DocResult:
+        techniques = data.get("techniques", [])
+        error = data.get("error")
+        return cls(
+            flagged=bool(data["flagged"]),
+            reported=bool(data["reported"]),
+            seconds=float(str(data["seconds"])),
+            techniques=tuple(str(t) for t in techniques) if isinstance(techniques, list) else (),
+            error=str(error) if error is not None else None,
+            timed_out=bool(data.get("timed_out", False)),
+            raw=str(data.get("raw", "")),
+        )
+
+
+class ParseError(Exception):
+    """The tool's output wasn't what the adapter expects."""
+
+
+class Adapter(ABC):
+    """One detector. Subclasses build its command line and parse its output."""
+
+    name: str
+    license: str
+    # How the adapter turns the tool's output into flagged/reported; shown in reports.
+    mapping: str
+
+    @abstractmethod
+    def available(self) -> bool:
+        """Whether the tool is installed and can be run."""
+
+    @abstractmethod
+    def version(self) -> str | None: ...
+
+    @abstractmethod
+    def command(self, path: Path, workdir: Path) -> list[str]:
+        """The argv that scans `path`. `workdir` is a private scratch directory."""
+
+    @abstractmethod
+    def parse(self, returncode: int, stdout: str, stderr: str) -> Verdict:
+        """Interpret one run. Raise `ParseError` if the tool failed."""
+
+    def scan(self, path: Path, workdir: Path, *, timeout: float) -> DocResult:
+        command = self.command(path.resolve(), workdir)
+        start = time.perf_counter()
+        try:
+            completed = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout,
+                check=False,
+                cwd=workdir,
+            )
+        except subprocess.TimeoutExpired:
+            elapsed = time.perf_counter() - start
+            return DocResult(
+                False, False, elapsed, error=f"timed out after {timeout:g}s", timed_out=True
+            )
+        except OSError as exc:
+            return DocResult(
+                False, False, time.perf_counter() - start, error=f"could not run: {exc}"
+            )
+        elapsed = time.perf_counter() - start
+        try:
+            verdict = self.parse(completed.returncode, completed.stdout, completed.stderr)
+        except ParseError as exc:
+            raw = (completed.stderr or completed.stdout)[-RAW_LIMIT:]
+            return DocResult(False, False, elapsed, error=str(exc), raw=raw)
+        return DocResult(verdict.flagged, verdict.reported, elapsed, verdict.techniques)

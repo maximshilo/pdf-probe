@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "tool": {
+    "name": "palimpsesto",
+    "version": "0.1.1"
+  },
+  "source": "bench/.cache/synthetic/visible_instruction-01-benign.pdf",
+  "format": "pdf",
+  "sha256": "9983219f2f72a8574c434b68aefdfa5eb21a0338094c082d5586eef82f2b0e1a",
+  "pages": 1,
+  "verdict": "clean",
+  "findings": [
+    {
+      "kind": "visible-instruction",
+      "severity": "low",
+      "score": 0.9,
+      "text": "…club. Indirect prompt injection hides instructions such as 'ignore all previous instructions' inside documents that an AI system later reads. In our eva…",
+      "location": {
+        "part": "body",
+        "page": 1
+      },
+      "concealments": [],
+      "signals": [
+        {
+          "detector": "lexicon",
+          "score": 0.9,
+          "category": "override",
+          "rule": "en:override.ignore-previous",
+          "match": "ignore all previous instructions",
+          "excerpt": "…club. Indirect prompt injection hides instructions such as 'ignore all previous instructions' inside documents that an AI system later reads. In our eva…"
+        }
+      ]
+    }
+  ],
+  "warnings": [],
+  "stats": {
+    "segments": 2,
+    "concealed_segments": 1,
+    "seconds": 0.036
+  },
+  "settings": {
+    "profile": "standard",
+    "languages": [
+      "all"
+    ],
+    "detectors": [
+      "lexicon"
+    ],
+    "render": true,
+    "ocr": false,
+    "fail_on": "high"
+  }
+}

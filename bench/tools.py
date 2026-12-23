@@ -1,0 +1,115 @@
+"""Installing the competing detectors: `python -m bench tools install|list`.
+
+Each tool gets its own virtualenv under `bench/.cache/tools/<name>/`, built
+from the pins in `bench/tools.toml` (with `uv` when it's available, which
+can also provide the Python version a tool needs). A tool that fails to
+install is reported and marked unavailable; the benchmark then skips it
+instead of failing.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+import tomllib
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from bench import BENCH_DIR
+from bench.adapters.venv_tool import INSTALLED_FILE, TOOLS_DIR, venv_bin
+
+TOOLS_TOML = BENCH_DIR / "tools.toml"
+
+Runner = Callable[[list[str]], subprocess.CompletedProcess[str]]
+
+
+@dataclass(frozen=True)
+class ToolPin:
+    name: str
+    requirement: str
+    distribution: str
+    python: str
+    license: str
+    homepage: str
+
+
+def load_pins(path: Path = TOOLS_TOML) -> list[ToolPin]:
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    return [ToolPin(name=name, **fields) for name, fields in data["tools"].items()]
+
+
+def _run(command: list[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(command, capture_output=True, text=True, check=False, timeout=1800)
+
+
+def install(pin: ToolPin, tools_dir: Path = TOOLS_DIR, *, run: Runner = _run) -> tuple[bool, str]:
+    """(Re)build `pin`'s virtualenv. Returns (success, message)."""
+    venv = tools_dir / pin.name
+    if venv.exists():
+        shutil.rmtree(venv)
+    uv = shutil.which("uv")
+    if uv:
+        steps = [
+            [uv, "venv", "--quiet", "--python", pin.python, str(venv)],
+            [
+                uv,
+                "pip",
+                "install",
+                "--quiet",
+                "--python",
+                str(venv_bin(venv, "python")),
+                pin.requirement,
+            ],
+        ]
+    else:
+        steps = [
+            [sys.executable, "-m", "venv", str(venv)],
+            [str(venv_bin(venv, "python")), "-m", "pip", "install", "--quiet", pin.requirement],
+        ]
+    for step in steps:
+        completed = run(step)
+        if completed.returncode != 0:
+            detail = (completed.stderr or completed.stdout).strip().splitlines()[-3:]
+            return False, f"install failed: {' '.join(step[:3])}...: {' / '.join(detail)}"
+
+    python = str(venv_bin(venv, "python"))
+    probe = run(
+        [
+            python,
+            "-I",
+            "-c",
+            "import importlib.metadata as m, json, platform, sys; "
+            f"print(json.dumps({{'version': m.version({pin.distribution!r}), "
+            "'python': platform.python_version(), "
+            "'packages': sorted(f'{d.metadata[\"Name\"]}=={d.version}' "
+            "for d in m.distributions())}))",
+        ]
+    )
+    if probe.returncode != 0:
+        return False, f"installed, but its version couldn't be read: {probe.stderr.strip()}"
+    info = json.loads(probe.stdout)
+    info |= {"requirement": pin.requirement, "license": pin.license}
+    venv.mkdir(parents=True, exist_ok=True)
+    (venv / INSTALLED_FILE).write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+    return True, f"{pin.name} {info['version']} (Python {info['python']})"
+
+
+def install_all(
+    names: list[str] | None = None,
+    tools_dir: Path = TOOLS_DIR,
+    *,
+    run: Runner = _run,
+    log: Callable[[str], None] = lambda message: print(message, file=sys.stderr),
+) -> dict[str, bool]:
+    results = {}
+    for pin in load_pins():
+        if names and pin.name not in names:
+            continue
+        log(f"Installing {pin.name} ({pin.requirement})...")
+        ok, message = install(pin, tools_dir, run=run)
+        log(f"  {'ok' if ok else 'UNAVAILABLE'}: {message}")
+        results[pin.name] = ok
+    return results

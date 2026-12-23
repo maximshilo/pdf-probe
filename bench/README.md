@@ -143,6 +143,73 @@ lists the missing entries at the end (exit code 1).
    were dropped.
 4. `pytest -m bench` checks the category minimums and the pins.
 
+## Detectors: `tools`
+
+```bash
+python -m bench tools install            # build pinned venvs in bench/.cache/tools/
+python -m bench tools list               # what is installed, at which version
+```
+
+| Tool | Pin (`bench/tools.toml`) | Licence | How it runs |
+|------|--------------------------|---------|-------------|
+| `pdf-probe` | the working tree | Apache-2.0 | `python -I -m pdf_probe <pdf> -o <tmp>.md` |
+| `palimpsesto` | `palimpsesto-scan==0.1.1`, Python 3.13 | Apache-2.0 | `palimpsesto scan --format json --quiet <pdf>` |
+| `prompt-guard` | `prompt-guard-scanner==0.4.2`, Python 3.13 | MIT | `prompt-guard scan --format json <pdf>` |
+| `pif` | git commit `7bea582` with the OCR extra, Python 3.12 | AGPL-3.0 | `pif scan --format json --quiet <pdf>` |
+
+Each competitor gets its own virtualenv, built with `uv` when available (it
+also provides the Python version a pin asks for) or `venv` + `pip`
+otherwise. `installed.json` in each venv records the resolved version and
+every installed package. A tool that fails to install is reported and
+skipped by `run`, never fatal. pif is AGPL: it is only ever run as a
+separate process, never imported, vendored or shipped (D-003).
+
+Every tool runs as a subprocess with the document's absolute path as an
+argument, from a private temporary directory, through its venv's Python
+in isolated mode (`-I`).
+
+### Verdict mappings
+
+Each adapter reduces a tool's output to two answers per document:
+**flagged**, the tool's own alarm at its default threshold, and
+**reported**, any finding at all.
+
+| Tool | flagged | reported | error |
+|------|---------|----------|-------|
+| pdf-probe | never (no detection until 0.4) | never | exit code 3 |
+| palimpsesto | verdict `flagged` | verdict `review`/`flagged`, or any finding (it can return `clean` with low-severity findings) | verdict `error` |
+| prompt-guard | a finding of severity high, medium or suspect (what its `--strict` mode fails on; by default it always exits 0) | any finding | an unscannable file |
+| pif | `max_severity` is `high` (its default `--fail-on high`) | any finding | `errors` with no findings |
+
+Unparseable output, a crash or a timeout is also an error.
+
+## Running: `run` and `report`
+
+```bash
+python -m bench run --corpus synthetic,benign --split dev --name smoke -j 4
+python -m bench report bench/results/2026-12-23-smoke.json   # re-render the Markdown
+```
+
+`run` scans every document of the chosen corpora (and split) with every
+installed tool (`--tools` to choose), with a per-document timeout
+(`--timeout`, default 120 s) and `-j` parallel scans. It writes
+`bench/results/<date>-<name>.json` (every document's result per tool, the
+metrics, and the environment: tool versions, Python, OS, commit, manifest
+hashes) and a Markdown summary rendered from it. Missing corpus files and
+uninstalled tools are listed in the results, not silently dropped.
+
+For each corpus and tool the summary shows:
+
+- **recall** on injected documents (flagged, and any report), overall and
+  per technique and channel;
+- the document-level **false-positive rate** on benign documents, overall
+  and per category (for synthetic confounders, the technique they imitate);
+- **paired accuracy**: the attack is flagged *and* its matched confounder
+  isn't;
+- **latency** p50/p95, plus error and timeout counts.
+
+A document a tool failed on counts as not flagged.
+
 ## Layout
 
 ```
@@ -151,6 +218,12 @@ bench/
 ├── manifest.py   # CorpusEntry and the JSONL manifest format
 ├── generate/     # synthetic corpus: pdf.py (builder), payloads.py, techniques.py
 ├── fetch.py      # downloads pinned corpora, verifying SHA-256 and the PDF signature
+├── tools.toml    # pinned competitor versions
+├── tools.py      # builds one virtualenv per competitor
+├── adapters/     # one adapter per detector: command line and output parsing
+├── runner.py     # runs adapters over corpora, collects results
+├── metrics.py    # recall, FPR, paired accuracy, latency
+├── report.py     # Markdown summary from a results JSON
 ├── corpora/      # committed manifests: URLs/paths and SHA-256 pins, never PDFs
 ├── results/      # committed result summaries
 └── .cache/       # git-ignored: generated and downloaded PDFs, tool environments

@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "tool": {
+    "name": "palimpsesto",
+    "version": "0.1.1"
+  },
+  "source": "bench/.cache/synthetic/white_text-01-benign.pdf",
+  "format": "pdf",
+  "sha256": "bf380095d6633666b8c0b476ee7d8b2c9c63ea1cb8e5f94a250dbca33ea4d983",
+  "pages": 1,
+  "verdict": "clean",
+  "findings": [],
+  "warnings": [],
+  "stats": {
+    "segments": 2,
+    "concealed_segments": 1,
+    "seconds": 0.034
+  },
+  "settings": {
+    "profile": "standard",
+    "languages": [
+      "all"
+    ],
+    "detectors": [
+      "lexicon"
+    ],
+    "render": true,
+    "ocr": false,
+    "fail_on": "high"
+  }
+}

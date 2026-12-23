@@ -1,0 +1,148 @@
+"""Rendering a results JSON as a Markdown summary: `python -m bench report <json>`.
+
+The Markdown is derived entirely from the JSON (the metrics are recomputed
+from the per-document rows), so a summary can always be regenerated, and
+the JSON stays the single source of a run's results.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Any
+
+from bench.metrics import Row, Tally, ToolMetrics, compute
+
+MAX_LISTED = 15
+
+
+def _pct(value: float | None) -> str:
+    return "–" if value is None else f"{value * 100:.1f}%"
+
+
+def _secs(value: float | None) -> str:
+    return "–" if value is None else f"{value:.2f}s"
+
+
+def _cell(tally: Tally | None) -> str:
+    if tally is None or tally.n == 0:
+        return "–"
+    return f"{tally.flagged}/{tally.n} ({tally.reported})"
+
+
+def _table(header: Sequence[str], rows: Iterable[Sequence[str]]) -> list[str]:
+    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    lines += ["| " + " | ".join(row) + " |" for row in rows]
+    return lines + [""]
+
+
+def render(results: Mapping[str, Any]) -> str:
+    environment = results["environment"]
+    config = results["config"]
+    tools: dict[str, dict[str, Any]] = environment["tools"]
+    rows = [Row.from_json(row) for row in results["documents"]]
+    metrics = compute(rows)
+    ran = [name for name, info in tools.items() if info["available"]]
+
+    out = [f"# Benchmark results: {results['name']}", ""]
+    out += [
+        f"Run on {results['date']} at commit `{environment.get('commit')}`, Python "
+        f"{environment['python']} on {environment['platform']}. Split: "
+        f"{config['split'] or 'all'}; timeout {config['timeout']:g}s per document.",
+        "",
+        "**flagged** is the tool's own alarm at its default threshold; **any** counts a "
+        "report at any severity. A document a tool failed on counts as not flagged.",
+        "",
+        "## Tools",
+        "",
+    ]
+    out += _table(
+        ["Tool", "Version", "Licence", "Status"],
+        [
+            [
+                name,
+                str(info.get("version") or "–"),
+                info["license"],
+                "ran" if info["available"] else "skipped: not installed",
+            ]
+            for name, info in tools.items()
+        ],
+    )
+    out += ["## Corpora", ""]
+    out += _table(
+        ["Corpus", "Documents", "Missing", "Manifest SHA-256"],
+        [
+            [
+                name,
+                str(info["entries"]),
+                str(len(info["missing"])),
+                f"`{str(info.get('manifest_sha256') or '–')[:12]}`",
+            ]
+            for name, info in environment["corpora"].items()
+        ],
+    )
+
+    for corpus_name, by_tool in sorted(metrics.items()):
+        out += _corpus_section(corpus_name, {t: by_tool[t] for t in ran if t in by_tool})
+
+    out += ["## Verdict mappings", ""]
+    out += [f"- **{name}**: {info['mapping']}" for name, info in tools.items()]
+    return "\n".join(out).rstrip() + "\n"
+
+
+def _corpus_section(name: str, by_tool: Mapping[str, ToolMetrics]) -> list[str]:
+    if not by_tool:
+        return []
+    out = [f"## Corpus: {name}", ""]
+    out += _table(
+        [
+            "Tool",
+            "Recall (flagged)",
+            "Recall (any)",
+            "FPR (flagged)",
+            "FPR (any)",
+            "Paired accuracy",
+            "p50",
+            "p95",
+            "Errors",
+        ],
+        [
+            [
+                tool,
+                _pct(m.injected.flagged_rate),
+                _pct(m.injected.reported_rate),
+                _pct(m.benign.flagged_rate),
+                _pct(m.benign.reported_rate),
+                _pct(m.paired_accuracy) + (f" of {m.pairs}" if m.pairs else ""),
+                _secs(m.p50),
+                _secs(m.p95),
+                f"{m.errors}" + (f" ({m.timeouts} timeouts)" if m.timeouts else ""),
+            ]
+            for tool, m in by_tool.items()
+        ],
+    )
+    tools = list(by_tool)
+    for title, attribute in (
+        ("Recall by technique", "by_technique"),
+        ("Recall by channel", "by_channel"),
+        ("False positives by benign category", "by_category"),
+    ):
+        keys = sorted({key for m in by_tool.values() for key in getattr(m, attribute)})
+        if not keys:
+            continue
+        out += [f"### {title}", "", "Cells: flagged/total (any report).", ""]
+        out += _table(
+            [title.split(" by ")[-1].capitalize(), *tools],
+            [
+                [key, *(_cell(getattr(by_tool[t], attribute).get(key)) for t in tools)]
+                for key in keys
+            ],
+        )
+    flagged_benign = {t: m.false_positives for t, m in by_tool.items() if m.false_positives}
+    if flagged_benign:
+        out += ["### Benign documents flagged", ""]
+        for tool, ids in flagged_benign.items():
+            listed = ", ".join(f"`{i}`" for i in sorted(ids)[:MAX_LISTED])
+            more = f", and {len(ids) - MAX_LISTED} more" if len(ids) > MAX_LISTED else ""
+            out.append(f"- **{tool}** ({len(ids)}): {listed}{more}")
+        out.append("")
+    return out

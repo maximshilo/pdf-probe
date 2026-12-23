@@ -1,0 +1,10 @@
+[
+  {
+    "path": "bench/.cache/synthetic/white_text-01-benign.pdf",
+    "pages": 1,
+    "max_severity": null,
+    "seconds": 0.109,
+    "findings": [],
+    "errors": []
+  }
+]
