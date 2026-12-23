@@ -19,7 +19,7 @@ from pdf_probe.pipeline.stages.outline import OutlineStage
 from pdf_probe.pipeline.stages.page_inspection import PageInspectionStage
 from pdf_probe.pipeline.stages.text_extraction import TextExtractionStage
 from pdf_probe.tools import ExternalTool, ToolResult
-from tests.conftest import SamplePdfFactory, load_reader
+from tests.conftest import SamplePdfFactory, load_reader, write_demo_attack_pdf
 
 pytestmark = pytest.mark.integration
 
@@ -135,6 +135,18 @@ class TestIndividualStages:
         assert data.text_source == "pypdf"
         assert [item["text"].strip() for item in data.text_pages] == SamplePdfFactory.PAGE_TEXTS
 
+    def test_text_extraction_output_is_whitespace_normalised(self, tmp_path, make_context):
+        demo_pdf = write_demo_attack_pdf(tmp_path / "demo.pdf")
+        data = loaded_data(demo_pdf)
+
+        TextExtractionStage(make_context(demo_pdf)).run(data)
+
+        assert data.text_content is not None
+        assert "\n\n\n" not in data.text_content
+        assert all(line == line.rstrip() for line in data.text_content.splitlines())
+        assert all("  " not in page["text"] for page in data.text_pages)
+        assert "Quarterly Invoice\nAmount due: 1,200 USD" in data.text_content
+
     def test_flatten_outline_titles(self, sample_pdf, make_context):
         context = make_context(sample_pdf)
         data = loaded_data(sample_pdf)
@@ -185,5 +197,6 @@ class TestExternalToolPasswordForwarding:
             TextExtractionStage(context).run(data)
 
         args = mock_run.call_args.args
+        assert "-layout" not in args
         assert "-upw" in args
         assert args[args.index("-upw") + 1] == "secret123"

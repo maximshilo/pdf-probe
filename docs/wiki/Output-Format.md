@@ -20,7 +20,8 @@ order:
   attachments, form fields, and pages with images or annotations
 - **Bookmark Highlights**, **Embedded Attachment Names**, **Form Field
   Names:** only when present
-- **Text Content:** the extracted text, one `### Page N` section per page
+- **Text Content:** the extracted text, one `### Page N` section per page,
+  in reading order with whitespace normalised (paragraph breaks are kept)
 
 ## Text from the PDF is escaped
 
