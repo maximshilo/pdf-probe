@@ -1,0 +1,59 @@
+name: Detection gap
+description: A PDF hides or injects content that pdf-probe did not report.
+labels: ["detection-gap"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Detection gaps are how pdf-probe gets better, so thank you.
+        Novel concealment techniques are **not** security vulnerabilities and belong here.
+        If the technique is being **actively exploited in the wild**, report it [privately](https://github.com/maximshilo/pdf-probe/security/advisories/new) instead.
+
+        > **Never attach confidential documents.** Minimal synthetic PDFs, or instructions for building one, are best.
+  - type: input
+    id: version
+    attributes:
+      label: pdf-probe version
+      description: Output of `pip show pdf-probe` (the Version line).
+    validations:
+      required: true
+  - type: dropdown
+    id: technique
+    attributes:
+      label: Concealment technique (if known)
+      multiple: true
+      options:
+        - White or background-coloured text
+        - Tiny font or squashed text
+        - Invisible render mode
+        - Off-page or outside the crop box
+        - Clipped or covered by an image or shape
+        - Hidden layer (optional content)
+        - Transparency, blend mode, or soft mask
+        - Font or ToUnicode remapping
+        - Unicode tricks (tags, zero-width, bidi)
+        - Metadata, annotations, form fields, bookmarks, or attachments
+        - Visible instruction aimed at AI
+        - Other / not sure
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What is hidden, and how?
+      description: Describe the hidden content and how it is concealed.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Attach a minimal, non-confidential PDF, or explain how to build one (a script is ideal).
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: pdf-probe output
+      description: The relevant part of the report pdf-probe produced.
+      render: markdown

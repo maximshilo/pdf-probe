@@ -1,0 +1,62 @@
+name: Bug report
+description: pdf-probe crashed, errored, or produced wrong output.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug.
+        **Security vulnerabilities** go through [private reporting](https://github.com/maximshilo/pdf-probe/security/advisories/new), not here.
+        For PDFs that hide content pdf-probe missed, use the **Detection gap** form instead.
+  - type: input
+    id: version
+    attributes:
+      label: pdf-probe version
+      description: Output of `pip show pdf-probe` (the Version line).
+      placeholder: "0.2.2"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system and Python version.
+      placeholder: "macOS 15.2, Python 3.12.4"
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: The exact command you ran.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Include the full error output (run with `--verbose` if possible).
+    validations:
+      required: true
+  - type: dropdown
+    id: shareable
+    attributes:
+      label: Can you share a PDF that reproduces this?
+      description: Never attach confidential documents.
+      options:
+        - "Yes, attached (it contains nothing confidential)"
+        - "No, but I described how to build one below"
+        - "No"
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
