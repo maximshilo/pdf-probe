@@ -57,6 +57,22 @@ pytest tests/test_integration.py -v
 - No inline comments unless they capture a non-obvious *why* (a constraint, an invariant, a workaround) — see the existing modules for the expected level of documentation in docstrings vs. comments.
 - New behavior should come with test coverage in the matching category (unit for a single class/function, integration for a stage or a few stages against a real `PdfReader`, end-to-end for full CLI runs against on-disk PDFs) — see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#testing) for how the test suite is organized.
 
+## Dependencies and licensing
+
+pdf-probe is Apache-2.0 and only depends on permissively licensed code.
+`nox -s licenses` (part of the default `nox` run and CI) installs pdf-probe
+with every runtime extra and checks each distribution in the dependency
+closure against the allowlist in [`licenses.toml`](licenses.toml).
+
+- **Never added:** GPL, AGPL, or non-commercial licences (this rules out
+  PyMuPDF/pymupdf4llm, MinerU and Marker).
+- **Fails the check:** a dependency whose licence can't be determined.
+- **Not covered:** development-only tools in the `dev` extra, because they
+  aren't distributed.
+- **Exceptions:** if you genuinely need a dependency outside the allowlist,
+  add an `[exceptions]` entry with a justification to `licenses.toml` and
+  explain it in your PR.
+
 ## Changelog
 
 User-facing changes (bug fixes, new flags, behavior changes) should get an entry under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md), following [Keep a Changelog](https://keepachangelog.com/) conventions.

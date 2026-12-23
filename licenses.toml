@@ -1,0 +1,33 @@
+# Licence policy for pdf-probe's runtime dependency closure (D-003).
+#
+# Enforced by `nox -s licenses` (scripts/check_licenses.py), which installs
+# pdf-probe with every non-excluded extra and checks the licence of each
+# distribution it pulls in. Development-only tools (the `dev` extra) are not
+# distributed with pdf-probe and are therefore excluded.
+#
+# To depend on something outside the allowlist, add an [exceptions] entry
+# with a justification and get it reviewed. Never add GPL, AGPL, or
+# non-commercial licences.
+
+[policy]
+allowed = [
+    "Apache-2.0",
+    "MIT",
+    "MIT-CMU",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "PSF-2.0",
+    "Python-2.0",
+    "Unlicense",
+    "0BSD",
+    "Zlib",
+    # Weak, file-level copyleft: fine for unmodified dependencies (e.g.
+    # certifi). Modifying MPL-licensed files would require publishing those
+    # files. See DECISIONS D-016.
+    "MPL-2.0",
+]
+excluded_extras = ["dev"]
+
+[exceptions]
+# "package-name" = "Justification for allowing its licence."
