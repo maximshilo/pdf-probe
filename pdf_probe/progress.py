@@ -36,7 +36,7 @@ class ProgressReporter:
         """Called once a stage has finished successfully."""
 
     def finish(self, total: int) -> None:
-        """Called once, after every stage has finished successfully."""
+        """Called once, when the pipeline stops, whether or not it succeeded."""
 
 
 class LoggingProgressReporter(ProgressReporter):

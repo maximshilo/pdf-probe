@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 from pdf_probe.logging_ import Logger
@@ -49,12 +49,39 @@ class ErrorHandler:
         self._logger = logger
 
     def report(self, error: PdfProbeError) -> None:
-        """Log `error`, tagged with its component, at the appropriate level."""
-        log = self._logger.warning if error.recoverable else self._logger.error
+        """Log `error`, tagged with its component.
+
+        Recoverable errors are logged as warnings: nobody else will mention
+        them. Fatal errors are re-raised, and whoever catches them (the CLI,
+        or a library caller) reports them, so here they are only logged at
+        DEBUG to avoid saying the same thing twice.
+        """
+        log = self._logger.warning if error.recoverable else self._logger.debug
         detail = f"[{error.component}] {error}" if error.component else str(error)
         log(detail)
         if error.cause is not None:
             self._logger.debug(f"Caused by: {error.cause!r}")
+
+    def attempt(self, component: str, action: Callable[[], None]) -> PdfProbeError | None:
+        """Run `action` as a recoverable step: report any failure and return it.
+
+        Unlike `handling(..., recoverable=True)`, the caller learns that the
+        step failed and why, so it can record the gap instead of losing it.
+        """
+        try:
+            action()
+        except PdfProbeError as exc:
+            exc.component = exc.component or component
+            exc.recoverable = True
+            self.report(exc)
+            return exc
+        except Exception as exc:
+            wrapped = StageExecutionError(
+                str(exc), component=component, recoverable=True, cause=exc
+            )
+            self.report(wrapped)
+            return wrapped
+        return None
 
     @contextmanager
     def handling(self, component: str, *, recoverable: bool = False) -> Iterator[None]:

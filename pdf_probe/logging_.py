@@ -15,6 +15,10 @@ from enum import Enum
 from typing import TextIO
 
 _ROOT_NAME = "pdf_probe"
+# pypdf logs a warning for every malformed structure it recovers from. Those
+# are useful when investigating a file (--verbose) but noise otherwise, and
+# without a handler Python would print them to stderr unformatted.
+_PYPDF_LOGGER = "pypdf"
 
 
 class LogLevel(Enum):
@@ -42,13 +46,15 @@ class Logger:
         value, so it still targets the current stream when that's been
         swapped out (e.g. by pytest's `capsys`).
         """
-        root = logging.getLogger(_ROOT_NAME)
-        root.handlers.clear()
         handler = logging.StreamHandler(stream if stream is not None else sys.stderr)
         handler.setFormatter(logging.Formatter("[%(levelname)s] %(name)s: %(message)s"))
-        root.addHandler(handler)
-        root.setLevel(level.value)
-        root.propagate = False
+        quiet_level = level.value if level == LogLevel.DEBUG else logging.ERROR
+        for name, logger_level in ((_ROOT_NAME, level.value), (_PYPDF_LOGGER, quiet_level)):
+            logger = logging.getLogger(name)
+            logger.handlers.clear()
+            logger.addHandler(handler)
+            logger.setLevel(logger_level)
+            logger.propagate = False
 
     @classmethod
     def get(cls, name: str) -> Logger:

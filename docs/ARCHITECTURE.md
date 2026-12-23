@@ -11,7 +11,7 @@ This document describes how `pdf_probe` is put together internally. It's aimed a
 3. Runs a fixed, ordered `Pipeline` of `Stage` objects against a shared `PipelineData` object (`pdf_probe/pipeline/`).
 4. Writes the resulting Markdown report to disk via the `ArtifactManager` (`pdf_probe/artifacts.py`).
 
-`Application` (`pdf_probe/application.py`) drives steps 2–4 and enforces the CLI's I/O contract: on success, print only the output path to stdout and return `0`; on failure, print a diagnostic to stderr and return `1`. `build_report()` in the same module is a stable entry point for callers that want the rendered Markdown directly, without writing it to disk or going through the CLI.
+`Application` (`pdf_probe/application.py`) drives steps 2–4 and enforces the CLI's I/O contract (exit codes per D-008): on success, print only the output path to stdout and return `0`. On failure, print one `pdf-probe: error: ...` line to stderr (the traceback only with `--verbose`), write nothing, and return `2` for a missing or non-file input or `3` when the file couldn't be analysed or the report couldn't be written. pdf-probe fails closed (D-007): it never reports a file it couldn't analyse as if it were clean. `build_report()` in the same module is a stable entry point for callers that want the rendered Markdown directly, without writing it to disk or going through the CLI.
 
 ## Directory map
 
@@ -72,6 +72,10 @@ Each stage reads and writes fields on the shared `PipelineData` object and descr
 - `get_stage_name()` — a noun phrase (e.g. `"File Inspection"`) used in `--verbose`'s `"Running stage: ..."` log lines.
 - `get_action_string()` — a present-tense phrase (e.g. `"Inspecting file"`) shown in the progress bar.
 
+### Stage criticality and analysis gaps
+
+Every stage has a class attribute `critical` (default `True`). A critical stage's failure means the file couldn't be analysed: the error propagates and the CLI exits `3`. Stages that only enrich the report set `critical = False`: `MetadataStage`, `OutlineStage`, `EmbeddedContentStage`, `PageInspectionStage` and `ExternalToolsStage`. If one fails, `Pipeline` records an `AnalysisGap` (stage, title, one-line reason) in `PipelineData.analysis_gaps` and carries on. Both report stages render an "Analysis Gaps" section near the top, and show values that depend on a failed stage as `Unknown` (slim) or "Not available" (full) instead of empty. `PipelineData.failed(stage_name)` tells a report stage whether a stage's data is missing.
+
 ## Shared infrastructure
 
 ### Execution context
@@ -84,11 +88,11 @@ Each stage reads and writes fields on the shared `PipelineData` object and descr
 
 ### Error handling
 
-`ErrorHandler` (`pdf_probe/errors.py`) reports and formats `PdfProbeError`s uniformly, tagging each with the stage (or test) that raised it. `PdfProbeError` carries a `component`, whether it's `recoverable`, and an optional wrapped `cause`. `ErrorHandler.handling()` is the one place exception-to-log translation happens: a `PdfProbeError` is logged and re-raised unless marked recoverable; any other exception is wrapped in a `StageExecutionError` first. The pipeline runs every stage under `error_handler.handling(stage.name)`.
+`ErrorHandler` (`pdf_probe/errors.py`) reports and formats `PdfProbeError`s uniformly, tagging each with the stage (or test) that raised it. `PdfProbeError` carries a `component`, whether it's `recoverable`, and an optional wrapped `cause`. `ErrorHandler.handling()` is the one place exception-to-log translation happens: a `PdfProbeError` is re-raised unless marked recoverable; any other exception is wrapped in a `StageExecutionError` first. The pipeline runs every critical stage under `error_handler.handling(stage.name)`, and every non-critical stage through `error_handler.attempt()`, which returns the failure instead of raising it. Recoverable errors are logged as warnings. Fatal ones are logged only at `DEBUG`, because whoever catches them (the CLI) reports them.
 
 ### Progress reporting
 
-By default, a live progress bar (`ProgressBarReporter`, `pdf_probe/progress.py`) redraws in place on stderr as each stage runs, with an animated `.`/`..`/`...` suffix on the current action, and disappears cleanly once the run finishes. Under `--verbose`, the bar is replaced by `LoggingProgressReporter`, which emits one `DEBUG`-level log line per stage instead (a redrawing bar would just collide with detailed log output). Both fall back to plain, non-animated lines when stderr isn't a terminal. A final summary (`"Pipeline complete: N/N stages succeeded"`) is always logged at `INFO` regardless of which reporter is in use.
+By default, a live progress bar (`ProgressBarReporter`, `pdf_probe/progress.py`) redraws in place on stderr as each stage runs, with an animated `.`/`..`/`...` suffix on the current action, and disappears cleanly once the run finishes. Under `--verbose`, the bar is replaced by `LoggingProgressReporter`, which emits one `DEBUG`-level log line per stage instead (a redrawing bar would just collide with detailed log output). Both fall back to plain, non-animated lines when stderr isn't a terminal. A final summary (`"Pipeline complete: N/M stages succeeded"`, naming any optional stages that failed) is always logged at `INFO` regardless of which reporter is in use. pypdf's own warnings about malformed files are routed through the same handler and shown only with `--verbose`.
 
 ### External tools
 
@@ -100,7 +104,7 @@ By default, a live progress bar (`ProgressBarReporter`, `pdf_probe/progress.py`)
 
 ### Reporting & artifacts
 
-`MarkdownReport` (`pdf_probe/markdown.py`) builds the output document section by section. PDF-derived text is untrusted (D-009), so its section builders (`title`, `heading`, `bullets`, `list_section`) escape every plain `str` they receive. Only values wrapped in `Markdown`, such as code spans from `MarkdownReport.code()`, pass through unchanged. `escape_block()` escapes multi-line page text (used by `TextExtractionStage`). `paragraph()` and `raw()` take trusted text only. `PdfValueFormatter` (`pdf_probe/values.py`) normalizes and humanizes raw extracted values (dates, booleans, dictionaries) for display. `ArtifactManager` (`pdf_probe/artifacts.py`) is the one place output is written to disk — today that's exactly one artifact per run (the Markdown report), but funneling every write through it gives future artifact types one consistent place to land.
+`MarkdownReport` (`pdf_probe/markdown.py`) builds the output document section by section. PDF-derived text is untrusted (D-009), so its section builders (`title`, `heading`, `bullets`, `list_section`) escape every plain `str` they receive. Only values wrapped in `Markdown`, such as code spans from `MarkdownReport.code()`, pass through unchanged. `escape_block()` escapes multi-line page text (used by `TextExtractionStage`). `paragraph()` and `raw()` take trusted text only. `PdfValueFormatter` (`pdf_probe/values.py`) normalizes and humanizes raw extracted values (dates, booleans, dictionaries) for display. `ArtifactManager` (`pdf_probe/artifacts.py`) is the one place output is written to disk, atomically (a temporary file in the same directory, then `os.replace`), so a failed write leaves no partial report — today that's exactly one artifact per run (the Markdown report), but funneling every write through it gives future artifact types one consistent place to land.
 
 ## Testing
 

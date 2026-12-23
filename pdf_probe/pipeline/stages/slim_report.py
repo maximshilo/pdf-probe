@@ -7,6 +7,11 @@ from typing import Any
 from pdf_probe.markdown import Markdown, MarkdownReport
 from pdf_probe.pipeline.data import PipelineData
 from pdf_probe.pipeline.stage import Stage
+from pdf_probe.pipeline.stages.embedded_content import EmbeddedContentStage
+from pdf_probe.pipeline.stages.metadata import MetadataStage
+from pdf_probe.pipeline.stages.outline import OutlineStage
+from pdf_probe.pipeline.stages.page_inspection import PageInspectionStage
+from pdf_probe.pipeline.stages.report_sections import UNKNOWN, add_analysis_gaps
 from pdf_probe.values import PdfValueFormatter
 
 
@@ -36,6 +41,11 @@ class SlimReportStage(Stage):
         config = self._context.config
         report = data.report
         file_info = data.require_file_info()
+
+        def if_ran(stage: type[Stage], value: str | None) -> str | None:
+            """`value`, or "Unknown" when the stage that produces it failed."""
+            return UNKNOWN if data.failed(stage.__name__) else value
+
         text_stats = self._collect_text_stats(data.text_pages, data.page_count)
 
         pages_with_images = [
@@ -62,6 +72,8 @@ class SlimReportStage(Stage):
             ],
             "No source file details were available.",
         )
+
+        add_analysis_gaps(report, data.analysis_gaps)
 
         report.bullets(
             "Core Metadata",
@@ -92,7 +104,9 @@ class SlimReportStage(Stage):
                 ("Page size", PdfValueFormatter.pick_first(data.pdfinfo_fields.get("Page size"))),
                 (
                     "XMP metadata packet present",
-                    PdfValueFormatter.humanize(data.xmp_metadata is not None),
+                    if_ran(
+                        MetadataStage, PdfValueFormatter.humanize(data.xmp_metadata is not None)
+                    ),
                 ),
             ],
             "No technical summary data was available.",
@@ -133,17 +147,31 @@ class SlimReportStage(Stage):
         report.bullets(
             "Structure Summary",
             [
-                ("Bookmarks", MarkdownReport.code(len(data.outline))),
-                ("Named destinations", MarkdownReport.code(data.named_destinations_count)),
-                ("Embedded attachments", MarkdownReport.code(attachment_files)),
-                ("Form fields", MarkdownReport.code(len(data.form_field_names))),
+                ("Bookmarks", if_ran(OutlineStage, MarkdownReport.code(len(data.outline)))),
+                (
+                    "Named destinations",
+                    if_ran(OutlineStage, MarkdownReport.code(data.named_destinations_count)),
+                ),
+                (
+                    "Embedded attachments",
+                    if_ran(EmbeddedContentStage, MarkdownReport.code(attachment_files)),
+                ),
+                (
+                    "Form fields",
+                    if_ran(EmbeddedContentStage, MarkdownReport.code(len(data.form_field_names))),
+                ),
                 (
                     "Pages with images",
-                    self._page_ratio(pages_with_images, data.page_count),
+                    if_ran(
+                        PageInspectionStage, self._page_ratio(pages_with_images, data.page_count)
+                    ),
                 ),
                 (
                     "Pages with annotations",
-                    self._page_ratio(pages_with_annotations, data.page_count),
+                    if_ran(
+                        PageInspectionStage,
+                        self._page_ratio(pages_with_annotations, data.page_count),
+                    ),
                 ),
             ],
             "No structure summary data was available.",

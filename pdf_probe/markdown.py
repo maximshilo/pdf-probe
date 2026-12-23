@@ -149,9 +149,17 @@ class MarkdownReport:
         return self
 
     def list_section(
-        self, title: str, items: Iterable[str], empty_message: str, *, level: int = 2
+        self,
+        title: str,
+        items: Iterable[str],
+        empty_message: str,
+        *,
+        level: int = 2,
+        intro: str | None = None,
     ) -> MarkdownReport:
         self.heading(title, level=level)
+        if intro:
+            self.paragraph(intro)
         items = list(items)
         if items:
             self._lines.extend(f"- {_as_markdown(item)}" for item in items)

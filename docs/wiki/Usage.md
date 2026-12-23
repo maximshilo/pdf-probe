@@ -28,6 +28,9 @@ pdf-probe locked.pdf --password 's3cret'    # encrypted PDF
 A progress bar is shown on stderr while pdf-probe runs. With `--verbose`,
 one log line per stage replaces it.
 
+If the PDF can't be analysed, pdf-probe prints a one-line error on stderr,
+writes no report, and exits with `3`. See [[Exit codes|Exit-Codes]].
+
 ## Python API
 
 ```python

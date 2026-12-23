@@ -14,7 +14,7 @@ import pytest
 from pdf_probe.artifacts import ArtifactManager
 from pdf_probe.errors import ErrorHandler, PdfProbeError, StageExecutionError
 from pdf_probe.logging_ import Logger, LogLevel
-from pdf_probe.pipeline.data import PipelineData
+from pdf_probe.pipeline.data import AnalysisGap, PipelineData
 from pdf_probe.pipeline.pipeline import Pipeline
 from pdf_probe.pipeline.stage import Stage
 from pdf_probe.progress import LoggingProgressReporter, ProgressBarReporter, ProgressReporter
@@ -75,6 +75,14 @@ class TestLogger:
         logger = Logger.get("Widget")
         assert logger._logger.name == "pdf_probe.Widget"
 
+    def test_pypdf_warnings_are_hidden_unless_verbose(self):
+        Logger.configure(LogLevel.INFO)
+        assert not logging.getLogger("pypdf").isEnabledFor(logging.WARNING)
+        assert logging.getLogger("pypdf").isEnabledFor(logging.ERROR)
+        Logger.configure(LogLevel.DEBUG)
+        assert logging.getLogger("pypdf").isEnabledFor(logging.WARNING)
+        Logger.configure(LogLevel.INFO)
+
     def test_configure_sets_root_level(self):
         Logger.configure(LogLevel.DEBUG)
         assert logging.getLogger("pdf_probe").level == logging.DEBUG
@@ -102,6 +110,33 @@ class TestErrorHandler:
         with handler.handling("Component", recoverable=True):
             raise ValueError("shrug")
 
+    def test_attempt_returns_none_on_success(self):
+        handler = ErrorHandler(Logger.get("test"))
+        assert handler.attempt("Component", lambda: None) is None
+
+    def test_attempt_returns_wrapped_unexpected_error_instead_of_raising(self):
+        handler = ErrorHandler(Logger.get("test"))
+
+        def boom():
+            raise ValueError("kaboom")
+
+        error = handler.attempt("Component", boom)
+
+        assert isinstance(error, StageExecutionError)
+        assert error.recoverable
+        assert error.component == "Component"
+        assert isinstance(error.cause, ValueError)
+
+    def test_attempt_returns_pdf_probe_error_as_recoverable(self):
+        handler = ErrorHandler(Logger.get("test"))
+
+        def boom():
+            raise PdfProbeError("bad")
+
+        error = handler.attempt("Component", boom)
+
+        assert error is not None and error.recoverable and str(error) == "bad"
+
     def test_component_defaults_to_handling_context(self):
         handler = ErrorHandler(Logger.get("test"))
         error = PdfProbeError("boom")
@@ -124,6 +159,21 @@ class TestArtifactManager:
         path = tmp_path / "report.md"
         manager.save_report("content", path)
         assert path.read_text() == "content"
+
+    def test_failed_write_leaves_no_partial_file_and_keeps_the_old_one(self, tmp_path, monkeypatch):
+        manager = ArtifactManager(Logger.get("test"))
+        path = tmp_path / "report.md"
+        path.write_text("previous report")
+
+        def fail_replace(src, dst):
+            raise OSError(28, "No space left on device")
+
+        monkeypatch.setattr("pdf_probe.artifacts.os.replace", fail_replace)
+        with pytest.raises(OSError):
+            manager.save(path, "new report")
+
+        assert path.read_text() == "previous report"
+        assert [p.name for p in tmp_path.iterdir()] == ["report.md"]
 
 
 class TestExternalTool:
@@ -213,10 +263,11 @@ class TestExternalTool:
 class _RecordingStage(Stage):
     """A minimal stub stage used only to test `Pipeline` orchestration."""
 
-    def __init__(self, context, stage_name, on_run=None):
+    def __init__(self, context, stage_name, on_run=None, *, critical=True):
         super().__init__(context)
         self._stage_name = stage_name
         self._on_run = on_run
+        self.critical = critical
 
     @property
     def name(self):
@@ -234,7 +285,81 @@ class _RecordingStage(Stage):
             self._on_run(data)
 
 
+def _explode(data):
+    raise ValueError("nope")
+
+
 class TestPipeline:
+    def test_failed_non_critical_stage_is_recorded_and_the_run_continues(
+        self, make_context, tmp_path
+    ):
+        context = make_context(tmp_path / "x.pdf")
+        data = PipelineData()
+        stages = [
+            _RecordingStage(context, "A"),
+            _RecordingStage(context, "Optional", on_run=_explode, critical=False),
+            _RecordingStage(context, "C"),
+        ]
+
+        Pipeline(stages, context).execute(data)
+
+        assert [entry["stage"] for entry in data.text_pages] == ["A", "Optional", "C"]
+        assert data.analysis_gaps == [
+            AnalysisGap(stage="Optional", title="Optional", reason="ValueError: nope")
+        ]
+        assert data.failed("Optional")
+        assert not data.failed("A")
+
+    def test_failed_critical_stage_stops_the_run(self, make_context, tmp_path):
+        context = make_context(tmp_path / "x.pdf")
+        data = PipelineData()
+        stages = [_RecordingStage(context, "Boom", on_run=_explode), _RecordingStage(context, "B")]
+
+        with pytest.raises(StageExecutionError):
+            Pipeline(stages, context).execute(data)
+
+        assert [entry["stage"] for entry in data.text_pages] == ["Boom"]
+        assert data.analysis_gaps == []
+
+    def test_long_multiline_gap_reasons_are_shortened_to_one_line(self, make_context, tmp_path):
+        context = make_context(tmp_path / "x.pdf")
+        data = PipelineData()
+
+        def verbose_failure(data):
+            raise ValueError("line one\nline two " + "x" * 500)
+
+        stage = _RecordingStage(context, "Optional", on_run=verbose_failure, critical=False)
+        Pipeline([stage], context).execute(data)
+
+        reason = data.analysis_gaps[0].reason
+        assert "\n" not in reason
+        assert len(reason) <= 200
+        assert reason.startswith("ValueError: line one line two x")
+
+    def test_progress_finishes_even_when_a_critical_stage_fails(self, make_context, tmp_path):
+        context = make_context(tmp_path / "x.pdf")
+        fake = _FakeProgressReporter()
+        stages = [_RecordingStage(context, "Boom", on_run=_explode)]
+
+        with pytest.raises(PdfProbeError):
+            Pipeline(stages, context, progress=fake).execute(PipelineData())
+
+        assert fake.calls[-1] == ("finish", 1)
+
+    def test_summary_counts_failed_optional_stages(self, make_context, capture_logs, tmp_path):
+        context = make_context(tmp_path / "x.pdf")
+        handler = capture_logs()
+        stages = [
+            _RecordingStage(context, "A"),
+            _RecordingStage(context, "Optional", on_run=_explode, critical=False),
+        ]
+
+        Pipeline(stages, context).execute(PipelineData())
+
+        messages = [r.getMessage() for r in handler.records]
+        assert any("Pipeline complete: 1/2 stages succeeded" in m for m in messages)
+        assert any("optional stages failed: Optional" in m for m in messages)
+
     def test_stages_run_in_order(self, make_context, tmp_path):
         context = make_context(tmp_path / "x.pdf")
         data = PipelineData()
@@ -436,3 +561,19 @@ class TestProgressBarReporter:
 
         line = stream.getvalue().strip().splitlines()[-1]
         assert "[#####-----] 5/10 Halfway" in line
+
+
+class TestStageCriticality:
+    """Only stages without which the file can't be analysed are critical (D-007)."""
+
+    def test_only_enrichment_stages_are_optional(self, make_context, tmp_path):
+        stages = Pipeline.build(make_context(tmp_path / "x.pdf")).stages
+        optional = {type(stage).__name__ for stage in stages if not stage.critical}
+
+        assert optional == {
+            "MetadataStage",
+            "OutlineStage",
+            "EmbeddedContentStage",
+            "PageInspectionStage",
+            "ExternalToolsStage",
+        }

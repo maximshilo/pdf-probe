@@ -15,6 +15,8 @@ class ExternalToolsStage(Stage):
     invocations only produce raw dumps that the slim report never shows.
     """
 
+    critical = False
+
     def get_stage_name(self) -> str:
         return "External Tools"
 
