@@ -7,7 +7,10 @@ pdf-probe writes Markdown. There are two report modes.
 A human-readable summary followed by the extracted text. Sections, in
 order:
 
-- **Source File:** file name, size, SHA-256, paths, timestamps
+- **Source File:** report mode, file size and SHA-256. The file name is in
+  the title. The slim report contains no local paths and no timestamps, so
+  it doesn't reveal your directory layout to a model, and the same PDF
+  always produces a byte-identical report.
 - **Core Metadata:** title, author, subject, keywords, language, creator,
   producer, dates. Merged from the document info dictionary, XMP metadata
   and `pdfinfo`.
@@ -41,7 +44,8 @@ extracted text as untrusted data.
 
 Everything pdf-probe can extract, mostly as JSON blocks:
 
-- source file and PDF summary
+- source file (including absolute paths, generation time and file
+  modification time) and PDF summary
 - document information dictionary
 - XMP metadata
 - the PDF catalog and trailer (normalised)
@@ -57,7 +61,8 @@ Code blocks use a fence longer than any run of backticks inside them, so
 their content can't close them early.
 
 > [!NOTE]
-> Report contents are being reworked for agent consumption: tighter output,
-> no local paths, and separate files for content and findings. See
+> Report contents are being reworked for agent consumption: findings and a
+> verdict, real Markdown structure, and separate files for content and
+> findings. See
 > [[Roadmap]]. Changes are recorded in the
 > [changelog](https://github.com/maximshilo/pdf-probe/blob/main/CHANGELOG.md).

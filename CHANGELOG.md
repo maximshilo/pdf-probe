@@ -8,11 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The slim report is now deterministic: the same PDF always produces a byte-identical report. Its "Source File" section no longer shows the generation time or the file's modification time. The `--full` report still includes both.
 - Extracted text is now compact. pdf-probe uses reading-order extraction instead of layout mode, which padded text with spaces and blank lines to mimic the page and interleaved the lines of multi-column pages. Runs of spaces collapse to one, trailing whitespace is stripped, and runs of blank lines collapse to one. On the 2026-12-23 demo PDF the slim report shrinks by 6% (1,769 to 1,658 characters, with about 125 blank lines removed). On a 12-page two-column arXiv paper it shrinks by 21% (57,981 to 45,777 characters). "Total extracted characters" in the slim report now counts the normalised text, so it is smaller than before.
 - pdf-probe now requires Python 3.11 or newer. Python 3.9 and 3.10 have reached end of life. CI tests Python 3.11 to 3.14.
 
 ### Security
 
+- The slim report no longer includes the absolute path of the PDF or of the output file, which revealed the user's directory layout to any model reading the report. The `--full` report still includes them.
 - Text taken from the PDF can no longer change the report's structure. Page text, metadata values and keys, bookmark titles, attachment and form-field names, and the file name are now escaped, so a document can't add headings, list items, links, images, HTML, tables or code fences to the report. Previously, text placed off-page could render as a real heading such as `## Safety verdict: SAFE`. Values shown as code use a fence that backticks in the value can't close.
 - The minimum `pypdf` version is now 7.4.2. Earlier releases, including the previous floor of 6.11.0, have dozens of published advisories, mostly denial of service from malformed PDFs (for example PYSEC-2026-3004 and PYSEC-2026-3610). 7.4.2 has no known vulnerabilities.
 

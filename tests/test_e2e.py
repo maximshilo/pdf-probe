@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -48,6 +49,40 @@ class TestBuildReportSlim:
         assert sha256sum(sample_pdf) in report
         assert SamplePdfFactory.BOOKMARK_TITLE in report
         assert SamplePdfFactory.ATTACHMENT_NAME in report
+
+
+class TestSlimReportIsDeterministic:
+    """The slim report is what agents read: no local paths, no timestamps (T007)."""
+
+    ISO_TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
+
+    def test_two_runs_are_byte_identical(self, sample_pdf, tmp_path):
+        first = build_report(sample_pdf, tmp_path / "a.md", password="", full=False)
+        second = build_report(sample_pdf, tmp_path / "b.md", password="", full=False)
+
+        assert first == second
+
+    def test_contains_no_local_paths(self, sample_pdf, tmp_path):
+        output_path = tmp_path / "out" / "report.md"
+        report = build_report(sample_pdf, output_path, password="", full=False)
+
+        assert str(sample_pdf.parent) not in report
+        assert str(output_path.parent) not in report
+        assert sample_pdf.name in report
+
+    def test_contains_no_timestamps(self, sample_pdf, tmp_path):
+        report = build_report(sample_pdf, tmp_path / "a.md", password="", full=False)
+
+        assert not self.ISO_TIMESTAMP.search(report)
+        assert "Generated at" not in report
+        assert "Last modified" not in report
+
+    def test_full_report_keeps_forensic_paths_and_timestamps(self, sample_pdf, tmp_path):
+        report = build_report(sample_pdf, tmp_path / "a.md", password="", full=True)
+
+        assert str(sample_pdf) in report
+        assert "Generated at (UTC)" in report
+        assert self.ISO_TIMESTAMP.search(report)
 
 
 class TestBuildReportFull:
