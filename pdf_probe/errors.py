@@ -1,4 +1,4 @@
-"""Unified error handling shared by the application and the test framework."""
+"""Unified error handling for the application and its pipeline stages."""
 
 from __future__ import annotations
 
@@ -35,15 +35,14 @@ class DecryptionError(PdfProbeError):
 
 
 class StageExecutionError(PdfProbeError):
-    """Wraps an unexpected exception raised while a pipeline stage (or test) ran."""
+    """Wraps an unexpected exception raised while a pipeline stage ran."""
 
 
 class ErrorHandler:
     """Reports and formats :class:`PdfProbeError`\\ s through a shared :class:`Logger`.
 
-    Used identically by the pipeline (each stage runs under
-    ``error_handler.handling(stage.name)``) and by the test framework's base
-    test cases, so a failure looks the same everywhere it's logged.
+    Each pipeline stage runs under ``error_handler.handling(stage.name)``, so
+    every stage failure is logged the same way, tagged with its stage.
     """
 
     def __init__(self, logger: Logger) -> None:
@@ -64,7 +63,7 @@ class ErrorHandler:
         A :class:`PdfProbeError` raised inside the block is reported and then
         re-raised unless it is marked recoverable. Any other exception is
         wrapped in a :class:`StageExecutionError` first. This is the one place
-        exception-to-log translation happens, instead of every stage and test
+        exception-to-log translation happens, instead of every stage
         duplicating its own try/except formatting.
         """
         try:

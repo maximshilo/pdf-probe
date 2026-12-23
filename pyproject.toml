@@ -59,6 +59,11 @@ python_files = "test_*.py"
 python_classes = "Test*"
 python_functions = "test_*"
 addopts = "--verbose --strict-markers"
+markers = [
+    "unit: a single class or function in isolation, no PDF on disk",
+    "integration: pipeline stages run directly against real PDFs",
+    "e2e: the full pipeline through build_report() or the CLI",
+]
 
 [tool.coverage.run]
 source = ["pdf_probe"]

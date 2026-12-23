@@ -3,138 +3,134 @@
 from __future__ import annotations
 
 import hashlib
+import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from pdf_probe import build_report
+from pdf_probe import application, build_report
 from tests.conftest import SamplePdfFactory
-from tests.framework import EndToEndTestCase
+
+pytestmark = pytest.mark.e2e
+
+RunCli = Callable[[list[str]], tuple[int, str, str]]
 
 
 def sha256sum(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-class TestBuildReportSlim(EndToEndTestCase):
-    @pytest.fixture(autouse=True)
-    def _inject(self, sample_pdf, tmp_path):
-        self.sample_pdf = sample_pdf
-        self.tmp_path = tmp_path
+@pytest.fixture
+def run_cli(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> RunCli:
+    """Run the real CLI entry point with `argv`; return (exit code, stdout, stderr)."""
 
-    def test_contains_expected_content(self):
-        output_path = self.tmp_path / "sample.md"
-        report = build_report(self.sample_pdf, output_path, password="", full=False)
+    def _run(argv: list[str]) -> tuple[int, str, str]:
+        monkeypatch.setattr(sys, "argv", ["pdf-probe", *argv])
+        exit_code = application.main()
+        captured = capsys.readouterr()
+        return exit_code, captured.out, captured.err
 
-        self.assertIn("E2E Sample PDF", report)
-        self.assertIn("pdf-probe test suite", report)
+    return _run
+
+
+class TestBuildReportSlim:
+    def test_contains_expected_content(self, sample_pdf, tmp_path):
+        output_path = tmp_path / "sample.md"
+        report = build_report(sample_pdf, output_path, password="", full=False)
+
+        assert "E2E Sample PDF" in report
+        assert "pdf-probe test suite" in report
         for text in SamplePdfFactory.PAGE_TEXTS:
-            self.assertIn(text, report)
-        self.assertIn("Number of pages", report)
-        self.assertIn("`2`", report)
-        self.assertIn(sha256sum(self.sample_pdf), report)
-        self.assertIn(SamplePdfFactory.BOOKMARK_TITLE, report)
-        self.assertIn(SamplePdfFactory.ATTACHMENT_NAME, report)
+            assert text in report
+        assert "Number of pages" in report
+        assert "`2`" in report
+        assert sha256sum(sample_pdf) in report
+        assert SamplePdfFactory.BOOKMARK_TITLE in report
+        assert SamplePdfFactory.ATTACHMENT_NAME in report
 
 
-class TestBuildReportFull(EndToEndTestCase):
-    @pytest.fixture(autouse=True)
-    def _inject(self, sample_pdf, tmp_path):
-        self.sample_pdf = sample_pdf
-        self.tmp_path = tmp_path
+class TestBuildReportFull:
+    def test_contains_raw_dumps(self, sample_pdf, tmp_path):
+        output_path = tmp_path / "sample.full.md"
+        report = build_report(sample_pdf, output_path, password="", full=True)
 
-    def test_contains_raw_dumps(self):
-        output_path = self.tmp_path / "sample.full.md"
-        report = build_report(self.sample_pdf, output_path, password="", full=True)
-
-        self.assertIn("## Document Information Dictionary", report)
-        self.assertIn("## PDF Catalog", report)
-        self.assertIn("## Embedded Attachments", report)
-        self.assertIn(SamplePdfFactory.ATTACHMENT_NAME, report)
-        self.assertIn("## Per-Page Metadata", report)
-        self.assertIn("mediabox", report.lower())
+        assert "## Document Information Dictionary" in report
+        assert "## PDF Catalog" in report
+        assert "## Embedded Attachments" in report
+        assert SamplePdfFactory.ATTACHMENT_NAME in report
+        assert "## Per-Page Metadata" in report
+        assert "mediabox" in report.lower()
 
 
-class TestMainCli(EndToEndTestCase):
-    @pytest.fixture(autouse=True)
-    def _inject(self, sample_pdf, monkeypatch, capsys):
-        self.sample_pdf = sample_pdf
-        self.monkeypatch = monkeypatch
-        self.capsys = capsys
+class TestMainCli:
+    def test_writes_default_output_path_slim(self, sample_pdf, run_cli):
+        exit_code, out, _err = run_cli([str(sample_pdf)])
 
-    def test_writes_default_output_path_slim(self):
-        exit_code, out, _err = self.run_cli([str(self.sample_pdf)])
+        expected_output = sample_pdf.with_suffix(".md")
+        assert exit_code == 0
+        assert out.strip() == str(expected_output)
+        assert expected_output.exists()
+        assert "E2E Sample PDF" in expected_output.read_text()
 
-        expected_output = self.sample_pdf.with_suffix(".md")
-        self.assertEqual(exit_code, 0)
-        self.assertEqual(out.strip(), str(expected_output))
-        self.assertTrue(expected_output.exists())
-        self.assertIn("E2E Sample PDF", expected_output.read_text())
+    def test_writes_default_output_path_full(self, sample_pdf, run_cli):
+        exit_code, out, _err = run_cli([str(sample_pdf), "--full"])
 
-    def test_writes_default_output_path_full(self):
-        exit_code, out, _err = self.run_cli([str(self.sample_pdf), "--full"])
+        expected_output = sample_pdf.with_suffix(".full.md")
+        assert exit_code == 0
+        assert out.strip() == str(expected_output)
+        assert expected_output.exists()
+        assert "## Document Information Dictionary" in expected_output.read_text()
 
-        expected_output = self.sample_pdf.with_suffix(".full.md")
-        self.assertEqual(exit_code, 0)
-        self.assertEqual(out.strip(), str(expected_output))
-        self.assertTrue(expected_output.exists())
-        self.assertIn("## Document Information Dictionary", expected_output.read_text())
+    def test_verbose_logs_to_stderr_only(self, sample_pdf, run_cli):
+        exit_code, out, err = run_cli([str(sample_pdf), "-v"])
 
-    def test_verbose_logs_to_stderr_only(self):
-        exit_code, out, err = self.run_cli([str(self.sample_pdf), "-v"])
+        expected_output = sample_pdf.with_suffix(".md")
+        assert exit_code == 0
+        assert out.strip() == str(expected_output)
+        assert "Pipeline complete" in err
+        assert "Stage succeeded" in err
 
-        expected_output = self.sample_pdf.with_suffix(".md")
-        self.assertEqual(exit_code, 0)
-        self.assertEqual(out.strip(), str(expected_output))
-        self.assertIn("Pipeline complete", err)
-        self.assertIn("Stage succeeded", err)
+    def test_verbose_logs_use_stage_names_not_action_strings(self, sample_pdf, run_cli):
+        exit_code, out, err = run_cli([str(sample_pdf), "-v"])
 
-    def test_verbose_logs_use_stage_names_not_action_strings(self):
-        exit_code, out, err = self.run_cli([str(self.sample_pdf), "-v"])
+        assert exit_code == 0
+        assert "Running stage: File Inspection" in err
+        assert "Stage succeeded: File Inspection" in err
+        assert "Running stage: Inspecting file" not in err
 
-        self.assertEqual(exit_code, 0)
-        self.assertIn("Running stage: File Inspection", err)
-        self.assertIn("Stage succeeded: File Inspection", err)
-        self.assertNotIn("Running stage: Inspecting file", err)
+    def test_default_verbosity_shows_progress_bar_not_debug_detail(self, sample_pdf, run_cli):
+        exit_code, out, err = run_cli([str(sample_pdf)])
 
-    def test_default_verbosity_shows_progress_bar_not_debug_detail(self):
-        exit_code, out, err = self.run_cli([str(self.sample_pdf)])
-
-        expected_output = self.sample_pdf.with_suffix(".md")
-        self.assertEqual(exit_code, 0)
-        self.assertEqual(out.strip(), str(expected_output))
+        expected_output = sample_pdf.with_suffix(".md")
+        assert exit_code == 0
+        assert out.strip() == str(expected_output)
         # capsys isn't a terminal, so the bar falls back to one plain line per
         # event, using each stage's readable action string, rather than
         # redrawing with carriage returns.
-        self.assertIn("0/9 Starting", err)
-        self.assertIn("1/9 Loading document", err)
-        self.assertIn("9/9 Generating slim report", err)
-        self.assertNotIn("Running stage", err)
-        self.assertNotIn("Stage succeeded", err)
-        self.assertIn("Pipeline complete: 9/9 stages succeeded", err)
+        assert "0/9 Starting" in err
+        assert "1/9 Loading document" in err
+        assert "9/9 Generating slim report" in err
+        assert "Running stage" not in err
+        assert "Stage succeeded" not in err
+        assert "Pipeline complete: 9/9 stages succeeded" in err
 
 
-class TestMainCliEncrypted(EndToEndTestCase):
-    @pytest.fixture(autouse=True)
-    def _inject(self, encrypted_pdf, monkeypatch, capsys):
-        self.encrypted_pdf = encrypted_pdf
-        self.monkeypatch = monkeypatch
-        self.capsys = capsys
+class TestMainCliEncrypted:
+    def test_wrong_password_fails(self, encrypted_pdf, run_cli):
+        exit_code, _out, err = run_cli([str(encrypted_pdf)])
 
-    def test_wrong_password_fails(self):
-        exit_code, _out, err = self.run_cli([str(self.encrypted_pdf)])
+        assert exit_code == 1
+        assert err.strip() != ""
+        assert not encrypted_pdf.with_suffix(".md").exists()
 
-        self.assertEqual(exit_code, 1)
-        self.assertNotEqual(err.strip(), "")
-        self.assertFalse(self.encrypted_pdf.with_suffix(".md").exists())
-
-    def test_correct_password_succeeds(self):
-        exit_code, out, _err = self.run_cli(
-            [str(self.encrypted_pdf), "--password", SamplePdfFactory.ENCRYPTED_PASSWORD]
+    def test_correct_password_succeeds(self, encrypted_pdf, run_cli):
+        exit_code, out, _err = run_cli(
+            [str(encrypted_pdf), "--password", SamplePdfFactory.ENCRYPTED_PASSWORD]
         )
 
-        expected_output = self.encrypted_pdf.with_suffix(".md")
-        self.assertEqual(exit_code, 0)
-        self.assertEqual(out.strip(), str(expected_output))
+        expected_output = encrypted_pdf.with_suffix(".md")
+        assert exit_code == 0
+        assert out.strip() == str(expected_output)
         content = expected_output.read_text()
-        self.assertIn("Password supplied: Yes", content)
+        assert "Password supplied: Yes" in content

@@ -6,6 +6,8 @@ import copy
 
 import pytest
 
+pytestmark = pytest.mark.unit
+
 REPO = "owner/repo"
 BASE = f"repos/{REPO}"
 

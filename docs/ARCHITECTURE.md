@@ -46,18 +46,13 @@ pdf_probe/
         └── full_report.py       # Terminal stage: builds the --full report
 
 tests/
-├── conftest.py               # SamplePdfFactory: real, on-disk PDF fixtures
+├── conftest.py               # SamplePdfFactory PDF fixtures, make_context, load_reader
 ├── test_infrastructure.py    # Unit tests: Logger, ErrorHandler, ExternalTool, Pipeline, progress
 ├── test_integration.py       # Integration tests: stages against a real PdfReader
 ├── test_e2e.py               # End-to-end tests: full CLI runs against on-disk PDFs
 ├── test_markdown_report.py   # Unit tests for MarkdownReport
 ├── test_value_formatter.py   # Unit tests for PdfValueFormatter
-└── framework/
-    ├── base.py               # PdfProbeTestCase: shared Logger/ErrorHandler wiring
-    ├── unit.py               # UnitTestCase
-    ├── integration.py        # IntegrationTestCase: builds ExecutionContext + PipelineData
-    ├── e2e.py                # EndToEndTestCase
-    └── runner.py             # TestManager: runs each category through pytest
+└── scripts/                  # Unit tests for the repository tooling in scripts/
 ```
 
 ## Pipeline & stages
@@ -109,14 +104,12 @@ By default, a live progress bar (`ProgressBarReporter`, `pdf_probe/progress.py`)
 
 ## Testing
 
-The test suite mirrors the architecture above:
+The test suite is plain pytest: `assert`, fixtures in `tests/conftest.py`, and `parametrize`. Each module declares its category with a registered marker (`pytestmark = pytest.mark.unit`, `integration`, or `e2e`), so `pytest -m <category>` runs one category. Together the three markers cover the whole suite.
 
-- `tests/framework/` provides `UnitTestCase`, `IntegrationTestCase`, and `EndToEndTestCase` base classes, all wired to the same `Logger`/`ErrorHandler` the application uses, so a test failure is reported through the identical formatting/logging path as a production failure.
 - **Unit tests** (`test_infrastructure.py`, `test_markdown_report.py`, `test_value_formatter.py`) exercise a single class or function in isolation.
-- **Integration tests** (`test_integration.py`) run one or more stages directly against a real `PdfReader`, skipping the CLI/`Application` layer.
+- **Integration tests** (`test_integration.py`) run one or more stages directly against a real `PdfReader`, skipping the CLI/`Application` layer. The `make_context` fixture builds the `ExecutionContext` a stage needs.
 - **End-to-end tests** (`test_e2e.py`) run the full CLI against real, on-disk PDFs built by `SamplePdfFactory` (`tests/conftest.py`).
-- `TestManager` (`tests/framework/runner.py`) runs each category through pytest and logs the result — runnable directly as `python -m tests.framework.runner --category <unit|integration|e2e>`.
-- **Script tests** (`tests/scripts/`) cover the repository tooling below. They load each script from `scripts/` by path (it isn't a package) through the `load_script` fixture, and never touch the network or GitHub.
+- **Script tests** (`tests/scripts/`, marked `unit`) cover the repository tooling below. They load each script from `scripts/` by path (it isn't a package) through the `load_script` fixture, and never touch the network or GitHub.
 
 ## Repository tooling
 
