@@ -204,6 +204,40 @@ def check_topics(repo: Repo) -> list[str]:
     return problems
 
 
+@check(
+    "exit-codes", "README and the wiki's Exit-Codes page state the codes in pdf_probe/exit_codes.py"
+)
+def check_exit_codes(repo: Repo) -> list[str]:
+    source = "pdf_probe/exit_codes.py"
+    codes = dict(re.findall(r"^(EXIT_[A-Z_]+) = (\d+)$", repo.text(source), re.MULTILINE))
+    names = ("EXIT_OK", "EXIT_FINDINGS", "EXIT_USAGE", "EXIT_NOT_ANALYSED")
+    missing = [name for name in names if name not in codes]
+    if missing:
+        return [f"{source} doesn't define {', '.join(missing)}"]
+    ok, findings, usage, not_analysed = (codes[name] for name in names)
+    expected = {
+        "README.md": [
+            f"`{ok}` success",
+            f"`{usage}` usage error",
+            f"`{not_analysed}` the file couldn't be analysed",
+            f"`{findings}` is reserved for findings",
+        ],
+        "docs/wiki/Exit-Codes.md": [
+            f"| `{ok}` | Success",
+            f"| `{findings}` | Reserved",
+            f"| `{usage}` | Usage error",
+            f"| `{not_analysed}` | The file couldn't be analysed",
+        ],
+    }
+    problems = []
+    for relative, phrases in expected.items():
+        text = " ".join(repo.text(relative).split())
+        for phrase in phrases:
+            if phrase not in text:
+                problems.append(f"{relative} should state {phrase!r} (codes from {source})")
+    return problems
+
+
 @check("python-versions", "requires-python, classifiers, and the CI test matrix agree")
 def check_python_versions(repo: Repo) -> list[str]:
     floor_match = re.search(r">=\s*3\.(\d+)", repo.pyproject.get("requires-python", ""))

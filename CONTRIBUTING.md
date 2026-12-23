@@ -68,6 +68,8 @@ copies disagree. It covers:
 - the description and topics across pyproject, `.github/repository.toml`
   and CITATION.cff
 - the supported Python versions in pyproject and the CI matrix
+- the exit codes in `pdf_probe/exit_codes.py`, the README and the
+  wiki's Exit-Codes page
 - SHA-pinned actions and workflow permissions
 - README badges
 - brand PNGs versus their SVG sources

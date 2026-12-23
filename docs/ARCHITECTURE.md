@@ -22,6 +22,8 @@ pdf_probe/
 ├── config.py                    # Config: immutable per-run configuration
 ├── context.py                   # ExecutionContext: config + logger + error handler + artifacts
 ├── errors.py                    # PdfProbeError hierarchy + ErrorHandler
+├── exit_codes.py                # EXIT_OK / EXIT_FINDINGS / EXIT_USAGE / EXIT_NOT_ANALYSED (D-008)
+├── text.py                      # Neutralises control characters in untrusted text
 ├── logging_.py                  # Logger: thin wrapper around `logging`
 ├── progress.py                  # ProgressReporter implementations (bar / logging)
 ├── artifacts.py                 # ArtifactManager: the one place output is written to disk

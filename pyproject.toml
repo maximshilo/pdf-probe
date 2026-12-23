@@ -39,7 +39,8 @@ dev = [
     "nox>=2024.4.15",
     "pre-commit>=4.0",
     "pyyaml>=6.0",
-    "mypy>=1.13",
+    # Same minor as the pre-commit mypy hook, so `nox -s lint` and `nox -s typecheck` agree.
+    "mypy>=2.5,<2.6",
     "markdown-it-py>=3.0",
 ]
 

@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from pdf_probe.config import Config
+from pdf_probe.exit_codes import EXIT_NOT_ANALYSED, EXIT_OK, EXIT_USAGE
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -16,8 +17,9 @@ def build_parser() -> argparse.ArgumentParser:
             "report or an exhaustive full report in Markdown."
         ),
         epilog=(
-            "Exit codes: 0 success; 2 usage error (including a missing input file); "
-            "3 the file couldn't be analysed or the report couldn't be written."
+            f"Exit codes: {EXIT_OK} success; {EXIT_USAGE} usage error (including a missing "
+            f"input file); {EXIT_NOT_ANALYSED} the file couldn't be analysed or the report "
+            "couldn't be written."
         ),
     )
     parser.add_argument("pdf", help="Path to the source PDF file")
