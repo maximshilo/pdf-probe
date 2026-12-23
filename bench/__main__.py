@@ -40,7 +40,12 @@ def _fetch(args: argparse.Namespace) -> int:
     if not manifest.exists():
         print(f"bench fetch: no manifest for corpus {args.corpus!r} ({manifest})", file=sys.stderr)
         return 2
-    summary = fetch_corpus(manifest, cache_dir, pin=args.pin, delay=args.delay)
+    if args.corpus == "crackedpdfs":
+        from bench import crackedpdfs
+
+        summary = crackedpdfs.fetch(manifest, cache_dir, pin=args.pin)
+    else:
+        summary = fetch_corpus(manifest, cache_dir, pin=args.pin, delay=args.delay)
     print(
         f"{args.corpus}: {len(summary.downloaded)} downloaded, {len(summary.skipped)} already "
         f"verified, {len(summary.failed)} failed. Files are in {cache_dir}",
