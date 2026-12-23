@@ -14,13 +14,21 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Extract PDF metadata and text and write either a slim human-readable "
             "report or an exhaustive full report in Markdown."
-        )
+        ),
+        epilog=(
+            "Exit codes: 0 success; 2 usage error (including a missing input file); "
+            "3 the file couldn't be analysed or the report couldn't be written."
+        ),
     )
     parser.add_argument("pdf", help="Path to the source PDF file")
     parser.add_argument(
         "-o",
         "--output",
-        help="Path to the output Markdown file (defaults to <pdf>.md)",
+        metavar="PATH",
+        help=(
+            "Path to the output Markdown file "
+            "(defaults to <pdf>.md, or <pdf>.full.md with --full)"
+        ),
     )
     parser.add_argument(
         "--password",
