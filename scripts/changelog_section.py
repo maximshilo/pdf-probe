@@ -56,7 +56,9 @@ def link_definitions(text: str) -> Dict[str, str]:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("version", help="version without the leading v, e.g. 0.2.2")
-    parser.add_argument("--changelog", default=str(Path(__file__).resolve().parent.parent / "CHANGELOG.md"))
+    parser.add_argument(
+        "--changelog", default=str(Path(__file__).resolve().parent.parent / "CHANGELOG.md")
+    )
     args = parser.parse_args(argv)
     text = Path(args.changelog).read_text(encoding="utf-8")
     body = section(text, args.version)
