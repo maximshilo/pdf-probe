@@ -9,8 +9,6 @@ from pathlib import Path
 from pdf_probe.pipeline.data import FileInfo, PipelineData
 from pdf_probe.pipeline.stage import Stage
 
-UTC = UTC
-
 
 class FileInspectionStage(Stage):
     """Hashes and stats the source PDF, independent of its PDF contents."""

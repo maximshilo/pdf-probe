@@ -21,7 +21,7 @@ class OutlineStage(Stage):
         return "Reading outline and destinations"
 
     def run(self, data: PipelineData) -> None:
-        reader = data.reader
+        reader = data.require_reader()
         data.outline = self._flatten_outline(reader.outline)
         data.named_destinations_count = len(reader.named_destinations)
         if self._context.config.full:

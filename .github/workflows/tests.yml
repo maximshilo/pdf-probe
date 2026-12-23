@@ -94,6 +94,9 @@ jobs:
       - name: Run pre-commit hooks (black, ruff, actionlint, zizmor, hygiene)
         run: pre-commit run --all-files --show-diff-on-failure
 
+      - name: Type-check with mypy
+        run: nox -s typecheck
+
       - name: Check dependency licences (D-003)
         run: nox -s licenses
 

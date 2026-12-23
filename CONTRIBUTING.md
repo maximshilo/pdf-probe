@@ -14,7 +14,7 @@ Install the package with its dev dependencies, ideally inside a virtualenv:
 pip install -e ".[dev]"
 ```
 
-This pulls in `pytest`, `pytest-cov`, `black`, `ruff`, `nox`, `pre-commit`, and `pyyaml` on top of the runtime dependency (`pypdf`).
+This pulls in `pytest`, `pytest-cov`, `black`, `ruff`, `nox`, `pre-commit`, `pyyaml`, and `mypy` on top of the runtime dependency (`pypdf`).
 
 Then install the git hooks, so formatting and lint run on every commit:
 
@@ -28,6 +28,7 @@ The hooks are defined once in [`.pre-commit-config.yaml`](.pre-commit-config.yam
 - whitespace and line-ending hygiene
 - YAML/TOML validation
 - `actionlint` and `zizmor` for GitHub Actions workflows
+- `mypy` for type checking
 
 Your editor should pick up [`.editorconfig`](.editorconfig) automatically.
 
@@ -39,14 +40,15 @@ Run the full check suite with a single command:
 nox
 ```
 
-This runs four sessions, each in its own isolated environment:
+This runs five sessions, each in its own isolated environment:
 
 - `tests`: `pytest` with coverage
 - `lint`: every pre-commit hook on all files
+- `typecheck`: `mypy` over `pdf_probe`, configured in `[tool.mypy]` in `pyproject.toml`. New code must be fully typed; every `# type: ignore` needs an error code and a reason
 - `licenses`: the dependency-licence gate
 - `consistency`: checks that public-facing facts agree across files
 
-A pull request should pass all four.
+A pull request should pass all five.
 
 To auto-fix formatting and lint issues instead of just checking them:
 

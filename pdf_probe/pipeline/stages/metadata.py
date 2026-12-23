@@ -21,7 +21,7 @@ class MetadataStage(Stage):
         return "Reading metadata"
 
     def run(self, data: PipelineData) -> None:
-        reader = data.reader
+        reader = data.require_reader()
         data.metadata = PdfValueFormatter.normalize(reader.metadata)
         data.xmp_metadata = self._extract_xmp_metadata(reader)
         data.catalog_language = self._extract_catalog_language(reader)

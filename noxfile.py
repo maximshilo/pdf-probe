@@ -3,7 +3,7 @@ from pathlib import Path
 
 import nox
 
-nox.options.sessions = ["tests", "lint", "licenses", "consistency"]
+nox.options.sessions = ["tests", "lint", "typecheck", "licenses", "consistency"]
 
 
 @nox.session
@@ -17,6 +17,13 @@ def lint(session):
     """Run every pre-commit hook (formatting, linting, workflow checks) on all files."""
     session.install("pre-commit")
     session.run("pre-commit", "run", "--all-files", "--show-diff-on-failure")
+
+
+@nox.session
+def typecheck(session):
+    """Run mypy over the packages listed in [tool.mypy] in pyproject."""
+    session.install("-e", ".[dev]")
+    session.run("mypy")
 
 
 @nox.session
