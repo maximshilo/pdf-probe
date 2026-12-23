@@ -231,7 +231,7 @@ class TestExitCodes:
         exit_code, _out, err = run_cli([str(corrupt), "-v"])
 
         assert exit_code == 3
-        assert "Traceback" in err
+        assert "Traceback (most recent call last):" in err.splitlines()
         assert err.rstrip().splitlines()[-1].startswith("pdf-probe: error: could not analyse")
 
     def test_write_failure_exits_3_and_leaves_no_file(self, sample_pdf, tmp_path, run_cli):

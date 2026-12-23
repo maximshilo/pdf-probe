@@ -16,10 +16,11 @@ REPLACEMENT = "\ufffd"
 # C0 controls except tab and newline (which callers treat as whitespace),
 # DEL, and C1 controls.
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
-# Bidirectional overrides and isolates: on a terminal they can reorder the
-# rest of a line, so a crafted name could disguise pdf-probe's own message.
-_LINE_BREAKS = re.compile("[\\t\\n\\u2028\\u2029]")
-_BIDI = re.compile("[\u202a-\u202e\u2066-\u2069]")
+# Everything unsafe in one line of terminal output: every C0 control
+# (a newline or tab in a crafted name must not start or shift a fake line),
+# DEL, C1, the Unicode line and paragraph separators, and bidi overrides and
+# isolates, which can reorder the rest of a line.
+_TERMINAL_UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
 
 
 def neutralise_controls(text: str) -> str:
@@ -32,10 +33,10 @@ def neutralise_controls(text: str) -> str:
 
 
 def for_terminal(text: str) -> str:
-    """`text` made safe to print as (part of) one line.
+    """`text` made safe to print as (part of) one terminal line."""
+    return _TERMINAL_UNSAFE.sub(REPLACEMENT, text)
 
-    Control and bidi-override characters are replaced, and so are newlines
-    and tabs: a crafted file name must not be able to add a fake line to
-    pdf-probe's diagnostics.
-    """
-    return _LINE_BREAKS.sub(REPLACEMENT, _BIDI.sub(REPLACEMENT, neutralise_controls(text)))
+
+def for_terminal_lines(text: str) -> str:
+    """Multi-line `text` (a traceback, say) made safe to print, keeping its line breaks."""
+    return "\n".join(for_terminal(line) for line in text.split("\n"))

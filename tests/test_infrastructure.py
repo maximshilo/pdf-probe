@@ -138,16 +138,33 @@ class TestLogger:
         assert logging.getLogger("pypdf").isEnabledFor(logging.WARNING)
         Logger.configure(LogLevel.INFO)
 
-    def test_logging_configured_later_gets_pypdf_back(self, unconfigured_logging):
+    def test_logging_configured_later_gets_pypdf_back_as_it_was(self, unconfigured_logging):
         unconfigured_logging()
+        pypdf = logging.getLogger("pypdf")
+        pypdf.setLevel(logging.CRITICAL)  # the host silenced pypdf before configuring handlers
         Logger.configure(LogLevel.INFO)  # first run: pdf-probe quiets pypdf
         logging.getLogger().addHandler(logging.NullHandler())  # then the host configures logging
 
         Logger.configure(LogLevel.INFO)
 
-        pypdf = logging.getLogger("pypdf")
         assert pypdf.handlers == []
-        assert pypdf.propagate and pypdf.level == logging.NOTSET
+        assert pypdf.propagate and pypdf.level == logging.CRITICAL
+
+    def test_log_messages_stay_on_one_line_but_tracebacks_keep_theirs(self):
+        stream = StringIO()
+        Logger.configure(LogLevel.DEBUG, stream=stream)
+        logger = logging.getLogger("pdf_probe.test")
+        try:
+            raise ValueError("boom\x1b[2J")
+        except ValueError:
+            logger.error("name\nfake line\x1b[31m", exc_info=True)
+        Logger.configure(LogLevel.INFO)
+
+        lines = stream.getvalue().splitlines()
+        assert lines[0] == "[ERROR] pdf_probe.test: name\ufffdfake line\ufffd[31m"
+        assert lines[1] == "Traceback (most recent call last):"
+        assert lines[-1] == "ValueError: boom\ufffd[2J"
+        assert "\x1b" not in stream.getvalue()
 
     def test_configure_sets_root_level(self):
         Logger.configure(LogLevel.DEBUG)
@@ -260,6 +277,15 @@ class TestArtifactManager:
         assert link.is_symlink()
         assert target.read_text() == "new"
         assert sorted(p.name for p in target.parent.iterdir()) == ["report.md"]
+
+    def test_line_endings_match_a_plain_text_write(self, tmp_path):
+        content = "line one\nline two\n"
+        plain = tmp_path / "plain.md"
+        plain.write_text(content, encoding="utf-8")
+
+        saved = ArtifactManager(Logger.get("test")).save(tmp_path / "saved.md", content)
+
+        assert saved.read_bytes() == plain.read_bytes()
 
     def test_save_never_changes_the_process_umask(self, tmp_path, monkeypatch):
         def forbidden(mask):

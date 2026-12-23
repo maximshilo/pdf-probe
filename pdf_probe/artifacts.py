@@ -56,7 +56,10 @@ class ArtifactManager:
         temporary = target.with_name(f".{target.name}.{secrets.token_hex(8)}.tmp")
         # 0o666 lets the kernel apply the umask, as a plain write would. Reading
         # the umask instead would mean briefly changing it for the whole process.
-        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+        # O_BINARY (Windows) leaves newline translation to the text layer alone;
+        # otherwise the C runtime would translate a second time ("\r\r\n").
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+        descriptor = os.open(temporary, flags, 0o666)
         try:
             with os.fdopen(descriptor, "w", encoding=encoding) as handle:
                 handle.write(content)

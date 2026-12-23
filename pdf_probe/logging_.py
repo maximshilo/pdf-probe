@@ -12,9 +12,9 @@ from __future__ import annotations
 import logging
 import sys
 from enum import Enum
-from typing import TextIO
+from typing import Any, TextIO
 
-from pdf_probe.text import for_terminal
+from pdf_probe.text import for_terminal, for_terminal_lines
 
 _ROOT_NAME = "pdf_probe"
 # pypdf logs a warning for every malformed structure it recovers from. Those
@@ -24,6 +24,8 @@ _PYPDF_LOGGER = "pypdf"
 
 
 _OWNED = "_pdf_probe_owned"
+# pypdf's logger settings from before pdf-probe first quieted it, to restore.
+_PYPDF_ORIGINAL: dict[str, int | bool] = {}
 
 
 def _attach(logger: logging.Logger, handler: logging.Handler, level: int) -> None:
@@ -41,10 +43,17 @@ def _configured_elsewhere(logger: logging.Logger) -> bool:
 
 class _TerminalSafeFormatter(logging.Formatter):
     """Log lines can quote PDF content (pypdf warnings, tool errors), so they're
-    made terminal-safe like every other diagnostic."""
+    made terminal-safe like every other diagnostic. Each message stays on one
+    line; tracebacks keep their line breaks."""
 
-    def format(self, record: logging.LogRecord) -> str:
-        return for_terminal(super().format(record))
+    def formatMessage(self, record: logging.LogRecord) -> str:
+        return for_terminal(super().formatMessage(record))
+
+    def formatException(self, ei: Any) -> str:
+        return for_terminal_lines(super().formatException(ei))
+
+    def formatStack(self, stack_info: str) -> str:
+        return for_terminal_lines(super().formatStack(stack_info))
 
 
 class LogLevel(Enum):
@@ -80,14 +89,17 @@ class Logger:
         # nobody has configured logging (the CLI); a host application that
         # uses the library keeps its own pypdf logging untouched.
         pypdf = logging.getLogger(_PYPDF_LOGGER)
+        ours = any(getattr(h, _OWNED, False) for h in pypdf.handlers)
         if not _configured_elsewhere(pypdf):
+            if not ours:
+                _PYPDF_ORIGINAL.update(level=pypdf.level, propagate=pypdf.propagate)
             _attach(pypdf, handler, level.value if level == LogLevel.DEBUG else logging.ERROR)
-        elif any(getattr(h, _OWNED, False) for h in pypdf.handlers):
+        elif ours:
             # Logging was configured after an earlier run quieted pypdf: hand
-            # it back instead of keeping a stale handler.
+            # it back as it was, instead of keeping a stale handler.
             pypdf.handlers[:] = [h for h in pypdf.handlers if not getattr(h, _OWNED, False)]
-            pypdf.setLevel(logging.NOTSET)
-            pypdf.propagate = True
+            pypdf.setLevel(_PYPDF_ORIGINAL.get("level", logging.NOTSET))
+            pypdf.propagate = bool(_PYPDF_ORIGINAL.get("propagate", True))
 
     @classmethod
     def get(cls, name: str) -> Logger:
