@@ -76,6 +76,14 @@ List the checks with
 `python scripts/check_repo_consistency.py --list-checks`. If your change
 adds a new fact that's restated in several places, add a check for it.
 
+CI tests every push and pull request on Ubuntu and Windows across all
+supported Python versions. macOS runners are scarce on GitHub (queued jobs
+often time out), so macOS is tested on every release and on manual runs:
+
+```bash
+gh workflow run tests.yml   # full matrix, including macOS
+```
+
 CI also checks Markdown links weekly and on pull requests that touch docs (`lychee`; see `.github/workflows/links.yml`). If a link is intentionally unverifiable (e.g. it needs sign-in), add it to [`.lycheeignore`](.lycheeignore).
 
 ## Running a subset of tests
@@ -144,6 +152,8 @@ Releases are cut from `main` and fully automated after the tag is pushed:
    the compare links at the bottom of the changelog.
 2. Create an annotated tag `vX.Y.Z` on the release commit and push it.
 3. `.github/workflows/release.yml` then:
+   - runs the **full** test matrix, including macOS; nothing is published
+     unless it passes
    - verifies the tag matches the package version
    - builds the sdist and wheel
    - attests their build provenance

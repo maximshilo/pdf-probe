@@ -11,8 +11,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tests:
+    name: Full test matrix (including macOS)
+    # Job-level reusable workflows resolve from this commit at workflow start, not
+    # from the runtime workspace, so the self-repository risk doesn't apply here.
+    uses: ./.github/workflows/tests.yml # zizmor: ignore[self-repository]
+    with:
+      macos: true
+    permissions:
+      contents: read # check out the code
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
   release:
     name: Build and publish GitHub Release
+    needs: tests
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the GitHub Release
