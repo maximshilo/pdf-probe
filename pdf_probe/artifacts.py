@@ -3,10 +3,26 @@
 from __future__ import annotations
 
 import os
+import stat
 import tempfile
 from pathlib import Path
 
 from pdf_probe.logging_ import Logger
+
+
+def _umask() -> int:
+    # The only portable way to read the umask is to set it and restore it.
+    current = os.umask(0)
+    os.umask(current)
+    return current
+
+
+def _mode_for(target: Path) -> int:
+    """The permission bits a plain write to `target` would leave it with."""
+    try:
+        return stat.S_IMODE(target.stat().st_mode)
+    except FileNotFoundError:
+        return 0o666 & ~_umask()
 
 
 class ArtifactManager:
@@ -27,19 +43,27 @@ class ArtifactManager:
         The content goes to a temporary file in the same directory, which then
         replaces `path` in one step. A failed write (disk full, permissions)
         leaves no partial file behind and never truncates an existing one.
+
+        The result looks like a plain write: a symlink at `path` is written
+        through (its target is replaced, the link is kept), an existing file
+        keeps its permissions, and a new file gets the usual `0o666 & ~umask`
+        rather than the owner-only mode temporary files are created with.
         """
+        target = path.resolve()
+        mode = _mode_for(target)
         handle = tempfile.NamedTemporaryFile(
             "w",
             encoding=encoding,
-            dir=path.parent,
-            prefix=f".{path.name}.",
+            dir=target.parent,
+            prefix=f".{target.name}.",
             suffix=".tmp",
             delete=False,
         )
         try:
             with handle:
                 handle.write(content)
-            os.replace(handle.name, path)
+            os.chmod(handle.name, mode)
+            os.replace(handle.name, target)
         except BaseException:
             Path(handle.name).unlink(missing_ok=True)
             raise
