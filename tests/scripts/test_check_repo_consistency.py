@@ -1,0 +1,226 @@
+"""Unit tests for scripts/check_repo_consistency.py (D-015 drift detection)."""
+
+from __future__ import annotations
+
+import hashlib
+import textwrap
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("tomllib")
+pytest.importorskip("yaml")
+
+SHA = "0123456789abcdef0123456789abcdef01234567"
+
+
+def write(root: Path, relative: str, content: str) -> None:
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(textwrap.dedent(content).lstrip(), encoding="utf-8")
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    """A minimal repository where every fact agrees."""
+    write(
+        tmp_path,
+        "pyproject.toml",
+        """
+        [project]
+        name = "demo"
+        version = "1.2.3"
+        description = "A demo."
+        keywords = ["pdf"]
+        requires-python = ">=3.11"
+        classifiers = [
+            "Programming Language :: Python :: 3.11",
+            "Programming Language :: Python :: 3.12",
+        ]
+    """,
+    )
+    write(tmp_path, "pdf_probe/__init__.py", '__version__ = "1.2.3"\n')
+    write(
+        tmp_path,
+        "CITATION.cff",
+        """
+        cff-version: 1.2.0
+        title: demo
+        version: 1.2.3
+        abstract: "A demo."
+        keywords: [pdf]
+    """,
+    )
+    write(
+        tmp_path,
+        "CHANGELOG.md",
+        """
+        # Changelog
+
+        ## [Unreleased]
+
+        ## [1.2.3] - 2026-01-01
+
+        - Something.
+
+        [Unreleased]: https://example.com/compare/v1.2.3...HEAD
+        [1.2.3]: https://example.com/releases/tag/v1.2.3
+    """,
+    )
+    write(tmp_path, "SECURITY.md", "| Version | Supported |\n|---|---|\n| 1.2.x   | ✅ |\n")
+    write(
+        tmp_path,
+        ".github/repository.toml",
+        """
+        repository = "o/r"
+        [about]
+        description = "A demo."
+        topics = ["pdf", "python"]
+        [[labels]]
+        name = "bug"
+        color = "ffffff"
+        [[labels]]
+        name = "dependencies"
+        color = "ffffff"
+    """,
+    )
+    write(
+        tmp_path,
+        ".github/workflows/tests.yml",
+        f"""
+        name: Tests
+        on: push
+        permissions:
+          contents: read
+        jobs:
+          test:
+            runs-on: ubuntu-latest
+            strategy:
+              matrix:
+                python-version: ['3.11', '3.12']
+            steps:
+              - uses: actions/checkout@{SHA} # v1
+    """,
+    )
+    write(
+        tmp_path,
+        "README.md",
+        "![Tests](https://github.com/o/r/actions/workflows/tests.yml/badge.svg)\n",
+    )
+    write(tmp_path, "docs/brand/logo.svg", "<svg/>\n")
+    write(tmp_path, "docs/brand/logo.png", "png")
+    digest = hashlib.sha256((tmp_path / "docs/brand/logo.svg").read_bytes()).hexdigest()
+    write(tmp_path, "docs/brand/assets.lock", f"# header\nlogo.png logo.svg {digest}\n")
+    write(tmp_path, "docs/wiki/Home.md", "See [[Usage]].\n")
+    write(tmp_path, "docs/wiki/Usage.md", "Back to [[Start|Home]].\n")
+    write(tmp_path, "docs/wiki/_Sidebar.md", "- [[Home]]\n- [[Usage]]\n")
+    write(tmp_path, ".github/ISSUE_TEMPLATE/bug.yml", "name: Bug\nlabels: [bug]\nbody: []\n")
+    write(tmp_path, ".github/ISSUE_TEMPLATE/config.yml", "blank_issues_enabled: false\n")
+    write(tmp_path, ".github/dependabot.yml", "version: 2\nupdates:\n  - labels: [dependencies]\n")
+    for name in [
+        "LICENSE",
+        "NOTICE",
+        "CODE_OF_CONDUCT.md",
+        "CONTRIBUTING.md",
+        "SUPPORT.md",
+        ".github/CODEOWNERS",
+        ".github/pull_request_template.md",
+    ]:
+        write(tmp_path, name, "x\n")
+    return tmp_path
+
+
+@pytest.fixture
+def consistency(load_script):
+    return load_script("check_repo_consistency")
+
+
+def failing(consistency, root: Path) -> set:
+    return {name for name, problems in consistency.run_checks(root).items() if problems}
+
+
+def replace(root: Path, relative: str, old: str, new: str) -> None:
+    path = root / relative
+    text = path.read_text(encoding="utf-8")
+    assert old in text, f"fixture text {old!r} not found in {relative}"
+    path.write_text(text.replace(old, new), encoding="utf-8")
+
+
+def test_consistent_repository_passes(consistency, repo):
+    assert failing(consistency, repo) == set()
+
+
+@pytest.mark.parametrize(
+    "mutate, expected",
+    [
+        (lambda r: replace(r, "CITATION.cff", "version: 1.2.3", "version: 1.2.2"), "version"),
+        (lambda r: replace(r, "pdf_probe/__init__.py", "1.2.3", "1.0.0"), "version"),
+        (
+            lambda r: replace(
+                r, "CHANGELOG.md", "## [1.2.3] - 2026-01-01", "## [1.2.2] - 2026-01-01"
+            ),
+            "changelog",
+        ),
+        (
+            lambda r: replace(
+                r, "CHANGELOG.md", "[1.2.3]: https://example.com/releases/tag/v1.2.3\n", ""
+            ),
+            "changelog",
+        ),
+        (lambda r: replace(r, "SECURITY.md", "1.2.x", "1.1.x"), "security-policy"),
+        (
+            lambda r: replace(
+                r, ".github/repository.toml", 'description = "A demo."', 'description = "Old."'
+            ),
+            "description",
+        ),
+        (
+            lambda r: replace(r, ".github/repository.toml", '["pdf", "python"]', '["python"]'),
+            "topics",
+        ),
+        (lambda r: replace(r, ".github/repository.toml", '"python"]', '"Python Tools"]'), "topics"),
+        (
+            lambda r: replace(
+                r, ".github/workflows/tests.yml", "['3.11', '3.12']", "['3.11', '3.12', '3.13']"
+            ),
+            "python-versions",
+        ),
+        (
+            lambda r: replace(r, ".github/workflows/tests.yml", f"checkout@{SHA}", "checkout@v4"),
+            "workflows",
+        ),
+        (
+            lambda r: replace(
+                r, ".github/workflows/tests.yml", "permissions:\n  contents: read\n", ""
+            ),
+            "workflows",
+        ),
+        (lambda r: replace(r, "README.md", "tests.yml", "missing.yml"), "readme-badges"),
+        (lambda r: write(r, "docs/brand/logo.svg", "<svg>edited</svg>\n"), "brand-assets"),
+        (lambda r: (r / "docs/brand/logo.png").unlink(), "brand-assets"),
+        (lambda r: replace(r, "docs/wiki/_Sidebar.md", "- [[Usage]]\n", ""), "wiki"),
+        (lambda r: replace(r, "docs/wiki/Home.md", "[[Usage]]", "[[Missing-Page]]"), "wiki"),
+        (
+            lambda r: replace(r, ".github/ISSUE_TEMPLATE/bug.yml", "[bug]", "[not-a-label]"),
+            "labels",
+        ),
+        (lambda r: (r / "SUPPORT.md").unlink(), "community-files"),
+    ],
+)
+def test_each_drift_is_reported_by_its_check(consistency, repo, mutate, expected):
+    mutate(repo)
+    assert failing(consistency, repo) == {expected}
+
+
+def test_single_sourced_version_has_nothing_to_compare(consistency, repo):
+    write(
+        repo,
+        "pdf_probe/__init__.py",
+        'from importlib.metadata import version\n__version__ = version("demo")\n',
+    )
+    assert failing(consistency, repo) == set()
+
+
+def test_real_repository_is_consistent(consistency):
+    results = consistency.run_checks(Path(__file__).resolve().parents[2])
+    assert {name: p for name, p in results.items() if p} == {}

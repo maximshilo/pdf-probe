@@ -37,13 +37,36 @@ Run the full check suite with a single command:
 nox
 ```
 
-This runs three sessions, each in its own isolated environment:
+This runs four sessions, each in its own isolated environment:
 
 - `tests`: `pytest` with coverage
 - `lint`: every pre-commit hook on all files
 - `licenses`: the dependency-licence gate
+- `consistency`: checks that public-facing facts agree across files
 
-A pull request should pass all three.
+A pull request should pass all four.
+
+### Keeping the repository consistent
+
+Several facts are written in more than one place. `nox -s consistency`
+(`scripts/check_repo_consistency.py`) fails with the exact file to fix when
+copies disagree. It covers:
+
+- the version in pyproject, the package, CITATION.cff, SECURITY.md and
+  CHANGELOG
+- the description and topics across pyproject, `.github/repository.toml`
+  and CITATION.cff
+- the supported Python versions in pyproject and the CI matrix
+- SHA-pinned actions and workflow permissions
+- README badges
+- brand PNGs versus their SVG sources
+- wiki navigation
+- issue labels
+- community files
+
+List the checks with
+`python scripts/check_repo_consistency.py --list-checks`. If your change
+adds a new fact that's restated in several places, add a check for it.
 
 To auto-fix formatting and lint issues instead of just checking them:
 
