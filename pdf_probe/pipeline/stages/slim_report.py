@@ -8,6 +8,7 @@ from pdf_probe.markdown import Markdown, MarkdownReport
 from pdf_probe.pipeline.data import PipelineData
 from pdf_probe.pipeline.stage import Stage
 from pdf_probe.pipeline.stages.embedded_content import EmbeddedContentStage
+from pdf_probe.pipeline.stages.external_tools import ExternalToolsStage
 from pdf_probe.pipeline.stages.metadata import MetadataStage
 from pdf_probe.pipeline.stages.outline import OutlineStage
 from pdf_probe.pipeline.stages.page_inspection import PageInspectionStage
@@ -99,9 +100,14 @@ class SlimReportStage(Stage):
                     "User access permissions",
                     PdfValueFormatter.pick_first(data.user_access_permissions, "Unavailable"),
                 ),
-                ("Tagged PDF", PdfValueFormatter.pick_first(data.pdfinfo_fields.get("Tagged"))),
-                ("Optimized", PdfValueFormatter.pick_first(data.pdfinfo_fields.get("Optimized"))),
-                ("Page size", PdfValueFormatter.pick_first(data.pdfinfo_fields.get("Page size"))),
+                *(
+                    (label, if_ran(ExternalToolsStage, data.pdfinfo_fields.get(field)))
+                    for label, field in (
+                        ("Tagged PDF", "Tagged"),
+                        ("Optimized", "Optimized"),
+                        ("Page size", "Page size"),
+                    )
+                ),
                 (
                     "XMP metadata packet present",
                     if_ran(

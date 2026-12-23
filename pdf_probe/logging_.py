@@ -19,8 +19,24 @@ from pdf_probe.text import for_terminal
 _ROOT_NAME = "pdf_probe"
 # pypdf logs a warning for every malformed structure it recovers from. Those
 # are useful when investigating a file (--verbose) but noise otherwise, and
-# without a handler Python would print them to stderr unformatted.
+# without any handler Python would print them to stderr unformatted.
 _PYPDF_LOGGER = "pypdf"
+
+
+_OWNED = "_pdf_probe_owned"
+
+
+def _attach(logger: logging.Logger, handler: logging.Handler, level: int) -> None:
+    logger.handlers.clear()
+    logger.addHandler(handler)
+    logger.setLevel(level)
+    logger.propagate = False
+
+
+def _configured_elsewhere(logger: logging.Logger) -> bool:
+    """Whether someone other than pdf-probe set up logging for `logger`."""
+    foreign = [h for h in logger.handlers if not getattr(h, _OWNED, False)]
+    return bool(foreign) or bool(logging.getLogger().handlers)
 
 
 class _TerminalSafeFormatter(logging.Formatter):
@@ -58,13 +74,14 @@ class Logger:
         """
         handler = logging.StreamHandler(stream if stream is not None else sys.stderr)
         handler.setFormatter(_TerminalSafeFormatter("[%(levelname)s] %(name)s: %(message)s"))
-        quiet_level = level.value if level == LogLevel.DEBUG else logging.ERROR
-        for name, logger_level in ((_ROOT_NAME, level.value), (_PYPDF_LOGGER, quiet_level)):
-            logger = logging.getLogger(name)
-            logger.handlers.clear()
-            logger.addHandler(handler)
-            logger.setLevel(logger_level)
-            logger.propagate = False
+        setattr(handler, _OWNED, True)
+        _attach(logging.getLogger(_ROOT_NAME), handler, level.value)
+        # pypdf's logger belongs to whoever runs pdf-probe. Only quiet it when
+        # nobody has configured logging (the CLI); a host application that
+        # uses the library keeps its own pypdf logging untouched.
+        pypdf = logging.getLogger(_PYPDF_LOGGER)
+        if not _configured_elsewhere(pypdf):
+            _attach(pypdf, handler, level.value if level == LogLevel.DEBUG else logging.ERROR)
 
     @classmethod
     def get(cls, name: str) -> Logger:

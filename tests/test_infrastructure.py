@@ -77,11 +77,64 @@ class TestLogger:
         logger = Logger.get("Widget")
         assert logger._logger.name == "pdf_probe.Widget"
 
-    def test_pypdf_warnings_are_hidden_unless_verbose(self):
+    @pytest.fixture
+    def unconfigured_logging(self, monkeypatch):
+        """Call to simulate a process where nobody configured logging, like the CLI.
+
+        A callable, because pytest attaches its capture handler to the root
+        logger when the test body starts, after fixtures have run.
+        """
+
+        def reset():
+            monkeypatch.setattr(logging.getLogger(), "handlers", [])
+            pypdf = logging.getLogger("pypdf")
+            monkeypatch.setattr(pypdf, "handlers", [])
+            monkeypatch.setattr(pypdf, "propagate", True)
+            monkeypatch.setattr(pypdf, "level", logging.NOTSET)
+            logging.Logger.manager._clear_cache()
+
+        yield reset
+        logging.Logger.manager._clear_cache()
+
+    def test_pypdf_warnings_are_hidden_unless_verbose(self, unconfigured_logging):
+        unconfigured_logging()
         Logger.configure(LogLevel.INFO)
         assert not logging.getLogger("pypdf").isEnabledFor(logging.WARNING)
         assert logging.getLogger("pypdf").isEnabledFor(logging.ERROR)
         Logger.configure(LogLevel.DEBUG)
+        assert logging.getLogger("pypdf").isEnabledFor(logging.WARNING)
+        Logger.configure(LogLevel.INFO)
+
+    def test_host_pypdf_logging_is_left_alone(self, unconfigured_logging):
+        unconfigured_logging()
+        pypdf = logging.getLogger("pypdf")
+        host_handler = logging.NullHandler()
+        pypdf.addHandler(host_handler)
+        pypdf.setLevel(logging.WARNING)
+
+        Logger.configure(LogLevel.INFO)
+
+        assert pypdf.handlers == [host_handler]
+        assert pypdf.level == logging.WARNING
+        assert pypdf.propagate
+
+    def test_root_logging_config_means_pypdf_is_left_alone(self, unconfigured_logging):
+        unconfigured_logging()
+        root_handler = logging.NullHandler()
+        logging.getLogger().addHandler(root_handler)
+
+        Logger.configure(LogLevel.INFO)
+
+        assert logging.getLogger("pypdf").handlers == []
+        assert logging.getLogger("pypdf").propagate
+
+    def test_reconfiguring_replaces_its_own_pypdf_handler(self, unconfigured_logging):
+        unconfigured_logging()
+        Logger.configure(LogLevel.INFO)
+        Logger.configure(LogLevel.DEBUG)
+
+        handlers = logging.getLogger("pypdf").handlers
+        assert len(handlers) == 1
         assert logging.getLogger("pypdf").isEnabledFor(logging.WARNING)
         Logger.configure(LogLevel.INFO)
 
