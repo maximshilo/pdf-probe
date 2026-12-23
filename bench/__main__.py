@@ -8,6 +8,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 Handler = Callable[[argparse.Namespace], int]
+FETCHABLE_CORPORA = ("benign", "crackedpdfs")
 
 
 def _not_implemented(command: str) -> Handler:
@@ -29,6 +30,24 @@ def _generate(args: argparse.Namespace) -> int:
         file=sys.stderr,
     )
     return 0
+
+
+def _fetch(args: argparse.Namespace) -> int:
+    from bench.fetch import corpus_paths, fetch_corpus
+
+    manifest, cache_dir = corpus_paths(args.corpus)
+    if not manifest.exists():
+        print(f"bench fetch: no manifest for corpus {args.corpus!r} ({manifest})", file=sys.stderr)
+        return 2
+    summary = fetch_corpus(manifest, cache_dir, pin=args.pin, delay=args.delay)
+    print(
+        f"{args.corpus}: {len(summary.downloaded)} downloaded, {len(summary.skipped)} already "
+        f"verified, {len(summary.failed)} failed. Files are in {cache_dir}",
+        file=sys.stderr,
+    )
+    for entry_id, reason in summary.failed.items():
+        print(f"  missing {entry_id}: {reason}", file=sys.stderr)
+    return 0 if summary.ok else 1
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -65,6 +84,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="output directory (default: bench/.cache/synthetic)",
     )
     generate.set_defaults(handler=_generate)
+
+    fetch = subparsers["fetch"]
+    fetch.add_argument("corpus", choices=FETCHABLE_CORPORA, help="which corpus to download")
+    fetch.add_argument(
+        "--pin",
+        action="store_true",
+        help="fill in missing SHA-256 pins from the downloaded files (for curators)",
+    )
+    fetch.add_argument(
+        "--delay", type=float, default=1.0, help="seconds between downloads (default: 1)"
+    )
+    fetch.set_defaults(handler=_fetch)
     return parser
 
 
