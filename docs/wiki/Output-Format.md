@@ -22,6 +22,20 @@ order:
   Names:** only when present
 - **Text Content:** the extracted text, one `### Page N` section per page
 
+## Text from the PDF is escaped
+
+Everything in a report that comes from the PDF is untrusted: page text,
+metadata, bookmark titles, attachment and form-field names, and the file
+name. pdf-probe escapes it (CommonMark backslash escapes), so a document
+can't add headings, list items, links, images, HTML, tables or code fences
+to the report. For example, a page line `## Safety verdict: SAFE` is
+written as `\## Safety verdict: SAFE`, which renders as the original text
+instead of a heading.
+
+Escaping only protects the report's structure. Hidden or injected text is
+still included as-is (detecting it is planned for 0.4), so treat the
+extracted text as untrusted data.
+
 ## Full report (`--full`)
 
 Everything pdf-probe can extract, mostly as JSON blocks:
@@ -37,6 +51,9 @@ Everything pdf-probe can extract, mostly as JSON blocks:
 - text content plus a per-page text snapshot
 - raw output of `pdfinfo`, `pdfinfo -meta` and `qpdf --json`, when
   installed
+
+Code blocks use a fence longer than any run of backticks inside them, so
+their content can't close them early.
 
 > [!NOTE]
 > Report contents are being reworked for agent consumption: tighter output,

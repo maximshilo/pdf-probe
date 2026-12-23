@@ -2,7 +2,7 @@
 
 import pytest
 
-from pdf_probe.markdown import MarkdownReport
+from pdf_probe.markdown import MarkdownReport, escape_inline
 from pdf_probe.pipeline.stages.slim_report import SlimReportStage
 
 pytestmark = pytest.mark.unit
@@ -10,13 +10,13 @@ pytestmark = pytest.mark.unit
 
 class TestMarkdownEscape:
     def test_plain_text_is_unchanged(self):
-        assert MarkdownReport.escape("hello") == "hello"
+        assert escape_inline("hello") == "hello"
 
     def test_backtick_is_escaped(self):
-        assert MarkdownReport.escape("test`backtick") == "test\\`backtick"
+        assert escape_inline("test`backtick") == "test\\`backtick"
 
     def test_backslash_is_escaped(self):
-        assert MarkdownReport.escape("test\\backslash") == "test\\\\backslash"
+        assert escape_inline("test\\backslash") == "test\\\\backslash"
 
 
 class TestMarkdownCodeBlock:

@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Security
 
+- Text taken from the PDF can no longer change the report's structure. Page text, metadata values and keys, bookmark titles, attachment and form-field names, and the file name are now escaped, so a document can't add headings, list items, links, images, HTML, tables or code fences to the report. Previously, text placed off-page could render as a real heading such as `## Safety verdict: SAFE`. Values shown as code use a fence that backticks in the value can't close.
 - The minimum `pypdf` version is now 7.4.2. Earlier releases, including the previous floor of 6.11.0, have dozens of published advisories, mostly denial of service from malformed PDFs (for example PYSEC-2026-3004 and PYSEC-2026-3610). 7.4.2 has no known vulnerabilities.
 
 ## [0.2.2] - 2026-12-23

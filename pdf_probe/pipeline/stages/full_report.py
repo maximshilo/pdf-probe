@@ -31,7 +31,7 @@ class FullReportStage(Stage):
         reader = data.require_reader()
         file_info = data.require_file_info()
 
-        report.title(f"PDF Full Extraction Report: {MarkdownReport.escape(config.pdf_path.name)}")
+        report.title(f"PDF Full Extraction Report: {config.pdf_path.name}")
         report.paragraph(
             "This report contains everything this environment could extract "
             "directly from the PDF, including structured metadata, low-level "
@@ -41,13 +41,13 @@ class FullReportStage(Stage):
         report.bullets(
             "Source File",
             [
-                ("Report mode", "`full`"),
-                ("Absolute path", f"`{config.pdf_path}`"),
-                ("Output Markdown", f"`{config.output_path}`"),
-                ("Generated at (UTC)", f"`{data.generated_at}`"),
-                ("File size (bytes)", f"`{file_info.size}`"),
-                ("Last modified (UTC)", f"`{file_info.last_modified}`"),
-                ("SHA256", f"`{file_info.sha256}`"),
+                ("Report mode", MarkdownReport.code("full")),
+                ("Absolute path", MarkdownReport.code(config.pdf_path)),
+                ("Output Markdown", MarkdownReport.code(config.output_path)),
+                ("Generated at (UTC)", MarkdownReport.code(data.generated_at)),
+                ("File size (bytes)", MarkdownReport.code(file_info.size)),
+                ("Last modified (UTC)", MarkdownReport.code(file_info.last_modified)),
+                ("SHA256", MarkdownReport.code(file_info.sha256)),
             ],
             "No source file details were available.",
         )
@@ -55,12 +55,12 @@ class FullReportStage(Stage):
         report.bullets(
             "PDF Summary",
             [
-                ("PDF header", f"`{data.pdf_header}`"),
-                ("Encrypted", f"`{data.is_encrypted}`"),
-                ("Number of pages", f"`{data.page_count}`"),
-                ("Text extraction source", f"`{data.text_source}`"),
-                ("Password supplied", f"`{data.password_used}`"),
-                ("User access permissions", f"`{data.user_access_permissions}`"),
+                ("PDF header", MarkdownReport.code(data.pdf_header)),
+                ("Encrypted", MarkdownReport.code(data.is_encrypted)),
+                ("Number of pages", MarkdownReport.code(data.page_count)),
+                ("Text extraction source", MarkdownReport.code(data.text_source)),
+                ("Password supplied", MarkdownReport.code(data.password_used)),
+                ("User access permissions", MarkdownReport.code(data.user_access_permissions)),
             ],
             "No PDF summary data was available.",
         )
