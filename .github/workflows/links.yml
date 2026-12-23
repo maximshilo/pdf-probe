@@ -30,9 +30,13 @@ jobs:
       - name: Check links with lychee
         id: lychee
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        env:
+          # Authenticated requests avoid GitHub's anonymous rate limit (HTTP 429).
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           args: >-
             --no-progress --include-fragments
+            --accept '200..=299,429'
             --exclude-path .nox --exclude-path scratch
             './**/*.md'
           fail: true
