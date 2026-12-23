@@ -9,6 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from pypdf import PdfWriter
 
 from pdf_probe import application, build_report
 from pdf_probe.artifacts import ArtifactManager
@@ -302,3 +303,32 @@ class TestAnalysisGaps:
         report = build_report(sample_pdf, tmp_path / "r.md", password="", full=False)
 
         assert "Analysis Gaps" not in report
+
+
+class TestTerminalSafety:
+    """Untrusted names and metadata can't put control sequences on a terminal (T022)."""
+
+    @pytest.mark.skipif(
+        sys.platform == "win32", reason="Windows forbids control characters in names"
+    )
+    def test_escape_sequences_in_a_file_name_are_neutralised_on_stderr(self, tmp_path, run_cli):
+        hostile = tmp_path / "x\x1b[2J\x1b[31mFAKE.pdf"
+        hostile.write_bytes(b"not a pdf")
+
+        exit_code, out, err = run_cli([str(hostile), "-o", str(tmp_path / "out.md")])
+
+        assert exit_code == 3
+        assert "\x1b" not in err
+        assert "\ufffd[2J\ufffd[31mFAKE.pdf" in err
+
+    def test_control_characters_in_metadata_never_reach_the_report(self, tmp_path):
+        writer = PdfWriter()
+        writer.add_blank_page(width=100, height=100)
+        writer.add_metadata({"/Title": "Invoice\x1b[2J\x1b]0;pwned\x07", "/Custom\x1b": "x\x9by"})
+        pdf = tmp_path / "meta.pdf"
+        writer.write(pdf)
+
+        for full in (False, True):
+            report = build_report(pdf, tmp_path / "r.md", password="", full=full)
+            assert not any(ord(c) < 32 and c not in "\n\t" for c in report), full
+            assert "\x9b" not in report and "\x7f" not in report

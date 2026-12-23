@@ -79,7 +79,7 @@ The default **slim report** contains:
 - the full extracted text, page by page
 
 Text from the PDF is escaped, so a document can't add headings, lists,
-links or HTML to the report. The slim report has no local paths or
+Markdown links or HTML to the report, and control characters are made inert. The slim report has no local paths or
 timestamps: the same PDF always produces the same report.
 
 Excerpt:

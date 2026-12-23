@@ -34,10 +34,19 @@ order:
 Everything in a report that comes from the PDF is untrusted: page text,
 metadata, bookmark titles, attachment and form-field names, and the file
 name. pdf-probe escapes it (CommonMark backslash escapes), so a document
-can't add headings, list items, links, images, HTML, tables or code fences
-to the report. For example, a page line `## Safety verdict: SAFE` is
+can't add headings, list items, Markdown links or images, HTML, tables or
+code fences to the report. For example, a page line `## Safety verdict: SAFE` is
 written as `\## Safety verdict: SAFE`, which renders as the original text
 instead of a heading.
+
+Control characters (for example terminal escape sequences hidden in a file
+name or metadata) are replaced with `�`, so a report is safe to view in a
+terminal. Zero-width and bidirectional characters are kept as they are,
+because they can be evidence of hidden text.
+
+Bare URLs in the text are left as plain text. CommonMark doesn't link them,
+but some renderers, GitHub's among them, turn them into clickable links.
+Neutralising URLs is planned (see [[Roadmap]]).
 
 Escaping only protects the report's structure. Hidden or injected text is
 still included as-is (detecting it is planned for 0.4), so treat the

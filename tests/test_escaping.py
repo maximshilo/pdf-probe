@@ -150,6 +150,28 @@ def test_hostile_list_item_and_title_cannot_add_structure(value):
     assert not result.token_types & FORBIDDEN_TOKENS
 
 
+@pytest.mark.parametrize("escape", [escape_inline, escape_block])
+def test_control_characters_never_reach_the_output(escape):
+    result = escape("title\x1b[2J\x00\x7f\x9b end")
+
+    assert not any(ord(char) < 32 and char not in "\n\t" for char in result)
+    assert "\x7f" not in result and "\x9b" not in result
+    assert "\ufffd[2J" in result
+
+
+def test_code_spans_and_blocks_neutralise_control_characters():
+    assert "\x1b" not in MarkdownReport.code("a\x1bb")
+    assert "\x1b" not in MarkdownReport.format_code_block("Title: x\x1b[31m")
+
+
+@pytest.mark.parametrize("text", ["draft #", "draft ##", "a # b #", "#"])
+def test_trailing_hashes_survive_in_headings(text):
+    report = MarkdownReport()
+    report.title(f"Report: {text}")
+
+    assert structure(report.render()).headings == [("h1", f"Report: {text}")]
+
+
 def test_markdown_values_pass_through_unescaped():
     report = MarkdownReport()
     report.bullets("Section", [("Count", Markdown("`2`"))], "empty")
