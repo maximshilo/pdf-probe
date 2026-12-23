@@ -106,10 +106,20 @@ pytest tests/test_integration.py -k outline
 
 Tests are plain pytest: use `assert`, fixtures from `tests/conftest.py`, and `pytest.mark.parametrize`. Build fixture PDFs in code (see `SamplePdfFactory`); never commit binary PDFs.
 
+## Trying out changes
+
+Put ad-hoc runs and experiments in `scratch/`, which git ignores:
+
+```bash
+pdf-probe some.pdf -o scratch/some.md
+```
+
+Without `-o`, pdf-probe writes its report next to the input PDF, so running it on a PDF inside the repository would leave an untracked file behind.
+
 ## Code style
 
 - Formatting: `black`, line length 100 (`pyproject.toml`'s `[tool.black]`).
-- Linting: `ruff`, rules `E`, `F`, `W`, `I` (`pyproject.toml`'s `[tool.ruff]`).
+- Linting: `ruff`, rules `E`, `F`, `W`, `I`, `UP`, `B` (`pyproject.toml`'s `[tool.ruff]`).
 - No inline comments unless they capture a non-obvious *why* (a constraint, an invariant, a workaround) — see the existing modules for the expected level of documentation in docstrings vs. comments.
 - New behavior should come with test coverage in the matching category (unit for a single class/function, integration for a stage or a few stages against a real `PdfReader`, end-to-end for full CLI runs against on-disk PDFs) — see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#testing) for how the test suite is organized.
 
