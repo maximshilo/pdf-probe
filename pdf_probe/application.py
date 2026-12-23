@@ -11,13 +11,10 @@ from pdf_probe.cli import parse_args
 from pdf_probe.config import Config
 from pdf_probe.context import ExecutionContext
 from pdf_probe.errors import PdfProbeError, StageExecutionError
+from pdf_probe.exit_codes import EXIT_NOT_ANALYSED, EXIT_OK, EXIT_USAGE
 from pdf_probe.pipeline.data import PipelineData
 from pdf_probe.pipeline.pipeline import Pipeline
 from pdf_probe.text import for_terminal
-
-EXIT_OK = 0
-EXIT_USAGE = 2
-EXIT_NOT_ANALYSED = 3
 
 
 class Application:

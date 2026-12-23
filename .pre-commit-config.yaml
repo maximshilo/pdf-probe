@@ -38,6 +38,9 @@ repos:
       - id: zizmor
 
   # Same files and settings as `nox -s typecheck` ([tool.mypy] in pyproject).
+  # Keep `rev` on the minor the dev extra pins (pyproject: mypy>=2.5,<2.6). The
+  # hook gives commit-time feedback; the nox session checks against the real
+  # installed dependencies.
   - repo: https://github.com/pre-commit/mirrors-mypy
     rev: v2.5.0
     hooks:
