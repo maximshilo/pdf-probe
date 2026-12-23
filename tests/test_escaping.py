@@ -67,6 +67,8 @@ def test_escape_block_keeps_paragraph_breaks():
         ("1. item", "1\\. item"),
         ("# heading", "\\# heading"),
         ("_emphasis_", "\\_emphasis\\_"),
+        ("C# and F#", None),
+        ("Issue #12 and #tag", None),
         ("[10]", None),
         ("see [3], [4] and [12, 13]", None),
         ("arrays like a[0] and b[i][j]", "arrays like a[0] and b[i\\][j]"),
@@ -164,12 +166,20 @@ def test_code_spans_and_blocks_neutralise_control_characters():
     assert "\x1b" not in MarkdownReport.format_code_block("Title: x\x1b[31m")
 
 
-@pytest.mark.parametrize("text", ["draft #", "draft ##", "a # b #", "#"])
+@pytest.mark.parametrize("text", ["draft #", "draft ##", "a # b #", "#", "# Part #", "- Item ##"])
 def test_trailing_hashes_survive_in_headings(text):
     report = MarkdownReport()
     report.title(f"Report: {text}")
 
     assert structure(report.render()).headings == [("h1", f"Report: {text}")]
+
+
+@pytest.mark.parametrize("text", ["# Part #", "- Item ##", "> Quote #", "1. Step #"])
+def test_trailing_hashes_survive_when_untrusted_text_starts_the_heading(text):
+    report = MarkdownReport()
+    report.heading(text)
+
+    assert structure(report.render()).headings == [("h2", text)]
 
 
 def test_markdown_values_pass_through_unescaped():

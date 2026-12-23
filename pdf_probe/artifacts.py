@@ -2,27 +2,27 @@
 
 from __future__ import annotations
 
+import errno
 import os
+import secrets
 import stat
-import tempfile
 from pathlib import Path
 
 from pdf_probe.logging_ import Logger
 
 
-def _umask() -> int:
-    # The only portable way to read the umask is to set it and restore it.
-    current = os.umask(0)
-    os.umask(current)
-    return current
+def _resolve(path: Path) -> Path:
+    try:
+        return path.resolve()
+    except RuntimeError as exc:  # a symlink loop, on Python < 3.13
+        raise OSError(errno.ELOOP, "Too many levels of symbolic links", str(path)) from exc
 
 
-def _mode_for(target: Path) -> int:
-    """The permission bits a plain write to `target` would leave it with."""
+def _existing_mode(target: Path) -> int | None:
     try:
         return stat.S_IMODE(target.stat().st_mode)
     except FileNotFoundError:
-        return 0o666 & ~_umask()
+        return None
 
 
 class ArtifactManager:
@@ -46,26 +46,25 @@ class ArtifactManager:
 
         The result looks like a plain write: a symlink at `path` is written
         through (its target is replaced, the link is kept), an existing file
-        keeps its permissions, and a new file gets the usual `0o666 & ~umask`
-        rather than the owner-only mode temporary files are created with.
+        keeps its permissions and is only replaced if it is writable, and a
+        new file gets the usual `0o666 & ~umask`.
         """
-        target = path.resolve()
-        mode = _mode_for(target)
-        handle = tempfile.NamedTemporaryFile(
-            "w",
-            encoding=encoding,
-            dir=target.parent,
-            prefix=f".{target.name}.",
-            suffix=".tmp",
-            delete=False,
-        )
+        target = _resolve(path)
+        existing_mode = _existing_mode(target)
+        if existing_mode is not None and not os.access(target, os.W_OK):
+            raise PermissionError(errno.EACCES, "Permission denied", str(target))
+        temporary = target.with_name(f".{target.name}.{secrets.token_hex(8)}.tmp")
+        # 0o666 lets the kernel apply the umask, as a plain write would. Reading
+        # the umask instead would mean briefly changing it for the whole process.
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
         try:
-            with handle:
+            with os.fdopen(descriptor, "w", encoding=encoding) as handle:
                 handle.write(content)
-            os.chmod(handle.name, mode)
-            os.replace(handle.name, target)
+            if existing_mode is not None:
+                os.chmod(temporary, existing_mode)
+            os.replace(temporary, target)
         except BaseException:
-            Path(handle.name).unlink(missing_ok=True)
+            temporary.unlink(missing_ok=True)
             raise
         self._logger.debug(f"Saved artifact: {path}")
         return path

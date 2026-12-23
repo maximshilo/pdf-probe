@@ -82,6 +82,12 @@ class Logger:
         pypdf = logging.getLogger(_PYPDF_LOGGER)
         if not _configured_elsewhere(pypdf):
             _attach(pypdf, handler, level.value if level == LogLevel.DEBUG else logging.ERROR)
+        elif any(getattr(h, _OWNED, False) for h in pypdf.handlers):
+            # Logging was configured after an earlier run quieted pypdf: hand
+            # it back instead of keeping a stale handler.
+            pypdf.handlers[:] = [h for h in pypdf.handlers if not getattr(h, _OWNED, False)]
+            pypdf.setLevel(logging.NOTSET)
+            pypdf.propagate = True
 
     @classmethod
     def get(cls, name: str) -> Logger:

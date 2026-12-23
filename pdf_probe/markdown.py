@@ -54,6 +54,10 @@ _UNDERSCORE_AT_BOUNDARY = re.compile(r"(?<![0-9A-Za-z])_|_(?![0-9A-Za-z])")
 _LINE_START_MARKERS = frozenset("#>-+=")
 _ORDERED_LIST_MARKER = re.compile(r"^(\d{1,9})([.)])(?=\s|$)")
 _TASK_LIST_MARKER = re.compile(r"^\[(?=[ xX]\](?:\s|$))")
+# In a heading, a run of `#` at the end that follows whitespace is the ATX
+# closing sequence and would be dropped. Escaping its first `#` keeps it as
+# text; a `#` inside a word (`C#`) is never a closing sequence.
+_CLOSING_HASHES = re.compile(r"(^|\s)(#+)$")
 
 
 def _escape_line(line: str) -> str:
@@ -61,13 +65,11 @@ def _escape_line(line: str) -> str:
     escaped = _LINK_BRACKETS.sub(lambda m: "\\" + m.group(0), escaped)
     escaped = _UNDERSCORE_AT_BOUNDARY.sub(r"\\_", escaped)
     if escaped[:1] in _LINE_START_MARKERS:
-        return "\\" + escaped
-    escaped = _TASK_LIST_MARKER.sub(r"\\[", escaped)
-    escaped = _ORDERED_LIST_MARKER.sub(r"\1\\\2", escaped)
-    # A line ending in ` #` would lose it as an ATX heading's closing sequence.
-    if escaped.endswith("#") and not escaped.endswith("\\#"):
-        escaped = escaped[:-1] + "\\#"
-    return escaped
+        escaped = "\\" + escaped
+    else:
+        escaped = _TASK_LIST_MARKER.sub(r"\\[", escaped)
+        escaped = _ORDERED_LIST_MARKER.sub(r"\1\\\2", escaped)
+    return _CLOSING_HASHES.sub(r"\1\\\2", escaped)
 
 
 def escape_inline(text: str) -> str:

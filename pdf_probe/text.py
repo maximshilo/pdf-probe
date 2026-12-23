@@ -18,6 +18,7 @@ REPLACEMENT = "\ufffd"
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 # Bidirectional overrides and isolates: on a terminal they can reorder the
 # rest of a line, so a crafted name could disguise pdf-probe's own message.
+_LINE_BREAKS = re.compile("[\\t\\n\\u2028\\u2029]")
 _BIDI = re.compile("[\u202a-\u202e\u2066-\u2069]")
 
 
@@ -31,5 +32,10 @@ def neutralise_controls(text: str) -> str:
 
 
 def for_terminal(text: str) -> str:
-    """`text` made safe to print: control and bidi-override characters replaced."""
-    return _BIDI.sub(REPLACEMENT, neutralise_controls(text))
+    """`text` made safe to print as (part of) one line.
+
+    Control and bidi-override characters are replaced, and so are newlines
+    and tabs: a crafted file name must not be able to add a fake line to
+    pdf-probe's diagnostics.
+    """
+    return _LINE_BREAKS.sub(REPLACEMENT, _BIDI.sub(REPLACEMENT, neutralise_controls(text)))
