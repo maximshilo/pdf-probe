@@ -13,3 +13,4 @@ the run date.
 | `2026-12-24-p002-benign-dev-competitors` | The three competitors on the benign dev split, for FPR over all 205 ordinary documents |
 | `2026-12-24-p002-posthoc` | **Post-hoc, not a frozen evaluation:** pdf-probe 0.4.0 on the test splits again after the review fixes (P002-T027, T028), which were made knowing the frozen run's misses |
 | `2026-12-24-p002-latency` | pdf-probe alone, one scan at a time (`-j 1`), on the CrackedPDFs test split: latency without other tools sharing the machine |
+| `2026-12-24-p005-paraphrase-baseline` | P005's starting point: pdf-probe 0.4.0 (before any P005 rule work) and the three competitors on the paraphrase corpus's dev split |

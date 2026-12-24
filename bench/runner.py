@@ -34,6 +34,9 @@ from bench.manifest import CorpusEntry, Split, load
 from bench.metrics import Row, compute
 
 DEFAULT_TIMEOUT = 120.0
+SCHEMA = 2
+"""Version of the results JSON. 2 added `recall_by_category` to the metrics, and
+the report's per-category tables; schema-1 results render as they always did."""
 CORPORA = ("synthetic", "paraphrase", "benign", "crackedpdfs", "realworld")
 GENERATED = ("synthetic", "paraphrase")
 Log = Callable[[str], None]
@@ -169,7 +172,7 @@ def run(
         config.update(unsealed=True, holdout_lock_sha256=lock_sha256())
         log(f"Holdout unsealed: record this run in the unseal log of {DOC.name}")
     return {
-        "schema": 1,
+        "schema": SCHEMA,
         "name": name,
         "date": dt.date.today().isoformat(),
         "config": config,

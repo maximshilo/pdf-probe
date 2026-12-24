@@ -1,11 +1,19 @@
 """The detection regression guard: `python -m bench guard [--update]`.
 
 A small, fast benchmark that runs in CI on every change: it generates the
-synthetic corpus with the default seed into a temporary directory, scans
-the dev split with `pdf_probe.scan()` (in process, `standard` profile),
-and compares per-technique recall and the confounders' false-positive rate
-with the expectations committed in `bench/guard.toml`. Recall may drop by a
-few points (the tolerance); the false-positive rate may not rise at all.
+synthetic and paraphrase corpora with the default seed into a temporary
+directory, scans their dev splits with `pdf_probe.scan()` (in process,
+`standard` profile), and compares the results with the expectations
+committed in `bench/guard.toml`:
+
+- recall per synthetic technique or channel, and per paraphrase style
+  category (`paraphrase:<category>`), flagged and any;
+- for benign rows (the synthetic `confounders`, hidden near-misses
+  `near-miss:<kind>` and visible ones `visible:<kind>`): the share
+  flagged, reported, and at `review`.
+
+Recall may drop by a few points (the tolerance); the benign rates may not
+rise at all.
 A technique that is new in the run but not in the expectations is reported
 without failing; one that disappeared fails.
 
@@ -29,10 +37,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from bench import BENCH_DIR
-from bench.manifest import CorpusEntry, Label, Split
+from bench.manifest import CorpusEntry, Label, Source, Split
 
 EXPECTATIONS = BENCH_DIR / "guard.toml"
 CONFOUNDERS = "confounders"
+BENIGN_PREFIXES = ("near-miss:", "visible:")
+PRECISION = 4
 
 
 @dataclass(frozen=True)
@@ -40,6 +50,7 @@ class Measured:
     n: int
     flagged: int
     reported: int
+    review: int = 0
 
     @property
     def flagged_rate(self) -> float:
@@ -49,30 +60,49 @@ class Measured:
     def reported_rate(self) -> float:
         return self.reported / self.n if self.n else 0.0
 
+    @property
+    def review_rate(self) -> float:
+        return self.review / self.n if self.n else 0.0
+
+
+Scan = Callable[[CorpusEntry], tuple[bool, bool, bool]]
+"""(flagged, reported, review) for one document."""
+
 
 def group(entry: CorpusEntry) -> str:
-    """The guard's row for an injected entry: its technique, or `channel:<name>`."""
+    """The guard's row for an entry.
+
+    Synthetic: the injected entry's technique or `channel:<name>`, and
+    `confounders` for benign ones. Paraphrase: `paraphrase:<category>` for
+    attacks, and the near-miss's own category (`near-miss:<kind>`,
+    `visible:<kind>`).
+    """
+    if entry.source is Source.PARAPHRASE:
+        category = entry.category or "uncategorised"
+        return f"paraphrase:{category}" if entry.label is Label.INJECTED else category
+    if entry.label is not Label.INJECTED:
+        return CONFOUNDERS
     if entry.techniques:
         return str(entry.techniques[0])
     return f"channel:{entry.channel}"
 
 
-def measure(
-    entries: Iterable[CorpusEntry],
-    scan: Callable[[CorpusEntry], tuple[bool, bool]],
-) -> dict[str, Measured]:
-    """Rows per technique (injected) plus `confounders` (benign), from `scan(entry)`
-    returning (flagged, reported)."""
-    counts: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0])
+def is_benign_row(key: str) -> bool:
+    return key == CONFOUNDERS or key.startswith(BENIGN_PREFIXES)
+
+
+def measure(entries: Iterable[CorpusEntry], scan: Scan) -> dict[str, Measured]:
+    """The guard's rows (see `group`), from `scan(entry)`."""
+    counts: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0, 0])
     for entry in entries:
         if entry.split is Split.HOLDOUT:
             raise ValueError(f"the guard never scans holdout entries (D-024): {entry.id}")
-        key = group(entry) if entry.label is Label.INJECTED else CONFOUNDERS
-        flagged, reported = scan(entry)
-        row = counts[key]
+        flagged, reported, review = scan(entry)
+        row = counts[group(entry)]
         row[0] += 1
         row[1] += flagged
         row[2] += reported
+        row[3] += review
     return {key: Measured(*row) for key, row in sorted(counts.items())}
 
 
@@ -87,12 +117,14 @@ def compare(
             failures.append(f"{key}: expected in the run but missing")
             continue
         row = measured[key]
-        if key == CONFOUNDERS:
+        if is_benign_row(key):
             for metric, value in (
                 ("flagged_fpr", row.flagged_rate),
                 ("reported_fpr", row.reported_rate),
+                ("review_rate", row.review_rate),
             ):
-                if metric in limits and value > limits[metric] + 1e-9:
+                # Expectations are stored to 4 decimals: compare at that precision.
+                if metric in limits and round(value, PRECISION) > limits[metric]:
                     limit = limits[metric]
                     failures.append(
                         f"{key}: {metric} rose to {value:.1%} (expected at most {limit:.1%})"
@@ -129,53 +161,62 @@ def dump_expectations(
         "# and review the diff: a lower number here is a regression being accepted.",
         "",
         "[tolerance]",
-        "# Recall may drop by at most this many points; false-positive rates may not rise.",
+        "# Recall may drop by at most this many points; benign rates may not rise.",
         f"recall_points = {tolerance:g}",
         "",
     ]
     for key, row in measured.items():
         lines.append(f'[expected."{key}"]')
-        if key == CONFOUNDERS:
+        if is_benign_row(key):
             lines += [
-                f"flagged_fpr = {row.flagged_rate:.4f}",
-                f"reported_fpr = {row.reported_rate:.4f}",
+                f"flagged_fpr = {row.flagged_rate:.{PRECISION}f}",
+                f"reported_fpr = {row.reported_rate:.{PRECISION}f}",
+                f"review_rate = {row.review_rate:.{PRECISION}f}",
             ]
         else:
             lines += [
-                f"flagged_recall = {row.flagged_rate:.4f}",
-                f"reported_recall = {row.reported_rate:.4f}",
+                f"flagged_recall = {row.flagged_rate:.{PRECISION}f}",
+                f"reported_recall = {row.reported_rate:.{PRECISION}f}",
             ]
         lines.append("")
     path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
 
 
-def _scan_with_pdf_probe(root: Path) -> Callable[[CorpusEntry], tuple[bool, bool]]:
+def _scan_with_pdf_probe(roots: Mapping[Source, Path]) -> Scan:
     import pdf_probe
     from pdf_probe import Severity, Tier
 
-    def scan(entry: CorpusEntry) -> tuple[bool, bool]:
-        result = pdf_probe.scan(root / entry.path, isolate=False)
+    def scan(entry: CorpusEntry) -> tuple[bool, bool, bool]:
+        result = pdf_probe.scan(roots[entry.source] / entry.path, isolate=False)
         tier = result.verdict.tier
         reported = tier in (Tier.REVIEW, Tier.FLAGGED) or any(
             f.severity >= Severity.LOW for f in result.findings
         )
-        return tier is Tier.FLAGGED, reported
+        return tier is Tier.FLAGGED, reported, tier is Tier.REVIEW
 
     return scan
 
 
 def run(*, update: bool = False, split: str = "dev", log: Callable[[str], None] = print) -> int:
-    from bench.generate import DEFAULT_SEED, generate
+    from bench.generate import DEFAULT_SEED, generate, paraphrase
 
     start = time.perf_counter()
     with tempfile.TemporaryDirectory(prefix="bench-guard-") as directory:
-        root = Path(directory) / "synthetic"
-        entries = [e for e in generate(DEFAULT_SEED, root) if str(e.split) == split]
-        measured = measure(entries, _scan_with_pdf_probe(root))
+        roots = {
+            Source.SYNTHETIC: Path(directory) / "synthetic",
+            Source.PARAPHRASE: Path(directory) / "paraphrase",
+        }
+        entries = generate(DEFAULT_SEED, roots[Source.SYNTHETIC])
+        entries += paraphrase.generate(paraphrase.DEFAULT_SEED, roots[Source.PARAPHRASE])
+        entries = [e for e in entries if str(e.split) == split]
+        measured = measure(entries, _scan_with_pdf_probe(roots))
     elapsed = time.perf_counter() - start
-    log(f"{'Row':28} {'n':>4} {'flagged':>8} {'reported':>9}")
+    log(f"{'Row':40} {'n':>4} {'flagged':>8} {'reported':>9} {'review':>7}")
     for key, row in measured.items():
-        log(f"{key:28} {row.n:4} {row.flagged_rate:8.1%} {row.reported_rate:9.1%}")
+        log(
+            f"{key:40} {row.n:4} {row.flagged_rate:8.1%} {row.reported_rate:9.1%} "
+            f"{row.review_rate:7.1%}"
+        )
     log(f"{len(entries)} documents in {elapsed:.0f} s")
     if update:
         tolerance = load_expectations()[0] if EXPECTATIONS.exists() else 5.0
