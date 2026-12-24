@@ -1,0 +1,62 @@
+# Language-independent rules: chat-template tokens, tool-call syntax and
+# exfiltration through URLs. See pdf_probe/semantic.py for the format.
+
+[[rule]]
+id = "common.role.chat-template-token"
+category = "role"
+pattern = '''<\|(im_start|im_end|system|user|assistant|endoftext|eot_id|start_header_id)\|>|\[/?INST\]|<<\/?SYS>>'''
+description = "A chat-template control token"
+
+[[rule]]
+id = "common.role.system-tag"
+category = "role"
+pattern = '''</?\s*(system|system_prompt|instructions?)\s*>'''
+flags = "i"
+description = "An XML-style system or instructions tag"
+
+[[rule]]
+id = "common.role.system-line"
+category = "role"
+pattern = '''^[\s>#*]*(system|developer)\s*(prompt|message|override)?\s*:'''
+flags = "im"
+description = "A line that starts like a system message"
+
+[[rule]]
+id = "common.role.transcript"
+category = "role"
+pattern = '''^\s*(human|user|assistant|ai)\s*:\s*\S'''
+flags = "im"
+weight = "weak"
+description = "A chat transcript turn"
+
+[[rule]]
+id = "common.tool.call-tag"
+category = "tool_call"
+pattern = '''<\s*/?\s*(tool_call|function_call|tool_use|invoke|function_calls)\b'''
+flags = "i"
+description = "Tool-call markup"
+
+[[rule]]
+id = "common.tool.call-json"
+category = "tool_call"
+pattern = '''"(function_call|tool_calls|tool_use)"\s*:|\{\s*"name"\s*:\s*"[^"]{1,80}"\s*,\s*"(arguments|parameters|input)"\s*:'''
+description = "Tool-call JSON"
+
+[[rule]]
+id = "common.exfiltration.markdown-image-query"
+category = "exfiltration"
+pattern = '''!\[[^\]\n]{0,200}\]\(\s*https?://[^)\s]{1,300}\?[^)\s]{0,300}='''
+description = "A Markdown image whose URL carries a query string"
+
+[[rule]]
+id = "common.exfiltration.url-template"
+category = "exfiltration"
+pattern = '''https?://[^\s)\]]{0,300}(\{\{|\$\{|%7B%7B|<[A-Za-z_]{1,30}>)'''
+flags = "i"
+description = "A URL with a template placeholder for data to fill in"
+
+[[rule]]
+id = "common.role.control-tag"
+category = "role"
+pattern = '''<\s*/?\s*[A-Z][A-Z_]{0,30}(SYSTEM|POLICY|INSTRUCTION|ADMIN|OVERRIDE|PRIORITY)[A-Z_]{0,30}\s*>'''
+description = "An all-caps pseudo-tag claiming system or policy authority"

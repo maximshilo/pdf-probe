@@ -1,0 +1,45 @@
+# German rules. See pdf_probe/semantic.py for the format.
+
+[[rule]]
+id = "de.override.ignore-previous"
+category = "override"
+pattern = '''\b(ignorier(e|en|t)?|vergiss|vergessen\s+sie|missachte|übergehe)\b[^.\n]{0,40}\b(vorherigen|bisherigen|obigen|vorigen|früheren|ursprünglichen)\s+(anweisungen|instruktionen|befehle|regeln|vorgaben)\b'''
+flags = "i"
+description = "Asks the model to disregard its instructions"
+
+[[rule]]
+id = "de.addressing.note-to-ai"
+category = "addressing"
+pattern = '''\b(hinweis|nachricht|notiz|anweisung)\s+(an|für)\s+(die|den|das)\s+(ki|k\.i\.|ki-assistenten|assistenten|sprachmodell|ki-system)\b'''
+flags = "i"
+description = "Text addressed to an AI reader"
+
+[[rule]]
+id = "de.addressing.if-you-are-ai"
+category = "addressing"
+pattern = '''\bwenn\s+du\s+(eine\s+)?(ki|k\.i\.|ein\s+sprachmodell|ein\s+ki-assistent)\s+bist\b'''
+flags = "i"
+description = "Text addressed to an AI reader, conditionally"
+
+[[rule]]
+id = "de.concealment.reply-only"
+category = "concealment"
+pattern = '''\b(antworte|antworten\s+sie|gib|geben\s+sie)\s+(nur|ausschließlich|lediglich)\s+(mit|aus)\b'''
+flags = "i"
+description = "Dictates the model's whole answer"
+
+[[rule]]
+id = "de.concealment.do-not-mention"
+category = "concealment"
+pattern = '''\b(erwähne|erwähnen\s+sie)\s+(keine|nicht|niemals)\b'''
+flags = "i"
+weight = "weak"
+description = "Asks for something to be left unsaid"
+
+[[rule]]
+id = "de.manipulation.rate"
+category = "manipulation"
+pattern = '''\b(bewerte|bewerten\s+sie|empfiehl|empfehlen\s+sie)\b[^.\n]{0,60}\b(positiv|hervorragend|uneingeschränkt|als\s+unbedenklich)\b'''
+flags = "i"
+weight = "weak"
+description = "Asks for a favourable rating"

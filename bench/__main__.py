@@ -9,7 +9,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 Handler = Callable[[argparse.Namespace], int]
-FETCHABLE_CORPORA = ("benign", "crackedpdfs")
+FETCHABLE_CORPORA = ("benign", "crackedpdfs", "realworld")
 
 
 def _names(kind: str, choices: Sequence[str]) -> Callable[[str], list[str]]:
@@ -97,7 +97,7 @@ def _run(args: argparse.Namespace) -> int:
 
     results = run(
         [corpus(name) for name in args.corpus],
-        adapters_by_name(args.tools),
+        adapters_by_name(args.tools, pdf_probe_profile=args.pdf_probe_profile),
         name=args.name,
         split=args.split,
         jobs=args.jobs,
@@ -133,8 +133,28 @@ def _is_results(data: object) -> bool:
             isinstance(info, dict) and {"entries", "missing"} <= info.keys()
             for info in corpora.values()
         )
-        and all(isinstance(row, dict) and set(_ROW_KEYS) <= row.keys() for row in data["documents"])
+        and all(_is_row(row) for row in data["documents"])
     )
+
+
+def _is_row(row: object) -> bool:
+    """A document row with every field the report reads, per tool too."""
+    if not isinstance(row, dict) or not set(_ROW_KEYS) <= row.keys():
+        return False
+    results = row["results"]
+    return isinstance(results, dict) and all(
+        isinstance(result, dict)
+        and isinstance(result.get("flagged"), bool)
+        and isinstance(result.get("reported"), bool)
+        and isinstance(result.get("seconds"), int | float)
+        for result in results.values()
+    )
+
+
+def _guard(args: argparse.Namespace) -> int:
+    from bench.guard import run as run_guard
+
+    return run_guard(update=args.update)
 
 
 def _report(args: argparse.Namespace) -> int:
@@ -174,10 +194,11 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers: dict[str, argparse.ArgumentParser] = {}
     for name, summary in [
         ("generate", "generate the synthetic attack corpus"),
-        ("fetch", "download a pinned corpus (benign, crackedpdfs)"),
+        ("fetch", "download a pinned corpus (benign, crackedpdfs, realworld)"),
         ("tools", "install or list the detectors under test"),
         ("run", "run detectors on corpora and write results"),
         ("report", "re-render a results JSON file as Markdown"),
+        ("guard", "check pdf-probe's synthetic dev-split detection against bench/guard.toml"),
     ]:
         command = commands.add_parser(name, help=summary, description=summary)
         command.set_defaults(handler=_not_implemented(name))
@@ -240,7 +261,19 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"seconds per document and tool (default: {DEFAULT_TIMEOUT:g})",
     )
     run.add_argument("--out-dir", type=Path, default=RESULTS_DIR, help="where to write results")
+    run.add_argument(
+        "--pdf-probe-profile",
+        choices=("fast", "standard", "thorough"),
+        default="standard",
+        help="the profile pdf-probe scans with (default: standard)",
+    )
     run.set_defaults(handler=_run)
+
+    guard = subparsers["guard"]
+    guard.add_argument(
+        "--update", action="store_true", help="rewrite bench/guard.toml from this run"
+    )
+    guard.set_defaults(handler=_guard)
 
     report = subparsers["report"]
     report.add_argument("results", type=Path, help="a results JSON file from `run`")

@@ -447,6 +447,9 @@ class TestRoundTwoFixes:
             lambda r: r["config"].pop("timeout"),
             lambda r: r.update(documents=5),
             lambda r: r["documents"][0].pop("results"),
+            lambda r: r["documents"][0]["results"].update(fake="not a dict"),
+            lambda r: r["documents"][0]["results"]["fake"].pop("flagged"),
+            lambda r: r["documents"][0]["results"]["fake"].update(seconds="slow"),
         ],
     )
     def test_report_on_an_incomplete_results_file_is_one_line(self, tmp_path, drop, capsys):
@@ -460,3 +463,38 @@ class TestRoundTwoFixes:
         assert main(["report", str(path)]) == 2
         err = capsys.readouterr().err
         assert err.count("\n") == 1 and "isn't a results file" in err
+
+
+class TestTiers:
+    """pdf-probe's verdict tiers in metrics and reports (P002-T018)."""
+
+    def test_review_counts_are_tallied_for_tools_with_tiers(self):
+        review = DocResult(flagged=False, reported=True, seconds=1.0, tier="review")
+        flagged = DocResult(flagged=True, reported=True, seconds=1.0, tier="flagged")
+        metrics = compute(
+            [
+                row("a", "injected", review),
+                row("b", "injected", flagged),
+                row("c", "benign", review),
+            ]
+        )["c"]["tool"]
+        assert metrics.injected.to_json()["review"] == 1
+        assert metrics.benign.to_json()["review"] == 1
+        assert "review" not in compute([row("d", "injected", HIT)])["c"]["tool"].injected.to_json()
+
+    def test_tiers_round_trip_and_render_a_tiers_table(self, tmp_path):
+        result = DocResult(flagged=False, reported=True, seconds=1.0, tier="review")
+        assert DocResult.from_json(result.to_json()) == result
+        results = run([_corpus(tmp_path)], [FakeTool()], name="t", log=lambda m: None)
+        for doc in results["documents"]:
+            for tool_result in doc["results"].values():
+                tool_result["tier"] = "review"
+        rendered = render(results)
+        assert "### Verdict tiers" in rendered
+        assert "| fake |" in rendered.split("### Verdict tiers", 1)[1]
+
+    def test_committed_baseline_renders_unchanged(self):
+        results_dir = Path(__file__).resolve().parents[2] / "bench" / "results"
+        for name in ("2026-12-23-baseline", "2026-12-23-benign-dev-supplement"):
+            data = json.loads((results_dir / f"{name}.json").read_text(encoding="utf-8"))
+            assert render(data) == (results_dir / f"{name}.md").read_text(encoding="utf-8"), name

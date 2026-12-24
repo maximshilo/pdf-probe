@@ -1,0 +1,181 @@
+"""Loading a PDF into the document model.
+
+pdfium provides the pages (spans and painted objects, D-018). pypdf provides
+everything else: side channels, active content, optional-content
+visibility and each page's text as a second extractor sees it. If pdfium
+can't open the file, nothing can be analysed and the error propagates
+(`quarantine`). If pypdf fails on some part, that part becomes an analysis
+gap and the rest of the model is still built.
+"""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import Any
+
+from pypdf import PdfReader
+
+from pdf_probe.errors import PdfProbeError
+from pdf_probe.extract.active import extract_active
+from pdf_probe.extract.channels import extract_channels
+from pdf_probe.extract.fonts import check_fonts
+from pdf_probe.extract.pdfobjects import as_array, as_dict, as_name, as_text, get, identity
+from pdf_probe.extract.spans import extract_pages, is_encrypted, open_pdf, pdf_version
+from pdf_probe.extract.structure import analyse_structure
+from pdf_probe.model import (
+    ActiveItem,
+    AnalysisGap,
+    ChannelText,
+    Document,
+    FontCheck,
+    Page,
+    StructureInfo,
+)
+
+
+def load(
+    path: Path,
+    password: str = "",
+    *,
+    max_pages: int | None = None,
+    text_budget: float | None = None,
+) -> tuple[Document, tuple[AnalysisGap, ...]]:
+    """The document model of `path`, and the analysis steps that failed."""
+    pdf = open_pdf(path, password)
+    try:
+        if max_pages is not None and len(pdf) > max_pages:
+            raise PdfProbeError(
+                f"the PDF has more pages than the limit ({len(pdf):,} > {max_pages:,})"
+            )
+        pages = extract_pages(pdf)
+        encrypted = is_encrypted(pdf)
+        version = pdf_version(pdf)
+    finally:
+        pdf.close()
+
+    gaps: list[AnalysisGap] = []
+    channels: list[ChannelText] = []
+    active: list[ActiveItem] = []
+    hidden_layers: tuple[str, ...] = ()
+    fonts: list[FontCheck] = []
+    structure: StructureInfo | None = None
+    try:
+        reader = _open_reader(path, password)
+    except Exception as exc:
+        reason = f"pypdf couldn't read the document structure ({_reason(exc)})"
+        gaps.append(AnalysisGap("structure", reason))
+    else:
+        channels, channel_gaps = extract_channels(reader)
+        active, active_gaps = extract_active(reader)
+        gaps += channel_gaps + active_gaps
+        pages, text_gaps = _with_pypdf_text(pages, reader, text_budget)
+        gaps += text_gaps
+        try:
+            hidden_layers = _hidden_layers(reader)
+        except Exception as exc:
+            gaps.append(AnalysisGap("layers", _reason(exc)))
+        fonts, font_gaps = check_fonts(reader)
+        gaps += font_gaps
+        try:
+            structure, structure_gaps = analyse_structure(path, reader)
+            gaps += structure_gaps
+        except Exception as exc:
+            gaps.append(AnalysisGap("structure", _reason(exc)))
+
+    document = Document(
+        pages=pages,
+        channels=tuple(channels),
+        active=tuple(active),
+        encrypted=encrypted,
+        pdf_version=version,
+        hidden_layers=hidden_layers,
+        fonts=tuple(fonts),
+        structure=structure,
+    )
+    return document, tuple(gaps)
+
+
+def _open_reader(path: Path, password: str) -> PdfReader:
+    reader = PdfReader(path, strict=False)
+    if reader.is_encrypted and not reader.decrypt(password):
+        raise ValueError("pypdf couldn't decrypt the file with the password pdfium accepted")
+    return reader
+
+
+def _with_pypdf_text(
+    pages: tuple[Page, ...], reader: PdfReader, budget: float | None = None
+) -> tuple[tuple[Page, ...], list[AnalysisGap]]:
+    """Each page's text as pypdf extracts it, within `budget` seconds.
+
+    pypdf re-reads a page's fonts for every page, which on some scans costs
+    a third of a second per page; pages past the budget keep empty pypdf
+    text and are recorded as a gap.
+    """
+    gaps: list[AnalysisGap] = []
+    start = time.perf_counter()
+    if len(reader.pages) != len(pages):
+        gaps.append(
+            AnalysisGap(
+                "pypdf_text",
+                f"pypdf sees {len(reader.pages)} pages and pdfium {len(pages)}; text compared"
+                " for the pages both see",
+            )
+        )
+    updated = []
+    stopped = False
+    for index, page in enumerate(pages):
+        text = ""
+        if not stopped and budget is not None and time.perf_counter() - start >= budget:
+            stopped = True
+            gaps.append(
+                AnalysisGap(
+                    "pypdf_text",
+                    f"second text extraction stopped after page {index} of {len(pages)} "
+                    f"(budget {budget:g} s); invisible Unicode wasn't checked on later pages",
+                )
+            )
+        if not stopped and index < len(reader.pages):
+            try:
+                text = reader.pages[index].extract_text() or ""
+            except Exception as exc:
+                gaps.append(AnalysisGap(f"pypdf_text.page{page.number}", _reason(exc)))
+        updated.append(_replace_text(page, text.replace("\r\n", "\n").replace("\r", "\n")))
+    return tuple(updated), gaps
+
+
+def _replace_text(page: Page, text: str) -> Page:
+    return Page(
+        number=page.number,
+        media_box=page.media_box,
+        crop_box=page.crop_box,
+        rotation=page.rotation,
+        spans=page.spans,
+        objects=page.objects,
+        pypdf_text=text,
+    )
+
+
+def _hidden_layers(reader: PdfReader) -> tuple[str, ...]:
+    """Names of optional-content groups that are off in the default configuration."""
+    properties = get(get(reader.trailer, "/Root"), "/OCProperties")
+    default = get(properties, "/D")
+    if default is None:
+        return ()
+    groups: list[Any] = list(as_array(get(properties, "/OCGs")) or [])
+    on = {identity(ref) for ref in as_array(get(default, "/ON")) or []}
+    off = {identity(ref) for ref in as_array(get(default, "/OFF")) or []}
+    base_off = as_name(get(default, "/BaseState")) == "/OFF"
+    names = []
+    for ref in groups:
+        key = identity(ref)
+        if key in off or (base_off and key not in on):
+            name = as_text(get(as_dict(ref), "/Name"))
+            if name and name not in names:
+                names.append(name)
+    return tuple(names)
+
+
+def _reason(exc: Exception) -> str:
+    message = " ".join(str(exc).split())
+    return f"{type(exc).__name__}: {message}" if message else type(exc).__name__

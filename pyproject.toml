@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pdf-probe"
-version = "0.3.1"
-description = "Turn PDFs into token-efficient Markdown for AI agents, with detection of hidden and injected content (in development)."
+version = "0.4.0"
+description = "Turn PDFs into token-efficient Markdown for AI agents, containing only what a person would see: hidden and injected content is detected, explained and removed."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
@@ -28,6 +28,10 @@ classifiers = [
 
 dependencies = [
     "pypdf>=7.4.2",
+    # pdfium: spans with their rendering attributes, and page rendering (D-018).
+    "pypdfium2>=5.16",
+    # Pixel differences between renders.
+    "pillow>=11.0",
 ]
 
 [project.optional-dependencies]
@@ -44,10 +48,9 @@ dev = [
     "markdown-it-py>=3.0",
 ]
 
-# The benchmark harness in bench/ (not shipped in the wheel).
-bench = [
-    "pillow>=11.0",
-]
+# The benchmark harness in bench/ (not shipped in the wheel). Its generator
+# needs only Pillow, which is now a core dependency.
+bench = []
 
 [project.scripts]
 pdf-probe = "pdf_probe.__main__:main"
@@ -60,6 +63,9 @@ Issues = "https://github.com/maximshilo/pdf-probe/issues"
 [tool.setuptools.packages.find]
 include = ["pdf_probe*"]
 
+[tool.setuptools.package-data]
+pdf_probe = ["rules/*.toml"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = "test_*.py"
@@ -68,11 +74,15 @@ python_functions = "test_*"
 addopts = "--verbose --strict-markers"
 # With PYTHONWARNDEFAULTENCODING=1 (set by nox and CI), any file or pipe opened
 # without an explicit encoding fails the tests: on Windows the default is not UTF-8.
-filterwarnings = ["error::EncodingWarning"]
+# pypdfium2 reads its own version file that way at import; it's ASCII, so harmless.
+filterwarnings = [
+    "error::EncodingWarning",
+    "ignore::EncodingWarning:pypdfium2_raw.version",
+]
 markers = [
     "unit: a single class or function in isolation, no PDF on disk",
-    "integration: pipeline stages run directly against real PDFs",
-    "e2e: the full pipeline through build_report() or the CLI",
+    "integration: extraction, rendering and detectors against generated PDFs",
+    "e2e: scan() with its analysis process, the content Markdown, and the CLI",
     "bench: the benchmark harness in bench/",
 ]
 
@@ -106,9 +116,14 @@ check_untyped_defs = true
 module = ["pdf_probe.*", "bench.*"]
 disallow_untyped_defs = true
 
+# pypdfium2 ships no type information.
+[[tool.mypy.overrides]]
+module = ["pypdfium2", "pypdfium2.*"]
+ignore_missing_imports = true
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B"]
+select = ["E", "F", "W", "I", "UP", "B", "PLE2502"]

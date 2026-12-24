@@ -7,33 +7,25 @@
 
 # pdf-probe
 
-**pdf-probe** turns PDFs into Markdown for AI agents and people. It
-extracts a document's text and metadata into a compact, readable Markdown
-report that the PDF can't tamper with.
-
-> [!IMPORTANT]
-> **Project status:** pdf-probe is in early development (0.3.x). Today it
-> extracts text and metadata. It does **not yet detect hidden text or
-> prompt-injection attempts**, so don't rely on it to make an untrusted PDF
-> safe. Detection is the focus of 0.4; a benchmark harness already measures
-> it against other tools. See [[Roadmap]].
-
-## Where it's heading
-
-pdf-probe is becoming a safety gateway between untrusted PDFs and AI agents.
-For any PDF it will produce:
+**pdf-probe** sits between untrusted PDFs and AI agents. For any PDF it
+produces:
 
 1. token-efficient Markdown containing only what a human reader would
-   actually see;
-2. a report of hidden or injected content (white text, off-page text,
-   invisible layers, instructions aimed at AI) with its location;
-3. an explainable safety verdict.
+   actually see, with every hidden passage it found left out;
+2. findings: hidden or injected content (white or microscopic text,
+   off-page text, invisible layers, hidden Unicode, instructions aimed at
+   an AI in metadata or scripts), with its location and evidence;
+3. an explainable verdict: `clean`, `review`, `flagged` or `quarantine`.
+
+> [!IMPORTANT]
+> **Project status:** early development (0.4.x). Detection is new, and its
+> verdicts are risk levels, not guarantees. See [[Roadmap]].
 
 ## Start here
 
 - [[Installation]]
 - [[Usage]]: the command line and the Python API
-- [[Output format|Output-Format]]: what's in the slim and full reports
+- [[Output format|Output-Format]]: the Markdown, the JSON result, verdicts and severities
 - [[Exit codes|Exit-Codes]]
 - [[How it works|How-It-Works]]
 - [[FAQ]]

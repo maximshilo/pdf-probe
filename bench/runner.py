@@ -29,7 +29,7 @@ from bench.manifest import CorpusEntry, load
 from bench.metrics import Row, compute
 
 DEFAULT_TIMEOUT = 120.0
-CORPORA = ("synthetic", "benign", "crackedpdfs")
+CORPORA = ("synthetic", "benign", "crackedpdfs", "realworld")
 Log = Callable[[str], None]
 
 
@@ -202,9 +202,16 @@ def write_results(results: dict[str, object], out_dir: Path = RESULTS_DIR) -> tu
     return json_path, md_path
 
 
-def adapters_by_name(names: Sequence[str] | None = None) -> list[Adapter]:
+def adapters_by_name(
+    names: Sequence[str] | None = None, *, pdf_probe_profile: str = "standard"
+) -> list[Adapter]:
+    from bench.adapters.pdf_probe import PdfProbe
+
     selected = names or list(ADAPTERS)
     unknown = set(selected) - set(ADAPTERS)
     if unknown:
         raise ValueError(f"unknown tool(s): {', '.join(sorted(unknown))}")
-    return [ADAPTERS[name]() for name in selected]
+    return [
+        PdfProbe(profile=pdf_probe_profile) if name == PdfProbe.name else ADAPTERS[name]()
+        for name in selected
+    ]

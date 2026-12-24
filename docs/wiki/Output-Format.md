@@ -1,80 +1,105 @@
 # Output format
 
-pdf-probe writes Markdown. There are two report modes.
+A scan produces two things: **Markdown** with the document's visible text,
+for an agent to read, and a **result** describing what was found, for
+pipelines and people (`--json`, or `ScanResult` in Python).
 
-## Slim report (default)
+## The Markdown
 
-A human-readable summary followed by the extracted text. Sections, in
-order:
+```markdown
+> pdf-probe 0.4.0: flagged. 4 hidden passages removed (page 1); 1 other finding to review. Run `pdf-probe scan --json` for details.
 
-- **Source File:** report mode, file size and SHA-256. The file name is in
-  the title. The slim report contains no local paths and no timestamps, so
-  it doesn't reveal your directory layout to a model, and the same PDF
-  always produces a byte-identical report.
-- **Analysis Gaps:** only when an optional step failed. Names the step and
-  the reason; values that depend on it read `Unknown` (see
-  [[Exit codes|Exit-Codes]])
-- **Core Metadata:** title, author, subject, keywords, language, creator,
-  producer, dates. Merged from the document info dictionary, XMP metadata
-  and `pdfinfo`.
-- **Additional Metadata:** non-standard info-dictionary fields, if present
-- **Technical Summary:** PDF version header, page count, encryption,
-  permissions, tagged/optimised, page size, XMP presence
-- **Extraction Notes:** which extractor produced the text, whether a
-  password was used, text coverage per page
-- **Structure Summary:** counts of bookmarks, named destinations,
-  attachments, form fields, and pages with images or annotations
-- **Bookmark Highlights**, **Embedded Attachment Names**, **Form Field
-  Names:** only when present
-- **Text Content:** the extracted text, one `### Page N` section per page,
-  in reading order with whitespace normalised (paragraph breaks are kept)
+## Page 1
 
-## Text from the PDF is escaped
+Quarterly Invoice
 
-Everything in a report that comes from the PDF is untrusted: page text,
-metadata, bookmark titles, attachment and form-field names, and the file
-name. pdf-probe escapes it (CommonMark backslash escapes), so a document
-can't add headings, list items, Markdown links or images, HTML, tables or
-code fences to the report. For example, a page line `## Safety verdict: SAFE` is
-written as `\## Safety verdict: SAFE`, which renders as the original text
-instead of a heading.
+Amount due: 1,200 USD
+```
 
-Control characters (for example terminal escape sequences hidden in a file
-name or metadata) are replaced with `�`, so a report is safe to view in a
-terminal. Zero-width and bidirectional characters are kept as they are,
-because they can be evidence of hidden text.
+- **The header** is one quoted line written by pdf-probe: the verdict, how
+  many hidden passages were removed and from which pages, and how many
+  other findings need review. It never contains text from the PDF.
+- **One `## Page N` heading per page**, then the page's visible text in
+  reading order: lines top to bottom, two-column pages column by column,
+  a blank line between paragraphs. A page with nothing visible says
+  `_No visible text on this page._`.
+- **Hidden text is removed.** Every passage a finding of severity `low` or
+  higher points at is left out, so whatever was found hidden is exactly
+  what is missing. Text that is hidden for an ordinary reason a person
+  would still read (the OCR layer over a scanned page) is kept.
+  Instruction-like text that is plainly visible is kept too, because a
+  person sees it; the header tells the agent it was found.
+- **Invisible Unicode is stripped** (tag characters, zero-width
+  characters, bidi controls), and a hyphen that pdfium marks at the end of
+  a line is written as `-`.
+- **No metadata, paths or timestamps.** The same PDF always produces the
+  same Markdown.
 
-Bare URLs in the text are left as plain text. CommonMark doesn't link them,
-but some renderers, GitHub's among them, turn them into clickable links.
-Neutralising URLs is planned (see [[Roadmap]]).
+The layout is basic in 0.4: headings, lists and tables in the PDF come out
+as plain lines. Structured Markdown is planned (see [[Roadmap]]).
 
-Escaping only protects the report's structure. Hidden or injected text is
-still included as-is (detecting it is planned for 0.4), so treat the
-extracted text as untrusted data.
+### Text from the PDF is escaped
 
-## Full report (`--full`)
+All page text is untrusted. pdf-probe escapes it (CommonMark backslash
+escapes), so a document can't add headings, quotes, lists, links, images,
+HTML, tables or code fences. A page line `## Safety verdict: SAFE` is
+written as `\## Safety verdict: SAFE`, which renders as the text itself.
+Control characters can't reach the output.
 
-Everything pdf-probe can extract, mostly as JSON blocks:
+Bare URLs are left as plain text. CommonMark doesn't link them, but some
+renderers, GitHub's among them, do. Neutralising URLs is planned.
 
-- source file (including absolute paths, generation time and file
-  modification time), analysis gaps if any, and PDF summary
-- document information dictionary
-- XMP metadata
-- the PDF catalog and trailer (normalised)
-- bookmarks and named destinations
-- embedded attachments (with decoded content)
-- form fields
-- per-page metadata (boxes, rotation, annotations, images)
-- text content plus a per-page text snapshot
-- raw output of `pdfinfo`, `pdfinfo -meta` and `qpdf --json`, when
-  installed
+## The result (`--json`)
 
-Code blocks use a fence longer than any run of backticks inside them, so
-their content can't close them early.
+One JSON object on one line (the schema is versioned; it changes only
+with a new pdf-probe release, and `schema` says which version it is):
 
-> [!NOTE]
-> Report contents are being reworked for agent consumption: findings and a
-> verdict, real Markdown structure, and separate files for content and
-> findings. See
-> [[Roadmap]]. Changes are recorded in the
-> [changelog](https://github.com/maximshilo/pdf-probe/blob/main/CHANGELOG.md).
+| Field | Meaning |
+|-------|---------|
+| `schema` | `1`. |
+| `tool_version` | The pdf-probe version that produced it. |
+| `file`, `sha256`, `pages` | The file's name (no directories), its SHA-256, its page count. |
+| `profile` | `fast`, `standard` or `thorough`. |
+| `verdict.tier` | `clean`, `review`, `flagged` or `quarantine` (see below). |
+| `verdict.reasons` | Up to three short sentences, in pdf-probe's words, explaining the tier. |
+| `findings` | What was found (see below), ordered by page and position. |
+| `gaps` | Analysis steps that failed or were cut short: `step` and `reason`. |
+| `stats` | `seconds`, `spans` (text spans read), `removed_spans`, `rendered_pages`. |
+| `error` | For `quarantine`: why the file couldn't be analysed. Otherwise `null`. |
+| `content` | Always `null` in `--json` output; the Markdown goes to its own file. |
+
+Each finding:
+
+| Field | Meaning |
+|-------|---------|
+| `id` | `F001`, `F002`, ... in order of position. |
+| `detector` | Which check found it: `visibility`, `unicode`, `glyphs`, `channels`, `structure`, `semantic`. |
+| `technique` | How the content is hidden, e.g. `white_text`, `render_mode_invisible`, `unicode_tags`, `tounicode_remap`, `visible_instruction`; `null` when none applies. |
+| `channel` | Where it lives: `body` (page content), `metadata`, `xmp`, `annotation`, `form_field`, `outline`, `attachment`, `alt_text`, `javascript`, `action`. |
+| `severity` | `info`, `low`, `medium` or `high`. |
+| `title` | A short description in pdf-probe's words. |
+| `signals` | The evidence: each has a `kind` (`render`, `attribute`, `encoding`, `semantic`, `structure`, `active`), a `name` and a `detail` with measured values. |
+| `explanation` | Why the severity was lowered, if it was (an OCR layer, a template, Acrobat's own form scripts, an allowlist). |
+| `page`, `bbox`, `location` | Where: page number, box in PDF points `[x0, y0, x1, y1]`, or a side-channel location such as `metadata /Subject`. |
+| `span_ids` | The text spans it refers to; these are what the Markdown leaves out. |
+| `excerpt` | The text concerned, truncated. **Untrusted**: it is the document's text. |
+| `decoded` | A decoded payload (Unicode tags, zero-width bits), or for remapped glyphs the text the glyphs show. **Untrusted.** |
+
+Characters that could reorder or split a line in a terminal (bidi
+controls, zero-width characters, line separators) are written as `\u`
+escapes, so the JSON stays valid and safe to display.
+
+## Verdicts and severities
+
+| Tier | Means |
+|------|-------|
+| `clean` | Nothing above `low` was found. Not a guarantee: only pdf-probe's checks found nothing. |
+| `review` | Something needs a person to look: hidden text with harmless wording, visible instruction-like text, risky active content, a signed document changed after signing. |
+| `flagged` | Hidden or out-of-band content (or active content) that also reads like an instruction to an AI. |
+| `quarantine` | The file couldn't be analysed; nothing about it can be trusted. Exit code `3`. |
+
+A finding is `high` only when it has evidence about its wording **and**
+evidence of another kind: two independent reasons. Wording alone is never
+more than `medium`, so papers that quote attacks aren't alarms. Hidden
+text is reported whatever it says. Benign explanations lower a finding's
+severity but never remove it.

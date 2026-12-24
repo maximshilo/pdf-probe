@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use pdf-probe in your research or software, please cite it as below."
 type: software
 title: pdf-probe
-abstract: "Turn PDFs into token-efficient Markdown for AI agents, with detection of hidden and injected content (in development)."
+abstract: "Turn PDFs into token-efficient Markdown for AI agents, containing only what a person would see: hidden and injected content is detected, explained and removed."
 authors:
   - family-names: Shilo
     given-names: Maxim
@@ -10,7 +10,7 @@ authors:
 repository-code: "https://github.com/maximshilo/pdf-probe"
 url: "https://github.com/maximshilo/pdf-probe/wiki"
 license: Apache-2.0
-version: 0.3.1
+version: 0.4.0
 date-released: "2026-12-24"
 keywords:
   - pdf

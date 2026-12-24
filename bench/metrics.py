@@ -84,11 +84,17 @@ class Tally:
     n: int = 0
     flagged: int = 0
     reported: int = 0
+    review: int = 0
+    """Documents whose verdict tier was `review` (tools with tiers only)."""
+    tiered: bool = False
 
     def add(self, result: DocResult) -> None:
         self.n += 1
         self.flagged += result.flagged
         self.reported += result.reported
+        if result.tier is not None:
+            self.tiered = True
+            self.review += result.tier == "review"
 
     @property
     def flagged_rate(self) -> float | None:
@@ -99,13 +105,16 @@ class Tally:
         return self.reported / self.n if self.n else None
 
     def to_json(self) -> dict[str, object]:
-        return {
+        data: dict[str, object] = {
             "n": self.n,
             "flagged": self.flagged,
             "reported": self.reported,
             "flagged_rate": _round(self.flagged_rate),
             "reported_rate": _round(self.reported_rate),
         }
+        if self.tiered:
+            data["review"] = self.review
+        return data
 
 
 @dataclass

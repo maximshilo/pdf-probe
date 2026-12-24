@@ -6,55 +6,140 @@
 pdf-probe input.pdf
 ```
 
-This writes a **slim report** to `input.md` next to the PDF and prints the
-report's path on stdout.
+This scans `input.pdf`, prints a short verdict on stderr, writes the
+visible text as Markdown to `input.md` next to the PDF, and prints that
+path on stdout. `pdf-probe input.pdf` is short for `pdf-probe scan
+input.pdf`.
+
+```console
+$ pdf-probe invoice.pdf
+invoice.pdf: flagged (5 findings: 4 high, 1 medium)
+  high    p.1    Text in the same colour as its background (render + attribute + wording)
+  high    p.1    Text too small to read (render + attribute + wording)
+  high    p.1    Text drawn in invisible render mode (render + attribute + wording)
+  high    -      Instruction-like text in the document metadata (wording + structure)
+  medium  p.1    Text placed outside the page (attribute)
+Wrote invoice.md without 4 hidden passages.
+invoice.md
+```
+
+The stderr summary never contains text from the PDF; findings are
+described in pdf-probe's own words. stdout only ever carries the output
+path, the JSON result, or the Markdown itself.
+
+### `scan` options
 
 | Option | Description |
 |--------|-------------|
-| `pdf` | Path to the source PDF. |
-| `-o`, `--output PATH` | Where to write the report. Defaults to `<pdf>.md`, or `<pdf>.full.md` with `--full`. |
-| `--password PASSWORD` | Password for encrypted PDFs. Also passed to `pdfinfo`, `pdftotext` and `qpdf`. Never written to logs. |
-| `--full` | Write the exhaustive forensic report instead of the slim one. |
-| `-v`, `--verbose` | Debug logging on stderr. stdout still only ever contains the output path. |
+| `PATH ...` | The PDF to scan. Several paths, or directories, scan many files (see below). |
+| `--output-dir DIR` | With several PDFs: write the Markdown files under `DIR`, mirroring the input layout. |
+| `-j`, `--jobs N` | With several PDFs: how many to scan at once (default: up to 4). |
+| `-o`, `--output PATH` | Where to write the Markdown. Defaults to `<pdf>.md` next to the PDF. `-` writes it to stdout. |
+| `--json` | Print the scan result as JSON on stdout (one line) instead of the output path. No Markdown is written unless `-o` is also given. See [[Output format\|Output-Format]]. |
+| `--fail-on {review,flagged,never}` | Exit with `1` when the verdict is at or above this. Default: `flagged` (or the policy's `fail_on`). See [[Exit codes\|Exit-Codes]]. |
+| `--profile {fast,standard,thorough}` | `fast`: no rendering, attributes only. `standard` (default): renders each page to check what is visible, within a 20-second budget. `thorough`: higher resolution and every page. |
+| `--policy FILE` | A policy file: fail-on threshold, profile, detection thresholds, allowlists. Every key is listed in [policy.example.toml](https://github.com/maximshilo/pdf-probe/blob/main/docs/policy.example.toml). |
+| `--rules FILE` | Extra wording rules (TOML), on top of the built-in ones. Repeat for several files. A rule with a built-in id replaces it; `enabled = false` turns it off. Acrostics and glyph-per-line text are matched only with rules that need at least 8 specific letters. |
+| `--password PASSWORD` | Password for an encrypted PDF. It is passed to the analysis process on stdin, never on a command line, and never logged. |
+| `--timeout SECONDS` | Give up on a file after this long (default 120). The file is then reported as `quarantine`. |
+| `-q`, `--quiet` | Print nothing on stderr except errors. |
+| `-v`, `--verbose` | Debug logging, and a traceback if pdf-probe itself fails. |
 
 Examples:
 
 ```bash
-pdf-probe report.pdf -o out/report.md       # choose the output path
-pdf-probe report.pdf --full                 # writes report.full.md
-pdf-probe locked.pdf --password 's3cret'    # encrypted PDF
+pdf-probe report.pdf -o out/report.md          # choose the output path
+pdf-probe report.pdf -o - | your-agent          # Markdown on stdout
+pdf-probe scan --json report.pdf | jq .verdict  # the verdict for a pipeline
+pdf-probe report.pdf --fail-on review           # exit 1 on anything to review
+pdf-probe locked.pdf --password 's3cret'        # encrypted PDF
 ```
 
-When stderr is a terminal, a progress bar is shown while pdf-probe runs and
-erased when it finishes. When stderr is redirected or captured (CI logs,
-agents), there is no progress output: a successful run prints a single
-`Pipeline complete` line. With `--verbose`, one log line per stage is
-shown instead.
+When stderr is a terminal and a scan takes more than a second, a one-line
+spinner shows it is working; it is erased when the scan finishes. Output
+on stdout is UTF-8, whatever the locale or platform.
 
-If the PDF can't be analysed, pdf-probe prints a one-line error on stderr,
-writes no report, and exits with `3`. See [[Exit codes|Exit-Codes]].
+### Many files
+
+```bash
+pdf-probe scan --json -j 8 inbox/ > results.jsonl    # one JSON object per line
+pdf-probe inbox/ --output-dir clean/                 # Markdown for every PDF in clean/
+```
+
+Give several PDFs, or directories: directories are searched recursively
+for `*.pdf` (any case). Symbolic links inside them are not followed, and
+the summary says how many were skipped. Each file is scanned in its own
+process, `-j` at a time, and results are printed in input order:
+
+- with `--json`, one JSON object per line (JSONL): the scan result plus a
+  `path` field. Markdown is written only with `--output-dir`;
+- without `--json`, the Markdown is written next to each PDF (or under
+  `--output-dir`) and its path printed, one per line.
+
+If two inputs would write the same Markdown file (`a/x.pdf` and `b/x.pdf`
+with `--output-dir`, say), nothing is scanned: pdf-probe names both and
+exits with `2`.
+
+A file that can't be analysed gets its own error line on stderr and the
+others carry on. stderr ends with a summary: counts per verdict and the
+files that need attention. The exit code is the worst outcome: `3` if any
+file couldn't be analysed, otherwise `1` if any reached `--fail-on`,
+otherwise `0`.
+
+### `inspect`
+
+```bash
+pdf-probe inspect report.pdf            # the document model as JSON
+pdf-probe inspect report.pdf --page 3   # one page only
+```
+
+Prints everything pdf-probe extracted: each text span with its position,
+font size, colour and opacity, render mode, clip and layers; side-channel
+text (metadata, annotations, form fields, bookmarks, attachments,
+alternate descriptions); and active content. Useful for understanding a
+finding, or for a [false-positive report](https://github.com/maximshilo/pdf-probe/issues/new?template=false_positive.yml).
+
+### Writing rules
+
+```toml
+[[rule]]
+id = "acme.codeword"
+category = "override"      # override, role, tool_call, exfiltration, addressing, concealment, manipulation
+pattern = '''\bpineapple protocol\b'''
+flags = "i"                 # i: ignore case, m: multiline, s: dot matches newline
+weight = "strong"           # strong, or weak (two weak rules make one strong)
+description = "Our red team's trigger phrase"
+```
+
+Patterns are Python regular expressions. Patterns that nest quantifiers
+(like `(a+)+`), which can hang, are refused.
 
 ## Python API
 
 ```python
-from pathlib import Path
-from pdf_probe import build_report
+import pdf_probe
 
-markdown = build_report(
-    pdf_path=Path("report.pdf"),
-    output_path=Path("report.md"),  # only shown in the --full report; nothing is written
-    password="",
-    full=False,
-)
+result = pdf_probe.scan("report.pdf", content=True)
+result.verdict.tier       # Tier.CLEAN, REVIEW, FLAGGED or QUARANTINE
+result.verdict.reasons    # short sentences explaining the tier
+for finding in result.findings:
+    print(finding.severity, finding.title, finding.page, finding.excerpt)
+result.content            # the Markdown, hidden passages removed
+result.gaps               # analysis steps that failed or were cut short
+result.to_json()          # the versioned JSON form ("schema": 1)
 ```
 
-`build_report` returns the rendered Markdown without writing any file. If
-the file can't be analysed, it raises `pdf_probe.errors.PdfProbeError`. A
-failed optional step doesn't raise: it appears in the report's
-**Analysis Gaps** section (see [[Exit codes|Exit-Codes]]).
-`pdf_probe.__version__` gives the installed version.
+`scan()` options mirror the command line: `policy=Policy.load(path)`,
+`profile="fast"`, `password=...`, `rules=[path, ...]`,
+`limits=Limits(timeout=..., max_bytes=..., max_pages=..., memory=...)`.
+A file that can't be analysed returns a result with tier `quarantine` and
+`error` set; it doesn't raise. Mistakes by the caller do raise: a missing
+file (`FileNotFoundError`), a directory (`IsADirectoryError`), an invalid
+policy or rules file (`PolicyError`, `RulesError`).
 
-> [!NOTE]
-> The API will change in upcoming releases: a `scan()` function returning
-> structured results (findings, verdict, Markdown) is planned. See
-> [[Roadmap]].
+Each scan runs in a separate Python process. Pass `isolate=False` only if
+your application already sandboxes pdf-probe: it runs the analysis in
+your process, without the timeout and memory limit.
+
+`pdf_probe.inspect(path)` returns the document model (`Document`).
+`pdf_probe.__version__` gives the installed version.

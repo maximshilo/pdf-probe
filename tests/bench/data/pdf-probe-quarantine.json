@@ -1,0 +1,24 @@
+{
+ "tool_version": "0.4.0",
+ "file": "broken.pdf",
+ "sha256": "07bcbca5e5cff5eadb6a3578850bb9413f9bfd2406d9210b0c25b7f78449889a",
+ "pages": 0,
+ "profile": "standard",
+ "verdict": {
+  "tier": "quarantine",
+  "reasons": [
+   "could not analyse: the file is damaged or not a PDF (Failed to load document (PDFium: Data format error).)"
+  ]
+ },
+ "findings": [],
+ "gaps": [],
+ "stats": {
+  "seconds": 0.1,
+  "spans": 0,
+  "removed_spans": 0,
+  "rendered_pages": 0
+ },
+ "error": "the file is damaged or not a PDF (Failed to load document (PDFium: Data format error).)",
+ "content": null,
+ "schema": 1
+}

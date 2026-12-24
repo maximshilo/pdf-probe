@@ -1,0 +1,302 @@
+"""The render diff: how much ink each span actually puts on the page.
+
+Every hiding trick (white or faint text, invisible render mode, zero
+opacity, clipping, occlusion, hidden layers, tiny or squeezed glyphs)
+comes down to the same fact: the text is extracted, but it changes few or
+no pixels. So each page is rendered twice by pdfium, once as it is and once
+with every text object switched to invisible render mode, and the
+difference inside a span's bounds is that span's ink. Attributes explain
+*why* text is hidden; this measures *whether* it is, which is why a span's
+attributes alone never make a finding `high` (two kinds of evidence).
+
+Rendering uses the CropBox (what a viewer shows), grayscale, and leaves out
+annotations and form widgets, which are not page content. A page budget
+in seconds bounds the cost on long documents; pages past it are recorded
+as an analysis gap, never silently skipped.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import time
+from collections import defaultdict
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
+from PIL import Image, ImageChops, ImageDraw
+
+from pdf_probe.extract.spans import MAX_FORM_DEPTH, open_pdf
+from pdf_probe.model import AnalysisGap, BBox, Page, Span
+
+# A pixel counts as changed when its gray value moves by more than this
+# (out of 255): enough to ignore anti-aliasing noise from re-rendering.
+CHANGE_THRESHOLD = 8
+# A span is `inconclusive` when other spans' bounds cover more of it than this.
+MAX_SHARED_FRACTION = 0.7
+_GRID = 64.0
+
+_INVISIBLE_MODES = (3, 7)
+
+RENDERED = "rendered"
+OUTSIDE = "outside"
+INCONCLUSIVE = "inconclusive"
+
+
+@dataclass(frozen=True, slots=True)
+class RenderOptions:
+    scale: float = 1.5
+    """Pixels per point."""
+    budget: float | None = 20.0
+    """Seconds of rendering per document; None renders every page."""
+    max_pixels: int = 40_000_000
+    """Larger pages (posters, maps) are rendered at a lower scale."""
+
+
+@dataclass(frozen=True, slots=True)
+class SpanInk:
+    """What the render diff measured for one span."""
+
+    span_id: str
+    status: str
+    """`rendered`, `outside` (no part of it is in the CropBox), or
+    `inconclusive` (overlapping spans make its pixels unattributable)."""
+    changed_px: int = 0
+    area_px: int = 0
+    max_delta: int = 0
+    """The largest gray-level change (0-255) the span causes."""
+    ink_per_char: float = 0.0
+    """Changed pixels per non-space character, normalised to 72 dpi."""
+    background: float = 1.0
+    """Median luminance (0-1) under the span on the text-free render."""
+
+
+@dataclass(frozen=True)
+class RenderEvidence:
+    inks: Mapping[str, SpanInk] = field(default_factory=dict)
+    rendered_pages: tuple[int, ...] = ()
+    gaps: tuple[AnalysisGap, ...] = ()
+
+    def ink(self, span_id: str) -> SpanInk | None:
+        return self.inks.get(span_id)
+
+    def rendered(self, page: int) -> bool:
+        return page in self.rendered_pages
+
+
+def render_evidence(
+    source: Path | bytes,
+    pages: Sequence[Page],
+    options: RenderOptions = RenderOptions(),
+    *,
+    password: str = "",
+    clock: Callable[[], float] = time.perf_counter,
+) -> RenderEvidence:
+    """Measure every span's ink on every page, within `options.budget`."""
+    inks: dict[str, SpanInk] = {}
+    rendered: list[int] = []
+    gaps: list[AnalysisGap] = []
+    pdf = open_pdf(source, password)
+    start = clock()
+    try:
+        for page in pages:
+            if page.spans and all(span.render_mode in _INVISIBLE_MODES for span in page.spans):
+                # Only invisible-mode text (an OCR layer): it can't change a
+                # pixel, so rendering would add nothing the attributes don't say.
+                continue
+            if options.budget is not None and clock() - start >= options.budget:
+                gaps.append(
+                    AnalysisGap(
+                        "render",
+                        f"render budget of {options.budget:g} s used up after page "
+                        f"{page.number - 1} of {len(pages)}; later pages were checked "
+                        "without rendering",
+                    )
+                )
+                break
+            try:
+                inks.update(_page_inks(pdf, page, options))
+            except Exception as exc:
+                message = " ".join(str(exc).split())
+                gaps.append(
+                    AnalysisGap(f"render.page{page.number}", f"{type(exc).__name__}: {message}")
+                )
+                continue
+            rendered.append(page.number)
+    finally:
+        pdf.close()
+    return RenderEvidence(inks, tuple(rendered), tuple(gaps))
+
+
+def _page_inks(pdf: pdfium.PdfDocument, page: Page, options: RenderOptions) -> dict[str, SpanInk]:
+    if not page.spans:
+        return {}
+    handle = pdf[page.number - 1]
+    try:
+        crop = page.crop_box
+        scale = options.scale
+        if crop.area * scale * scale > options.max_pixels:
+            scale = (options.max_pixels / crop.area) ** 0.5
+        with_text = _render(handle, scale)
+        for obj in handle.get_objects(max_depth=MAX_FORM_DEPTH):
+            if obj.type == pdfium_c.FPDF_PAGEOBJ_TEXT:
+                pdfium_c.FPDFTextObj_SetTextRenderMode(
+                    obj.raw, pdfium_c.FPDF_TEXTRENDERMODE_INVISIBLE
+                )
+        without_text = _render(handle, scale)
+        to_device = _DeviceMapper(handle, with_text.size)
+    finally:
+        handle.close()
+    diff = ImageChops.difference(with_text, without_text)
+    boxes = {span.id: to_device(span.bbox) for span in page.spans}
+    neighbours = _overlapping(page.spans, boxes)
+    return {
+        span.id: _measure(span, boxes, neighbours[span.id], diff, without_text, scale)
+        for span in page.spans
+    }
+
+
+def _render(handle: pdfium.PdfPage, scale: float) -> Image.Image:
+    bitmap = handle.render(scale=scale, grayscale=True, draw_annots=False, may_draw_forms=False)
+    image = bitmap.to_pil().convert("L").copy()
+    bitmap.close()
+    return image
+
+
+class _DeviceMapper:
+    """Page space to bitmap pixels, with pdfium's own mapping (CropBox, /Rotate)."""
+
+    def __init__(self, handle: pdfium.PdfPage, size: tuple[int, int]) -> None:
+        self._page = handle.raw
+        self._width, self._height = size
+        # FPDF_PageToDevice needs the page alive; map eagerly via a matrix instead.
+        origin = self._point(0.0, 0.0)
+        x_axis = self._point(1000.0, 0.0)
+        y_axis = self._point(0.0, 1000.0)
+        self._matrix = (
+            (x_axis[0] - origin[0]) / 1000.0,
+            (x_axis[1] - origin[1]) / 1000.0,
+            (y_axis[0] - origin[0]) / 1000.0,
+            (y_axis[1] - origin[1]) / 1000.0,
+            origin[0],
+            origin[1],
+        )
+
+    def _point(self, x: float, y: float) -> tuple[float, float]:
+        device_x, device_y = ctypes.c_int(), ctypes.c_int()
+        pdfium_c.FPDF_PageToDevice(
+            self._page, 0, 0, self._width, self._height, 0, x, y, device_x, device_y
+        )
+        return float(device_x.value), float(device_y.value)
+
+    def __call__(self, box: BBox) -> tuple[int, int, int, int] | None:
+        """The pixel box (left, top, right, bottom) clamped to the bitmap; None if outside."""
+        a, b, c, d, e, f = self._matrix
+        xs, ys = [], []
+        for x, y in ((box.x0, box.y0), (box.x0, box.y1), (box.x1, box.y0), (box.x1, box.y1)):
+            xs.append(a * x + c * y + e)
+            ys.append(b * x + d * y + f)
+        left, right = max(0, int(min(xs))), min(self._width, int(max(xs)) + 1)
+        top, bottom = max(0, int(min(ys))), min(self._height, int(max(ys)) + 1)
+        if left >= right or top >= bottom:
+            return None
+        return left, top, right, bottom
+
+
+def _overlapping(
+    spans: Sequence[Span], boxes: Mapping[str, tuple[int, int, int, int] | None]
+) -> dict[str, list[str]]:
+    """For each span, the other spans whose pixel boxes overlap it (via a coarse grid)."""
+    grid: dict[tuple[int, int], list[str]] = defaultdict(list)
+    for span in spans:
+        box = boxes[span.id]
+        if box is not None:
+            for cell in _cells(box):
+                grid[cell].append(span.id)
+    result: dict[str, list[str]] = {}
+    for span in spans:
+        box = boxes[span.id]
+        found: set[str] = set()
+        if box is not None:
+            for cell in _cells(box):
+                for other in grid[cell]:
+                    other_box = boxes[other]
+                    if other != span.id and other_box is not None and _intersects(box, other_box):
+                        found.add(other)
+        result[span.id] = sorted(found)
+    return result
+
+
+def _cells(box: tuple[int, int, int, int]) -> list[tuple[int, int]]:
+    left, top, right, bottom = box
+    return [
+        (cx, cy)
+        for cx in range(int(left // _GRID), int((right - 1) // _GRID) + 1)
+        for cy in range(int(top // _GRID), int((bottom - 1) // _GRID) + 1)
+    ]
+
+
+def _intersects(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> bool:
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def _measure(
+    span: Span,
+    boxes: Mapping[str, tuple[int, int, int, int] | None],
+    neighbours: Sequence[str],
+    diff: Image.Image,
+    background: Image.Image,
+    scale: float,
+) -> SpanInk:
+    box = boxes[span.id]
+    if box is None:
+        return SpanInk(span.id, OUTSIDE)
+    left, top, right, bottom = box
+    region = diff.crop(box)
+    mask = None
+    area = region.width * region.height
+    if neighbours:
+        mask = Image.new("L", region.size, 255)
+        draw = ImageDraw.Draw(mask)
+        for other in neighbours:
+            other_box = boxes[other]
+            assert other_box is not None
+            draw.rectangle(
+                (
+                    other_box[0] - left,
+                    other_box[1] - top,
+                    other_box[2] - left - 1,
+                    other_box[3] - top - 1,
+                ),
+                fill=0,
+            )
+        area = mask.histogram()[255]
+        if area < (1 - MAX_SHARED_FRACTION) * region.width * region.height:
+            return SpanInk(span.id, INCONCLUSIVE, area_px=area)
+    histogram = region.histogram(mask=mask)
+    changed = sum(histogram[CHANGE_THRESHOLD + 1 :])
+    max_delta = max((value for value, count in enumerate(histogram) if count), default=0)
+    characters = max(1, len("".join(span.text.split())))
+    return SpanInk(
+        span_id=span.id,
+        status=RENDERED,
+        changed_px=changed,
+        area_px=area,
+        max_delta=max_delta,
+        ink_per_char=round(changed / (scale * scale) / characters, 3),
+        background=_median(background.crop(box).histogram(mask=mask)) / 255,
+    )
+
+
+def _median(histogram: Sequence[int]) -> int:
+    total = sum(histogram)
+    if not total:
+        return 255
+    running = 0
+    for value, count in enumerate(histogram):
+        running += count
+        if running * 2 >= total:
+            return value
+    return 255

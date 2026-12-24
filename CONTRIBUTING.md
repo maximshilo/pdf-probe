@@ -14,7 +14,7 @@ Install the package with its dev dependencies, ideally inside a virtualenv:
 pip install -e ".[dev,bench]"
 ```
 
-This pulls in `pytest`, `pytest-cov`, `black`, `ruff`, `nox`, `pre-commit`, `pyyaml`, and `mypy` on top of the runtime dependency (`pypdf`), plus `pillow` for the benchmark harness in `bench/`.
+This pulls in `pytest`, `pytest-cov`, `black`, `ruff`, `nox`, `pre-commit`, `pyyaml`, and `mypy` on top of the runtime dependencies (`pypdf`, `pypdfium2` and `pillow`). The `bench` extra is kept for the benchmark harness in `bench/`, which currently needs nothing beyond those.
 
 Then install the git hooks, so formatting and lint run on every commit:
 
@@ -40,15 +40,16 @@ Run the full check suite with a single command:
 nox
 ```
 
-This runs five sessions, each in its own isolated environment:
+This runs six sessions, each in its own isolated environment:
 
 - `tests`: `pytest` with coverage
 - `lint`: every pre-commit hook on all files
 - `typecheck`: `mypy` over `pdf_probe` and `bench`, configured in `[tool.mypy]` in `pyproject.toml`. New code must be fully typed; every `# type: ignore` needs an error code and a reason
 - `licenses`: the dependency-licence gate
 - `consistency`: checks that public-facing facts agree across files
+- `bench_guard`: the detection regression guard (below)
 
-A pull request should pass all five.
+A pull request should pass all six.
 
 To auto-fix formatting and lint issues instead of just checking them:
 
@@ -97,8 +98,8 @@ Every test module is marked with its category, so you can run one category at a 
 
 ```bash
 pytest -m unit          # single classes and functions, plus the scripts/ tooling
-pytest -m integration   # pipeline stages against real PDFs
-pytest -m e2e           # the full pipeline and CLI
+pytest -m integration   # extraction, rendering and detectors against generated PDFs
+pytest -m e2e           # scan(), the content Markdown and the CLI
 pytest -m bench         # the benchmark harness in bench/ (also marked unit)
 ```
 
@@ -123,6 +124,14 @@ python -m bench tools install
 python -m bench run --corpus synthetic,benign --split dev --name my-change -j 4
 ```
 
+`nox -s bench_guard` (part of `nox` and CI) is a fast regression guard: it
+generates the synthetic corpus, scans its dev split with `pdf_probe.scan()`
+and compares recall per technique and the confounders' false-positive rate
+with `bench/guard.toml`. Recall may drop by 5 points at most; false
+positives may not rise. When a change improves detection, run
+`python -m bench guard --update` and commit the new expectations; the diff
+shows what changed.
+
 Changes to detection must come with a benchmark run in the pull request:
 tune on the `dev` split only. Test-split numbers are produced once, with a
 frozen configuration. The corpora are untrusted, often adversarial PDFs:
@@ -145,7 +154,7 @@ Without `-o`, pdf-probe writes its report next to the input PDF, so running it o
 - Linting: `ruff`, rules `E`, `F`, `W`, `I`, `UP`, `B` (`pyproject.toml`'s `[tool.ruff]`).
 - Always pass an explicit `encoding` when opening files or text pipes (`read_text`, `write_text`, `open`, `subprocess.run(text=True)`). Windows doesn't default to UTF-8, and the test suite fails on implicit-encoding I/O (`PYTHONWARNDEFAULTENCODING=1` in nox and CI).
 - No inline comments unless they capture a non-obvious *why* (a constraint, an invariant, a workaround) — see the existing modules for the expected level of documentation in docstrings vs. comments.
-- New behavior should come with test coverage in the matching category (unit for a single class/function, integration for a stage or a few stages against a real `PdfReader`, end-to-end for full CLI runs against on-disk PDFs) — see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#testing) for how the test suite is organized.
+- New behavior should come with test coverage in the matching category (unit for a single class or function, integration for extraction or a detector against PDFs built in code, end-to-end for `scan()` and the CLI). A new detection technique also gets a synthetic recipe with a matched benign confounder in `bench/generate/techniques.py` — see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#testing) for how the test suite is organized.
 
 ## Dependencies and licensing
 

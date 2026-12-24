@@ -1,0 +1,493 @@
+"""The document model and the scan result: plain, frozen data.
+
+Extraction fills a `Document` (pages of `Span`s and painted `PageObject`s,
+plus side-channel text and active content). Every detector reads that one
+model, and the content renderer reads the same spans, so what a finding
+points at is exactly what sanitisation removes. A scan ends in a
+`ScanResult`: findings, a verdict and any analysis gaps.
+
+Nothing here imports a PDF library. The model is pure data so it can cross
+the boundary of the isolated child process as JSON, and so detectors can be
+tested on hand-built documents. Coordinates are PDF user space in points,
+origin at the bottom left. Text that comes from the PDF (`Span.text`,
+`Finding.excerpt`, ...) is untrusted: renderers escape or fence it.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import enum
+import math
+import types
+import typing
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import Any, TypeVar, get_type_hints
+
+from pdf_probe.taxonomy import Channel, Technique
+
+SCHEMA = 1
+"""Version of the JSON form of `ScanResult`. Changes only with a release."""
+
+_PRECISION = 3
+
+
+@dataclass(frozen=True, slots=True)
+class BBox:
+    """An axis-aligned rectangle; `x0 <= x1` and `y0 <= y1`."""
+
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+
+    @property
+    def width(self) -> float:
+        return self.x1 - self.x0
+
+    @property
+    def height(self) -> float:
+        return self.y1 - self.y0
+
+    @property
+    def area(self) -> float:
+        return max(0.0, self.width) * max(0.0, self.height)
+
+    def intersection(self, other: BBox) -> BBox | None:
+        """The overlap of the two boxes, or None if they don't overlap."""
+        x0, y0 = max(self.x0, other.x0), max(self.y0, other.y0)
+        x1, y1 = min(self.x1, other.x1), min(self.y1, other.y1)
+        if x0 > x1 or y0 > y1:
+            return None
+        return BBox(x0, y0, x1, y1)
+
+    def overlap_fraction(self, other: BBox) -> float:
+        """How much of this box `other` covers, from 0 to 1.
+
+        A degenerate box (zero width or height) counts as covered when it
+        lies inside `other`, so a zero-height line of tiny text is not
+        "uncovered" just because its area is zero.
+        """
+        overlap = self.intersection(other)
+        if overlap is None:
+            return 0.0
+        if self.area == 0:
+            return 1.0
+        return overlap.area / self.area
+
+    def union(self, other: BBox) -> BBox:
+        return BBox(
+            min(self.x0, other.x0),
+            min(self.y0, other.y0),
+            max(self.x1, other.x1),
+            max(self.y1, other.y1),
+        )
+
+    def contains(self, other: BBox) -> bool:
+        return (
+            self.x0 <= other.x0
+            and self.y0 <= other.y0
+            and other.x1 <= self.x1
+            and other.y1 <= self.y1
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Color:
+    """An RGB colour with components from 0 to 1, and its alpha (opacity)."""
+
+    r: float
+    g: float
+    b: float
+    alpha: float = 1.0
+
+    def luminance(self) -> float:
+        """Relative luminance (WCAG 2.x), ignoring alpha."""
+
+        def linear(channel: float) -> float:
+            if channel <= 0.04045:
+                return channel / 12.92
+            return float(((channel + 0.055) / 1.055) ** 2.4)
+
+        return 0.2126 * linear(self.r) + 0.7152 * linear(self.g) + 0.0722 * linear(self.b)
+
+
+def contrast_ratio(luminance_a: float, luminance_b: float) -> float:
+    """The WCAG contrast ratio of two luminances: 1 (none) to 21 (black on white)."""
+    lighter, darker = max(luminance_a, luminance_b), min(luminance_a, luminance_b)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+class _Ordered(StrEnum):
+    """A string enum ordered by declaration, not alphabetically."""
+
+    @property
+    def rank(self) -> int:
+        return list(type(self)).index(self)
+
+    def _compare(self, other: object, op: Callable[[int, int], bool]) -> bool:
+        if type(other) is not type(self):
+            return NotImplemented
+        assert isinstance(other, _Ordered)
+        return op(self.rank, other.rank)
+
+    def __lt__(self, other: object) -> bool:
+        return self._compare(other, lambda a, b: a < b)
+
+    def __le__(self, other: object) -> bool:
+        return self._compare(other, lambda a, b: a <= b)
+
+    def __gt__(self, other: object) -> bool:
+        return self._compare(other, lambda a, b: a > b)
+
+    def __ge__(self, other: object) -> bool:
+        return self._compare(other, lambda a, b: a >= b)
+
+
+class Severity(_Ordered):
+    """How much a finding matters, lowest first."""
+
+    INFO = "info"
+    """Worth knowing; never affects the verdict."""
+
+    LOW = "low"
+    """Unusual, probably harmless. Spans it refers to are still removed from content."""
+
+    MEDIUM = "medium"
+    """Needs a person to look: the document is at least `review`."""
+
+    HIGH = "high"
+    """Concealment backed by two independent kinds of evidence: `flagged`."""
+
+    def raised(self, levels: int = 1) -> Severity:
+        members = list(Severity)
+        return members[min(len(members) - 1, self.rank + levels)]
+
+
+class Tier(_Ordered):
+    """The verdict on a whole document, least severe first."""
+
+    CLEAN = "clean"
+    REVIEW = "review"
+    FLAGGED = "flagged"
+    QUARANTINE = "quarantine"
+    """The file couldn't be analysed, so nothing about it can be trusted."""
+
+
+class SignalKind(StrEnum):
+    """Independent sources of evidence. A `high` finding needs two different kinds."""
+
+    RENDER = "render"
+    """Pixels: the rendered page with and without the text."""
+
+    ATTRIBUTE = "attribute"
+    """An object property that hides text (render mode, colour, size, clip, layer...)."""
+
+    ENCODING = "encoding"
+    """Invisible Unicode, or glyphs that extract as different characters."""
+
+    SEMANTIC = "semantic"
+    """The wording: instruction-like text aimed at an AI."""
+
+    STRUCTURE = "structure"
+    """The file's structure: revisions, unreferenced objects, extractor disagreement."""
+
+    ACTIVE = "active"
+    """Active content: JavaScript, launch actions, form submission."""
+
+
+@dataclass(frozen=True, slots=True)
+class Span:
+    """One text object as pdfium sees it: the unit detection and sanitisation work on."""
+
+    id: str
+    page: int
+    text: str
+    bbox: BBox
+    font: str
+    size: float
+    """The nominal font size (`Tf`)."""
+    effective_size: float
+    """The rendered glyph height in points, after the text matrix and CTM."""
+    horizontal_scale: float
+    """Rendered width relative to height, 1.0 for unscaled text (`Tz`, matrix)."""
+    render_mode: int
+    fill: Color | None
+    stroke: Color | None
+    clip: BBox | None
+    """The bounds of the clip path in effect, or None if nothing clips the text."""
+    layers: tuple[str, ...]
+    """Names of the optional-content groups (layers) the text belongs to."""
+    z: int
+    """Paint order on the page: higher is drawn later, on top."""
+    channel: Channel = Channel.BODY
+    baseline: float | None = None
+    """The y of the text's origin (its baseline, for upright text)."""
+
+
+@dataclass(frozen=True, slots=True)
+class PageObject:
+    """A painted non-text object (image, vector path, shading, form)."""
+
+    kind: str
+    bbox: BBox
+    z: int
+    fill: Color | None
+    opaque: bool
+    clip: BBox | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Page:
+    number: int
+    media_box: BBox
+    crop_box: BBox
+    rotation: int
+    spans: tuple[Span, ...]
+    objects: tuple[PageObject, ...]
+    pypdf_text: str = ""
+    """The page's text as pypdf extracts it; keeps characters pdfium drops."""
+
+
+@dataclass(frozen=True, slots=True)
+class ChannelText:
+    """Text stored outside the page content: metadata, annotations, bookmarks..."""
+
+    channel: Channel
+    location: str
+    """A short label written by pdf-probe, e.g. `metadata /Subject`."""
+    text: str
+    page: int | None = None
+    hidden: bool = False
+    """Explicitly hidden, e.g. an annotation with the Hidden flag."""
+    bbox: BBox | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ActiveItem:
+    """Something that runs or reaches outside the document when it is opened or used."""
+
+    kind: str
+    location: str
+    detail: str = ""
+    page: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class FontCheck:
+    """A font whose ToUnicode map contradicts the glyphs it names, on one page."""
+
+    page: int
+    font: str
+    """The font's /BaseFont. Untrusted."""
+    codes_checked: int
+    mismatches: int
+    examples: tuple[tuple[str, str], ...] = ()
+    """Up to five (glyph shown, character extracted) pairs. Untrusted."""
+    extracted: tuple[str, ...] = ()
+    """Each string drawn with the font on the page, as an extractor reads it."""
+    shown: tuple[str, ...] = ()
+    """The same strings as the glyphs show them."""
+
+
+@dataclass(frozen=True, slots=True)
+class StructureInfo:
+    """Facts about the file's structure rather than its content."""
+
+    incremental_updates: int = 0
+    linearized: bool = False
+    modified_after_signing: int = 0
+    """Signatures whose signed byte range stops before the end of the file."""
+    unreferenced_objects: int = 0
+    unreferenced_streams: int = 0
+    unreferenced_text_streams: int = 0
+    """Unreferenced streams that contain text-drawing operators."""
+
+
+@dataclass(frozen=True, slots=True)
+class Document:
+    pages: tuple[Page, ...]
+    channels: tuple[ChannelText, ...] = ()
+    active: tuple[ActiveItem, ...] = ()
+    encrypted: bool = False
+    pdf_version: str | None = None
+    hidden_layers: tuple[str, ...] = ()
+    """Names of optional-content groups that are off in the default view."""
+    fonts: tuple[FontCheck, ...] = ()
+    """Fonts that draw one text and extract another."""
+    structure: StructureInfo | None = None
+    """None when the structure couldn't be read."""
+
+    @property
+    def page_count(self) -> int:
+        return len(self.pages)
+
+    def spans(self) -> list[Span]:
+        return [span for page in self.pages for span in page.spans]
+
+
+@dataclass(frozen=True, slots=True)
+class Signal:
+    """One piece of evidence behind a finding."""
+
+    kind: SignalKind
+    name: str
+    """A stable identifier, e.g. `fill_matches_background`."""
+    detail: str = ""
+    """Measured values written by pdf-probe, never PDF text."""
+
+
+@dataclass(frozen=True, slots=True)
+class Finding:
+    id: str
+    detector: str
+    technique: Technique | None
+    channel: Channel
+    severity: Severity
+    title: str
+    """A short trusted phrase, never PDF text."""
+    signals: tuple[Signal, ...] = ()
+    explanation: str | None = None
+    """The benign explanation or policy rule that lowered the severity, if any."""
+    page: int | None = None
+    location: str | None = None
+    bbox: BBox | None = None
+    span_ids: tuple[str, ...] = ()
+    excerpt: str = ""
+    """The text concerned, truncated. Untrusted: escape or fence it."""
+    decoded: str | None = None
+    """A decoded payload (Unicode tags, zero-width bits, base64). Untrusted."""
+
+    @property
+    def signal_kinds(self) -> frozenset[SignalKind]:
+        return frozenset(signal.kind for signal in self.signals)
+
+
+@dataclass(frozen=True, slots=True)
+class AnalysisGap:
+    """A step that failed or was skipped, so its evidence is missing (fail closed)."""
+
+    step: str
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class Verdict:
+    tier: Tier
+    reasons: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class ScanStats:
+    seconds: float = 0.0
+    spans: int = 0
+    removed_spans: int = 0
+    rendered_pages: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class ScanResult:
+    tool_version: str
+    file: str
+    """The file's name, without its directory."""
+    sha256: str
+    pages: int
+    profile: str
+    verdict: Verdict
+    findings: tuple[Finding, ...] = ()
+    gaps: tuple[AnalysisGap, ...] = ()
+    stats: ScanStats = field(default_factory=ScanStats)
+    error: str | None = None
+    """Why the file couldn't be analysed (tier `quarantine`)."""
+    content: str | None = None
+    """The sanitised content Markdown, when it was asked for."""
+    schema: int = SCHEMA
+
+    def to_json(self) -> dict[str, Any]:
+        return to_json(self)
+
+    @classmethod
+    def from_json(cls, data: dict[str, Any]) -> ScanResult:
+        schema = data.get("schema")
+        if schema != SCHEMA:
+            raise ValueError(
+                f"unsupported result schema {schema!r}; this pdf-probe reads schema {SCHEMA}"
+            )
+        return from_json(cls, data)
+
+
+# ------------------------------------------------------------------ JSON
+
+T = TypeVar("T")
+
+
+def to_json(value: Any) -> Any:
+    """`value` (a model object) as JSON-compatible data.
+
+    Dataclass fields keep their declaration order, enums become their
+    values, boxes and colours compact lists, and floats are rounded to
+    three decimals so the output is stable and small.
+    """
+    if isinstance(value, BBox):
+        return [_round(value.x0), _round(value.y0), _round(value.x1), _round(value.y1)]
+    if isinstance(value, Color):
+        return [_round(value.r), _round(value.g), _round(value.b), _round(value.alpha)]
+    if isinstance(value, enum.Enum):
+        return value.value
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return {f.name: to_json(getattr(value, f.name)) for f in dataclasses.fields(value)}
+    if isinstance(value, tuple | list):
+        return [to_json(item) for item in value]
+    if isinstance(value, float):
+        return _round(value)
+    return value
+
+
+def from_json(cls: type[T], data: Any) -> T:
+    """Rebuild a model object of type `cls` from `to_json` output."""
+    return typing.cast(T, _load(cls, data))
+
+
+def _round(number: float) -> float:
+    if not math.isfinite(number):
+        raise ValueError(f"non-finite number in model: {number}")
+    return round(number, _PRECISION) + 0.0  # + 0.0 turns -0.0 into 0.0
+
+
+def _load(kind: Any, data: Any) -> Any:
+    origin = typing.get_origin(kind)
+    if origin is typing.Union or origin is types.UnionType:
+        options = [arg for arg in typing.get_args(kind) if arg is not type(None)]
+        if data is None:
+            return None
+        return _load(options[0], data)
+    if origin is tuple:
+        item_kind, _ellipsis = typing.get_args(kind)
+        return tuple(_load(item_kind, item) for item in _expect(data, list, kind))
+    if kind is BBox:
+        return BBox(*(float(n) for n in _expect(data, list, kind)))
+    if kind is Color:
+        return Color(*(float(n) for n in _expect(data, list, kind)))
+    if isinstance(kind, type) and issubclass(kind, enum.Enum):
+        return kind(data)
+    if isinstance(kind, type) and dataclasses.is_dataclass(kind):
+        mapping = _expect(data, dict, kind)
+        hints = get_type_hints(kind)
+        known = {f.name for f in dataclasses.fields(kind)}
+        unknown = set(mapping) - known
+        if unknown:
+            raise ValueError(f"unknown field(s) for {kind.__name__}: {', '.join(sorted(unknown))}")
+        return kind(**{name: _load(hints[name], value) for name, value in mapping.items()})
+    if kind is float:
+        return float(_expect(data, int | float, kind))
+    if kind in (int, str, bool):
+        return _expect(data, kind, kind)
+    raise TypeError(f"can't load {kind!r} from JSON")
+
+
+def _expect(data: Any, kind: Any, target: Any) -> Any:
+    if not isinstance(data, kind) or (isinstance(data, bool) and kind is not bool):
+        name = getattr(target, "__name__", str(target))
+        raise ValueError(f"expected JSON for {name}, got {type(data).__name__}")
+    return data

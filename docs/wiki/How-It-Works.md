@@ -1,45 +1,75 @@
 # How it works
 
-pdf-probe runs a fixed pipeline of stages over a single PDF. Each stage does
-one job and records its results. The final stage renders the report.
+A scan has five steps. The first four run in a separate process with a
+time limit, so a hostile file can crash or hang only that process.
 
-1. **Document loading:** opens the PDF with `pypdf` (non-strict) and
-   decrypts it if needed.
-2. **File inspection:** size, modification time and SHA-256 of the file.
-3. **Text extraction:** text per page with `pypdf`, falling back to
-   `pdftotext` when `pypdf` finds none. Both run in reading-order mode, and
-   the text is whitespace-normalised: no trailing spaces, no runs of spaces,
-   at most one blank line in a row.
-4. **Metadata:** document information dictionary, XMP metadata, catalog
-   language.
-5. **Outline:** bookmarks and named destinations.
-6. **Embedded content:** attachments and form fields.
-7. **Page inspection:** rotation, boxes, images and annotations per page.
-8. **External tools:** `pdfinfo`, plus `pdfinfo -meta` and `qpdf --json` in
-   full mode, each with a 30-second timeout.
-9. **Report:** the slim or full Markdown report.
+1. **Read the document.** [pdfium](https://pdfium.googlesource.com/pdfium/)
+   (the PDF engine in Chrome, via pypdfium2) gives every piece of text
+   with its position, font size, colour and opacity, render mode, clip
+   and layers, and every image and shape painted on the page.
+   [pypdf](https://pypdf.readthedocs.io/) reads what isn't page content:
+   metadata, XMP, annotations, form fields, bookmarks, attachments,
+   alternate descriptions, scripts and actions, font encodings, and the
+   file's structure. It also extracts each page's text a second way, as
+   many other tools would.
+2. **Render.** Each page is rendered twice, with and without its text.
+   The difference shows how much ink each piece of text actually puts on
+   the page. Text that leaves no mark, or only a faint smudge, is hidden,
+   whatever the reason.
+3. **Detect.** Independent checks each report findings with their
+   evidence:
+   - *visibility*: hidden page text, explained by its attributes (white
+     or faint, tiny or squeezed, invisible render mode, transparent,
+     clipped, covered, in a hidden layer, off the page);
+   - *unicode*: tag characters, zero-width encodings, right-to-left
+     overrides, look-alike letters;
+   - *glyphs*: fonts whose glyphs show one text and extract another;
+   - *channels*: side-channel text and active content;
+   - *structure*: changes after signing, text-drawing streams no page
+     uses, and words one extractor reads that the other doesn't find;
+   - *semantic*: wording aimed at an AI, in six languages, including
+     inside base64, across several hidden passages on a page, in text
+     drawn one glyph at a time, and in acrostics (an instruction spelled
+     by the first letters of lines, which counts as hidden). Readings
+     without word breaks use only rules that need at least 8 specific
+     letters, so ordinary line initials can't spell a short phrase by
+     chance.
 
-Steps 4–8 only enrich the report. If one of them fails, the run carries on
-and the report lists it under **Analysis Gaps**. If loading, inspection,
-text extraction or rendering fails, pdf-probe stops with exit code `3` and
-writes nothing (see [[Exit codes|Exit-Codes]]).
+   Ordinary reasons for hidden text (the OCR layer over a scan, slide
+   template leftovers, accessibility duplicates of visible text, chart
+   numbers under plotted shapes) are recognised and lower the severity,
+   without hiding the finding.
+4. **Decide.** The policy combines the evidence: wording raises a finding
+   that has other evidence, a finding is `high` only with two independent
+   reasons, allowlists cap what they match. The verdict follows from the
+   most severe finding.
+5. **Write.** The Markdown is built from the same text the checks read,
+   leaving out exactly the passages the findings point at.
 
 Everything runs locally. pdf-probe makes no network requests.
 
-## Where we're heading
+## Limits
 
-The next releases replace this pipeline with a detection-first design:
+- **Time:** 120 seconds per file by default (`--timeout`). Rendering has
+  its own budget of 20 seconds per document in the `standard` profile, and
+  the second text extraction (for invisible Unicode) 10 seconds; later
+  pages are still checked, just without those steps, and the result notes
+  the gap. Pages whose only text is an invisible OCR layer aren't rendered:
+  that text can't change a pixel.
+- **Size:** 256 MiB and 5,000 pages per file.
+- **Memory:** 2 GiB for the analysis process on Linux. macOS and Windows
+  don't enforce a per-process limit.
 
-- **Character-level extraction:** each piece of text keeps its position,
-  font size, colour and visibility attributes.
-- **Visibility checks:** each page is rendered and compared with the
-  extracted text, so text a machine reads but a person can't see is
-  caught. This covers white or tiny text, off-page text, hidden layers and
-  covered text.
-- **Other channels:** metadata, annotations, form fields, attachments and
-  scripts are checked too.
-- **One source for findings and output:** the findings, the verdict and the
-  Markdown are all produced from the same extracted text. Whatever is
-  flagged is exactly what is removed from the Markdown.
+Exceeding a limit is `quarantine`, never `clean`.
+
+## What it can't see yet
+
+- Text whose glyphs are drawn by fonts without glyph names, remapped to
+  extract differently, needs OCR to catch (planned).
+- An "OCR layer" over an unrelated image is lowered like a real one when
+  its wording looks harmless; comparing it with the image needs OCR
+  (planned).
+- Clip paths set inside form XObjects aren't exposed by pdfium; the render
+  diff still catches the text they hide.
 
 See [[Roadmap]].

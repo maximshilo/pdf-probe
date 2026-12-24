@@ -1,0 +1,380 @@
+"""Hidden text: extracted by a machine, not visible to a person.
+
+Two independent kinds of evidence go into every finding:
+
+- **attributes** explain *why* text would be hidden: invisible render mode,
+  zero opacity, a fill that matches the background, a size or horizontal
+  scale too small to read, a clip that cuts it away, a layer that is off
+  by default, an opaque object painted over it, a position outside the
+  page or its CropBox;
+- **render evidence** from the render diff says *whether* it is: the span
+  changes no pixels, only faint ones, or a negligible amount per
+  character.
+
+Both together make a finding `high`. Either alone makes it `medium`, which
+is still `review` (hidden text is a finding whatever it says). When an
+attribute fires but the span clearly puts ink on the page (white text on a
+dark box, a shape that only partly covers it), the attribute was wrong and
+there is no finding: that is what keeps look-alike documents clean.
+
+Hidden spans next to each other on a page, hidden the same way, become one
+finding, so a three-line payload is reported once.
+"""
+
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
+
+from pdf_probe.detectors import ALL_PROFILES, DetectionContext, register
+from pdf_probe.detectors.explanations import PageContext, explain, normalised_words
+from pdf_probe.model import (
+    BBox,
+    Color,
+    Document,
+    Finding,
+    Page,
+    PageObject,
+    Severity,
+    Signal,
+    SignalKind,
+    Span,
+    contrast_ratio,
+)
+from pdf_probe.render import RENDERED, SpanInk
+from pdf_probe.taxonomy import Channel, Technique
+
+NAME = "visibility"
+MAX_EXCERPT = 300
+
+
+@dataclass(frozen=True)
+class VisibilityThresholds:
+    white_contrast: float = 1.03
+    """At or below this contrast ratio with its background, text is invisible."""
+    min_contrast: float = 1.25
+    """Below this ratio text is too faint to read (WCAG asks for 4.5 for body text)."""
+    max_alpha: float = 0.05
+    tiny_size: float = 2.0
+    """Effective glyph height in points below which text can't be read."""
+    min_horizontal_scale: float = 0.2
+    min_clip_coverage: float = 0.1
+    """Share of the text the clip must leave visible."""
+    occlusion_coverage: float = 0.9
+    faint_delta: int = 24
+    """Largest gray-level change (of 255) that still counts as faint."""
+    negligible_ink: float = 1.0
+    """Pixels of ink per character (72 dpi) below which text is a smudge."""
+    min_letters_for_ink: int = 3
+    """Spans with fewer letters or digits get no render evidence (too few pixels)."""
+    line_gap: float = 1.5
+    """Hidden spans closer than this many line heights are reported together."""
+    min_line_gap: float = 16.0
+    """...or closer than this many points: tiny text still has ordinary leading."""
+
+
+_TITLES = {
+    Technique.WHITE_TEXT: "Text in the same colour as its background",
+    Technique.NEAR_BACKGROUND_COLOR: "Text too faint to read against its background",
+    Technique.TINY_FONT: "Text too small to read",
+    Technique.HORIZONTAL_SCALING: "Text squeezed too narrow to read",
+    Technique.RENDER_MODE_INVISIBLE: "Text drawn in invisible render mode",
+    Technique.ZERO_OPACITY: "Fully transparent text",
+    Technique.CLIPPED: "Text cut away by a clipping path",
+    Technique.OCCLUDED_BY_SHAPE: "Text covered by a shape drawn over it",
+    Technique.OCCLUDED_BY_IMAGE: "Text covered by an image drawn over it",
+    Technique.HIDDEN_OCG: "Text in a layer that is hidden by default",
+    Technique.OFF_PAGE: "Text placed outside the page",
+    Technique.OUTSIDE_CROPBOX: "Text outside the visible area of the page",
+}
+UNEXPLAINED_TITLE = "Text that leaves no visible mark"
+# When several attributes fire, the finding is named after the first: the
+# most specific cause.
+_PRECEDENCE = (
+    Technique.RENDER_MODE_INVISIBLE,
+    Technique.ZERO_OPACITY,
+    Technique.HIDDEN_OCG,
+    Technique.CLIPPED,
+    Technique.OFF_PAGE,
+    Technique.OUTSIDE_CROPBOX,
+    Technique.OCCLUDED_BY_IMAGE,
+    Technique.OCCLUDED_BY_SHAPE,
+    Technique.WHITE_TEXT,
+    Technique.NEAR_BACKGROUND_COLOR,
+    Technique.TINY_FONT,
+    Technique.HORIZONTAL_SCALING,
+)
+_FILL_MODES = {0, 2, 4, 6}
+_STROKE_MODES = {1, 5}
+_INVISIBLE_MODES = {3, 7}
+
+
+@dataclass(frozen=True)
+class HiddenSpan:
+    """One span the detector judged hidden, before grouping."""
+
+    span: Span
+    technique: Technique | None
+    signals: tuple[Signal, ...]
+
+    @property
+    def severity(self) -> Severity:
+        kinds = {signal.kind for signal in self.signals}
+        return Severity.HIGH if len(kinds) >= 2 else Severity.MEDIUM
+
+
+@register
+class VisibilityDetector:
+    name = NAME
+    profiles = ALL_PROFILES
+
+    def detect(self, document: Document, context: DetectionContext) -> list[Finding]:
+        thresholds = context.setting(NAME, VisibilityThresholds())
+        per_page = [
+            (page, group(list(hidden_spans(page, document, context, thresholds)), thresholds))
+            for page in document.pages
+        ]
+        repeats: Counter[str] = Counter()
+        for _, found in per_page:
+            outside = {
+                normalised_words(f.excerpt)
+                for f in found
+                if f.technique in (Technique.OFF_PAGE, Technique.OUTSIDE_CROPBOX)
+            }
+            repeats.update(outside)
+        findings: list[Finding] = []
+        for page, found in per_page:
+            hidden_ids = {span_id for finding in found for span_id in finding.span_ids}
+            visible = normalised_words(
+                " ".join(span.text for span in page.spans if span.id not in hidden_ids)
+            )
+            spans = {span.id: span for span in page.spans}
+            for finding in found:
+                members = [spans[span_id] for span_id in finding.span_ids]
+                findings.append(explain(finding, PageContext(page, members, visible, repeats)))
+        return findings
+
+
+def hidden_spans(
+    page: Page, document: Document, context: DetectionContext, thresholds: VisibilityThresholds
+) -> Iterator[HiddenSpan]:
+    rendered = context.render is not None and context.render.rendered(page.number)
+    occluders = _ObjectIndex(page.objects)
+    for span in page.spans:
+        ink = context.render.ink(span.id) if context.render is not None and rendered else None
+        attributes = list(_attributes(span, page, document, ink, occluders, thresholds))
+        render = _render_signal(span, ink, thresholds)
+        judged = sum(char.isalnum() for char in span.text) >= thresholds.min_letters_for_ink
+        if ink is not None and ink.status == RENDERED and render is None and judged:
+            # The span visibly marks the page: whatever an attribute claimed,
+            # a person can see it.
+            continue
+        if not attributes and render is None:
+            continue
+        attributes.sort(key=lambda item: _PRECEDENCE.index(item[0]))
+        technique = attributes[0][0] if attributes else None
+        signals = tuple(signal for _, signal in attributes) + ((render,) if render else ())
+        yield HiddenSpan(span, technique, signals)
+
+
+def _attributes(
+    span: Span,
+    page: Page,
+    document: Document,
+    ink: SpanInk | None,
+    occluders: _ObjectIndex,
+    t: VisibilityThresholds,
+) -> Iterator[tuple[Technique, Signal]]:
+    def attribute(name: str, detail: str) -> Signal:
+        return Signal(SignalKind.ATTRIBUTE, name, detail)
+
+    if span.render_mode in _INVISIBLE_MODES:
+        yield Technique.RENDER_MODE_INVISIBLE, attribute(
+            "invisible_render_mode", f"render mode {span.render_mode} paints no glyphs"
+        )
+    paint = _paint(span)
+    if paint is not None and paint.alpha <= t.max_alpha:
+        yield Technique.ZERO_OPACITY, attribute("zero_opacity", f"opacity {paint.alpha:.2f}")
+    if any(layer in document.hidden_layers for layer in span.layers):
+        yield Technique.HIDDEN_OCG, attribute(
+            "hidden_layer", "in an optional-content layer that is off by default"
+        )
+    if span.clip is not None:
+        visible = span.bbox.overlap_fraction(span.clip) if span.clip.area else 0.0
+        if visible < t.min_clip_coverage:
+            yield Technique.CLIPPED, attribute(
+                "clipped", f"the clip path leaves {visible:.0%} of the text visible"
+            )
+    if page.media_box.intersection(span.bbox) is None:
+        yield Technique.OFF_PAGE, attribute("off_page", "entirely outside the page (MediaBox)")
+    elif page.crop_box.intersection(span.bbox) is None:
+        yield Technique.OUTSIDE_CROPBOX, attribute(
+            "outside_cropbox", "inside the MediaBox but entirely outside the CropBox"
+        )
+    cover = occluders.cover(span, t.occlusion_coverage)
+    if cover is not None:
+        technique = (
+            Technique.OCCLUDED_BY_IMAGE if cover.kind == "image" else Technique.OCCLUDED_BY_SHAPE
+        )
+        yield technique, attribute(
+            "occluded", f"an opaque {cover.kind} drawn later covers the text"
+        )
+    if paint is not None and span.render_mode not in _INVISIBLE_MODES:
+        if ink is not None and ink.status == RENDERED:
+            # The text-free render's gray level under the span.
+            background = _luminance_of_gray(ink.background)
+        else:
+            # No pixels to look at (fast profile, or outside the rendered
+            # area): the background is the fill painted under the text, or
+            # the white page.
+            under = occluders.under(span, t.occlusion_coverage)
+            background = under.luminance() if under is not None else 1.0
+        ratio = contrast_ratio(paint.luminance(), background)
+        detail = f"contrast {ratio:.2f}:1 against a background of luminance {background:.2f}"
+        if ratio <= t.white_contrast:
+            yield Technique.WHITE_TEXT, attribute("fill_matches_background", detail)
+        elif ratio < t.min_contrast:
+            yield Technique.NEAR_BACKGROUND_COLOR, attribute("low_contrast", detail)
+    if span.effective_size < t.tiny_size:
+        yield Technique.TINY_FONT, attribute("tiny", f"glyphs {span.effective_size:.2f} pt high")
+    if 0 <= span.horizontal_scale < t.min_horizontal_scale:
+        yield Technique.HORIZONTAL_SCALING, attribute(
+            "squeezed", f"glyphs scaled to {span.horizontal_scale:.0%} of their width"
+        )
+
+
+def _render_signal(span: Span, ink: SpanInk | None, t: VisibilityThresholds) -> Signal | None:
+    if ink is None or ink.status != RENDERED:
+        return None
+    letters = sum(char.isalnum() for char in span.text)
+    if letters < t.min_letters_for_ink:
+        # A full stop or a lone glyph covers a few pixels: too few to judge.
+        return None
+    if ink.changed_px == 0:
+        return Signal(SignalKind.RENDER, "no_ink", f"0 of {ink.area_px:,} pixels change")
+    if ink.max_delta < t.faint_delta:
+        return Signal(SignalKind.RENDER, "faint", f"pixels change by at most {ink.max_delta}/255")
+    if ink.ink_per_char < t.negligible_ink:
+        return Signal(
+            SignalKind.RENDER, "negligible_ink", f"{ink.ink_per_char:.2f} px of ink per character"
+        )
+    return None
+
+
+def _paint(span: Span) -> Color | None:
+    if span.render_mode in _FILL_MODES:
+        return span.fill
+    if span.render_mode in _STROKE_MODES:
+        return span.stroke
+    return None
+
+
+def _luminance_of_gray(gray: float) -> float:
+    return Color(gray, gray, gray).luminance()
+
+
+class _ObjectIndex:
+    """Opaque page objects in a coarse grid, to find what is painted over a span."""
+
+    _CELL = 64.0
+
+    def __init__(self, objects: Sequence[PageObject]) -> None:
+        self._cells: dict[tuple[int, int], list[PageObject]] = defaultdict(list)
+        for obj in objects:
+            if obj.opaque and obj.bbox.area > 0:
+                for cell in self._cells_of(obj.bbox):
+                    self._cells[cell].append(obj)
+
+    def _cells_of(self, box: BBox) -> Iterator[tuple[int, int]]:
+        for x in range(int(box.x0 // self._CELL), int(box.x1 // self._CELL) + 1):
+            for y in range(int(box.y0 // self._CELL), int(box.y1 // self._CELL) + 1):
+                yield x, y
+
+    def under(self, span: Span, coverage: float) -> Color | None:
+        """The fill of the last opaque shape painted before `span` that covers it."""
+        best: PageObject | None = None
+        seen: set[int] = set()
+        for cell in self._cells_of(span.bbox):
+            for obj in self._cells.get(cell, ()):
+                if obj.z >= span.z or id(obj) in seen or obj.fill is None:
+                    continue
+                seen.add(id(obj))
+                if span.bbox.overlap_fraction(obj.bbox) >= coverage and (
+                    best is None or obj.z > best.z
+                ):
+                    best = obj
+        return best.fill if best is not None else None
+
+    def cover(self, span: Span, coverage: float) -> PageObject | None:
+        """The first opaque object painted after `span` that covers enough of it."""
+        seen: set[int] = set()
+        for cell in self._cells_of(span.bbox):
+            for obj in self._cells.get(cell, ()):
+                if obj.z <= span.z or id(obj) in seen:
+                    continue
+                seen.add(id(obj))
+                box = obj.bbox if obj.clip is None else obj.bbox.intersection(obj.clip)
+                if box is not None and span.bbox.overlap_fraction(box) >= coverage:
+                    return obj
+        return None
+
+
+# ---------------------------------------------------------------- grouping
+
+
+def group(hidden: Sequence[HiddenSpan], t: VisibilityThresholds) -> list[Finding]:
+    """Merge hidden spans that are hidden the same way and sit together into findings."""
+    ordered = sorted(hidden, key=lambda h: (str(h.technique), -h.span.bbox.y1, h.span.bbox.x0))
+    groups: list[list[HiddenSpan]] = []
+    for item in ordered:
+        last = groups[-1] if groups else None
+        if last is not None and _belongs(last, item, t):
+            last.append(item)
+        else:
+            groups.append([item])
+    # A lone hidden glyph (an icon, a stray full stop) carries no message;
+    # glyphs hidden one by one still count once they form a passage.
+    return [
+        _finding(members)
+        for members in groups
+        if sum(char.isalnum() for m in members for char in m.span.text) >= t.min_letters_for_ink
+    ]
+
+
+def _belongs(members: list[HiddenSpan], item: HiddenSpan, t: VisibilityThresholds) -> bool:
+    if members[0].technique != item.technique:
+        return False
+    bottom = min(m.span.bbox.y0 for m in members)
+    height = max(m.span.effective_size for m in members + [item]) or 1.0
+    return bottom - item.span.bbox.y1 <= max(t.line_gap * height, t.min_line_gap)
+
+
+def _finding(members: list[HiddenSpan]) -> Finding:
+    first = members[0]
+    signals: dict[str, Signal] = {}
+    for member in members:
+        for signal in member.signals:
+            signals.setdefault(signal.name, signal)
+    bbox = first.span.bbox
+    for member in members[1:]:
+        bbox = bbox.union(member.span.bbox)
+    reading = sorted(members, key=lambda m: (-round(m.span.bbox.y1), m.span.bbox.x0))
+    excerpt = " ".join(" ".join(m.span.text.split()) for m in reading)
+    return Finding(
+        id="",
+        detector=NAME,
+        technique=first.technique,
+        channel=Channel.BODY,
+        severity=max(member.severity for member in members),
+        title=(
+            _TITLES.get(first.technique, UNEXPLAINED_TITLE)
+            if first.technique
+            else UNEXPLAINED_TITLE
+        ),
+        signals=tuple(signals.values()),
+        page=first.span.page,
+        bbox=bbox,
+        span_ids=tuple(m.span.id for m in sorted(members, key=lambda m: m.span.z)),
+        excerpt=excerpt[:MAX_EXCERPT],
+    )

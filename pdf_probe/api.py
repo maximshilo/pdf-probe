@@ -1,0 +1,267 @@
+"""The library API: `scan()` a PDF into a `ScanResult`, or `inspect()` its model.
+
+Everything pdf-probe does is reachable from here; the CLI only formats
+what these functions return. A scan runs extraction, the render diff and
+the detectors in an isolated child process with limits (`sandbox.py`),
+then applies the policy. A file that can't be analysed, for whatever
+reason, is a result with tier `quarantine` and a one-line `error`, never an
+exception and never a clean result. Mistakes by the caller (a missing file,
+a directory, an invalid policy or rules file) do raise.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import time
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Any
+
+from pdf_probe.content import removed_span_ids, render_content
+from pdf_probe.detectors import PROFILES, DetectionContext, run_all
+from pdf_probe.errors import PdfProbeError
+from pdf_probe.model import (
+    Document,
+    ScanResult,
+    ScanStats,
+    Tier,
+    Verdict,
+    from_json,
+    to_json,
+)
+from pdf_probe.policy import Policy, decide
+from pdf_probe.render import RenderOptions, render_evidence
+from pdf_probe.sandbox import AnalysisFailed, describe, run_isolated
+from pdf_probe.semantic import RuleSet
+
+_RENDER = {
+    "fast": None,
+    "standard": RenderOptions(scale=1.5, budget=20.0),
+    "thorough": RenderOptions(scale=2.0, budget=None),
+}
+# Seconds for pypdf's second text extraction (invisible Unicode, extractor
+# disagreement) per document.
+_TEXT_BUDGET: dict[str, float | None] = {"fast": 5.0, "standard": 10.0, "thorough": None}
+_MIB = 1024 * 1024
+
+
+@dataclass(frozen=True)
+class Limits:
+    """Bounds on the analysis of one file. Exceeding any is `quarantine`."""
+
+    timeout: float = 120.0
+    """Seconds for the whole analysis."""
+    max_bytes: int = 256 * _MIB
+    max_pages: int = 5_000
+    memory: int | None = 2048 * _MIB
+    """Address-space limit for the analysing process (enforced on Linux only)."""
+
+
+def scan(
+    path: Path | str,
+    *,
+    policy: Policy | None = None,
+    profile: str | None = None,
+    password: str = "",
+    rules: Sequence[Path] = (),
+    isolate: bool = True,
+    limits: Limits | None = None,
+    content: bool = False,
+) -> ScanResult:
+    """Scan the PDF at `path`: findings, a verdict, and any analysis gaps.
+
+    With `content=True` the result also carries the sanitised content
+    Markdown: the visible text, without anything a finding removed.
+
+    `profile` defaults to the policy's (`standard`). `rules` are extra rule
+    files on top of the built-in ones. With `isolate=False` the analysis
+    runs in this process, without the timeout and memory limit: only for
+    callers that sandbox pdf-probe themselves.
+    """
+    file = _check_file(Path(path))
+    policy = policy or Policy.default()
+    profile = profile or policy.profile
+    if profile not in PROFILES:
+        raise ValueError(f"unknown profile {profile!r}; choose one of {', '.join(PROFILES)}")
+    rule_files = [Path(rule) for rule in rules]
+    ruleset = RuleSet.load(rule_files)  # invalid rules are the caller's error: raise here
+    limits = limits or Limits()
+    start = time.perf_counter()
+    sha256, size = _digest(file)
+    base = ScanResult(
+        tool_version=_version(),
+        file=file.name,
+        sha256=sha256,
+        pages=0,
+        profile=profile,
+        verdict=Verdict(Tier.QUARANTINE),
+    )
+    if size > limits.max_bytes:
+        error = f"the file is larger than the limit ({size:,} > {limits.max_bytes:,} bytes)"
+        return _quarantine(base, error, start)
+    if isolate:
+        request = {
+            "path": str(file.resolve()),
+            "password": password,
+            "profile": profile,
+            "policy": to_json(policy),
+            "rules": [str(rule.resolve()) for rule in rule_files],
+            "max_pages": limits.max_pages,
+            "content": content,
+        }
+        outcome = run_isolated("scan", request, timeout=limits.timeout, memory=limits.memory)
+        if outcome.error is not None:
+            return _quarantine(base, outcome.error, start)
+        try:
+            analysed = ScanResult.from_json(outcome.value)
+        except (ValueError, TypeError, KeyError):
+            return _quarantine(base, "the analysis sent back a malformed result", start)
+    else:
+        try:
+            analysed = ScanResult.from_json(
+                _analyse(str(file), password, profile, policy, ruleset, limits.max_pages, content)
+            )
+        except AnalysisFailed as exc:
+            return _quarantine(base, str(exc), start)
+        except Exception as exc:
+            return _quarantine(base, describe(exc), start)
+    stats = replace(analysed.stats, seconds=round(time.perf_counter() - start, 3))
+    return replace(
+        analysed, tool_version=base.tool_version, file=file.name, sha256=sha256, stats=stats
+    )
+
+
+def inspect(
+    path: Path | str, *, password: str = "", isolate: bool = True, limits: Limits | None = None
+) -> Document:
+    """The document model of `path` (spans, channels, active content), for debugging.
+
+    Raises `PdfProbeError` with a one-line reason if it can't be built.
+    """
+    file = _check_file(Path(path))
+    limits = limits or Limits()
+    if not isolate:
+        return from_json(Document, _model(str(file), password, limits.max_pages))
+    request = {"path": str(file.resolve()), "password": password, "max_pages": limits.max_pages}
+    outcome = run_isolated("inspect", request, timeout=limits.timeout, memory=limits.memory)
+    if outcome.error is not None:
+        raise PdfProbeError(outcome.error)
+    return from_json(Document, outcome.value)
+
+
+def _check_file(path: Path) -> Path:
+    if not path.exists():
+        raise FileNotFoundError(f"PDF not found: {path}")
+    if path.is_dir():
+        raise IsADirectoryError(f"{path} is a directory")
+    return path
+
+
+def _digest(path: Path) -> tuple[str, int]:
+    digest = hashlib.sha256()
+    size = 0
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+            size += len(chunk)
+    return digest.hexdigest(), size
+
+
+def _quarantine(base: ScanResult, error: str, start: float) -> ScanResult:
+    return replace(
+        base,
+        verdict=Verdict(Tier.QUARANTINE, (f"could not analyse: {error}",)),
+        error=error,
+        stats=ScanStats(seconds=round(time.perf_counter() - start, 3)),
+    )
+
+
+def _version() -> str:
+    from pdf_probe import __version__
+
+    return __version__
+
+
+# ------------------------------------------------------- in the analyser
+
+
+def _analyse(
+    path: str,
+    password: str,
+    profile: str,
+    policy: Policy,
+    rules: RuleSet,
+    max_pages: int,
+    content: bool = False,
+) -> dict[str, Any]:
+    """The whole analysis of one file, as `ScanResult` JSON. Runs in the child."""
+    from pdf_probe.extract.document import load
+
+    file = Path(path)
+    document, load_gaps = load(
+        file, password, max_pages=max_pages, text_budget=_TEXT_BUDGET[profile]
+    )
+    options = _RENDER[profile]
+    render = render_evidence(file, document.pages, options, password=password) if options else None
+    context = DetectionContext(profile, render, policy.settings(), rules)
+    findings, detector_gaps = run_all(document, context)
+    gaps = list(load_gaps) + list(render.gaps if render else ()) + detector_gaps
+    findings, verdict = decide(findings, gaps, policy)
+    removed = removed_span_ids(findings)
+    result = ScanResult(
+        tool_version="",
+        file=file.name,
+        sha256="",
+        pages=document.page_count,
+        profile=profile,
+        verdict=verdict,
+        findings=tuple(findings),
+        gaps=tuple(gaps),
+        stats=ScanStats(
+            spans=len(document.spans()),
+            removed_spans=len(removed),
+            rendered_pages=len(render.rendered_pages) if render else 0,
+        ),
+        content=render_content(document, findings, verdict, _version()) if content else None,
+    )
+    return result.to_json()
+
+
+def _model(path: str, password: str, max_pages: int) -> dict[str, Any]:
+    from pdf_probe.extract.document import load
+
+    document, _ = load(Path(path), password, max_pages=max_pages)
+    data: dict[str, Any] = to_json(document)
+    return data
+
+
+def analyse_request(request: dict[str, Any]) -> dict[str, Any]:
+    """`scan()`'s work in the analysing child, from its JSON request."""
+    _quiet_pypdf()
+    policy = from_json(Policy, request["policy"])
+    rules = RuleSet.load(Path(rule) for rule in request["rules"])
+    return _analyse(
+        request["path"],
+        request["password"],
+        request["profile"],
+        policy,
+        rules,
+        request["max_pages"],
+        bool(request.get("content")),
+    )
+
+
+def model_request(request: dict[str, Any]) -> dict[str, Any]:
+    """`inspect()`'s work in the analysing child."""
+    _quiet_pypdf()
+    return _model(request["path"], request["password"], request["max_pages"])
+
+
+def _quiet_pypdf() -> None:
+    """pypdf warns about every malformed structure it recovers from. In the
+    analysing child nobody configures logging, and without a handler Python
+    would print those warnings on stderr. (In-process scans leave the host's
+    logging alone.)"""
+    logging.getLogger("pypdf").setLevel(logging.ERROR)

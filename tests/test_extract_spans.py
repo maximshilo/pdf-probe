@@ -1,0 +1,215 @@
+"""Integration tests: pdfium spans and page objects, attribute by attribute."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from pypdf import PdfReader, PdfWriter
+
+from pdf_probe.errors import DecryptionError, PdfProbeError
+from pdf_probe.extract.spans import extract_pages, is_encrypted, open_pdf, pdf_version
+from pdf_probe.model import BBox, Color, Page, Span
+from tests.pdfs import form_xobject, gray_square, text, write_pdf
+
+pytestmark = pytest.mark.integration
+
+
+def _pages(path: Path, password: str = "") -> tuple[Page, ...]:
+    pdf = open_pdf(path, password)
+    try:
+        return extract_pages(pdf)
+    finally:
+        pdf.close()
+
+
+def _only_span(path: Path, needle: str) -> Span:
+    matches = [s for page in _pages(path) for s in page.spans if needle in s.text]
+    assert len(matches) == 1, matches
+    return matches[0]
+
+
+def test_visible_text_has_ordinary_attributes(tmp_path: Path) -> None:
+    path = write_pdf(tmp_path / "plain.pdf", lambda b, p: p.add(text("Hello world")))
+    span = _only_span(path, "Hello")
+    assert span.text == "Hello world"
+    assert span.page == 1 and span.id == "p1-s0000"
+    assert span.font == "Helvetica"
+    assert span.size == 11 and span.effective_size == pytest.approx(11)
+    assert span.horizontal_scale == pytest.approx(1)
+    assert span.render_mode == 0
+    assert span.fill == Color(0, 0, 0, 1)
+    assert span.clip is None and span.layers == ()
+    assert 72 <= span.bbox.x0 < span.bbox.x1 and 690 < span.bbox.y1 < 712
+
+
+@pytest.mark.parametrize(
+    ("state", "check"),
+    [
+        ("1 1 1 rg", lambda s: s.fill == Color(1, 1, 1, 1)),
+        ("3 Tr", lambda s: s.render_mode == 3),
+        ("1 Tz", lambda s: s.horizontal_scale == pytest.approx(0.01, abs=0.001)),
+    ],
+)
+def test_hiding_attributes_are_extracted(tmp_path: Path, state: str, check: object) -> None:
+    path = write_pdf(tmp_path / "t.pdf", lambda b, p: p.add(text("Secret payload", state=state)))
+    assert check(_only_span(path, "Secret"))  # type: ignore[operator]
+
+
+def test_fill_alpha_comes_from_the_extgstate(tmp_path: Path) -> None:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.ext_gstates["A0"] = builder.opacity(0.0)
+        page.add(text("Secret payload", state="/A0 gs"))
+
+    span = _only_span(write_pdf(tmp_path / "alpha.pdf", draw), "Secret")
+    assert span.fill is not None and span.fill.alpha == 0
+
+
+def test_tiny_text_by_size_and_by_matrix(tmp_path: Path) -> None:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.add(text("Tiny by size", size=0.5))
+        page.add("BT /F1 11 Tf 0.04 0 0 0.04 72 300 Tm (Tiny by matrix) Tj ET")
+
+    path = write_pdf(tmp_path / "tiny.pdf", draw)
+    assert _only_span(path, "size").effective_size == pytest.approx(0.5)
+    by_matrix = _only_span(path, "matrix")
+    assert by_matrix.size == 11 and by_matrix.effective_size == pytest.approx(0.44)
+
+
+def test_clip_path_bounds_are_recorded(tmp_path: Path) -> None:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.add("q 0 0 1 1 re W n", text("Clipped away"), "Q")
+        page.add("q 1 0 0 1 100 100 cm 0 0 50 20 re W n", text("Inside cm", x=5, y=5), "Q")
+
+    path = write_pdf(tmp_path / "clip.pdf", draw)
+    assert _only_span(path, "Clipped").clip == BBox(0, 0, 1, 1)
+    inside = _only_span(path, "Inside")
+    assert inside.clip == BBox(100, 100, 150, 120)
+
+
+def test_optional_content_layer_names(tmp_path: Path) -> None:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.properties["L"] = builder.layer("Reviewer notes", visible=False)
+        page.add("/OC /L BDC", text("In a layer"), "EMC", text("Not in a layer", y=600))
+
+    path = write_pdf(tmp_path / "ocg.pdf", draw)
+    assert _only_span(path, "In a layer").layers == ("Reviewer notes",)
+    assert _only_span(path, "Not in").layers == ()
+
+
+def test_text_inside_a_form_xobject_is_found_in_page_space(tmp_path: Path) -> None:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.xobjects["Fm"] = form_xobject(
+            builder, "BT /F1 11 Tf 0 0 Td (In a form) Tj ET", matrix=(2, 0, 0, 2, 300, 400)
+        )
+        page.add("q /Fm Do Q")
+
+    span = _only_span(write_pdf(tmp_path / "form.pdf", draw), "In a form")
+    assert span.effective_size == pytest.approx(22)
+    assert span.bbox.x0 >= 300 and span.bbox.y0 >= 399
+
+
+def test_a_form_drawn_under_a_transformation_reports_page_space_geometry(tmp_path: Path) -> None:
+    # pdfium gives a nested object's bounds in its form's space; the `cm`
+    # before `Do` must be applied (LaTeX draws page headers this way).
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.xobjects["Fm"] = form_xobject(builder, "BT /F1 10 Tf 0 5 Td (Header in a form) Tj ET")
+        page.add("q 0.5 0 0 0.5 100 600 cm 0 0 100 20 re W n /Fm Do Q")
+
+    (page,) = _pages(write_pdf(tmp_path / "cm-form.pdf", draw))
+    (span,) = page.spans
+    assert span.effective_size == pytest.approx(5)
+    assert 100 <= span.bbox.x0 < 103 and 602 <= span.bbox.y0 and span.bbox.y1 <= 610
+    # pdfium doesn't expose clips of form objects; the render diff covers them.
+    assert span.clip is None
+
+
+def test_page_objects_and_paint_order(tmp_path: Path) -> None:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.xobjects["Im"] = gray_square(builder)
+        page.add(text("Under everything"))
+        page.add("q 0.9 0.9 0.9 rg 66 690 300 20 re f Q")
+        page.add("q 0 0 1 RG 66 600 300 20 re S Q")
+        page.add("q 100 0 0 50 66 500 cm /Im Do Q")
+
+    (page,) = _pages(write_pdf(tmp_path / "objects.pdf", draw))
+    (span,) = page.spans
+    filled, stroked, image = page.objects
+    assert [o.kind for o in page.objects] == ["path", "path", "image"]
+    assert span.z < filled.z < stroked.z < image.z
+    # pdfium reports colours as 8-bit components.
+    assert filled.opaque and filled.fill == Color(0.902, 0.902, 0.902, 1)
+    assert not stroked.opaque
+    assert image.opaque and image.bbox == BBox(66, 500, 166, 550)
+
+
+def test_crop_box_and_media_box(tmp_path: Path) -> None:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.crop_box = (36, 36, 576, 756)
+        page.add(text("Above the crop box", y=780))
+
+    (page,) = _pages(write_pdf(tmp_path / "crop.pdf", draw))
+    assert page.media_box == BBox(0, 0, 612, 792)
+    assert page.crop_box == BBox(36, 36, 576, 756)
+    assert page.spans[0].bbox.y0 > page.crop_box.y1
+
+
+def test_whitespace_only_text_objects_are_skipped(tmp_path: Path) -> None:
+    path = write_pdf(tmp_path / "ws.pdf", lambda b, p: p.add(text("   "), text("Real", y=600)))
+    (page,) = _pages(path)
+    assert [s.text for s in page.spans] == ["Real"]
+
+
+def test_extraction_is_deterministic(tmp_path: Path) -> None:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.add(text("One"), text("Two", y=600), "q 0 0 1 1 re W n", text("Three", y=500), "Q")
+
+    path = write_pdf(tmp_path / "det.pdf", draw)
+    assert _pages(path) == _pages(path)
+
+
+def _encrypted(tmp_path: Path) -> Path:
+    plain = write_pdf(tmp_path / "plain.pdf", lambda b, p: p.add(text("Locked text")))
+    writer = PdfWriter(clone_from=PdfReader(plain))
+    writer.encrypt("secret")
+    path = tmp_path / "locked.pdf"
+    with path.open("wb") as handle:
+        writer.write(handle)
+    return path
+
+
+def test_encrypted_pdf_opens_with_the_right_password(tmp_path: Path) -> None:
+    path = _encrypted(tmp_path)
+    pdf = open_pdf(path, "secret")
+    try:
+        assert is_encrypted(pdf)
+        assert extract_pages(pdf)[0].spans[0].text == "Locked text"
+    finally:
+        pdf.close()
+
+
+@pytest.mark.parametrize(
+    ("password", "message"),
+    [("", "pass its password with --password"), ("nope", "the password given is wrong")],
+)
+def test_wrong_or_missing_password_is_a_decryption_error(
+    tmp_path: Path, password: str, message: str
+) -> None:
+    with pytest.raises(DecryptionError, match=message):
+        open_pdf(_encrypted(tmp_path), password)
+
+
+def test_a_damaged_file_is_a_one_line_error(tmp_path: Path) -> None:
+    path = tmp_path / "broken.pdf"
+    path.write_bytes(b"%PDF-1.4\nnot really a pdf")
+    with pytest.raises(PdfProbeError, match="damaged or not a PDF") as info:
+        open_pdf(path)
+    assert "\n" not in str(info.value)
+
+
+def test_pdf_version_and_unencrypted(tmp_path: Path) -> None:
+    pdf = open_pdf(write_pdf(tmp_path / "v.pdf", lambda b, p: p.add(text("x"))))
+    try:
+        assert pdf_version(pdf) is not None and not is_encrypted(pdf)
+    finally:
+        pdf.close()

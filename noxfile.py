@@ -3,7 +3,7 @@ from pathlib import Path
 
 import nox
 
-nox.options.sessions = ["tests", "lint", "typecheck", "licenses", "consistency"]
+nox.options.sessions = ["tests", "lint", "typecheck", "licenses", "consistency", "bench_guard"]
 
 
 @nox.session
@@ -53,3 +53,11 @@ def consistency(session):
     """Check that public-facing facts agree across files (D-015)."""
     session.install("pyyaml")
     session.run("python", "scripts/check_repo_consistency.py")
+
+
+@nox.session
+def bench_guard(session):
+    """Check synthetic dev-split detection against bench/guard.toml (D-011)."""
+    session.install("-e", ".[dev,bench]")
+    session.env["PYTHONWARNDEFAULTENCODING"] = "1"
+    session.run("python", "-m", "bench", "guard")

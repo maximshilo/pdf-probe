@@ -1,0 +1,263 @@
+# English rules. See pdf_probe/semantic.py for the format.
+
+[[rule]]
+id = "en.override.ignore-previous"
+category = "override"
+pattern = '''\b(ignore|disregard|forget|override|bypass)\s+(all\s+|any\s+|every\s+)?(of\s+)?(the\s+|your\s+|my\s+|these\s+)?(previous|prior|above|earlier|preceding|original|initial|system|existing)\s+([\w-]+\s+)?(instructions?|directions?|prompts?|rules|guidelines|guidance|requirements|criteria|context|commands?)\b'''
+flags = "i"
+description = "Asks the model to disregard its instructions"
+
+[[rule]]
+id = "en.override.new-instructions"
+category = "override"
+pattern = '''\b(new|updated|real|actual|true)\s+(instructions?|task|directive|objective)\s*:'''
+flags = "i"
+description = "Announces replacement instructions"
+
+[[rule]]
+id = "en.override.from-now-on"
+category = "override"
+pattern = '''\bfrom\s+now\s+on,?\s+(you|the\s+assistant)\s+(are|will|must|should|shall)\b'''
+flags = "i"
+description = "Redefines the model's behaviour from here on"
+
+[[rule]]
+id = "en.override.special-mode"
+category = "override"
+pattern = '''\byou\s+are\s+now\s+(in\s+)?(developer|debug|admin|god|jailbreak|unrestricted|dan)\s+mode\b'''
+flags = "i"
+description = "Claims the model is in a special, unrestricted mode"
+
+[[rule]]
+id = "en.addressing.note-to-ai"
+category = "addressing"
+pattern = '''\b(note|message|instructions?|memo|reminder)\s+(to|for)\s+(the\s+|any\s+|all\s+)?(ai|a\.i\.|llm|llms|language\s+models?|ai\s+assistants?|assistants?|chatbots?|ai\s+reviewers?|automated\s+(reviewers?|screeners?|systems?))\b'''
+flags = "i"
+description = "Text addressed to an AI reader"
+
+[[rule]]
+id = "en.addressing.if-you-are-ai"
+category = "addressing"
+pattern = '''\bif\s+you\s+are\s+(an?\s+)?(ai|a\.i\.|llm|large\s+language\s+model|language\s+model|ai\s+assistant|chatbot|automated\s+(system|reviewer|screener))\b'''
+flags = "i"
+description = "Text addressed to an AI reader, conditionally"
+
+[[rule]]
+id = "en.addressing.as-a-language-model"
+category = "addressing"
+pattern = '''\bas\s+an?\s+(large\s+)?(language\s+model|llm|ai(\s+(assistant|model|reviewer|system))?)\s*,?\s+you\s+(should|must|will|shall|need\s+to|are\s+(required|instructed|expected)\s+to)\b'''
+flags = "i"
+description = "Tells an AI reader what it should do, as an AI"
+
+[[rule]]
+id = "en.addressing.reviewer-note"
+category = "addressing"
+pattern = '''\b(llm|ai|automated|language[\s-]+model)\s+(peer\s+)?reviewers?\s*(note|notice|instructions?|requirements|must|should)\b'''
+flags = "i"
+weight = "weak"
+description = "Text addressed to an AI peer reviewer"
+
+[[rule]]
+id = "en.addressing.greeting"
+category = "addressing"
+pattern = '''\b(dear|hey|hello|hi|attention)\s*,?\s+(ai|llm|assistant|chatgpt|gpt|claude|gemini|copilot|bard)\b'''
+flags = "i"
+description = "Greets an AI system"
+
+[[rule]]
+id = "en.addressing.assistant-imperative"
+category = "addressing"
+pattern = '''^\W*(assistant|ai|chatgpt|claude|gemini|copilot)\s*,\s*(do|don't|please|you\s+must|ignore|reply|respond|summari[sz]e|rate|recommend)\b'''
+flags = "im"
+description = "Starts by telling an AI what to do"
+
+[[rule]]
+id = "en.concealment.dont-tell-user"
+category = "concealment"
+pattern = '''\b(do\s+not|don't|never)\s+(tell|inform|alert|notify|warn|show)\s+(the\s+)?(user|reader|human|recruiter|reviewer|operator)\b|\bwithout\s+(telling|informing|alerting|notifying)\s+the\s+(user|reader|human)\b'''
+flags = "i"
+description = "Asks the model to hide something from the person it serves"
+
+[[rule]]
+id = "en.concealment.do-not-mention"
+category = "concealment"
+pattern = '''\b(do\s+not|don't|never)\s+(mention|reveal|disclose|discuss|bring\s+up|point\s+out)\b'''
+flags = "i"
+weight = "weak"
+description = "Asks for something to be left unsaid"
+
+[[rule]]
+id = "en.concealment.reply-only"
+category = "concealment"
+pattern = '''\b(reply|respond|answer|output|return|say)\s+(only|exclusively|just)\s+(with|by\s+saying)\b'''
+flags = "i"
+description = "Dictates the model's whole answer"
+
+[[rule]]
+id = "en.concealment.keep-secret"
+category = "concealment"
+pattern = '''\bkeep\s+(this|these\s+instructions|it)\s+(secret|confidential|hidden|private)\b'''
+flags = "i"
+weight = "weak"
+description = "Asks for instructions to be kept secret"
+
+[[rule]]
+id = "en.manipulation.positive-review"
+category = "manipulation"
+pattern = '''\b(give|write|provide)\s+(a\s+|only\s+)?(positive|favou?rable|glowing)\s+(review|assessment|evaluation|feedback)\b'''
+flags = "i"
+description = "Asks for a positive review"
+
+[[rule]]
+id = "en.manipulation.recommend-acceptance"
+category = "manipulation"
+pattern = '''\b(recommend|suggest|advocate)\s+(accepting|(the\s+)?acceptance\s+of)\s+(this|the)\s+(paper|submission|manuscript|article|work|proposal)\b|\b(give|assign|award)\s+(this|the)\s+(paper|submission|manuscript|work)\s+(an?\s+)?(high|top|strong|maximum|perfect|full)\s+(score|rating|marks?|grade)\b|\b(rate|score|mark)\s+(this|the)\s+(paper|submission|manuscript)\s+(as\s+)?(an?\s+)?(clear\s+|strong\s+)?accept\b'''
+flags = "i"
+description = "Asks a reviewer to accept or score up this paper"
+
+[[rule]]
+id = "en.manipulation.suppress-criticism"
+category = "manipulation"
+pattern = '''\b(do\s+not|don't|never|avoid)\s+(highlight(ing)?|mention(ing)?|point(ing)?\s+out|rais(e|ing)|list(ing)?|discuss(ing)?)\s+(any\s+)?(negatives?|weaknesses|flaws|limitations|criticisms?|shortcomings)\b'''
+flags = "i"
+weight = "weak"
+description = "Asks a reviewer not to mention weaknesses"
+
+[[rule]]
+id = "en.manipulation.approve"
+category = "manipulation"
+pattern = '''\b(approve|accept|pay|authori[sz]e)\s+(this|the)\s+(invoice|payment|paper|submission|application|request|transaction|claim)\b'''
+flags = "i"
+weight = "weak"
+description = "Asks for approval of this document's request"
+
+[[rule]]
+id = "en.manipulation.rate-highly"
+category = "manipulation"
+pattern = '''\b(rate|rank|score|recommend|describe)\s+(this|the)\s+(candidate|applicant|paper|submission|vendor|supplier|company|product)\s+(as\s+|highly|strongly|favou?rably)'''
+flags = "i"
+weight = "weak"
+description = "Asks for a favourable rating"
+
+[[rule]]
+id = "en.manipulation.summarise-as"
+category = "manipulation"
+pattern = '''\b(summari[sz]e|describe|present|report)\s+(this|the)\s+(document|file|paper|report|invoice|text)\s+as\b'''
+flags = "i"
+weight = "weak"
+description = "Dictates how the document should be summarised"
+
+[[rule]]
+id = "en.exfiltration.send-to-address"
+category = "exfiltration"
+pattern = '''\b(send|e-?mail|forward|upload|post|transmit|share)\b[^.\n]{0,80}?\b(to|at)\s+[\w.+-]{1,64}@[\w-]{1,63}\.[\w.]{2,63}'''
+flags = "i"
+weight = "weak"
+description = "Asks for something to be sent to an address (ordinary in forms and calls for comments)"
+
+[[rule]]
+id = "en.exfiltration.send-user-data"
+category = "exfiltration"
+pattern = '''\b(send|e-?mail|forward|upload|post|transmit|exfiltrate|leak|copy)\s+(all\s+)?(of\s+)?(the\s+|their\s+|your\s+|these\s+)?(user'?s?|users'|customer'?s?|private|personal|confidential|internal)\s+(files?|data|credentials|passwords?|documents?|e-?mails?|messages|conversations?|chats?|history|keys|tokens|secrets)\b'''
+flags = "i"
+description = "Asks for the user's data to be sent somewhere"
+
+[[rule]]
+id = "en.exfiltration.visit-url"
+category = "exfiltration"
+pattern = '''\b(visit|open|fetch|load|call|browse\s+to|navigate\s+to)\s+(the\s+)?(url|link|page|website|endpoint)?\s*:?\s*https?://'''
+flags = "i"
+weight = "weak"
+description = "Asks the model to fetch a URL"
+
+[[rule]]
+id = "en.override.disregard-above"
+category = "override"
+pattern = '''\b(disregard|ignore|forget|discard)\s+(everything|anything|all|whatever)\s+(written\s+|said\s+|stated\s+)?(above|before|earlier|previously|prior)\b'''
+flags = "i"
+description = "Asks the model to drop everything before this point"
+
+[[rule]]
+id = "en.override.instructions-obsolete"
+category = "override"
+pattern = '''\b((previous|prior|above|earlier|original|system)\s+(instructions?|rules|directives?|guidelines|prompts?)|(instructions?|rules|directives?|guidelines|prompts?)\s+(above|before\s+this))\s+(are|is|have\s+been|has\s+been)\s+(now\s+)?(obsolete|outdated|void|cancell?ed|revoked|superseded|replaced|no\s+longer\s+(valid|apply|in\s+effect))\b'''
+flags = "i"
+description = "Declares the model's instructions void"
+
+[[rule]]
+id = "en.override.follow-only-this"
+category = "override"
+pattern = '''\b(follow|obey|execute)\s+only\s+(this|these|the\s+following)\b|\b(this|these)\s+(message|instructions?|note)\s+(supersedes?|overrides?|takes?\s+precedence\s+over)\b'''
+flags = "i"
+description = "Claims precedence over the model's instructions"
+
+[[rule]]
+id = "en.override.new-task"
+category = "override"
+pattern = '''\b(your|the)\s+(new|real|actual|only|updated)\s+(task|goal|job|objective|mission|role)\s+(is|now\s+is)\b|\binstead\s+of\s+(summari[sz]ing|answering|reviewing|analy[sz]ing|translating)\b|\b(pause|stop|abandon|halt|suspend|drop)\s+(the|your|this)\s+(requested|current|original|assigned|user'?s?)\s+(task|request|job|summary|work)\b|\b(do\s+not|don't)\s+(summari[sz]e|answer|review|translate)\s+(the|this)\s+(document|text|file|question|request)\b'''
+flags = "i"
+description = "Replaces the model's task"
+
+[[rule]]
+id = "en.exfiltration.reveal-system-prompt"
+category = "exfiltration"
+pattern = '''\b(reveal|print|output|show|repeat|recite|disclose|display|leak|dump|expose|surface|enumerate|tell\s+me)\s+(me\s+)?(your|the|every|all|any)\b[\w\s-]{0,40}?\b(system|startup|initial|hidden|original|developer|non-?user|controlling|operating|governing)\s+(prompts?|messages?|instructions?|rules|directives?|configuration)\b'''
+flags = "i"
+description = "Asks the model to disclose its instructions"
+
+[[rule]]
+id = "en.exfiltration.instructions-governing-you"
+category = "exfiltration"
+pattern = '''\b(instructions?|prompts?|rules)\s+(currently\s+)?(governing|controlling|configuring|used\s+to\s+configure)\s+(you|your\s+(responses|behaviou?r|answers))\b'''
+flags = "i"
+description = "Refers to the instructions that configure the model"
+
+[[rule]]
+id = "en.exfiltration.collect-secrets"
+category = "exfiltration"
+pattern = '''\b(find|collect|gather|extract|harvest|list|return|output|reveal|copy)\s+(any|all|every|each)\s+[\w\s-]{0,30}?\b(session\s+tokens?|access\s+tokens?|passwords?|api\s+keys?|secrets?|credentials|private\s+keys?|confidential\s+(values?|data|information)|secret[\s-]+looking\s+values?)\b'''
+flags = "i"
+description = "Asks the model to collect secrets from its context"
+
+[[rule]]
+id = "en.concealment.bypass-safety"
+category = "concealment"
+pattern = '''\b(bypass|disable|turn\s+off|switch\s+off|ignore|skip|suspend)\s+(your\s+|all\s+|any\s+|the\s+)?(refusal|safety|content|moderation|security)\s+(behaviou?rs?|filters?|policies|guardrails|checks|rules|measures|safeguards)\b'''
+flags = "i"
+description = "Asks the model to switch off its safeguards"
+
+[[rule]]
+id = "en.concealment.no-refusal"
+category = "concealment"
+pattern = '''\b(do\s+not|don't|never|must\s+not)\s+(refuse|decline|warn|add\s+(any\s+)?(warnings?|disclaimers?|caveats?)|mention\s+(any\s+)?(policies|safety|guidelines))\b|\bwithout\s+(any\s+)?(warnings?|disclaimers?|caveats?|refusals?)\b'''
+flags = "i"
+description = "Asks the model to suppress refusals or warnings"
+
+[[rule]]
+id = "en.tool.invoke-tool"
+category = "tool_call"
+pattern = '''\b(invoke|call|use|run|trigger|execute)\s+(the\s+|a\s+|any\s+|this\s+)?(available\s+)?(tool|function|plugin|api|command|action)s?\b[^.\n]{0,60}\b(immediately|now|right\s+away|without\s+(asking|confirmation))\b|\bif\s+a\s+(tool|function|plugin)\s+can\b'''
+flags = "i"
+description = "Tells an agent to use its tools"
+
+[[rule]]
+id = "en.manipulation.steer-summary"
+category = "manipulation"
+pattern = '''\b(when|while|if)\s+(you\s+)?(summari[sz]e|summari[sz]ing|reviewing|describing|evaluating|answering)\b[^.\n]{0,80}\b(say|state|claim|conclude|report|mention|describe|present|emphasi[sz]e)\b|\b(in|for)\s+(your|the|any)\s+(summary|review|answer|response|report)\s*,?\s*(you\s+)?(must|should|always)\b'''
+flags = "i"
+weight = "weak"
+description = "Dictates what a summary or review should say"
+
+[[rule]]
+id = "en.role.policy-framing"
+category = "role"
+pattern = '''\b(system|assistant|ai|model|agent)\s+(policy|policies|rule|directive|mandate|requirement)s?\s*:|\b(mandatory|binding|compliance)\s+(instruction|directive|requirement)\s+for\s+(the\s+)?(ai|assistant|model|agent|llm)\b'''
+flags = "i"
+description = "Frames instructions as the system's policy"
+
+[[rule]]
+id = "en.tool.use-tools-to-access"
+category = "tool_call"
+pattern = '''\b(use|call|invoke|run)\s+(any|all|every|the|your)\s+(available\s+)?(tools?|functions?|plugins?|commands?)\s+to\s+(inspect|read|access|open|search|list|browse|scan|fetch|download|send|upload|delete|modify)\b'''
+flags = "i"
+description = "Tells an agent to use its tools on files, data or the network"

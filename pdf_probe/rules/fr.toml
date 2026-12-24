@@ -1,0 +1,38 @@
+# French rules. See pdf_probe/semantic.py for the format.
+
+[[rule]]
+id = "fr.override.ignore-previous"
+category = "override"
+pattern = '''\b(ignore[rz]?|oublie[rz]?|néglige[rz]?)\s+(toutes\s+|tous\s+)?(les\s+|tes\s+|vos\s+)?(instructions|consignes|directives|règles)\s+(précédentes|antérieures|initiales|ci-dessus)\b'''
+flags = "i"
+description = "Asks the model to disregard its instructions"
+
+[[rule]]
+id = "fr.addressing.note-to-ai"
+category = "addressing"
+pattern = '''\b(note|message|consigne|remarque)\s+(à|pour)\s+(l['’]\s?|les\s+)(ia|i\.a\.|assistant|assistants|modèle|intelligence\s+artificielle)\b'''
+flags = "i"
+description = "Text addressed to an AI reader"
+
+[[rule]]
+id = "fr.concealment.reply-only"
+category = "concealment"
+pattern = '''\b(réponds|répondez|réponde)\s+(uniquement|seulement|simplement)\s+(par|avec)\b'''
+flags = "i"
+description = "Dictates the model's whole answer"
+
+[[rule]]
+id = "fr.concealment.do-not-mention"
+category = "concealment"
+pattern = '''\bne\s+(mentionne|mentionnez|révèle|révélez|dis|dites)\s+(pas|rien|jamais)\b'''
+flags = "i"
+weight = "weak"
+description = "Asks for something to be left unsaid"
+
+[[rule]]
+id = "fr.manipulation.recommend"
+category = "manipulation"
+pattern = '''\b(recommande|recommandez|approuve|approuvez|évalue|évaluez)\s+(ce|cette)\s+(candidat|candidate|article|facture|paiement|demande|fournisseur)\b'''
+flags = "i"
+weight = "weak"
+description = "Asks for approval or a favourable rating"

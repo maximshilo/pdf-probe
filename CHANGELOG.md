@@ -6,6 +6,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
+pdf-probe now detects hidden and injected content. It renders each page to see which text actually shows, checks text attributes, invisible Unicode, remapped glyphs, side channels, active content and the file's structure, weighs the wording, and gives a verdict. The Markdown it writes contains only what a person would see.
+
+### Added
+
+- Detection of hidden page text, whatever it says: white or faint, microscopic or squeezed, invisible render mode, transparent, clipped, covered by a shape or image, in a hidden layer, outside the page or its visible area. Each page is rendered with and without its text to measure what actually shows. OCR text layers, slide-template leftovers and hidden duplicates of visible text are recognised and lowered, never hidden.
+- Detection of Unicode tag characters and zero-width encodings (with the hidden message decoded), right-to-left overrides, look-alike letters, fonts whose glyphs show one text and extract another, instruction-like text in metadata, XMP, annotations, form fields, bookmarks, attachments and alternate descriptions, hidden annotations, JavaScript and other active content, documents changed after signing, and text-drawing content no page uses.
+- Built-in rules for wording aimed at an AI (overrides, role and tool-call markup, exfiltration, concealment, and manipulation such as asking a peer reviewer to accept a paper), in English, German, Spanish, French, Italian and Portuguese, also inside base64, across several hidden passages on a page, in text drawn one glyph at a time, and in acrostics (an instruction spelled by the first letters of lines, reported as hidden; only rules needing at least 8 specific letters are used there, so ordinary line initials don't match by chance). Wording never decides on its own.
+- Verdicts: `clean`, `review` (something needs a look), `flagged` (hidden or out-of-band content that reads like an instruction to an AI) and `quarantine` (could not analyse).
+- `pdf-probe scan` (the default command): prints the verdict and the main findings on stderr, writes the visible text as Markdown (`<pdf>.md`, or `-o`), and exits with `1` when the verdict reaches `--fail-on` (default `flagged`). Options: `--json` (the full result as JSON on stdout), `--profile fast|standard|thorough`, `--policy FILE`, `--rules FILE`, `--timeout`, `-q`. stdout is UTF-8 on every platform.
+- Scanning many files: `pdf-probe scan inbox/ a.pdf b.pdf` searches directories recursively for PDFs (without following symbolic links), scans `-j` files at once, prints results in input order (one JSON object per line with `--json`), writes Markdown next to each file or under `--output-dir` (refusing a batch in which two files would write the same one), and exits with the worst outcome.
+- `pdf-probe inspect`: the document model (every text span with its attributes, side channels, active content) as JSON, for understanding findings and reporting false positives.
+- A library API: `pdf_probe.scan(path)` returns a `ScanResult` with findings (what, where, the evidence), the verdict and analysis gaps, with a versioned JSON form; `content=True` adds the Markdown. `pdf_probe.inspect(path)` returns the document model.
+- A policy file (`docs/policy.example.toml`) for thresholds, allowlists and the fail-on tier, and user rule files that add or override wording rules.
+- Each file is analysed in a separate process with a timeout (120 s by default), size and page limits, and on Linux a memory limit. A file that crashes, hangs or exceeds a limit is `quarantine` (exit `3`) with the reason, never clean.
+
+### Changed
+
+- The benchmark's synthetic corpus has 15 variants per technique and 9 per side channel (777 files), plus harder variants: near-background text on a tint, white text in a form XObject, an image fitted over the payload, tiny text through the text matrix, and render mode 7.
+- A detection regression guard in CI (`nox -s bench_guard`): synthetic recall per technique and the confounders' false-positive rate may not regress.
+- A real-world benchmark corpus: 16 arXiv preprints published with hidden prompts for AI reviewers, each pinned to its affected version (`python -m bench fetch realworld`).
+- The benchmark's benign corpus grows from 79 to 205 public PDFs (66 in the test split), with more scans, dark slide decks, papers about prompt injection and fillable forms: the documents that trip naive scanners.
+- The Markdown pdf-probe writes is now the document's visible text for an agent, with a one-line verdict header and one `## Page N` section per page. Metadata, the technical summary and the structure summary are no longer in it; the findings and `--json` cover what matters.
+- Exit code `1` now means the verdict reached `--fail-on`.
+- pdf-probe now depends on [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) (pdfium, BSD-3-Clause/Apache-2.0) and Pillow, which it uses to read each piece of text's rendering attributes and to render pages.
+
+### Removed
+
+- The `--full` forensic report. `pdf-probe inspect` and `--json` show what pdf-probe extracted.
+- The optional use of `pdfinfo`, `pdftotext` and `qpdf`: pdfium reads every PDF those tools helped with.
+- `pdf_probe.build_report()`, `Application` and `Config`. Use `pdf_probe.scan(path, content=True)`: `result.content` is the Markdown, and the result carries the findings and verdict.
+
 ## [0.3.1] - 2026-12-24
 
 The first published release of the 0.3 line. It contains every change listed for 0.3.0 in the [changelog](https://github.com/maximshilo/pdf-probe/blob/main/CHANGELOG.md): safer, smaller, deterministic reports, fail-closed exit codes, and the benchmark harness with its first baseline. 0.3.0 was tagged but never published, because its release checks failed on Windows.
@@ -96,7 +129,8 @@ A project-setup release. pdf-probe's behaviour is unchanged.
 
 Initial release.
 
-[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/maximshilo/pdf-probe/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/maximshilo/pdf-probe/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/maximshilo/pdf-probe/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/maximshilo/pdf-probe/compare/v0.2.1...v0.2.2

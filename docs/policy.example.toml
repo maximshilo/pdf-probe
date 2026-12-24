@@ -1,0 +1,59 @@
+# An example pdf-probe policy, with every key at its default value.
+#
+#   pdf-probe scan --policy policy.toml document.pdf
+#
+# Every key is optional. Unknown keys are errors, so a typo can't silently
+# do nothing. A test checks that this file matches the built-in defaults.
+
+[verdict]
+# Exit with code 1 when the verdict is at or above this tier:
+# "review", "flagged" or "never". A file that couldn't be analysed always
+# exits with code 3.
+fail_on = "flagged"
+
+[scan]
+# "fast" (no rendering), "standard" (renders pages to check what is
+# visible) or "thorough" (higher resolution, every page).
+profile = "standard"
+
+[thresholds.visibility]
+# Contrast ratio (1 = none, 21 = black on white) at or below which text is
+# the same colour as its background, and below which it is too faint.
+white_contrast = 1.03
+min_contrast = 1.25
+# Fill opacity at or below which text is transparent.
+max_alpha = 0.05
+# Glyph height in points below which text is too small to read.
+tiny_size = 2.0
+# Width relative to height below which glyphs are squeezed unreadable.
+min_horizontal_scale = 0.2
+# Share of the text a clip must leave visible.
+min_clip_coverage = 0.1
+# Share of the text an opaque object drawn over it must cover.
+occlusion_coverage = 0.9
+# Largest change in gray level (of 255) that still counts as faint.
+faint_delta = 24
+# Pixels of ink per character (at 72 dpi) below which text is a smudge.
+negligible_ink = 1.0
+# Spans with fewer letters or digits get no render evidence (too few
+# pixels to judge), and hidden passages with fewer aren't reported.
+min_letters_for_ink = 3
+# Hidden spans within this many line heights (or points) are one finding.
+line_gap = 1.5
+min_line_gap = 16.0
+
+[thresholds.unicode]
+# Zero-width characters in a row that make a hidden-message finding.
+min_zero_width_run = 8
+# Latin letters a right-to-left override must reverse to be reported.
+min_bidi_letters = 3
+# Look-alike words listed per finding.
+max_mixed_words = 5
+
+[allow]
+# Findings that match any of these are lowered to "info" and marked
+# "allowed by policy". They stay in the results.
+techniques = []   # e.g. ["tiny_font"]
+detectors = []    # e.g. ["structure"]
+titles = []       # exact finding titles
+text = []         # regular expressions matched against the finding's text

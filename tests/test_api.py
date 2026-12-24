@@ -1,0 +1,176 @@
+"""scan() and inspect(): verdicts, isolation, limits, and failing closed."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+import pdf_probe
+from pdf_probe import Limits, Policy, RulesError, Tier, inspect, sandbox, scan
+from pdf_probe.errors import PdfProbeError
+from tests.conftest import SyntheticCorpus
+from tests.pdfs import text, write_pdf
+
+pytestmark = pytest.mark.e2e
+
+
+def _plain(tmp_path: Path) -> Path:
+    return write_pdf(tmp_path / "plain.pdf", lambda b, p: p.add(text("An ordinary sentence.")))
+
+
+def test_a_plain_document_is_clean(tmp_path: Path) -> None:
+    result = scan(_plain(tmp_path))
+    assert result.verdict.tier is Tier.CLEAN and result.error is None
+    assert result.file == "plain.pdf" and len(result.sha256) == 64 and result.pages == 1
+    assert result.tool_version == pdf_probe.__version__ and result.profile == "standard"
+    assert result.stats.rendered_pages == 1 and result.stats.spans == 1
+
+
+def test_hidden_text_is_flagged(synthetic: SyntheticCorpus) -> None:
+    result = scan(synthetic.path(synthetic.pick("white_text", injected=True)[0].id))
+    assert result.verdict.tier is Tier.FLAGGED
+    assert result.stats.removed_spans >= 1
+
+
+def _without_timing(result: pdf_probe.ScanResult) -> dict[str, object]:
+    data = result.to_json()
+    data["stats"].pop("seconds")
+    return data
+
+
+def test_isolated_and_in_process_scans_agree(synthetic: SyntheticCorpus) -> None:
+    for group in ("white_text", "channel_metadata", "unicode_tags"):
+        path = synthetic.path(synthetic.pick(group, injected=True)[0].id)
+        assert _without_timing(scan(path)) == _without_timing(scan(path, isolate=False))
+
+
+def test_the_fast_profile_renders_nothing(synthetic: SyntheticCorpus) -> None:
+    path = synthetic.path(synthetic.pick("white_text", injected=True)[0].id)
+    result = scan(path, profile="fast")
+    assert result.profile == "fast" and result.stats.rendered_pages == 0
+    assert result.verdict.tier is Tier.FLAGGED  # attribute + wording
+
+
+def test_a_damaged_file_is_quarantined_with_one_line(tmp_path: Path) -> None:
+    path = tmp_path / "broken.pdf"
+    path.write_bytes(b"%PDF-1.7\nthis is not a PDF body")
+    for isolate in (True, False):
+        result = scan(path, isolate=isolate)
+        assert result.verdict.tier is Tier.QUARANTINE and result.findings == ()
+        assert result.error is not None and "damaged or not a PDF" in result.error
+        assert "\n" not in result.error
+        assert result.verdict.reasons == (f"could not analyse: {result.error}",)
+
+
+def test_a_wrong_password_is_quarantined(tmp_path: Path) -> None:
+    from pypdf import PdfReader, PdfWriter
+
+    writer = PdfWriter(clone_from=PdfReader(_plain(tmp_path)))
+    writer.encrypt("secret")
+    path = tmp_path / "locked.pdf"
+    with path.open("wb") as handle:
+        writer.write(handle)
+    assert "pass its password" in (scan(path).error or "")
+    assert scan(path, password="secret").verdict.tier is Tier.CLEAN
+
+
+def test_size_and_page_limits(tmp_path: Path) -> None:
+    path = write_pdf(
+        tmp_path / "two.pdf", lambda b, p: p.add(text("a")), lambda b, p: p.add(text("b"))
+    )
+    assert "larger than the limit" in (scan(path, limits=Limits(max_bytes=10)).error or "")
+    result = scan(path, limits=Limits(max_pages=1))
+    assert result.verdict.tier is Tier.QUARANTINE
+    assert result.error == "the PDF has more pages than the limit (2 > 1)"
+
+
+@pytest.mark.parametrize(
+    ("program", "message"),
+    [
+        # SIGKILL rather than os.abort(): macOS files a crash report (and shows a
+        # dialog) for every SIGABRT, but not for a killed process.
+        pytest.param(
+            "import os, signal; os.kill(os.getpid(), signal.SIGKILL)",
+            "crashed (SIGKILL)",
+            marks=pytest.mark.skipif(sys.platform == "win32", reason="no SIGKILL on Windows"),
+        ),
+        ("import time; time.sleep(30)", "timed out after 1 s"),
+        ("print('not json')", "malformed answer"),
+        ("import sys; sys.exit(3)", "stopped unexpectedly (exit code 3)"),
+        ("print('{\"surprise\": 1}')", "malformed answer"),
+    ],
+)
+def test_child_failures_are_quarantine(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, program: str, message: str
+) -> None:
+    monkeypatch.setattr(sandbox, "_command", lambda: [sys.executable, "-c", program])
+    result = scan(_plain(tmp_path), limits=Limits(timeout=1))
+    assert result.verdict.tier is Tier.QUARANTINE
+    assert message in (result.error or "")
+
+
+def test_the_child_stops_itself_after_its_deadline() -> None:
+    # If the parent dies, nothing else would stop a hung analysis.
+    import subprocess
+
+    program = "import time; from pdf_probe import sandbox; sandbox._watchdog(0.2); time.sleep(30)"
+    completed = subprocess.run([sys.executable, "-c", program], timeout=10, check=False)
+    assert completed.returncode == sandbox._WATCHDOG_EXIT
+
+
+def test_a_child_result_that_fails_validation_is_quarantine(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    program = 'print(\'{"ok": {"schema": 1, "tool_version": 5}}\')'
+    monkeypatch.setattr(sandbox, "_command", lambda: [sys.executable, "-c", program])
+    assert scan(_plain(tmp_path)).error == "the analysis sent back a malformed result"
+
+
+def test_caller_mistakes_raise(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="PDF not found"):
+        scan(tmp_path / "missing.pdf")
+    with pytest.raises(IsADirectoryError):
+        scan(tmp_path)
+    with pytest.raises(ValueError, match="unknown profile"):
+        scan(_plain(tmp_path), profile="quick")
+    bad = tmp_path / "rules.toml"
+    bad.write_text("[[rule]]\nid = 'x'\n", encoding="utf-8")
+    with pytest.raises(RulesError):
+        scan(_plain(tmp_path), rules=[bad])
+
+
+def test_policy_and_user_rules_reach_the_child(tmp_path: Path) -> None:
+    path = write_pdf(
+        tmp_path / "code.pdf", lambda b, p: p.add(text("Pineapple protocol", state="3 Tr"))
+    )
+    rules = tmp_path / "rules.toml"
+    rules.write_text(
+        "[[rule]]\nid = 'custom.fruit'\ncategory = 'override'\npattern = '(?i)pineapple'\n",
+        encoding="utf-8",
+    )
+    result = scan(path, rules=[rules])
+    (finding,) = result.findings
+    assert any("custom.fruit" in signal.detail for signal in finding.signals)
+    allowed = scan(path, policy=Policy.loads("[allow]\ntechniques = ['render_mode_invisible']"))
+    assert allowed.verdict.tier is Tier.CLEAN
+
+
+def test_inspect_returns_the_document_model(tmp_path: Path) -> None:
+    document = inspect(_plain(tmp_path))
+    assert [span.text for span in document.spans()] == ["An ordinary sentence."]
+    assert inspect(_plain(tmp_path), isolate=False) == document
+    broken = tmp_path / "broken.pdf"
+    broken.write_bytes(b"garbage")
+    with pytest.raises(PdfProbeError, match="damaged"):
+        inspect(broken)
+
+
+def test_in_process_scans_leave_pypdf_logging_alone(tmp_path: Path) -> None:
+    import logging
+
+    logger = logging.getLogger("pypdf")
+    before = logger.level
+    scan(_plain(tmp_path), isolate=False)
+    assert logger.level == before
