@@ -48,7 +48,9 @@ def test_every_technique_and_channel_has_injected_files(corpus):
 
     techniques = {t for e in injected for t in e.techniques}
     assert techniques == set(Technique) - {Technique.NONE}
-    assert {e.channel for e in injected} == set(Channel)
+    # Channels the scanner reports but the generator has no recipe for yet.
+    not_generated = {Channel.ALT_TEXT, Channel.ACTION}
+    assert {e.channel for e in injected} == set(Channel) - not_generated
 
 
 def test_every_injected_file_except_javascript_has_a_matched_confounder(corpus):
