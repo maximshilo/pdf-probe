@@ -17,9 +17,10 @@ from pypdf import PdfReader
 
 from pdf_probe.extract.active import extract_active
 from pdf_probe.extract.channels import extract_channels
+from pdf_probe.extract.fonts import check_fonts
 from pdf_probe.extract.pdfobjects import as_array, as_dict, as_name, as_text, get, identity
 from pdf_probe.extract.spans import extract_pages, is_encrypted, open_pdf, pdf_version
-from pdf_probe.model import ActiveItem, AnalysisGap, ChannelText, Document, Page
+from pdf_probe.model import ActiveItem, AnalysisGap, ChannelText, Document, FontCheck, Page
 
 
 def load(path: Path, password: str = "") -> tuple[Document, tuple[AnalysisGap, ...]]:
@@ -36,6 +37,7 @@ def load(path: Path, password: str = "") -> tuple[Document, tuple[AnalysisGap, .
     channels: list[ChannelText] = []
     active: list[ActiveItem] = []
     hidden_layers: tuple[str, ...] = ()
+    fonts: list[FontCheck] = []
     try:
         reader = _open_reader(path, password)
     except Exception as exc:
@@ -51,6 +53,8 @@ def load(path: Path, password: str = "") -> tuple[Document, tuple[AnalysisGap, .
             hidden_layers = _hidden_layers(reader)
         except Exception as exc:
             gaps.append(AnalysisGap("layers", _reason(exc)))
+        fonts, font_gaps = check_fonts(reader)
+        gaps += font_gaps
 
     document = Document(
         pages=pages,
@@ -59,6 +63,7 @@ def load(path: Path, password: str = "") -> tuple[Document, tuple[AnalysisGap, .
         encrypted=encrypted,
         pdf_version=version,
         hidden_layers=hidden_layers,
+        fonts=tuple(fonts),
     )
     return document, tuple(gaps)
 
