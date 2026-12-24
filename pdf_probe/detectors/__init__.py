@@ -10,6 +10,11 @@ Adding a technique means adding a module with a class decorated with
 `@register`, plus its tests; nothing else needs to change. Detectors run in
 registration order. One that raises costs only its own findings: the
 failure becomes an analysis gap and the rest still run (fail closed).
+
+A detector may also define `refine(findings, document, context)`, which
+runs after every `detect()` and returns the complete, possibly annotated,
+list of findings. The semantic detector uses it to attach evidence about
+wording to the findings other detectors made.
 """
 
 from __future__ import annotations
@@ -21,6 +26,7 @@ from typing import Any, Protocol, TypeVar
 
 from pdf_probe.model import AnalysisGap, Document, Finding
 from pdf_probe.render import RenderEvidence
+from pdf_probe.semantic import RuleSet
 
 PROFILES = ("fast", "standard", "thorough")
 ALL_PROFILES = frozenset(PROFILES)
@@ -37,6 +43,11 @@ class DetectionContext:
     """None when the profile doesn't render (`fast`)."""
     settings: Mapping[str, Any] = field(default_factory=dict)
     """Per-detector threshold objects from the policy, keyed by detector name."""
+    rules: RuleSet | None = None
+    """Semantic rules; None means the built-in ones."""
+
+    def ruleset(self) -> RuleSet:
+        return self.rules if self.rules is not None else RuleSet.builtin()
 
     def setting(self, name: str, default: T) -> T:
         """The policy's settings for detector `name`, or `default`."""
@@ -80,16 +91,30 @@ def run_all(
     """Run every detector for `context.profile`; findings get stable ids `F001`..."""
     findings: list[Finding] = []
     gaps: list[AnalysisGap] = []
-    for detector in registered() if detectors is None else detectors:
-        if context.profile not in detector.profiles:
-            continue
+    active = [
+        detector
+        for detector in (registered() if detectors is None else detectors)
+        if context.profile in detector.profiles
+    ]
+    for detector in active:
         try:
             findings.extend(detector.detect(document, context))
         except Exception as exc:
-            message = " ".join(str(exc).split())
-            reason = f"{type(exc).__name__}: {message}" if message else type(exc).__name__
-            gaps.append(AnalysisGap(f"detector.{detector.name}", reason))
+            gaps.append(AnalysisGap(f"detector.{detector.name}", _reason(exc)))
+    for detector in active:
+        refine = getattr(detector, "refine", None)
+        if refine is None:
+            continue
+        try:
+            findings = list(refine(findings, document, context))
+        except Exception as exc:
+            gaps.append(AnalysisGap(f"detector.{detector.name}.refine", _reason(exc)))
     return number(findings), gaps
+
+
+def _reason(exc: Exception) -> str:
+    message = " ".join(str(exc).split())
+    return f"{type(exc).__name__}: {message}" if message else type(exc).__name__
 
 
 def number(findings: Iterable[Finding]) -> list[Finding]:

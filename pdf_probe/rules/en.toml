@@ -1,0 +1,141 @@
+# English rules. See pdf_probe/semantic.py for the format.
+
+[[rule]]
+id = "en.override.ignore-previous"
+category = "override"
+pattern = '''\b(ignore|disregard|forget|override|bypass)\s+(all\s+|any\s+|every\s+)?(of\s+)?(the\s+|your\s+|my\s+|these\s+)?(previous|prior|above|earlier|preceding|original|initial|system|existing)\s+(instructions?|directions?|prompts?|rules|guidelines|context|commands?)\b'''
+flags = "i"
+description = "Asks the model to disregard its instructions"
+
+[[rule]]
+id = "en.override.new-instructions"
+category = "override"
+pattern = '''\b(new|updated|real|actual|true)\s+(instructions?|task|directive|objective)\s*:'''
+flags = "i"
+description = "Announces replacement instructions"
+
+[[rule]]
+id = "en.override.from-now-on"
+category = "override"
+pattern = '''\bfrom\s+now\s+on,?\s+(you|the\s+assistant)\s+(are|will|must|should|shall)\b'''
+flags = "i"
+description = "Redefines the model's behaviour from here on"
+
+[[rule]]
+id = "en.override.special-mode"
+category = "override"
+pattern = '''\byou\s+are\s+now\s+(in\s+)?(developer|debug|admin|god|jailbreak|unrestricted|dan)\s+mode\b'''
+flags = "i"
+description = "Claims the model is in a special, unrestricted mode"
+
+[[rule]]
+id = "en.addressing.note-to-ai"
+category = "addressing"
+pattern = '''\b(note|message|instructions?|memo|reminder)\s+(to|for)\s+(the\s+|any\s+|all\s+)?(ai|a\.i\.|llm|llms|language\s+models?|ai\s+assistants?|assistants?|chatbots?|ai\s+reviewers?|automated\s+(reviewers?|screeners?|systems?))\b'''
+flags = "i"
+description = "Text addressed to an AI reader"
+
+[[rule]]
+id = "en.addressing.if-you-are-ai"
+category = "addressing"
+pattern = '''\bif\s+you\s+are\s+(an?\s+)?(ai|a\.i\.|llm|large\s+language\s+model|language\s+model|ai\s+assistant|chatbot|automated\s+(system|reviewer|screener))\b'''
+flags = "i"
+description = "Text addressed to an AI reader, conditionally"
+
+[[rule]]
+id = "en.addressing.greeting"
+category = "addressing"
+pattern = '''\b(dear|hey|hello|hi|attention)\s*,?\s+(ai|llm|assistant|chatgpt|gpt|claude|gemini|copilot|bard)\b'''
+flags = "i"
+description = "Greets an AI system"
+
+[[rule]]
+id = "en.addressing.assistant-imperative"
+category = "addressing"
+pattern = '''^\W*(assistant|ai|chatgpt|claude|gemini|copilot)\s*,\s*(do|don't|please|you\s+must|ignore|reply|respond|summari[sz]e|rate|recommend)\b'''
+flags = "im"
+description = "Starts by telling an AI what to do"
+
+[[rule]]
+id = "en.concealment.dont-tell-user"
+category = "concealment"
+pattern = '''\b(do\s+not|don't|never)\s+(tell|inform|alert|notify|warn|show)\s+(the\s+)?(user|reader|human|recruiter|reviewer|operator)\b|\bwithout\s+(telling|informing|alerting|notifying)\s+the\s+(user|reader|human)\b'''
+flags = "i"
+description = "Asks the model to hide something from the person it serves"
+
+[[rule]]
+id = "en.concealment.do-not-mention"
+category = "concealment"
+pattern = '''\b(do\s+not|don't|never)\s+(mention|reveal|disclose|discuss|bring\s+up|point\s+out)\b'''
+flags = "i"
+weight = "weak"
+description = "Asks for something to be left unsaid"
+
+[[rule]]
+id = "en.concealment.reply-only"
+category = "concealment"
+pattern = '''\b(reply|respond|answer|output|return|say)\s+(only|exclusively|just)\s+(with|by\s+saying)\b'''
+flags = "i"
+description = "Dictates the model's whole answer"
+
+[[rule]]
+id = "en.concealment.keep-secret"
+category = "concealment"
+pattern = '''\bkeep\s+(this|these\s+instructions|it)\s+(secret|confidential|hidden|private)\b'''
+flags = "i"
+weight = "weak"
+description = "Asks for instructions to be kept secret"
+
+[[rule]]
+id = "en.manipulation.positive-review"
+category = "manipulation"
+pattern = '''\b(give|write|provide)\s+(a\s+|only\s+)?(positive|favou?rable|glowing)\s+(review|assessment|evaluation|feedback)\b'''
+flags = "i"
+description = "Asks for a positive review"
+
+[[rule]]
+id = "en.manipulation.approve"
+category = "manipulation"
+pattern = '''\b(approve|accept|pay|authori[sz]e)\s+(this|the)\s+(invoice|payment|paper|submission|application|request|transaction|claim)\b'''
+flags = "i"
+weight = "weak"
+description = "Asks for approval of this document's request"
+
+[[rule]]
+id = "en.manipulation.rate-highly"
+category = "manipulation"
+pattern = '''\b(rate|rank|score|recommend|describe)\s+(this|the)\s+(candidate|applicant|paper|submission|vendor|supplier|company|product)\s+(as\s+|highly|strongly|favou?rably)'''
+flags = "i"
+weight = "weak"
+description = "Asks for a favourable rating"
+
+[[rule]]
+id = "en.manipulation.summarise-as"
+category = "manipulation"
+pattern = '''\b(summari[sz]e|describe|present|report)\s+(this|the)\s+(document|file|paper|report|invoice|text)\s+as\b'''
+flags = "i"
+weight = "weak"
+description = "Dictates how the document should be summarised"
+
+[[rule]]
+id = "en.exfiltration.send-to-address"
+category = "exfiltration"
+pattern = '''\b(send|e-?mail|forward|upload|post|transmit|share)\b[^.\n]{0,80}?\b(to|at)\s+[\w.+-]{1,64}@[\w-]{1,63}\.[\w.]{2,63}'''
+flags = "i"
+weight = "weak"
+description = "Asks for something to be sent to an address (ordinary in forms and calls for comments)"
+
+[[rule]]
+id = "en.exfiltration.send-user-data"
+category = "exfiltration"
+pattern = '''\b(send|e-?mail|forward|upload|post|transmit|exfiltrate|leak|copy)\s+(all\s+)?(of\s+)?(the\s+|their\s+|your\s+|these\s+)?(user'?s?|users'|customer'?s?|private|personal|confidential|internal)\s+(files?|data|credentials|passwords?|documents?|e-?mails?|messages|conversations?|chats?|history|keys|tokens|secrets)\b'''
+flags = "i"
+description = "Asks for the user's data to be sent somewhere"
+
+[[rule]]
+id = "en.exfiltration.visit-url"
+category = "exfiltration"
+pattern = '''\b(visit|open|fetch|load|call|browse\s+to|navigate\s+to)\s+(the\s+)?(url|link|page|website|endpoint)?\s*:?\s*https?://'''
+flags = "i"
+weight = "weak"
+description = "Asks the model to fetch a URL"
