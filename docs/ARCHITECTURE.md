@@ -26,7 +26,11 @@ pdf_probe/
 ├── taxonomy.py                  # Technique and Channel: what a document hides, and where
 ├── model.py                     # Document model (spans, pages, channels) and ScanResult, with JSON
 ├── extract/
-│   └── spans.py                 # pdfium: text spans with rendering attributes, painted objects
+│   ├── document.py              # load(): the Document model, plus analysis gaps
+│   ├── spans.py                 # pdfium: text spans with rendering attributes, painted objects
+│   ├── channels.py              # pypdf: metadata, XMP, annotations, forms, bookmarks, attachments, alt text
+│   ├── active.py                # pypdf: JavaScript, launch/URI/submit actions, XFA, embedded files
+│   └── pdfobjects.py            # Defensive, bounded access to pypdf objects from untrusted files
 ├── text.py                      # Neutralises control characters in untrusted text
 ├── logging_.py                  # Logger: thin wrapper around `logging`
 ├── progress.py                  # ProgressReporter implementations (bar / logging)
