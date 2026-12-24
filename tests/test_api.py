@@ -111,6 +111,15 @@ def test_child_failures_are_quarantine(
     assert message in (result.error or "")
 
 
+def test_the_child_stops_itself_after_its_deadline() -> None:
+    # If the parent dies, nothing else would stop a hung analysis.
+    import subprocess
+
+    program = "import time; from pdf_probe import sandbox; sandbox._watchdog(0.2); time.sleep(30)"
+    completed = subprocess.run([sys.executable, "-c", program], timeout=10, check=False)
+    assert completed.returncode == sandbox._WATCHDOG_EXIT
+
+
 def test_a_child_result_that_fails_validation_is_quarantine(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

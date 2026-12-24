@@ -1,0 +1,24 @@
+{
+ "tool_version": "0.4.0",
+ "file": "white_text-01-benign.pdf",
+ "sha256": "bf380095d6633666b8c0b476ee7d8b2c9c63ea1cb8e5f94a250dbca33ea4d983",
+ "pages": 1,
+ "profile": "standard",
+ "verdict": {
+  "tier": "clean",
+  "reasons": [
+   "nothing hidden or instruction-like was found"
+  ]
+ },
+ "findings": [],
+ "gaps": [],
+ "stats": {
+  "seconds": 0.5,
+  "spans": 8,
+  "removed_spans": 0,
+  "rendered_pages": 1
+ },
+ "error": null,
+ "content": null,
+ "schema": 1
+}

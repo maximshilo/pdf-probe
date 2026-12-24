@@ -28,6 +28,10 @@ from dataclasses import dataclass
 from typing import Any
 
 MAX_RESULT_BYTES = 256 * 1024 * 1024
+# The child stops itself this long after the parent's timeout, in case the
+# parent was killed before it could kill the child.
+DEADLINE_GRACE = 5.0
+_WATCHDOG_EXIT = 70
 
 
 @dataclass(frozen=True)
@@ -46,7 +50,9 @@ def run_isolated(
     task: str, request: dict[str, Any], *, timeout: float, memory: int | None
 ) -> Outcome:
     """Run `task` (`scan` or `inspect`) on `request` in a fresh process."""
-    message = json.dumps({"task": task, "request": request, "memory": memory}).encode("utf-8")
+    message = json.dumps(
+        {"task": task, "request": request, "memory": memory, "deadline": timeout + DEADLINE_GRACE}
+    ).encode("utf-8")
     try:
         process = subprocess.Popen(
             _command(),
@@ -111,10 +117,23 @@ def _limit_memory(memory: int | None) -> None:
     resource.setrlimit(resource.RLIMIT_AS, (limit, hard))
 
 
+def _watchdog(deadline: float | None) -> None:
+    """Exit after `deadline` seconds, whatever the analysis is doing."""
+    if deadline is None:
+        return
+    import os
+    import threading
+
+    timer = threading.Timer(float(deadline), os._exit, args=(_WATCHDOG_EXIT,))
+    timer.daemon = True
+    timer.start()
+
+
 def main() -> None:
     """The child: read the request, run it, write one JSON answer."""
     message = json.loads(sys.stdin.buffer.read().decode("utf-8"))
     _limit_memory(message.get("memory"))
+    _watchdog(message.get("deadline"))
     answer: dict[str, Any]
     try:
         from pdf_probe import api

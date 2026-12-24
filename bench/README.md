@@ -138,7 +138,7 @@ lists the missing entries at the end (exit code 1).
    writes its SHA-256 into the manifest (trust on first use).
 3. Check that the file belongs in its category. For example, the dark
    slides were confirmed by rendering one low-resolution page per deck with
-   `pdftoppm` (poppler, which pdf-probe already runs on every file) and
+   `pdftoppm` (poppler) and
    measuring mean luminance. Half of the first candidates were light and
    were dropped.
 4. `pytest -m bench` checks the category minimums and the pins.
@@ -208,7 +208,7 @@ python -m bench tools list               # what is installed, at which version
 
 | Tool | Pin (`bench/tools.toml`) | Licence | How it runs |
 |------|--------------------------|---------|-------------|
-| `pdf-probe` | the working tree | Apache-2.0 | `python -I -m pdf_probe <pdf> -o <tmp>.md` |
+| `pdf-probe` | the working tree | Apache-2.0 | `python -I -m pdf_probe scan --json --quiet --fail-on never --profile <profile> <pdf>` (profile: `--pdf-probe-profile`, default `standard`) |
 | `palimpsesto` | `palimpsesto-scan==0.1.1`, Python 3.13 | Apache-2.0 | `palimpsesto scan --format json --quiet <pdf>` |
 | `prompt-guard` | `prompt-guard-scanner==0.4.2`, Python 3.13 | MIT | `prompt-guard scan --format json <pdf>` |
 | `pif` | git commit `7bea582` with the OCR extra, Python 3.12 | AGPL-3.0 | `pif scan --format json --quiet <pdf>` |
@@ -228,11 +228,13 @@ in isolated mode (`-I`).
 
 Each adapter reduces a tool's output to two answers per document:
 **flagged**, the tool's own alarm at its default threshold, and
-**reported**, any finding at all.
+**reported**, any finding at all. For tools with verdict tiers (pdf-probe),
+the tier is recorded too, and reports add a "Verdict tiers" table with the
+number of `flagged` and `review` documents.
 
 | Tool | flagged | reported | error |
 |------|---------|----------|-------|
-| pdf-probe | never (no detection until 0.4) | never | exit code 3 |
+| pdf-probe | verdict `flagged` | verdict `review`/`flagged`, or any finding of severity `low` or above | exit code 3 (`quarantine`) |
 | palimpsesto | verdict `flagged` | verdict `review`/`flagged`, or any finding (it can return `clean` with low-severity findings) | verdict `error` |
 | prompt-guard | a finding of severity high, medium or suspect (what its `--strict` mode fails on; by default it always exits 0) | any finding | an unscannable file |
 | pif | `max_severity` is `high` (its default `--fail-on high`) | any finding | `errors` with no findings |

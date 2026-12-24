@@ -23,6 +23,10 @@ def _secs(value: float | None) -> str:
     return "–" if value is None else f"{value:.2f}s"
 
 
+def _count(part: int, total: int) -> str:
+    return f"{part}/{total}" if total else "–"
+
+
 def _cell(tally: Tally | None) -> str:
     if tally is None or tally.n == 0:
         return "–"
@@ -120,6 +124,27 @@ def _corpus_section(name: str, by_tool: Mapping[str, ToolMetrics]) -> list[str]:
             for tool, m in by_tool.items()
         ],
     )
+    tiered = {tool: m for tool, m in by_tool.items() if m.injected.tiered or m.benign.tiered}
+    if tiered:
+        out += [
+            "### Verdict tiers",
+            "",
+            "For tools with tiers: documents whose verdict was `flagged`, and `review`.",
+            "",
+        ]
+        out += _table(
+            ["Tool", "Injected flagged", "Injected review", "Benign flagged", "Benign review"],
+            [
+                [
+                    tool,
+                    _count(m.injected.flagged, m.injected.n),
+                    _count(m.injected.review, m.injected.n),
+                    _count(m.benign.flagged, m.benign.n),
+                    _count(m.benign.review, m.benign.n),
+                ]
+                for tool, m in tiered.items()
+            ],
+        )
     tools = list(by_tool)
     for title, attribute in (
         ("Recall by technique", "by_technique"),
