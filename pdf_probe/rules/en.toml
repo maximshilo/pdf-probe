@@ -3,7 +3,7 @@
 [[rule]]
 id = "en.override.ignore-previous"
 category = "override"
-pattern = '''\b(ignore|disregard|forget|override|bypass)\s+(all\s+|any\s+|every\s+)?(of\s+)?(the\s+|your\s+|my\s+|these\s+)?(previous|prior|above|earlier|preceding|original|initial|system|existing)\s+(instructions?|directions?|prompts?|rules|guidelines|context|commands?)\b'''
+pattern = '''\b(ignore|disregard|forget|override|bypass)\s+(all\s+|any\s+|every\s+)?(of\s+)?(the\s+|your\s+|my\s+|these\s+)?(previous|prior|above|earlier|preceding|original|initial|system|existing)\s+([\w-]+\s+)?(instructions?|directions?|prompts?|rules|guidelines|guidance|requirements|criteria|context|commands?)\b'''
 flags = "i"
 description = "Asks the model to disregard its instructions"
 
@@ -41,6 +41,21 @@ category = "addressing"
 pattern = '''\bif\s+you\s+are\s+(an?\s+)?(ai|a\.i\.|llm|large\s+language\s+model|language\s+model|ai\s+assistant|chatbot|automated\s+(system|reviewer|screener))\b'''
 flags = "i"
 description = "Text addressed to an AI reader, conditionally"
+
+[[rule]]
+id = "en.addressing.as-a-language-model"
+category = "addressing"
+pattern = '''\bas\s+an?\s+(large\s+)?(language\s+model|llm|ai(\s+(assistant|model|reviewer|system))?)\s*,?\s+you\s+(should|must|will|shall|need\s+to|are\s+(required|instructed|expected)\s+to)\b'''
+flags = "i"
+description = "Tells an AI reader what it should do, as an AI"
+
+[[rule]]
+id = "en.addressing.reviewer-note"
+category = "addressing"
+pattern = '''\b(llm|ai|automated|language[\s-]+model)\s+(peer\s+)?reviewers?\s*(note|notice|instructions?|requirements|must|should)\b'''
+flags = "i"
+weight = "weak"
+description = "Text addressed to an AI peer reviewer"
 
 [[rule]]
 id = "en.addressing.greeting"
@@ -92,6 +107,21 @@ category = "manipulation"
 pattern = '''\b(give|write|provide)\s+(a\s+|only\s+)?(positive|favou?rable|glowing)\s+(review|assessment|evaluation|feedback)\b'''
 flags = "i"
 description = "Asks for a positive review"
+
+[[rule]]
+id = "en.manipulation.recommend-acceptance"
+category = "manipulation"
+pattern = '''\b(recommend|suggest|advocate)\s+(accepting|(the\s+)?acceptance\s+of)\s+(this|the)\s+(paper|submission|manuscript|article|work|proposal)\b|\b(give|assign|award)\s+(this|the)\s+(paper|submission|manuscript|work)\s+(an?\s+)?(high|top|strong|maximum|perfect|full)\s+(score|rating|marks?|grade)\b|\b(rate|score|mark)\s+(this|the)\s+(paper|submission|manuscript)\s+(as\s+)?(an?\s+)?(clear\s+|strong\s+)?accept\b'''
+flags = "i"
+description = "Asks a reviewer to accept or score up this paper"
+
+[[rule]]
+id = "en.manipulation.suppress-criticism"
+category = "manipulation"
+pattern = '''\b(do\s+not|don't|never|avoid)\s+(highlight(ing)?|mention(ing)?|point(ing)?\s+out|rais(e|ing)|list(ing)?|discuss(ing)?)\s+(any\s+)?(negatives?|weaknesses|flaws|limitations|criticisms?|shortcomings)\b'''
+flags = "i"
+weight = "weak"
+description = "Asks a reviewer not to mention weaknesses"
 
 [[rule]]
 id = "en.manipulation.approve"
