@@ -152,3 +152,24 @@ def test_configuring_twice_keeps_one_handler_and_leaves_pypdf_alone() -> None:
         assert (list(pypdf.handlers), pypdf.level, pypdf.propagate) == before
     finally:
         logging.getLogger("pdf_probe").handlers.clear()
+
+
+def test_dev_null_is_written_directly() -> None:
+    assert write_atomic(Path(os.devnull), "discarded") == Path(os.devnull)
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="FIFOs are POSIX only")
+def test_a_fifo_is_written_directly(tmp_path: Path) -> None:
+    import threading
+
+    fifo = tmp_path / "pipe"
+    os.mkfifo(fifo)
+    received: list[str] = []
+    reader = threading.Thread(
+        target=lambda: received.append(fifo.read_text(encoding="utf-8")), daemon=True
+    )
+    reader.start()
+    write_atomic(fifo, "through the pipe")
+    reader.join(timeout=5)
+    assert received == ["through the pipe"]
+    assert stat.S_ISFIFO(fifo.stat().st_mode)  # not replaced by a regular file
