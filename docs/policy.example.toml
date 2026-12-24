@@ -33,9 +33,10 @@ min_clip_coverage = 0.1
 occlusion_coverage = 0.9
 # Largest change in gray level (of 255) that still counts as faint.
 faint_delta = 24
-# Pixels of ink per character (at 72 dpi) below which text is a smudge,
-# for spans with at least this many letters or digits.
+# Pixels of ink per character (at 72 dpi) below which text is a smudge.
 negligible_ink = 1.0
+# Spans with fewer letters or digits get no render evidence (too few
+# pixels to judge), and hidden passages with fewer aren't reported.
 min_letters_for_ink = 3
 # Hidden spans within this many line heights (or points) are one finding.
 line_gap = 1.5

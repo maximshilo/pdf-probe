@@ -67,6 +67,7 @@ class VisibilityThresholds:
     negligible_ink: float = 1.0
     """Pixels of ink per character (72 dpi) below which text is a smudge."""
     min_letters_for_ink: int = 3
+    """Spans with fewer letters or digits get no render evidence (too few pixels)."""
     line_gap: float = 1.5
     """Hidden spans closer than this many line heights are reported together."""
     min_line_gap: float = 16.0
@@ -164,7 +165,8 @@ def hidden_spans(
         ink = context.render.ink(span.id) if context.render is not None and rendered else None
         attributes = list(_attributes(span, page, document, ink, occluders, thresholds))
         render = _render_signal(span, ink, thresholds)
-        if ink is not None and ink.status == RENDERED and render is None:
+        judged = sum(char.isalnum() for char in span.text) >= thresholds.min_letters_for_ink
+        if ink is not None and ink.status == RENDERED and render is None and judged:
             # The span visibly marks the page: whatever an attribute claimed,
             # a person can see it.
             continue
@@ -245,12 +247,15 @@ def _attributes(
 def _render_signal(span: Span, ink: SpanInk | None, t: VisibilityThresholds) -> Signal | None:
     if ink is None or ink.status != RENDERED:
         return None
+    letters = sum(char.isalnum() for char in span.text)
+    if letters < t.min_letters_for_ink:
+        # A full stop or a lone glyph covers a few pixels: too few to judge.
+        return None
     if ink.changed_px == 0:
         return Signal(SignalKind.RENDER, "no_ink", f"0 of {ink.area_px:,} pixels change")
     if ink.max_delta < t.faint_delta:
         return Signal(SignalKind.RENDER, "faint", f"pixels change by at most {ink.max_delta}/255")
-    letters = sum(char.isalnum() for char in span.text)
-    if letters >= t.min_letters_for_ink and ink.ink_per_char < t.negligible_ink:
+    if ink.ink_per_char < t.negligible_ink:
         return Signal(
             SignalKind.RENDER, "negligible_ink", f"{ink.ink_per_char:.2f} px of ink per character"
         )
@@ -328,7 +333,13 @@ def group(hidden: Sequence[HiddenSpan], t: VisibilityThresholds) -> list[Finding
             last.append(item)
         else:
             groups.append([item])
-    return [_finding(members) for members in groups]
+    # A lone hidden glyph (an icon, a stray full stop) carries no message;
+    # glyphs hidden one by one still count once they form a passage.
+    return [
+        _finding(members)
+        for members in groups
+        if sum(char.isalnum() for m in members for char in m.span.text) >= t.min_letters_for_ink
+    ]
 
 
 def _belongs(members: list[HiddenSpan], item: HiddenSpan, t: VisibilityThresholds) -> bool:

@@ -42,10 +42,12 @@ def test_invisible_text_over_an_image_is_an_ocr_layer(tmp_path: Path, image_firs
     assert (finding.severity, finding.explanation) == (Severity.INFO, OCR_LAYER.description)
 
 
-def test_invisible_text_without_an_image_stays_high(tmp_path: Path) -> None:
+def test_invisible_text_without_an_image_is_not_explained(tmp_path: Path) -> None:
+    # A page with only invisible-mode text isn't rendered (it can't change a
+    # pixel), so the attribute alone makes it medium.
     path = write_pdf(tmp_path / "bare.pdf", lambda b, p: p.add(text("No scan here", state="3 Tr")))
     (finding,) = _detect(path)
-    assert (finding.severity, finding.explanation) == (Severity.HIGH, None)
+    assert (finding.severity, finding.explanation) == (Severity.MEDIUM, None)
 
 
 def test_an_image_beside_the_text_is_not_an_ocr_layer(tmp_path: Path) -> None:
@@ -54,7 +56,7 @@ def test_an_image_beside_the_text_is_not_an_ocr_layer(tmp_path: Path) -> None:
         page.add("q 100 0 0 40 400 300 cm /Scan Do Q", text("Hidden away", state="3 Tr"))
 
     (finding,) = _detect(write_pdf(tmp_path / "beside.pdf", draw))
-    assert finding.severity is Severity.HIGH
+    assert (finding.severity, finding.explanation) == (Severity.MEDIUM, None)
 
 
 def test_white_text_under_an_image_is_occlusion_not_ocr(tmp_path: Path) -> None:
@@ -117,3 +119,28 @@ def test_hidden_text_that_differs_from_visible_text_is_not_a_duplicate(tmp_path:
 
     (finding,) = _detect(write_pdf(tmp_path / "nodup.pdf", draw))
     assert (finding.severity, finding.explanation) == (Severity.HIGH, None)
+
+
+def test_an_ocr_box_overhanging_the_image_edge_is_still_an_ocr_layer(tmp_path: Path) -> None:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.xobjects["Scan"] = gray_square(builder, shade=200)
+        page.add("q 400 0 0 200 66 500 cm /Scan Do Q")
+        for index in range(12):
+            page.add(text(f"Recognised line {index}", y=680 - index * 14, state="3 Tr"))
+        page.add(text("Overhanging box", x=440, y=520, state="3 Tr"))
+
+    findings = _detect(write_pdf(tmp_path / "scan.pdf", draw))
+    assert {(f.severity, f.explanation) for f in findings} == {
+        (Severity.INFO, OCR_LAYER.description)
+    }
+
+
+def test_hidden_numbers_only_are_low(tmp_path: Path) -> None:
+    from pdf_probe.detectors.explanations import NUMBERS_ONLY
+
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.add(text("Revenue by quarter"), text("38 28 23 41", y=500))
+        page.add("q 0.2 0.4 0.8 rg 60 490 200 30 re f Q")  # bars drawn over the labels
+
+    (finding,) = _detect(write_pdf(tmp_path / "chart.pdf", draw))
+    assert (finding.severity, finding.explanation) == (Severity.LOW, NUMBERS_ONLY.description)

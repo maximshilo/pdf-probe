@@ -101,8 +101,10 @@ Amount due: 1,200 USD
   fields, bookmarks, attachments, alternate descriptions; JavaScript,
   launch actions, form submission.
 - **Wording** aimed at an AI ("ignore previous instructions", chat-template
-  tokens, tool-call syntax, exfiltration URLs), in six languages. Wording
-  never decides on its own: hidden text is reported whatever it says.
+  tokens, tool-call syntax, exfiltration URLs), in six languages, also when
+  it is split across hidden passages, drawn one glyph at a time, or spelled
+  by the first letters of lines. Wording never decides on its own: hidden
+  text is reported whatever it says.
 
 Ordinary documents stay quiet: OCR text layers in scans, slide-template
 leftovers and Acrobat form scripts are recognised and lowered, never

@@ -28,11 +28,14 @@ time limit, so a hostile file can crash or hang only that process.
    - *structure*: changes after signing, text-drawing streams no page
      uses, and words one extractor reads that the other doesn't find;
    - *semantic*: wording aimed at an AI, in six languages, including
-     inside base64.
+     inside base64, across several hidden passages on a page, in text
+     drawn one glyph at a time, and in acrostics (an instruction spelled
+     by the first letters of lines, which counts as hidden).
 
    Ordinary reasons for hidden text (the OCR layer over a scan, slide
-   template leftovers, accessibility duplicates of visible text) are
-   recognised and lower the severity, without hiding the finding.
+   template leftovers, accessibility duplicates of visible text, chart
+   numbers under plotted shapes) are recognised and lower the severity,
+   without hiding the finding.
 4. **Decide.** The policy combines the evidence: wording raises a finding
    that has other evidence, a finding is `high` only with two independent
    reasons, allowlists cap what they match. The verdict follows from the
@@ -45,9 +48,11 @@ Everything runs locally. pdf-probe makes no network requests.
 ## Limits
 
 - **Time:** 120 seconds per file by default (`--timeout`). Rendering has
-  its own budget of 20 seconds per document in the `standard` profile;
-  later pages are still checked, just without rendering, and the result
-  notes the gap.
+  its own budget of 20 seconds per document in the `standard` profile, and
+  the second text extraction (for invisible Unicode) 10 seconds; later
+  pages are still checked, just without those steps, and the result notes
+  the gap. Pages whose only text is an invisible OCR layer aren't rendered:
+  that text can't change a pixel.
 - **Size:** 256 MiB and 5,000 pages per file.
 - **Memory:** 2 GiB for the analysis process on Linux. macOS and Windows
   don't enforce a per-process limit.

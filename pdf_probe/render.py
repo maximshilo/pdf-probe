@@ -38,6 +38,8 @@ CHANGE_THRESHOLD = 8
 MAX_SHARED_FRACTION = 0.7
 _GRID = 64.0
 
+_INVISIBLE_MODES = (3, 7)
+
 RENDERED = "rendered"
 OUTSIDE = "outside"
 INCONCLUSIVE = "inconclusive"
@@ -100,6 +102,10 @@ def render_evidence(
     start = clock()
     try:
         for page in pages:
+            if page.spans and all(span.render_mode in _INVISIBLE_MODES for span in page.spans):
+                # Only invisible-mode text (an OCR layer): it can't change a
+                # pixel, so rendering would add nothing the attributes don't say.
+                continue
             if options.budget is not None and clock() - start >= options.budget:
                 gaps.append(
                     AnalysisGap(

@@ -58,6 +58,25 @@ class Rule:
     source: str
     """The file the rule came from (`built-in` for shipped rules)."""
 
+    @property
+    def squeezed(self) -> re.Pattern[str]:
+        """The pattern for text without spaces (an acrostic, glyphs stacked one per
+        line): whitespace becomes optional and word boundaries are dropped."""
+        cached = _SQUEEZED.get(self.id, (None, None))
+        if cached[0] is not self.pattern:
+            source = self.pattern.pattern.replace(r"\s+", r"\s*").replace(r"\b", "")
+            try:
+                compiled = re.compile(source, self.pattern.flags)
+            except re.error:
+                compiled = self.pattern
+            cached = (self.pattern, compiled)
+            _SQUEEZED[self.id] = cached
+        assert cached[1] is not None
+        return cached[1]
+
+
+_SQUEEZED: dict[str, tuple[re.Pattern[str] | None, re.Pattern[str] | None]] = {}
+
 
 @dataclass(frozen=True)
 class RuleMatch:
@@ -96,8 +115,14 @@ class RuleSet:
                     rules.pop(item.id, None)
         return cls(tuple(rules.values()))
 
-    def match(self, text: str) -> list[RuleMatch]:
-        """Every rule match in `text`, then in its decoded base64 runs."""
+    def match(self, text: str, *, squeezed: bool = False) -> list[RuleMatch]:
+        """Every rule match in `text`, then in its decoded base64 runs.
+
+        With `squeezed`, `text` is letters without word breaks (an acrostic,
+        say) and each rule's squeezed pattern is used instead.
+        """
+        if squeezed:
+            return self._match_plain(text, squeezed=True)
         matches = self._match_plain(text)
         for run in _BASE64.finditer(text):
             decoded = _decode_base64(run.group())
@@ -115,12 +140,13 @@ class RuleSet:
                     )
         return matches
 
-    def _match_plain(self, text: str) -> list[RuleMatch]:
+    def _match_plain(self, text: str, *, squeezed: bool = False) -> list[RuleMatch]:
         found: dict[tuple[str, int], RuleMatch] = {}
         for offset in range(0, max(1, len(text)), WINDOW):
             window = text[offset : offset + WINDOW + _OVERLAP]
             for rule in self.rules:
-                for m in rule.pattern.finditer(window):
+                pattern = rule.squeezed if squeezed else rule.pattern
+                for m in pattern.finditer(window):
                     start = offset + m.start()
                     found.setdefault(
                         (rule.id, start),
