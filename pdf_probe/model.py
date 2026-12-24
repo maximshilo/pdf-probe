@@ -290,6 +290,20 @@ class FontCheck:
 
 
 @dataclass(frozen=True, slots=True)
+class StructureInfo:
+    """Facts about the file's structure rather than its content."""
+
+    incremental_updates: int = 0
+    linearized: bool = False
+    modified_after_signing: int = 0
+    """Signatures whose signed byte range stops before the end of the file."""
+    unreferenced_objects: int = 0
+    unreferenced_streams: int = 0
+    unreferenced_text_streams: int = 0
+    """Unreferenced streams that contain text-drawing operators."""
+
+
+@dataclass(frozen=True, slots=True)
 class Document:
     pages: tuple[Page, ...]
     channels: tuple[ChannelText, ...] = ()
@@ -300,6 +314,8 @@ class Document:
     """Names of optional-content groups that are off in the default view."""
     fonts: tuple[FontCheck, ...] = ()
     """Fonts that draw one text and extract another."""
+    structure: StructureInfo | None = None
+    """None when the structure couldn't be read."""
 
     @property
     def page_count(self) -> int:
