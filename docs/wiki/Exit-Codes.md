@@ -4,7 +4,7 @@
 |------|---------|
 | `0` | Success, and the verdict is below your `--fail-on` threshold. |
 | `1` | The verdict reached `--fail-on` (by default: `flagged`). The scan itself succeeded and the Markdown was written. |
-| `2` | Usage error: invalid arguments, an input path that doesn't exist or is a directory, or an invalid policy or rules file. |
+| `2` | Usage error: invalid arguments, an input path that doesn't exist (or, for `inspect`, is a directory), an invalid policy or rules file, or several inputs that would write the same Markdown file. |
 | `3` | The file couldn't be analysed: it's damaged or not a PDF, it's encrypted and the password is missing or wrong, it exceeds a limit (size, pages, time, memory), the analyser crashed, or the Markdown couldn't be written. |
 
 pdf-probe fails closed. On `2` or `3` it prints one line on stderr saying

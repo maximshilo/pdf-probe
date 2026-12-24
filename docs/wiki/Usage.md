@@ -56,7 +56,8 @@ pdf-probe locked.pdf --password 's3cret'        # encrypted PDF
 ```
 
 When stderr is a terminal and a scan takes more than a second, a one-line
-spinner shows it is working; it is erased when the scan finishes.
+spinner shows it is working; it is erased when the scan finishes. Output
+on stdout is UTF-8, whatever the locale or platform.
 
 ### Many files
 
@@ -74,6 +75,10 @@ process, `-j` at a time, and results are printed in input order:
   `path` field. Markdown is written only with `--output-dir`;
 - without `--json`, the Markdown is written next to each PDF (or under
   `--output-dir`) and its path printed, one per line.
+
+If two inputs would write the same Markdown file (`a/x.pdf` and `b/x.pdf`
+with `--output-dir`, say), nothing is scanned: pdf-probe names both and
+exits with `2`.
 
 A file that can't be analysed gets its own error line on stderr and the
 others carry on. stderr ends with a summary: counts per verdict and the

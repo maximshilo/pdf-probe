@@ -169,7 +169,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _verbosity(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("-q", "--quiet", action="store_true", help="print nothing on stderr")
+    parser.add_argument(
+        "-q", "--quiet", action="store_true", help="print nothing on stderr except errors"
+    )
     parser.add_argument(
         "-v", "--verbose", action="store_true", help="debug logging and tracebacks on stderr"
     )
@@ -196,6 +198,7 @@ def _positive_float(value: str) -> float:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    _utf8_streams()
     arguments = list(sys.argv[1:] if argv is None else argv)
     if arguments and arguments[0] not in (*COMMANDS, "-h", "--help", "--version"):
         arguments.insert(0, "scan")
@@ -216,6 +219,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _error(
             args, EXIT_NOT_ANALYSED, f"unexpected error: {type(exc).__name__}: {exc}", exc
         )
+
+
+def _utf8_streams() -> None:
+    """Make stdout and stderr UTF-8, whatever the locale.
+
+    On Windows a redirected stream otherwise uses the ANSI code page, and the
+    first character outside it (common in PDF text) would crash the write.
+    stderr replaces what it can't encode rather than fail: it is for people.
+    """
+    for stream, errors in ((sys.stdout, "strict"), (sys.stderr, "backslashreplace")):
+        encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "")
+        reconfigure = getattr(stream, "reconfigure", None)
+        if encoding != "utf8" and reconfigure is not None:
+            reconfigure(encoding="utf-8", errors=errors)
 
 
 # ------------------------------------------------------------------ scan
@@ -288,6 +305,8 @@ def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> 
         raise UsageError(f"no PDFs found in {', '.join(str(p) for p in paths)}")
     output_dir = Path(args.output_dir).expanduser() if args.output_dir else None
     write_content = output_dir is not None or not args.json
+    if write_content:
+        _check_targets(collected.inputs, output_dir)
     total = len(collected.inputs)
     progress = sys.stderr.isatty() and not args.quiet and not args.verbose
     lock = threading.Lock()
@@ -324,11 +343,7 @@ def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> 
             code = EXIT_FINDINGS
         written = None
         if write_content and result.content is not None:
-            target = (
-                output_dir / item.relative.with_suffix(".md")
-                if output_dir is not None
-                else item.path.with_suffix(".md")
-            )
+            target = _target(item, output_dir)
             try:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 write_atomic(target, result.content)
@@ -373,6 +388,30 @@ def _check_input(pdf: Path) -> None:
         raise UsageError(f"PDF not found: {pdf}")
     if pdf.is_dir():
         raise UsageError(f"{pdf} is a directory; give the path of a PDF")
+
+
+def _target(item: Input, output_dir: Path | None) -> Path:
+    """Where a batch writes the Markdown for `item`."""
+    if output_dir is not None:
+        return output_dir / item.relative.with_suffix(".md")
+    return item.path.with_suffix(".md")
+
+
+def _check_targets(inputs: Sequence[Input], output_dir: Path | None) -> None:
+    """Refuse a batch in which two inputs would write the same Markdown file.
+
+    Compared without case, as on macOS and Windows file systems.
+    """
+    seen: dict[str, Input] = {}
+    for item in inputs:
+        target = _target(item, output_dir)
+        key = os.path.abspath(target).casefold()
+        if key in seen:
+            raise UsageError(
+                f"{seen[key].path} and {item.path} would both be written to {target}; "
+                "rename one or scan them in separate runs"
+            )
+        seen[key] = item
 
 
 def _output_path(pdf: Path, args: argparse.Namespace) -> str | None:
