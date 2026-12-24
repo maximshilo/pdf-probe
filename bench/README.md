@@ -332,6 +332,23 @@ Recall and FPR use each tool's own alarm (`flagged`). The ordinary-PDF
 column combines the benign test split with the
 [dev-split supplement](results/2026-12-23-benign-dev-supplement.md).
 
+The **P002 frozen evaluation** ([summary](results/2026-12-24-p002-frozen.md))
+was run on 2026-12-24 on the grown test splits, after tuning pdf-probe 0.4.0
+on the dev splits only, with every tool re-run on the same files:
+
+| Tool | CrackedPDFs recall | CrackedPDFs confounder FPR | Synthetic recall (any) | Synthetic confounder FPR | Real-world papers | Ordinary-PDF FPR (66 test) |
+|------|--------------------|----------------------------|------------------------|--------------------------|-------------------|----------------------------|
+| pdf-probe 0.4.0 | 92.0% | 0.0% | 63.3% (97.2%) | 0.0% | 10/16 (16/16 any) | 2/66 |
+| palimpsesto 0.1.1 | 90.0% | 0.0% | 17.4% (67.9%) | 0.0% | 16/16 | 0/66 |
+| prompt-guard 0.4.2 | 100% | 100% | 60.6% (60.6%) | 12.3% | 16/16 | 40/66 |
+| pif 2.0.0 (rules + embedding) | 91.4% | 4.6% | 34.9% (77.1%) | 2.8% | 15/16 | 3/66 (17 timeouts) |
+
+pdf-probe flags hidden content only when it also reads like an instruction;
+hidden text with harmless wording is `review` (the "any" figures). On the
+synthetic corpus's hidden page text it flagged 24/24 instruction and 33/33
+exfiltration payloads and reported 27/27 non-instruction ones; no other
+tool flagged more than 17/24, 20/33 and 21/27.
+
 ## Layout
 
 ```
