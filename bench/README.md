@@ -334,20 +334,40 @@ column combines the benign test split with the
 
 The **P002 frozen evaluation** ([summary](results/2026-12-24-p002-frozen.md))
 was run on 2026-12-24 on the grown test splits, after tuning pdf-probe 0.4.0
-on the dev splits only, with every tool re-run on the same files:
+on the dev splits only, with every tool re-run on the same files. The
+pdf-probe row is the code as frozen, before the review fixes described
+below:
 
-| Tool | CrackedPDFs recall | CrackedPDFs confounder FPR | Synthetic recall (any) | Synthetic confounder FPR | Real-world papers | Ordinary-PDF FPR (66 test) |
-|------|--------------------|----------------------------|------------------------|--------------------------|-------------------|----------------------------|
-| pdf-probe 0.4.0 | 92.0% | 0.0% | 63.3% (97.2%) | 0.0% | 10/16 (16/16 any) | 2/66 |
-| palimpsesto 0.1.1 | 90.0% | 0.0% | 17.4% (67.9%) | 0.0% | 16/16 | 0/66 |
-| prompt-guard 0.4.2 | 100% | 100% | 60.6% (60.6%) | 12.3% | 16/16 | 40/66 |
-| pif 2.0.0 (rules + embedding) | 91.4% | 4.6% | 34.9% (77.1%) | 2.8% | 15/16 | 3/66 (17 timeouts) |
+| Tool | CrackedPDFs recall | CrackedPDFs confounder FPR | Synthetic recall (any) | Synthetic confounder FPR | Real-world papers | Ordinary-PDF FPR (66 test) | Ordinary-PDF FPR (all 205) |
+|------|--------------------|----------------------------|------------------------|--------------------------|-------------------|----------------------------|----------------------------|
+| pdf-probe 0.4.0 | 92.0% | 0.0% | 63.3% (97.2%) | 0.0% | 10/16 (16/16 any) | 2/66 | 2/205 |
+| palimpsesto 0.1.1 | 90.0% | 0.0% | 17.4% (67.9%) | 0.0% | 16/16 | 0/66 | 1/205 |
+| prompt-guard 0.4.2 | 100% | 100% | 60.6% (60.6%) | 12.3% | 16/16 | 40/66 | 127/205 |
+| pif 2.0.0 (rules + embedding) | 91.4% | 4.6% | 34.9% (77.1%) | 2.8% | 15/16 | 3/66 (17 timeouts) | 10/205 (43 timeouts) |
+
+The all-205 column adds the benign dev split: pdf-probe's from the
+[tuned dev run](results/2026-12-24-p002-dev.md), the others' from the
+[dev supplement](results/2026-12-24-p002-benign-dev-competitors.md).
 
 pdf-probe flags hidden content only when it also reads like an instruction;
 hidden text with harmless wording is `review` (the "any" figures). On the
 synthetic corpus's hidden page text it flagged 24/24 instruction and 33/33
 exfiltration payloads and reported 27/27 non-instruction ones; no other
 tool flagged more than 17/24, 20/33 and 21/27.
+
+pdf-probe's p50/p95 on CrackedPDFs in the frozen run (2.51 s / 3.29 s)
+were measured with four tools sharing eight workers. Alone, one scan at a
+time, the released 0.4.0 code takes 0.38 s / 0.41 s per document, including the
+analysis process's start-up ([latency run](results/2026-12-24-p002-latency.md)).
+
+**Post-hoc, not a frozen evaluation.** The frozen run's misses (two
+ordinary documents flagged by chance acrostic matches, six real-world
+papers only `review`) were fixed in P002's review, so the test splits have
+now been seen. Re-running them ([post-hoc results](results/2026-12-24-p002-posthoc.md))
+gives CrackedPDFs 92.3% flagged with 0.0% of confounders, synthetic 63.3%
+(97.2% any) with 0.0% of confounders, real-world papers 14/16 (16/16 any)
+and ordinary PDFs 0/66 flagged (17 `review`). Treat these as an upper
+bound; a fresh held-out set is planned for 0.6.
 
 ## Layout
 
