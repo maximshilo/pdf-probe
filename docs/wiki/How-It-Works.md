@@ -50,7 +50,8 @@ time limit, so a hostile file can crash or hang only that process.
    template leftovers, accessibility duplicates of visible text, a copy
    of text that is visible on another page such as a covered footer, the
    same short text hidden on several pages, chart numbers under plotted
-   shapes) are recognised and lower the severity,
+   shapes, a short label covered or clipped inside a figure on a page
+   that hides little else) are recognised and lower the severity,
    without hiding the finding.
 4. **Decide.** The policy combines the evidence: wording raises a finding
    that has other evidence, a finding is `high` only with two independent
