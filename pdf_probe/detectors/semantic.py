@@ -191,6 +191,17 @@ _MONOSPACE = re.compile(
 )
 
 
+# What makes a passage after a reference heading a reference entry: a
+# numbered start ("[12]", "12."), a year in parentheses or after a comma, or
+# an arXiv id or DOI. Without one, a "References" line early in a document
+# would lower every visible instruction after it.
+_CITATION = re.compile(
+    r"^\s*(\[\d{1,4}\]|\d{1,4}\.\s)|\((19|20)\d{2}[a-z]?\)|,\s*(19|20)\d{2}[a-z]?[.,]|"
+    r"\barxiv:?\s*\d{4}\.\d{4,5}|\b10\.\d{4,9}/\S+",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
 @dataclass
 class _References:
     """Whether reading has reached a reference list (it runs across pages)."""
@@ -275,7 +286,7 @@ def _framing(
 ) -> str | None:
     """Why every match that makes this passage instruction-like is an example,
     or None if one of them isn't framed."""
-    if references.active:
+    if references.active and _CITATION.search(text):
         return REFERENCE
     relevant = [m for m in matches if m.category in categories and m.end > m.start]
     if not relevant:
