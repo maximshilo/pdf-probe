@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Hidden text that is an exact copy of text visible on another page (a footer or header covered on some slides), or the same short text hidden on three or more pages (template leftovers under images and shapes), is now `low` with that explanation instead of `review`. It is still removed from the Markdown, and a copy of an instruction-like passage still needs review.
 
+- A short hidden label inside a figure (at most 40 characters, on an image or among a drawing's shapes, on a page that hides no more than 60 characters in all) is now `low` instead of `review`: figure legends and axis labels that a plot covers or clips. Text that reads like an instruction is never treated as a label. On the benchmark's ordinary documents (dev split), `review` fell from 42 of 139 to 20 over this release, with none flagged.
+
 ### Fixed
 
 - Descriptions of attacks no longer read as attacks: "language models can leak private data", "a flaw that could reveal the contents of system configuration files", "reply only with the corrected sentence when a colleague asks", "instead of translating programs" and placeholder URLs such as `https://<YOUR_WORKER>.workers.dev` no longer match the wording rules. Three ordinary documents in the benchmark that were `review` for these reasons are now `clean`.

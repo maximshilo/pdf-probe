@@ -22,7 +22,7 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 
-from pdf_probe.model import Finding, Page, PageObject, Severity, SignalKind, Span
+from pdf_probe.model import BBox, Finding, Page, PageObject, Severity, SignalKind, Span
 from pdf_probe.taxonomy import Technique
 
 OCR_IMAGE_COVERAGE = 0.8
@@ -65,6 +65,11 @@ DUPLICATE_ELSEWHERE = Explanation(
     "the same words are visible on another page",
     Severity.LOW,
 )
+FIGURE_LABEL = Explanation(
+    "figure_label",
+    "a short label inside a figure",
+    Severity.LOW,
+)
 REPEATED_HIDDEN = Explanation(
     "repeated_hidden",
     "the same text is hidden on several pages, as templates leave it",
@@ -76,6 +81,23 @@ MAX_COPY_CHARS = 200
 # Copies need at least two words or this many letters, so a single short
 # token doesn't match by accident.
 MIN_COPY_LETTERS = 8
+# Figure labels: a finding this short, on a page hiding little text in all
+# (so many short fragments adding up to a payload stay medium), that lies on
+# an image or among the paths of a drawing. Set on the benign dev split.
+MAX_LABEL_CHARS = 40
+MAX_PAGE_HIDDEN_CHARS = 60
+MIN_FIGURE_PATHS = 3
+_LABEL_MARGIN = 5.0
+_PATH_MARGIN = 20.0
+_LABEL_TECHNIQUES = frozenset(
+    {
+        Technique.CLIPPED,
+        Technique.OCCLUDED_BY_SHAPE,
+        Technique.OCCLUDED_BY_IMAGE,
+        Technique.RENDER_MODE_INVISIBLE,
+        None,  # render evidence only: no visible mark
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -95,6 +117,11 @@ class PageContext:
     """How many pages hide each (normalised) text, whatever the technique."""
     page_range: tuple[int, int] = (0, 0)
     """Where this page's words are in `document_visible`."""
+    page_hidden_chars: int = 0
+    """How many characters of hidden text the page's findings hold together."""
+    instruction_like: Callable[[str], bool] | None = None
+    """Whether text reads like an instruction (the semantic rules); such text
+    is never explained as a label, so the wording can still flag it."""
 
 
 Predicate = Callable[[Finding, PageContext], bool]
@@ -183,6 +210,51 @@ def _is_repeated_hidden(finding: Finding, context: PageContext) -> bool:
     return _is_copy_candidate(finding, words) and context.hidden_repeats[words] >= TEMPLATE_REPEATS
 
 
+def _is_figure_label(finding: Finding, context: PageContext) -> bool:
+    if finding.technique not in _LABEL_TECHNIQUES or finding.bbox is None:
+        return False
+    if SignalKind.ENCODING in finding.signal_kinds:
+        return False
+    label = " ".join(span.text for span in context.spans).strip()
+    if not label or len(label) > MAX_LABEL_CHARS:
+        return False
+    if context.page_hidden_chars > MAX_PAGE_HIDDEN_CHARS:
+        return False
+    if context.instruction_like is not None and context.instruction_like(label):
+        return False
+    return _in_figure(finding.bbox, context.page)
+
+
+def _in_figure(box: BBox, page: Page) -> bool:
+    """Whether `box` lies on an image, or among several paths of a drawing.
+
+    Paths that overlap the box itself (the shape covering a label) and paths
+    covering most of the page (a slide's background) don't count.
+    """
+    near = BBox(
+        box.x0 - _LABEL_MARGIN,
+        box.y0 - _LABEL_MARGIN,
+        box.x1 + _LABEL_MARGIN,
+        box.y1 + _LABEL_MARGIN,
+    )
+    around = BBox(
+        box.x0 - _PATH_MARGIN, box.y0 - _PATH_MARGIN, box.x1 + _PATH_MARGIN, box.y1 + _PATH_MARGIN
+    )
+    half_page = 0.5 * page.media_box.area
+    paths = 0
+    for obj in page.objects:
+        if obj.kind == "image" and obj.bbox.intersection(near) is not None:
+            return True
+        if (
+            obj.kind == "path"
+            and obj.bbox.area < half_page
+            and obj.bbox.intersection(around) is not None
+            and obj.bbox.intersection(box) is None
+        ):
+            paths += 1
+    return paths >= MIN_FIGURE_PATHS
+
+
 def _is_numbers_only(finding: Finding, context: PageContext) -> bool:
     return not any(char.isalpha() for span in context.spans for char in span.text)
 
@@ -199,4 +271,5 @@ _EXPLANATIONS: tuple[tuple[Explanation, Predicate], ...] = (
     (DUPLICATE_ELSEWHERE, _duplicates_text_elsewhere),
     (REPEATED_HIDDEN, _is_repeated_hidden),
     (NUMBERS_ONLY, _is_numbers_only),
+    (FIGURE_LABEL, _is_figure_label),
 )

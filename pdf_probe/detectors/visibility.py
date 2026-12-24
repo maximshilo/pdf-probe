@@ -43,6 +43,7 @@ from pdf_probe.model import (
     contrast_ratio,
 )
 from pdf_probe.render import RENDERED, SpanInk
+from pdf_probe.semantic import semantic_signal
 from pdf_probe.taxonomy import Channel, Technique
 
 NAME = "visibility"
@@ -165,9 +166,17 @@ class VisibilityDetector:
                 document_visible += PAGE_BREAK
             ranges[number] = (len(document_visible), len(document_visible) + len(text))
             document_visible += text
+        rules = context.ruleset()
+
+        def instruction_like(text: str) -> bool:
+            return semantic_signal(rules.match(text)) is not None
+
         findings: list[Finding] = []
         for page, found in per_page:
             spans = {span.id: span for span in page.spans}
+            hidden_chars = sum(
+                len(spans[i].text.strip()) for f in found for i in f.span_ids if i in spans
+            )
             for finding in found:
                 members = [spans[span_id] for span_id in finding.span_ids]
                 around = PageContext(
@@ -178,6 +187,8 @@ class VisibilityDetector:
                     document_visible,
                     hidden_repeats,
                     ranges[page.number],
+                    hidden_chars,
+                    instruction_like,
                 )
                 findings.append(explain(finding, around))
         return findings
