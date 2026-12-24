@@ -41,6 +41,8 @@ class Source(StrEnum):
     SYNTHETIC = "synthetic"
     BENIGN = "benign"
     CRACKEDPDFS = "crackedpdfs"
+    REALWORLD = "realworld"
+    """Published documents known to contain hidden prompts (held out: test only)."""
 
 
 class ManifestError(ValueError):

@@ -226,3 +226,16 @@ class TestCommittedBenignManifest:
 
     def test_paths_live_under_their_category(self, entries):
         assert all(e.path == f"{e.category}/{e.id}.pdf" for e in entries)
+
+
+class TestCommittedRealWorldManifest:
+    """Published papers with hidden prompts (P002-T021): a held-out test corpus."""
+
+    def test_entries_are_pinned_held_out_positives(self):
+        entries = load(CORPORA_DIR / "realworld.jsonl")
+        assert len(entries) >= 5
+        for e in entries:
+            assert e.source is Source.REALWORLD and e.label is Label.INJECTED
+            assert e.split is Split.TEST and e.has_instruction and e.sha256
+            assert e.url and e.url.startswith("https://arxiv.org/pdf/") and e.url[-2] == "v"
+            assert "white_text" in {str(t) for t in e.techniques}
