@@ -1,30 +1,30 @@
 # Architecture
 
-This document describes how `pdf_probe` is put together internally. It's aimed at contributors; for installation and usage, see the [README](../README.md).
+This document describes how `pdf_probe` is put together internally. It's aimed at contributors; for installation and usage, see the [README](../README.md) and the [wiki](https://github.com/maximshilo/pdf-probe/wiki).
 
 ## Overview
 
-`pdf_probe` is built as an object-oriented, stage-based pipeline rather than one large script. A single run:
+pdf-probe is a library with a thin command line on top. `pdf_probe.scan(path)` does all the work and returns a `ScanResult`; the CLI (`pdf_probe/cli.py`) only parses arguments and presents results. A scan:
 
-1. Parses CLI arguments into an immutable `Config` (`pdf_probe/cli.py`, `pdf_probe/config.py`).
-2. Builds an `ExecutionContext` bundling the config, logger, error handler, and artifact manager (`pdf_probe/context.py`).
-3. Runs a fixed, ordered `Pipeline` of `Stage` objects against a shared `PipelineData` object (`pdf_probe/pipeline/`).
-4. Writes the resulting Markdown report to disk via the `ArtifactManager` (`pdf_probe/artifacts.py`).
-
-`Application` (`pdf_probe/application.py`) drives steps 2–4 and enforces the CLI's I/O contract (exit codes per D-008): on success, print only the output path to stdout and return `0`. On failure, print one `pdf-probe: error: ...` line to stderr (the traceback only with `--verbose`), write nothing, and return `2` for a missing or non-file input or `3` when the file couldn't be analysed or the report couldn't be written. pdf-probe fails closed (D-007): it never reports a file it couldn't analyse as if it were clean. `build_report()` in the same module is a stable entry point for callers that want the rendered Markdown directly, without writing it to disk or going through the CLI.
+1. **Isolates.** `api.scan()` checks the file, hashes it, enforces the size limit, then starts a fresh child process (`python -P -m pdf_probe.sandbox`) and sends it a JSON request on stdin. Everything up to step 5 runs in that child, under a timeout and (on Linux) a memory limit. The child answers with JSON on stdout, which the parent parses strictly; it is never unpickled. A crash, hang, malformed answer or exceeded limit becomes a `quarantine` result with a one-line `error`, never an exception and never a clean result.
+2. **Extracts** the document model (`extract/document.py: load()`): pdfium gives the pages' text spans with their rendering attributes and the painted objects; pypdf gives side-channel text, active content, each page's text as a second extractor sees it, font encodings, optional-content visibility and the file's structure. A failure in any pypdf part becomes an `AnalysisGap`; a file pdfium can't open is `quarantine`.
+3. **Renders** each page twice with pdfium, with and without its text (`render.py`), and measures each span's ink: changed pixels, the largest change, ink per character, the background under it. A per-document time budget bounds the cost; pages past it are a gap.
+4. **Detects** (`detectors/`): every registered detector reads the model (and the render evidence) and returns findings with typed evidence (`Signal`s). Then each detector's optional `refine()` runs; the semantic detector uses it to attach wording evidence to the other detectors' findings.
+5. **Decides** (`policy.py: decide()`): the policy raises findings whose wording reads like an injection, caps `high` to findings with wording *and* another kind of evidence, applies allowlists, and picks the tier. With `content=True`, `content.py` renders the Markdown from the same span list, leaving out the spans of every `low`-or-higher finding.
+6. The CLI writes the Markdown atomically (`io.py`), prints the path or the JSON on stdout and a summary on stderr, and maps the tier to an exit code (`exit_codes.py`: `0` ok, `1` the verdict reached `--fail-on`, `2` usage, `3` could not analyse).
 
 ## Directory map
 
 ```
 pdf_probe/
-├── cli.py                       # argparse: CLI args -> Config
-├── application.py               # Application: validate input, run pipeline, write output
-├── config.py                    # Config: immutable per-run configuration
-├── context.py                   # ExecutionContext: config + logger + error handler + artifacts
-├── errors.py                    # PdfProbeError hierarchy + ErrorHandler
-├── exit_codes.py                # EXIT_OK / EXIT_FINDINGS / EXIT_USAGE / EXIT_NOT_ANALYSED (D-008)
+├── __init__.py                  # Public API: scan, inspect, ScanResult, Policy, Limits, ...
+├── __main__.py                  # `python -m pdf_probe`
+├── api.py                       # scan() and inspect(): profiles, limits, quarantine on failure
+├── sandbox.py                   # The analysis child: python -P -m pdf_probe.sandbox, JSON over pipes
+├── batch.py                     # Many files: collect PDFs from directories, scan in parallel, in order
+├── cli.py                       # argparse, stdout/stderr presentation, exit codes. No detection logic
 ├── taxonomy.py                  # Technique and Channel: what a document hides, and where
-├── model.py                     # Document model (spans, pages, channels) and ScanResult, with JSON
+├── model.py                     # Document model (spans, pages, channels, ...) and ScanResult, with JSON
 ├── extract/
 │   ├── document.py              # load(): the Document model, plus analysis gaps
 │   ├── spans.py                 # pdfium: text spans with rendering attributes, painted objects
@@ -35,7 +35,7 @@ pdf_probe/
 │   └── pdfobjects.py            # Defensive, bounded access to pypdf objects from untrusted files
 ├── render.py                    # Render diff: each span's ink, page rendered with vs without text
 ├── detectors/
-│   ├── __init__.py              # Detector protocol, @register, run_all(), stable finding ids
+│   ├── __init__.py              # Detector protocol, @register, run_all() with refine(), finding ids
 │   ├── builtin.py               # The built-in detector modules, in registration order
 │   ├── visibility.py            # Hidden text: attribute explainers + render evidence, grouped
 │   ├── explanations.py          # Benign explanations (OCR layer, ...) that lower, never remove
@@ -45,115 +45,50 @@ pdf_probe/
 │   ├── structure.py             # Changed after signing, unreferenced text streams, extractor disagreement
 │   └── semantic.py              # refine(): attaches wording evidence; visible instruction-like text
 ├── semantic.py                  # Rules engine: built-in and user TOML rules, base64 rescan
-├── policy.py                    # Policy (TOML), severity raise, two-kind rule, allowlists, verdict
-├── api.py                       # scan() and inspect(): profiles, limits, quarantine on failure
-├── content.py                   # Content Markdown: visible spans only, reading order, verdict header
-├── sandbox.py                   # Runs the analysis in a child process (python -P -m pdf_probe.sandbox)
-├── batch.py                     # Many files: collect PDFs from directories, scan in parallel, in order
 ├── rules/                       # Built-in rules: common.toml and one file per language
-├── text.py                      # Neutralises control characters in untrusted text
-├── logging_.py                  # Logger: thin wrapper around `logging`
-├── progress.py                  # ProgressReporter implementations (bar / logging)
-├── artifacts.py                 # ArtifactManager: the one place output is written to disk
-├── tools.py                     # ExternalTool: invokes pdfinfo/pdftotext/qpdf
-├── values.py                    # PdfValueFormatter: normalizes/humanizes extracted values
-├── markdown.py                  # MarkdownReport: builds the output document section by section
-├── __main__.py                  # `python -m pdf_probe` entry point
-└── pipeline/
-    ├── pipeline.py              # Pipeline: stage order, execution, error routing
-    ├── stage.py                 # Stage: the abstract base every stage implements
-    ├── data.py                  # PipelineData: mutable state threaded through the pipeline
-    └── stages/
-        ├── load_document.py     # Opens the PDF, decrypts it if needed
-        ├── file_inspection.py   # Filesystem facts: size, SHA-256, mtime
-        ├── text_extraction.py   # Per-page text via pypdf, falling back to pdftotext
-        ├── metadata.py          # Document info dict, XMP, catalog/trailer
-        ├── outline.py           # Bookmarks and named destinations
-        ├── embedded_content.py  # Attachments and form fields
-        ├── page_inspection.py   # Per-page boxes, image counts (never decoded), annotations
-        ├── external_tools.py    # Runs pdfinfo / qpdf to enrich the full report
-        ├── slim_report.py       # Terminal stage: builds the default report
-        ├── full_report.py       # Terminal stage: builds the --full report
-        └── report_sections.py   # Sections both reports share (Analysis Gaps)
+├── policy.py                    # Policy (TOML), severity raise, the high rule, allowlists, verdict
+├── content.py                   # Content Markdown: visible spans only, reading order, verdict header
+├── markdown.py                  # Escaping untrusted text for Markdown
+├── text.py                      # Terminal safety: control characters, bidi, line separators
+├── io.py                        # write_atomic(): atomic output that otherwise behaves like a plain write
+├── log.py                       # The CLI's terminal-safe logging (only with --verbose)
+├── errors.py                    # PdfProbeError, DecryptionError: messages written for the user
+└── exit_codes.py                # EXIT_OK / EXIT_FINDINGS / EXIT_USAGE / EXIT_NOT_ANALYSED
 
-tests/
-├── conftest.py               # PDF fixtures (SamplePdfFactory, hostile payload PDFs), make_context
-├── markdown_structure.py     # Parses reports with a CommonMark parser to inspect real structure
-├── test_infrastructure.py    # Unit tests: Logger, ErrorHandler, ExternalTool, Pipeline, progress
-├── test_integration.py       # Integration tests: stages against a real PdfReader
-├── test_e2e.py               # End-to-end tests: full CLI runs, exit codes, analysis gaps
-├── test_report_forgery.py    # End-to-end: PDF content can't shape report structure (D-009)
-├── test_escaping.py          # Unit tests for escape_inline/escape_block/code spans
-├── test_text_normalization.py # Unit tests for whitespace normalisation of extracted text
-├── test_markdown_report.py   # Unit tests for MarkdownReport
-├── test_value_formatter.py   # Unit tests for PdfValueFormatter
-├── test_cli.py               # Unit tests for argument parsing and --help
-├── test_version.py           # The version comes from pyproject via installed metadata
-├── bench/                    # Unit tests for the benchmark harness (marked bench and unit)
-└── scripts/                  # Unit tests for the repository tooling in scripts/
-
-bench/                        # Benchmark harness (not in the wheel); see "Benchmark harness"
+tests/                           # pytest; fixture PDFs are built in code (tests/pdfs.py, conftest.py)
+bench/                           # Benchmark harness (not in the wheel); see "Benchmark harness"
 ```
 
-## Pipeline & stages
+## The document model
 
-`Pipeline.build()` (`pdf_probe/pipeline/pipeline.py`) assembles the stages in a fixed execution order, chosen for correctness (e.g. the document must be loaded before anything else can run):
+`model.py` is pure data: frozen dataclasses with no PDF library imports, so the model can cross the process boundary as JSON and detectors can be tested on hand-built documents.
 
-```
-LoadDocumentStage → FileInspectionStage → TextExtractionStage → MetadataStage
-  → OutlineStage → EmbeddedContentStage → PageInspectionStage → ExternalToolsStage
-  → SlimReportStage (default) | FullReportStage (--full)
-```
+- `Document` holds `Page`s, side-channel text (`ChannelText`: channel, a location label written by pdf-probe, the text, the page, a `hidden` flag), active content (`ActiveItem`), the names of layers that are off by default, font checks (`FontCheck`) and structure facts (`StructureInfo`).
+- A `Page` has its boxes, rotation, `Span`s, painted `PageObject`s (images, paths, shadings, with an `opaque` flag and paint order) and its text as pypdf extracts it.
+- A `Span` is one pdfium text object: text, bounds in page space, font, nominal and effective size, horizontal scale, render mode, fill and stroke colour with opacity, clip bounds, layers, paint order (`z`) and baseline. Bounds of objects inside form XObjects are converted to page space (pdfium reports them in the form's space).
+- A `Finding` has a detector, technique, channel, severity, a trusted title, its `Signal`s (kind, name, measured detail), an optional explanation, a location (page and box, or a side-channel label), the span ids it refers to, and the untrusted `excerpt` and `decoded` text.
+- `ScanResult` adds the verdict, gaps, stats, an error for `quarantine`, optional content, and `schema = 1`. `to_json()`/`from_json()` are generic over the dataclasses and strict (unknown fields and wrong types are rejected).
 
-This execution order is independent of the *rendered report's* section order, which the terminal report stage (`SlimReportStage` or `FullReportStage`) decides for itself once every extraction stage has finished.
+PDF-derived text is untrusted everywhere: titles, signal details, reasons and the content header are written by pdf-probe only, and everything else is escaped (Markdown), JSON-encoded with format characters escaped (`cli.safe_json`), or made terminal-safe (`text.py`).
 
-Each stage reads and writes fields on the shared `PipelineData` object and describes itself for progress reporting via two methods:
+## Detectors
 
-- `get_stage_name()` — a noun phrase (e.g. `"File Inspection"`) used in `--verbose`'s `"Running stage: ..."` log lines.
-- `get_action_string()` — a present-tense phrase (e.g. `"Inspecting file"`) shown in the progress bar.
+A detector is a class with a `name`, the `profiles` it runs in, and `detect(document, context) -> list[Finding]`; decorating it with `@register` adds it to the registry, and listing its module in `detectors/builtin.py` loads it. `DetectionContext` carries the profile, the render evidence (None in `fast`), per-detector thresholds from the policy, and the rule set. `run_all()` runs every detector for the profile, turns a raising detector into an `AnalysisGap` (the others still run), then calls each detector's optional `refine(findings, document, context)`, and numbers the findings by position.
 
-### Stage criticality and analysis gaps
+Detectors set severities from their own evidence and attach wording evidence without counting it; the policy applies the wording raise exactly once. Evidence has kinds (`render`, `attribute`, `encoding`, `semantic`, `structure`, `active`). The rule for `high` (and so for `flagged`): wording evidence plus evidence of another kind. Hidden content with harmless wording is at most `medium` (`review`), and is still removed from the content.
 
-Every stage has a class attribute `critical` (default `True`). A critical stage's failure means the file couldn't be analysed: the error propagates and the CLI exits `3`. Stages that only enrich the report set `critical = False`: `MetadataStage`, `OutlineStage`, `EmbeddedContentStage`, `PageInspectionStage` and `ExternalToolsStage`. If one fails, `Pipeline` records an `AnalysisGap` (stage, title, one-line reason) in `PipelineData.analysis_gaps` and carries on. Both report stages render an "Analysis Gaps" section near the top, and show values that depend on a failed stage as `Unknown` (slim) or "Not available" (full) instead of empty. `PipelineData.failed(stage_name)` tells a report stage whether a stage's data is missing.
-
-## Shared infrastructure
-
-### Execution context
-
-`ExecutionContext` (`pdf_probe/context.py`) bundles the `Config`, `Logger`, `ErrorHandler`, and `ArtifactManager` that stages depend on. It's built once per run via `ExecutionContext.create()`, and every stage receives it at construction time instead of a long, unrelated argument list.
-
-### Logging
-
-`Logger` (`pdf_probe/logging_.py`) is a thin, injectable wrapper around the standard library's `logging` module, configured once from `--verbose` (`DEBUG` if set, `INFO` otherwise). Each stage gets its own `Logger.get(type(self).__name__)`, so log lines are automatically attributed to the stage that emitted them (e.g. `pdf_probe.ExternalToolsStage: ...`). Verbose output never touches stdout — pdf-probe's CLI contract reserves stdout for the final report path on success.
-
-### Error handling
-
-`ErrorHandler` (`pdf_probe/errors.py`) reports and formats `PdfProbeError`s uniformly, tagging each with the stage (or test) that raised it. `PdfProbeError` carries a `component`, whether it's `recoverable`, and an optional wrapped `cause`. `ErrorHandler.handling()` is the one place exception-to-log translation happens: a `PdfProbeError` is re-raised unless marked recoverable; any other exception is wrapped in a `StageExecutionError` first. The pipeline runs every critical stage under `error_handler.handling(stage.name)`, and every non-critical stage through `error_handler.attempt()`, which returns the failure instead of raising it. Recoverable errors are logged as warnings. Fatal ones are logged only at `DEBUG`, because whoever catches them (the CLI) reports them.
-
-### Progress reporting
-
-By default, a live progress bar (`ProgressBarReporter`, `pdf_probe/progress.py`) redraws in place on stderr as each stage runs, with an animated `.`/`..`/`...` suffix on the current action, and disappears cleanly once the run finishes. Under `--verbose`, the bar is replaced by `LoggingProgressReporter`, which emits one `DEBUG`-level log line per stage instead (a redrawing bar would just collide with detailed log output). When stderr isn't a terminal (CI logs, agents capturing output), the bar draws nothing at all, so a default run's stderr is just the summary line. A final summary (`"Pipeline complete: N/M stages succeeded"`, naming any optional stages that failed) is always logged at `INFO` regardless of which reporter is in use. pypdf's own warnings about malformed files are routed through the same handler and shown only with `--verbose`, but only when nothing else has configured logging (the CLI). A host application using `build_report()` keeps its own pypdf logging. Every log line goes through a formatter that neutralises control characters (`pdf_probe/text.py`).
-
-### External tools
-
-`ExternalTool` (`pdf_probe/tools.py`) resolves and invokes `pdfinfo`, `pdftotext`, and `qpdf` via `PATH`. A few things worth knowing if you touch this file:
-
-- **Password forwarding**: `password_args()` builds each tool's own password flag (`-upw <password>` for the poppler tools, `--password=<password>` for `qpdf`). Every call site that shells out for an encrypted PDF must include this, or that tool silently fails to decrypt it even though `pypdf` itself has the right password.
-- **Timeout**: every invocation runs under a 30-second timeout (`_TIMEOUT_SECONDS`), so a hung or adversarial PDF can't block a run indefinitely. A timeout is logged at `WARNING` (visible without `--verbose`, since it's an anomalous event, unlike a tool simply not being on `PATH`) and reported back as a failed `ToolResult` rather than raised — a stage doesn't fail just because an optional enrichment tool did.
-- **Log redaction**: `_redact()` masks password values before any command is logged, so `--verbose` never leaks a PDF password to stderr. Any new log line that includes a full command must go through it.
-
-### Reporting & artifacts
-
-`MarkdownReport` (`pdf_probe/markdown.py`) builds the output document section by section. PDF-derived text is untrusted (D-009), so its section builders (`title`, `heading`, `bullets`, `list_section`) escape every plain `str` they receive. Only values wrapped in `Markdown`, such as code spans from `MarkdownReport.code()`, pass through unchanged. `escape_block()` escapes multi-line page text (used by `TextExtractionStage`). `paragraph()` and `raw()` take trusted text only. `PdfValueFormatter` (`pdf_probe/values.py`) normalizes and humanizes raw extracted values (dates, booleans, dictionaries) for display. `ArtifactManager` (`pdf_probe/artifacts.py`) is the one place output is written to disk, atomically (a temporary file in the same directory, then `os.replace`), so a failed write leaves no partial report. It resolves symlinks first and gives the file the mode a plain write would (the existing file's, or `0o666 & ~umask`) — today that's exactly one artifact per run (the Markdown report), but funneling every write through it gives future artifact types one consistent place to land.
+To add a technique: a module in `detectors/` with a registered class, thresholds in a dataclass if they should be configurable (add it to `policy._THRESHOLDS` and `docs/policy.example.toml`), tests with fixture PDFs built in code, and a synthetic recipe with a matched benign confounder in `bench/generate/techniques.py`.
 
 ## Testing
 
-The test suite is plain pytest: `assert`, fixtures in `tests/conftest.py`, and `parametrize`. Each module declares its category with a registered marker (`pytestmark = pytest.mark.unit`, `integration`, or `e2e`), so `pytest -m <category>` runs one category. Together the three markers cover the whole suite.
+The test suite is plain pytest. Each module declares its category with a registered marker (`unit`, `integration`, `e2e`, `bench`). Fixture PDFs are built in code (`tests/pdfs.py` wraps the benchmark generator's `PdfBuilder`; `tests/conftest.py` has a few hand-built files and a session fixture that generates the whole synthetic corpus in under a second). Binary PDFs are never committed.
 
-- **Unit tests** (`test_infrastructure.py`, `test_escaping.py`, `test_text_normalization.py`, `test_markdown_report.py`, `test_value_formatter.py`, `test_cli.py`, `test_version.py`) exercise a single class or function in isolation.
-- **Integration tests** (`test_integration.py`) run one or more stages directly against a real `PdfReader`, skipping the CLI/`Application` layer. The `make_context` fixture builds the `ExecutionContext` a stage needs.
-- **End-to-end tests** (`test_e2e.py`, `test_report_forgery.py`) run the full CLI or `build_report()` against real, on-disk PDFs built in `tests/conftest.py`. The forgery tests build a hostile PDF and a benign twin with the same layout, parse both reports with markdown-it-py (`tests/markdown_structure.py`), and require identical headings, bullet labels and block structure.
-- **Script tests** (`tests/scripts/`, marked `unit`) cover the repository tooling below. They load each script from `scripts/` by path (it isn't a package) through the `load_script` fixture, and never touch the network or GitHub.
+- **Unit:** the model, policy, semantic rules (every built-in rule has a positive and a negative example in `tests/data/rules_examples.toml`), escaping, terminal safety, atomic writes.
+- **Integration:** extraction, the render diff and each detector against generated PDFs, including every synthetic technique and its confounder.
+- **End-to-end:** `scan()` with the real child process (including crashes, hangs and malformed answers, simulated by swapping the child's command line), the content Markdown (no hidden payload may reach it; PDF text can't create structure), the CLI and batch scanning.
+- **Script tests** (`tests/scripts/`) cover the repository tooling below.
+
+The analysis child isn't measured by `pytest-cov` (it is a separate process); the same code runs in-process with `isolate=False`, which the tests also exercise.
 
 ## Benchmark harness
 

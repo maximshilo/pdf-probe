@@ -97,8 +97,8 @@ Every test module is marked with its category, so you can run one category at a 
 
 ```bash
 pytest -m unit          # single classes and functions, plus the scripts/ tooling
-pytest -m integration   # pipeline stages against real PDFs
-pytest -m e2e           # the full pipeline and CLI
+pytest -m integration   # extraction, rendering and detectors against generated PDFs
+pytest -m e2e           # scan(), the content Markdown and the CLI
 pytest -m bench         # the benchmark harness in bench/ (also marked unit)
 ```
 
@@ -145,7 +145,7 @@ Without `-o`, pdf-probe writes its report next to the input PDF, so running it o
 - Linting: `ruff`, rules `E`, `F`, `W`, `I`, `UP`, `B` (`pyproject.toml`'s `[tool.ruff]`).
 - Always pass an explicit `encoding` when opening files or text pipes (`read_text`, `write_text`, `open`, `subprocess.run(text=True)`). Windows doesn't default to UTF-8, and the test suite fails on implicit-encoding I/O (`PYTHONWARNDEFAULTENCODING=1` in nox and CI).
 - No inline comments unless they capture a non-obvious *why* (a constraint, an invariant, a workaround) — see the existing modules for the expected level of documentation in docstrings vs. comments.
-- New behavior should come with test coverage in the matching category (unit for a single class/function, integration for a stage or a few stages against a real `PdfReader`, end-to-end for full CLI runs against on-disk PDFs) — see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#testing) for how the test suite is organized.
+- New behavior should come with test coverage in the matching category (unit for a single class or function, integration for extraction or a detector against PDFs built in code, end-to-end for `scan()` and the CLI). A new detection technique also gets a synthetic recipe with a matched benign confounder in `bench/generate/techniques.py` — see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#testing) for how the test suite is organized.
 
 ## Dependencies and licensing
 

@@ -8,9 +8,7 @@ from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _installed_version
 
 from pdf_probe.api import Limits, inspect, scan
-from pdf_probe.application import Application, build_report
 from pdf_probe.cli import main
-from pdf_probe.config import Config
 from pdf_probe.detectors import PROFILES
 from pdf_probe.model import Document, Finding, ScanResult, Severity, Tier, Verdict
 from pdf_probe.policy import Policy, PolicyError
@@ -27,8 +25,6 @@ __email__ = "maximshilo.dev@gmail.com"
 
 __all__ = [
     "PROFILES",
-    "Application",
-    "Config",
     "Document",
     "Finding",
     "Limits",
@@ -40,7 +36,6 @@ __all__ = [
     "Tier",
     "Verdict",
     "__version__",
-    "build_report",
     "inspect",
     "main",
     "scan",

@@ -1,39 +1,22 @@
-"""Building a Markdown report document, one section at a time.
+"""Escaping untrusted text so it renders as itself and creates no Markdown structure.
 
-Every pipeline stage that contributes to the final report writes through this
-class instead of assembling and joining raw string lists by hand.
-
-Most of what goes into a report comes from the PDF: page text, metadata,
-bookmark titles, attachment and form-field names, even the file name. That
-text is untrusted (D-009). If it reached the report unescaped, a document
-could write its own headings, list items, Markdown links or verdicts into
-the report an agent reads. So every section builder escapes the strings it is given by
-default. Only strings explicitly wrapped in :class:`Markdown` (the report's
-own markup, such as code spans built by :meth:`MarkdownReport.code`) pass
-through unchanged. Control characters in untrusted text are replaced with
-U+FFFD wherever it lands, code blocks included.
+Everything pdf-probe writes from a PDF is untrusted (D-009). If page text
+reached the Markdown unescaped, a document could write its own headings,
+quotes, lists, links or a fake verdict into what an agent reads. These
+functions escape exactly the characters that can start structure, and
+replace control characters with U+FFFD, while leaving ordinary text
+(citations like `[10]`, `snake_case`, `C#`) as compact as it was.
 
 Bare URLs are left as text: CommonMark doesn't link them, but GitHub-flavoured
-renderers autolink them. Neutralising URLs is planned with the agent-facing
-output (D-012).
+renderers autolink them. Neutralising URLs is planned with the structured
+Markdown (D-012).
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Sequence
 
 from pdf_probe.text import neutralise_controls
-
-
-class Markdown(str):
-    """A string that is already safe, trusted Markdown and must not be escaped again.
-
-    Section builders escape plain ``str`` values; wrapping a value in
-    ``Markdown`` is the explicit opt-out, reserved for markup the report
-    itself generates.
-    """
-
 
 # Characters that start inline structure anywhere in a line: code spans,
 # emphasis, raw HTML and autolinks (`<`), table cells, and GFM strikethrough.
@@ -91,104 +74,3 @@ def escape_block(text: str) -> str:
     table, HTML block or link reference definition.
     """
     return "\n".join(_escape_line(line.strip()) for line in text.splitlines())
-
-
-def _as_markdown(text: str) -> str:
-    return text if isinstance(text, Markdown) else escape_inline(text)
-
-
-class MarkdownReport:
-    """An in-progress Markdown document, built up section by section."""
-
-    def __init__(self) -> None:
-        self._lines: list[str] = []
-
-    @staticmethod
-    def code(value: object) -> Markdown:
-        """`value` as an inline code span that no backtick inside it can close early."""
-        text = neutralise_controls(" ".join(str(value).split()))
-        if not text:
-            return Markdown("")
-        longest_run = max((len(run) for run in re.findall(r"`+", text)), default=0)
-        fence = "`" * (longest_run + 1)
-        pad = " " if text.startswith("`") or text.endswith("`") else ""
-        return Markdown(f"{fence}{pad}{text}{pad}{fence}")
-
-    @staticmethod
-    def format_code_block(content: str | None, language: str = "") -> str:
-        content = neutralise_controls(content or "")
-        fence = "```"
-        while fence in content:
-            fence += "`"
-        if language:
-            return f"{fence}{language}\n{content.rstrip()}\n{fence}"
-        return f"{fence}\n{content.rstrip()}\n{fence}"
-
-    def title(self, text: str) -> MarkdownReport:
-        self._lines.append(f"# {_as_markdown(text)}")
-        self._lines.append("")
-        return self
-
-    def heading(self, text: str, level: int = 2) -> MarkdownReport:
-        self._lines.append(f"{'#' * level} {_as_markdown(text)}")
-        self._lines.append("")
-        return self
-
-    def paragraph(self, text: str) -> MarkdownReport:
-        """Append a paragraph of the report's own prose. Not for PDF-derived text."""
-        self._lines.append(text)
-        self._lines.append("")
-        return self
-
-    def raw(self, text: str) -> MarkdownReport:
-        """Append `text` verbatim. The caller guarantees it is already escaped."""
-        self._lines.append(text)
-        self._lines.append("")
-        return self
-
-    def code_block(self, content: str | None, language: str = "") -> MarkdownReport:
-        self._lines.append(self.format_code_block(content, language))
-        self._lines.append("")
-        return self
-
-    def bullets(
-        self,
-        title: str,
-        items: Sequence[tuple[str, str | None]],
-        empty_message: str,
-        *,
-        level: int = 2,
-    ) -> MarkdownReport:
-        self.heading(title, level=level)
-        rendered = [
-            f"- {_as_markdown(label)}: {_as_markdown(value)}" for label, value in items if value
-        ]
-        if rendered:
-            self._lines.extend(rendered)
-        else:
-            self._lines.append(empty_message)
-        self._lines.append("")
-        return self
-
-    def list_section(
-        self,
-        title: str,
-        items: Iterable[str],
-        empty_message: str,
-        *,
-        level: int = 2,
-        intro: str | None = None,
-    ) -> MarkdownReport:
-        self.heading(title, level=level)
-        if intro:
-            self.paragraph(intro)
-        items = list(items)
-        if items:
-            self._lines.extend(f"- {_as_markdown(item)}" for item in items)
-        else:
-            self._lines.append(empty_message)
-        self._lines.append("")
-        return self
-
-    def render(self) -> str:
-        return "\n".join(self._lines).rstrip() + "\n"
