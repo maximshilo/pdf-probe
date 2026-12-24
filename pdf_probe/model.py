@@ -222,6 +222,8 @@ class Span:
     z: int
     """Paint order on the page: higher is drawn later, on top."""
     channel: Channel = Channel.BODY
+    baseline: float | None = None
+    """The y of the text's origin (its baseline, for upright text)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -398,6 +400,8 @@ class ScanResult:
     stats: ScanStats = field(default_factory=ScanStats)
     error: str | None = None
     """Why the file couldn't be analysed (tier `quarantine`)."""
+    content: str | None = None
+    """The sanitised content Markdown, when it was asked for."""
     schema: int = SCHEMA
 
     def to_json(self) -> dict[str, Any]:

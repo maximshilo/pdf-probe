@@ -47,6 +47,7 @@ pdf_probe/
 ├── semantic.py                  # Rules engine: built-in and user TOML rules, base64 rescan
 ├── policy.py                    # Policy (TOML), severity raise, two-kind rule, allowlists, verdict
 ├── api.py                       # scan() and inspect(): profiles, limits, quarantine on failure
+├── content.py                   # Content Markdown: visible spans only, reading order, verdict header
 ├── sandbox.py                   # Runs the analysis in a child process (python -P -m pdf_probe.sandbox)
 ├── rules/                       # Built-in rules: common.toml and one file per language
 ├── text.py                      # Neutralises control characters in untrusted text

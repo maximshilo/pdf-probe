@@ -165,7 +165,7 @@ def _span(
     size = ctypes.c_float()
     if not pdfium_c.FPDFTextObj_GetFontSize(handle, size):
         size.value = 0.0
-    a, b, c, d, _, _ = multiply(_full_matrix(handle), to_page)
+    a, b, c, d, _, origin_y = multiply(_full_matrix(handle), to_page)
     vertical = math.hypot(c, d)
     horizontal = math.hypot(a, b)
     return Span(
@@ -183,6 +183,7 @@ def _span(
         clip=_clip(handle, to_page),
         layers=_layers(handle),
         z=z,
+        baseline=round(origin_y, 3),
     )
 
 

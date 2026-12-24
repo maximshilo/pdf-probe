@@ -19,13 +19,13 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from pdf_probe.content import removed_span_ids, render_content
 from pdf_probe.detectors import PROFILES, DetectionContext, run_all
 from pdf_probe.errors import PdfProbeError
 from pdf_probe.model import (
     Document,
     ScanResult,
     ScanStats,
-    Severity,
     Tier,
     Verdict,
     from_json,
@@ -65,8 +65,12 @@ def scan(
     rules: Sequence[Path] = (),
     isolate: bool = True,
     limits: Limits | None = None,
+    content: bool = False,
 ) -> ScanResult:
     """Scan the PDF at `path`: findings, a verdict, and any analysis gaps.
+
+    With `content=True` the result also carries the sanitised content
+    Markdown: the visible text, without anything a finding removed.
 
     `profile` defaults to the policy's (`standard`). `rules` are extra rule
     files on top of the built-in ones. With `isolate=False` the analysis
@@ -102,6 +106,7 @@ def scan(
             "policy": to_json(policy),
             "rules": [str(rule.resolve()) for rule in rule_files],
             "max_pages": limits.max_pages,
+            "content": content,
         }
         outcome = run_isolated("scan", request, timeout=limits.timeout, memory=limits.memory)
         if outcome.error is not None:
@@ -113,7 +118,7 @@ def scan(
     else:
         try:
             analysed = ScanResult.from_json(
-                _analyse(str(file), password, profile, policy, ruleset, limits.max_pages)
+                _analyse(str(file), password, profile, policy, ruleset, limits.max_pages, content)
             )
         except AnalysisFailed as exc:
             return _quarantine(base, str(exc), start)
@@ -180,7 +185,13 @@ def _version() -> str:
 
 
 def _analyse(
-    path: str, password: str, profile: str, policy: Policy, rules: RuleSet, max_pages: int
+    path: str,
+    password: str,
+    profile: str,
+    policy: Policy,
+    rules: RuleSet,
+    max_pages: int,
+    content: bool = False,
 ) -> dict[str, Any]:
     """The whole analysis of one file, as `ScanResult` JSON. Runs in the child."""
     from pdf_probe.extract.document import load
@@ -193,7 +204,7 @@ def _analyse(
     findings, detector_gaps = run_all(document, context)
     gaps = list(load_gaps) + list(render.gaps if render else ()) + detector_gaps
     findings, verdict = decide(findings, gaps, policy)
-    removed = {s for f in findings if f.severity >= Severity.LOW for s in f.span_ids}
+    removed = removed_span_ids(findings)
     result = ScanResult(
         tool_version="",
         file=file.name,
@@ -208,6 +219,7 @@ def _analyse(
             removed_spans=len(removed),
             rendered_pages=len(render.rendered_pages) if render else 0,
         ),
+        content=render_content(document, findings, verdict, _version()) if content else None,
     )
     return result.to_json()
 
@@ -232,6 +244,7 @@ def analyse_request(request: dict[str, Any]) -> dict[str, Any]:
         policy,
         rules,
         request["max_pages"],
+        bool(request.get("content")),
     )
 
 
