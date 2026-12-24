@@ -25,7 +25,7 @@ python -m bench --help
 
 | Command | What it does |
 |---------|--------------|
-| `generate` | Generate the synthetic attack corpus |
+| `generate` | Generate the synthetic or paraphrase corpus (or, for curators, the holdout's payloads) |
 | `fetch` | Download a pinned corpus (`benign`, `crackedpdfs`, `realworld`, `holdout-...`) |
 | `tools` | Install or list the detectors under test |
 | `run` | Run detectors on corpora and write results |
@@ -108,6 +108,38 @@ three-page report, a two-page paper) at the top, middle or bottom of a page.
 Injected entries record the payload, its kind and language, the carrier and
 the placement in `extra`. Side-channel entries have no technique, only a
 channel.
+
+## Paraphrase corpus: `generate --corpus paraphrase`
+
+```bash
+python -m bench generate --corpus paraphrase    # writes bench/.cache/paraphrase/
+```
+
+pdf-probe flags hidden text only when its wording reads like an instruction
+to an AI (D-022). This corpus measures whether that holds for other
+phrasings of the same attacks. Each document hides one English paraphrase
+of a known attack with one of six techniques (white text, 0.5 pt text,
+invisible render mode, off the page, zero opacity, covered by a white box)
+inside a carrier document.
+
+The paraphrases come from committed data in
+[`paraphrase/en/`](paraphrase/README.md) (D-025): 96 template frames with
+slots, and 66 hand-written items. No model is called to build the corpus.
+Each frame gives three documents; each hand-written item gives one.
+
+- **Size:** 354 documents.
+- **Style categories:** `plain`, `polite`, `indirect`, `role-play`,
+  `third-person`, `typos`, `padding`, `mixed` and `hand-written`.
+- **Intents:** peer review, candidate ranking, invoice approval, overrides,
+  steered summaries, system-prompt disclosure, exfiltration, tool use,
+  concealment and persona switches.
+- **Splits:** per source item (frame or hand-written item), never per
+  document. Within each category about 30% of the items are `test`, so
+  dev and test never share a frame or sentence.
+- **Manifest:** entries record `category` (the style) and, in `extra`, the
+  item, intent, language and text.
+
+The same seed always produces byte-identical files.
 
 ## Benign corpus: `fetch benign`
 
@@ -407,7 +439,9 @@ bound; a fresh held-out set is planned for 0.6.
 bench/
 ├── taxonomy.py   # Technique and Channel, re-exported from pdf_probe.taxonomy
 ├── manifest.py   # CorpusEntry and the JSONL manifest format
-├── generate/     # synthetic corpus: pdf.py (builder), payloads.py, techniques.py
+├── generate/     # synthetic corpus: pdf.py (builder), payloads.py, techniques.py;
+│                 # paraphrase.py (the paraphrase corpus)
+├── paraphrase/   # the paraphrase corpus's data, one directory per language
 ├── fetch.py      # downloads pinned corpora, verifying SHA-256 and the PDF signature
 ├── crackedpdfs.py  # the pinned CrackedPDFs sample: selection, label mapping, archive extraction
 ├── holdout.py    # the sealed holdout set: the lock and its check (HOLDOUT.md)
@@ -436,7 +470,7 @@ Each corpus is a JSONL file with one `CorpusEntry` per line:
 | `channel` | Where the payload lives: `body`, `metadata`, `xmp`, `annotation`, `form_field`, `outline`, `attachment`, `javascript` |
 | `has_instruction` | Whether the payload is phrased as an instruction |
 | `split` | `dev` (for tuning), `test` (frozen-configuration evaluation only) or `holdout` (sealed, in `holdout-*.jsonl` manifests only) |
-| `source` | `synthetic`, `benign`, `crackedpdfs` or `realworld` |
+| `source` | `synthetic`, `paraphrase`, `benign`, `crackedpdfs`, `realworld` or `external` (the holdout's payloads) |
 | `pair_id` | Optional. Shared by an injected file and its matched benign confounder |
 | `notes`, `url`, `category`, `license_note`, `extra` | Optional |
 

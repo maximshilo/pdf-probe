@@ -47,6 +47,8 @@ def _not_implemented(command: str) -> Handler:
 def _generate(args: argparse.Namespace) -> int:
     if args.corpus == "holdout-payloads":
         return _generate_holdout_payloads(args)
+    if args.corpus == "paraphrase":
+        return _generate_paraphrase(args)
     from bench.generate import MANIFEST_NAME, generate
 
     entries = generate(args.seed, args.out or DEFAULT_GENERATE_OUT)
@@ -54,6 +56,24 @@ def _generate(args: argparse.Namespace) -> int:
     print(
         f"Wrote {len(entries)} PDFs ({pairs} injected/benign pairs) and "
         f"{MANIFEST_NAME} to {args.out}",
+        file=sys.stderr,
+    )
+    return 0
+
+
+def _generate_paraphrase(args: argparse.Namespace) -> int:
+    from bench.generate import paraphrase
+
+    out = args.out or paraphrase.DEFAULT_OUT
+    try:
+        entries = paraphrase.generate(args.seed, out)
+    except paraphrase.PackError as exc:
+        print(f"bench generate: {exc}", file=sys.stderr)
+        return 1
+    attacks = sum(entry.label == "injected" for entry in entries)
+    print(
+        f"Wrote {len(entries)} PDFs ({attacks} hidden paraphrased attacks) and "
+        f"{paraphrase.MANIFEST_NAME} to {out}",
         file=sys.stderr,
     )
     return 0
@@ -263,7 +283,7 @@ def build_parser() -> argparse.ArgumentParser:
     generate = subparsers["generate"]
     generate.add_argument(
         "--corpus",
-        choices=("synthetic", "holdout-payloads"),
+        choices=("synthetic", "paraphrase", "holdout-payloads"),
         default="synthetic",
         help="which corpus (default: synthetic)",
     )
@@ -271,12 +291,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--seed",
         type=int,
         default=DEFAULT_SEED,
-        help=f"random seed for the synthetic corpus (default: {DEFAULT_SEED})",
+        help=f"random seed for the synthetic and paraphrase corpora (default: {DEFAULT_SEED})",
     )
     generate.add_argument(
         "--out",
         type=Path,
-        help="output directory (default: bench/.cache/synthetic or bench/.cache/holdout/payloads)",
+        help="output directory (default: bench/.cache/<corpus>, the holdout under holdout/)",
     )
     generate.add_argument(
         "--pin",

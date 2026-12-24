@@ -96,7 +96,7 @@ The analysis child isn't measured by `pytest-cov` (it is a separate process); th
 
 - `bench/taxonomy.py`: re-exports `Technique` (how a payload is hidden) and `Channel` (where it lives) from `pdf_probe.taxonomy`, so corpora and results use exactly the labels the scanner reports.
 - `bench/manifest.py`: `CorpusEntry`, one line of a corpus's JSONL manifest, with validation that names the offending line.
-- `bench/generate/`: the synthetic attack corpus, one recipe per technique and channel, each with a matched benign confounder.
+- `bench/generate/`: the synthetic attack corpus, one recipe per technique and channel, each with a matched benign confounder; `paraphrase.py` builds the paraphrase corpus from the per-language data in `bench/paraphrase/` (D-025).
 - `bench/fetch.py`: downloads a pinned corpus, verifying SHA-256 and the `%PDF-` signature without parsing the files.
 - `bench/crackedpdfs.py`: the pinned CrackedPDFs sample, with label mapping and safe streaming extraction of sampled members from the dataset's tarballs.
 - `bench/adapters/`: one `Adapter` per detector (pdf-probe and the competitors), which builds the tool's command line and maps its output to `flagged`/`reported`. Tools always run as subprocesses; competitors live in pinned venvs (`bench/tools.toml`, `bench/tools.py`).
