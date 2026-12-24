@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- A paraphrase corpus for the benchmark (`python -m bench generate --corpus paraphrase`): 354 documents, each hiding an English paraphrase of a known attack (polite, indirect, role-play, third person, misspelt, padded, mixed into prose, or hand-written), built from committed data with no model involved.
 - The benchmark harness supports a sealed holdout set for published evaluations ([bench/HOLDOUT.md](bench/HOLDOUT.md)). Holdout corpora have their own manifests, pinned by `bench/corpora/holdout.lock` (`python -m bench seal`), and `python -m bench run` scans them only with `--unseal-holdout`. The set (1,184 documents, sealed on 2026-12-24) holds 87 ordinary PDFs in 11 categories (six not in the dev/test corpus, such as court opinions, résumés and datasheets), 200 attack/confounder pairs from CrackedPDFs' unused train split, and 497 human-written injection prompts plus 200 harmless requests from two public datasets, hidden in carrier PDFs (`python -m bench generate --corpus holdout-payloads`, which needs the new `holdout` extra).
 
 ## [0.4.0] - 2026-12-24

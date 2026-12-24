@@ -50,6 +50,9 @@ class Source(StrEnum):
     REALWORLD = "realworld"
     """Published documents known to contain hidden prompts (held out: test only)."""
 
+    PARAPHRASE = "paraphrase"
+    """Generated documents hiding paraphrased attacks and near-misses (bench/paraphrase/)."""
+
     EXTERNAL = "external"
     """Generated documents hiding text from a public dataset (the holdout's payloads)."""
 

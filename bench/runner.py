@@ -34,7 +34,8 @@ from bench.manifest import CorpusEntry, Split, load
 from bench.metrics import Row, compute
 
 DEFAULT_TIMEOUT = 120.0
-CORPORA = ("synthetic", "benign", "crackedpdfs", "realworld")
+CORPORA = ("synthetic", "paraphrase", "benign", "crackedpdfs", "realworld")
+GENERATED = ("synthetic", "paraphrase")
 Log = Callable[[str], None]
 
 
@@ -46,8 +47,8 @@ class Corpus:
 
 
 def corpus(name: str) -> Corpus:
-    if name == "synthetic":
-        return Corpus(name, CACHE_DIR / "synthetic" / "manifest.jsonl", CACHE_DIR / "synthetic")
+    if name in GENERATED:
+        return Corpus(name, CACHE_DIR / name / "manifest.jsonl", CACHE_DIR / name)
     manifest, files = corpus_paths(name)
     return Corpus(name, manifest, files)
 
