@@ -406,6 +406,9 @@ For each corpus and tool the summary shows:
 - the document-level **false-positive rate** on benign documents, overall
   and per category (for synthetic confounders, the technique they imitate),
   and for tools with tiers the `flagged` / `review` counts per category;
+- for pdf-probe, **why** benign documents got `review`: each finding of
+  `medium` or above, grouped by technique, title and explanation (its own
+  labels only, never text from the document);
 - **paired accuracy**: the attack is flagged *and* its matched confounder
   isn't;
 - **latency** p50/p95, plus error and timeout counts.

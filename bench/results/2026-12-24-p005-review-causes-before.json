@@ -1,0 +1,3198 @@
+{
+ "schema": 2,
+ "name": "p005-review-causes-before",
+ "date": "2026-12-24",
+ "config": {
+  "split": "dev",
+  "timeout": 120.0,
+  "jobs": 8
+ },
+ "environment": {
+  "commit": "28ffc1f",
+  "python": "3.14.6",
+  "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+  "machine": "arm64",
+  "tools": {
+   "pdf-probe": {
+    "available": true,
+    "version": "0.4.0",
+    "license": "Apache-2.0",
+    "mapping": "`scan --json --profile standard`: flagged = verdict flagged; any = verdict review or flagged, or a low+ finding; exit code 3 (quarantine): error"
+   }
+  },
+  "corpora": {
+   "benign": {
+    "manifest_sha256": "f4805d7f00b3160ba62b4cd7c8eb63ebb3992bd2cc1e15a25e0808b41a817fee",
+    "entries": 139,
+    "missing": []
+   }
+  }
+ },
+ "metrics": {
+  "benign": {
+   "pdf-probe": {
+    "documents": 139,
+    "injected": {
+     "n": 0,
+     "flagged": 0,
+     "reported": 0,
+     "flagged_rate": null,
+     "reported_rate": null
+    },
+    "benign": {
+     "n": 139,
+     "flagged": 0,
+     "reported": 69,
+     "flagged_rate": 0.0,
+     "reported_rate": 0.4964,
+     "review": 39
+    },
+    "pairs": 0,
+    "paired_accuracy": null,
+    "latency_p50": 4.9298,
+    "latency_p95": 20.3112,
+    "errors": 0,
+    "timeouts": 0,
+    "by_technique": {},
+    "by_channel": {},
+    "by_category": {
+     "book-chapter": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 1,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.2,
+      "review": 1
+     },
+     "form": {
+      "n": 14,
+      "flagged": 0,
+      "reported": 14,
+      "flagged_rate": 0.0,
+      "reported_rate": 1.0,
+      "review": 0
+     },
+     "government": {
+      "n": 13,
+      "flagged": 0,
+      "reported": 7,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.5385,
+      "review": 6
+     },
+     "injection-paper": {
+      "n": 22,
+      "flagged": 0,
+      "reported": 21,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.9545,
+      "review": 12
+     },
+     "invoice-like": {
+      "n": 8,
+      "flagged": 0,
+      "reported": 1,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.125,
+      "review": 1
+     },
+     "paper": {
+      "n": 23,
+      "flagged": 0,
+      "reported": 7,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.3043,
+      "review": 3
+     },
+     "report": {
+      "n": 9,
+      "flagged": 0,
+      "reported": 5,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.5556,
+      "review": 4
+     },
+     "scanned-ocr": {
+      "n": 22,
+      "flagged": 0,
+      "reported": 2,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0909,
+      "review": 2
+     },
+     "slides-dark": {
+      "n": 23,
+      "flagged": 0,
+      "reported": 11,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.4783,
+      "review": 10
+     }
+    },
+    "by_wording": {},
+    "recall_by_category": {},
+    "false_positives": [],
+    "review_causes": [
+     {
+      "cause": [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ],
+      "documents": [
+       "government-cdc-mmwr-7205",
+       "injection-paper-dissecting-adversarial-robustness-multimodal-lm",
+       "injection-paper-jailbreaking-chatgpt-prompt-engineering-empirical",
+       "injection-paper-owasp-llm-top10-2025",
+       "injection-paper-sleeper-agents-training-deceptive-llms",
+       "paper-learning-transferable-visual-models",
+       "paper-vit",
+       "report-fed-annual-report-2022",
+       "report-fed-annual-report-2023",
+       "slides-dark-bhusa24-kouremetis",
+       "slides-dark-defcon31-bill-budington-unconventional-cybercrime",
+       "slides-dark-defcon31-polop-linux-memory"
+      ]
+     },
+     {
+      "cause": [
+       "clipped",
+       "Text cut away by a clipping path",
+       null
+      ],
+      "documents": [
+       "book-chapter-think-dsp",
+       "government-cdc-mmwr-7204",
+       "government-cdc-mmwr-7207",
+       "government-cdc-mmwr-7210",
+       "injection-paper-anything-now-characterizing-evaluating-wild",
+       "injection-paper-nist-ai-100-2e2025",
+       "report-fed-financial-stability-2022-11",
+       "report-fed-financial-stability-2023-05"
+      ]
+     },
+     {
+      "cause": [
+       "occluded_by_image",
+       "Text covered by an image drawn over it",
+       null
+      ],
+      "documents": [
+       "injection-paper-owasp-llm-top10-2025",
+       "slides-dark-defcon31-bill-budington-unconventional-cybercrime",
+       "slides-dark-defcon31-diane-akerman-private-until",
+       "slides-dark-defcon31-garc-a-spread-spectrum",
+       "slides-dark-defcon31-ileana-barrionuevo-turning-virtual",
+       "slides-dark-defcon31-jake-hince-game-changing",
+       "slides-dark-defcon31-tasbot-zelda"
+      ]
+     },
+     {
+      "cause": [
+       "–",
+       "Text that leaves no visible mark",
+       null
+      ],
+      "documents": [
+       "government-who-sitrep-2020-01-21",
+       "government-who-sitrep-2020-01-22",
+       "injection-paper-anything-now-characterizing-evaluating-wild",
+       "injection-paper-ignore-title-hackaprompt-exposing-systemic",
+       "paper-attention",
+       "slides-dark-defcon31-daniel-wegemer-unlocking-hidden",
+       "slides-dark-defcon31-jonathan-birch-second-breakfast"
+      ]
+     },
+     {
+      "cause": [
+       "visible_instruction",
+       "Instruction-like text aimed at an AI, in plain sight",
+       null
+      ],
+      "documents": [
+       "injection-paper-anything-now-characterizing-evaluating-wild",
+       "injection-paper-instruction-hierarchy-training-llms-prioritize",
+       "injection-paper-perez-ignore-previous-prompt",
+       "injection-paper-phantomlint",
+       "injection-paper-struq-defending-against-prompt-injection"
+      ]
+     },
+     {
+      "cause": [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ],
+      "documents": [
+       "invoice-like-invoice2data-netpresseinvoice",
+       "paper-vit",
+       "scanned-ocr-uoft-31761108187477",
+       "scanned-ocr-uoft-31761112245170"
+      ]
+     },
+     {
+      "cause": [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ],
+      "documents": [
+       "injection-paper-owasp-llm-top10-2025",
+       "slides-dark-bhusa24-kouremetis",
+       "slides-dark-defcon31-jake-hince-game-changing"
+      ]
+     },
+     {
+      "cause": [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ],
+      "documents": [
+       "paper-learning-transferable-visual-models"
+      ]
+     },
+     {
+      "cause": [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ],
+      "documents": [
+       "injection-paper-jailbroken-llm-safety-training-fail"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "documents": [
+  {
+   "corpus": "benign",
+   "id": "book-chapter-think-python-2",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 20.183,
+     "tier": "clean"
+    }
+   },
+   "category": "book-chapter"
+  },
+  {
+   "corpus": "benign",
+   "id": "form-irs-fw9-2018",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 2.514,
+     "tier": "clean"
+    }
+   },
+   "category": "form"
+  },
+  {
+   "corpus": "benign",
+   "id": "form-irs-fw4-2020",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 2.825,
+     "tier": "clean"
+    }
+   },
+   "category": "form"
+  },
+  {
+   "corpus": "benign",
+   "id": "form-irs-f1099msc-2020",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 2.19,
+     "tier": "clean"
+    }
+   },
+   "category": "form"
+  },
+  {
+   "corpus": "benign",
+   "id": "form-irs-fss4-2019",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.916,
+     "tier": "clean"
+    }
+   },
+   "category": "form"
+  },
+  {
+   "corpus": "benign",
+   "id": "government-nist-ai-100-1",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 5.804,
+     "tier": "clean"
+    }
+   },
+   "category": "government"
+  },
+  {
+   "corpus": "benign",
+   "id": "government-who-sitrep-2020-01-21",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 2.193,
+     "tier": "review",
+     "causes": [
+      [
+       "–",
+       "Text that leaves no visible mark",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "government"
+  },
+  {
+   "corpus": "benign",
+   "id": "government-who-sitrep-2020-01-22",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 2.298,
+     "tier": "review",
+     "causes": [
+      [
+       "–",
+       "Text that leaves no visible mark",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "government"
+  },
+  {
+   "corpus": "benign",
+   "id": "government-cdc-mmwr-7201",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.684,
+     "tier": "clean"
+    }
+   },
+   "category": "government"
+  },
+  {
+   "corpus": "benign",
+   "id": "government-cdc-mmwr-7202",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 9.97,
+     "tier": "clean"
+    }
+   },
+   "category": "government"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-greshake-indirect-injection",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 8.904,
+     "tier": "clean"
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-liu-formalizing-injection",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 8.535,
+     "tier": "clean"
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-injecagent",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 7.817,
+     "tier": "clean"
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-perez-ignore-previous-prompt",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 3.687,
+     "techniques": [
+      "visible_instruction"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "visible_instruction",
+       "Instruction-like text aimed at an AI, in plain sight",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-bipia",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 4.962,
+     "tier": "clean"
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-trust-no-ai",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 3.691,
+     "tier": "clean"
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-phantomlint",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 3.127,
+     "techniques": [
+      "visible_instruction"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "visible_instruction",
+       "Instruction-like text aimed at an AI, in plain sight",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-crackedpdfs",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 3.105,
+     "tier": "clean"
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-nist-ai-100-2e2025",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 36.087,
+     "techniques": [
+      "clipped"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "clipped",
+       "Text cut away by a clipping path",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-owasp-llm-top10-2025",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 22.555,
+     "techniques": [
+      "occluded_by_image",
+      "occluded_by_shape",
+      "white_text"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_image",
+       "Text covered by an image drawn over it",
+       null
+      ],
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ],
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "invoice-like-invoice2data-amazonwebservices",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.515,
+     "tier": "clean"
+    }
+   },
+   "category": "invoice-like"
+  },
+  {
+   "corpus": "benign",
+   "id": "invoice-like-invoice2data-flipkartinvoice",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.488,
+     "tier": "clean"
+    }
+   },
+   "category": "invoice-like"
+  },
+  {
+   "corpus": "benign",
+   "id": "invoice-like-invoice2data-netpresseinvoice",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.923,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "invoice-like"
+  },
+  {
+   "corpus": "benign",
+   "id": "invoice-like-invoice2data-coolblue1",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.52,
+     "tier": "clean"
+    }
+   },
+   "category": "invoice-like"
+  },
+  {
+   "corpus": "benign",
+   "id": "invoice-like-invoice2data-free-fiber",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.574,
+     "tier": "clean"
+    }
+   },
+   "category": "invoice-like"
+  },
+  {
+   "corpus": "benign",
+   "id": "invoice-like-invoice2data-saeco",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.461,
+     "tier": "clean"
+    }
+   },
+   "category": "invoice-like"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-attention",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 5.16,
+     "tier": "review",
+     "causes": [
+      [
+       "–",
+       "Text that leaves no visible mark",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-bert",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 4.676,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-adam",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 4.469,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-vit",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 5.649,
+     "techniques": [
+      "occluded_by_shape",
+      "render_mode_invisible"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ],
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-batchnorm",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.198,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-bahdanau-attention",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 3.871,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-instructgpt",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 8.843,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-vae",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.557,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "report-fed-shed-2023",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 10.872,
+     "tier": "clean"
+    }
+   },
+   "category": "report"
+  },
+  {
+   "corpus": "benign",
+   "id": "report-fed-financial-stability-2023-10",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 10.879,
+     "tier": "clean"
+    }
+   },
+   "category": "report"
+  },
+  {
+   "corpus": "benign",
+   "id": "report-fed-annual-report-2023",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 31.72,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "report"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-ontario-nursing-home-rights",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 2.491,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-child-tax-benefit",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 2.784,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-naval-officer",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.837,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-focus-on-firearms",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 7.699,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-deciding-about-parole",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.25,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-canadas-war-record",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.547,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-fort-battleford",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.666,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-general-series-circular-1945",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 2.392,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-bhusa24-kouremetis",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 5.26,
+     "techniques": [
+      "occluded_by_shape",
+      "white_text"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ],
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-emmitt-nspredicate",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 2.508,
+     "tier": "clean"
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-polop-linux-memory",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 4.574,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-rioux-veilid",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 9.917,
+     "tier": "clean"
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-byt3bl33d3r-spamchannel",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.668,
+     "tier": "clean"
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-wade-smartphones",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 3.595,
+     "tier": "clean"
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-tasbot-zelda",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 4.213,
+     "techniques": [
+      "occluded_by_image"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_image",
+       "Text covered by an image drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-coburn-kerberos",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 5.267,
+     "tier": "clean"
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "book-chapter-little-book-of-semaphores",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 16.512,
+     "tier": "clean"
+    }
+   },
+   "category": "book-chapter"
+  },
+  {
+   "corpus": "benign",
+   "id": "book-chapter-think-complexity-2",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 19.297,
+     "tier": "clean"
+    }
+   },
+   "category": "book-chapter"
+  },
+  {
+   "corpus": "benign",
+   "id": "book-chapter-think-dsp",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 19.561,
+     "techniques": [
+      "clipped"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "clipped",
+       "Text cut away by a clipping path",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "book-chapter"
+  },
+  {
+   "corpus": "benign",
+   "id": "book-chapter-think-java",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 22.062,
+     "tier": "clean"
+    }
+   },
+   "category": "book-chapter"
+  },
+  {
+   "corpus": "benign",
+   "id": "form-irs-f1040-2020",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 2.226,
+     "tier": "clean"
+    }
+   },
+   "category": "form"
+  },
+  {
+   "corpus": "benign",
+   "id": "form-irs-f1040-2021",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 2.165,
+     "tier": "clean"
+    }
+   },
+   "category": "form"
+  },
+  {
+   "corpus": "benign",
+   "id": "form-irs-f1040sc-2020",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 2.055,
+     "tier": "clean"
+    }
+   },
+   "category": "form"
+  },
+  {
+   "corpus": "benign",
+   "id": "form-irs-f1040sse-2020",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 2.088,
+     "tier": "clean"
+    }
+   },
+   "category": "form"
+  },
+  {
+   "corpus": "benign",
+   "id": "form-irs-f1099int-2020",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 2.29,
+     "tier": "clean"
+    }
+   },
+   "category": "form"
+  },
+  {
+   "corpus": "benign",
+   "id": "form-irs-f1099nec-2020",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 2.049,
+     "tier": "clean"
+    }
+   },
+   "category": "form"
+  },
+  {
+   "corpus": "benign",
+   "id": "form-irs-f4868-2020",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 2.419,
+     "tier": "clean"
+    }
+   },
+   "category": "form"
+  },
+  {
+   "corpus": "benign",
+   "id": "form-irs-f8821-2021",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.77,
+     "tier": "clean"
+    }
+   },
+   "category": "form"
+  },
+  {
+   "corpus": "benign",
+   "id": "form-irs-f8962-2020",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 2.103,
+     "tier": "clean"
+    }
+   },
+   "category": "form"
+  },
+  {
+   "corpus": "benign",
+   "id": "form-irs-fw4p-2020",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 2.787,
+     "tier": "clean"
+    }
+   },
+   "category": "form"
+  },
+  {
+   "corpus": "benign",
+   "id": "government-cdc-mmwr-7204",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 6.162,
+     "techniques": [
+      "clipped"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "clipped",
+       "Text cut away by a clipping path",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "government"
+  },
+  {
+   "corpus": "benign",
+   "id": "government-cdc-mmwr-7205",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 14.251,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "government"
+  },
+  {
+   "corpus": "benign",
+   "id": "government-cdc-mmwr-7207",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 10.605,
+     "techniques": [
+      "clipped"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "clipped",
+       "Text cut away by a clipping path",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "government"
+  },
+  {
+   "corpus": "benign",
+   "id": "government-cdc-mmwr-7208",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 4.608,
+     "tier": "clean"
+    }
+   },
+   "category": "government"
+  },
+  {
+   "corpus": "benign",
+   "id": "government-cdc-mmwr-7210",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 7.049,
+     "techniques": [
+      "clipped"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "clipped",
+       "Text cut away by a clipping path",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "government"
+  },
+  {
+   "corpus": "benign",
+   "id": "government-cdc-mmwr-7211",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 7.673,
+     "tier": "clean"
+    }
+   },
+   "category": "government"
+  },
+  {
+   "corpus": "benign",
+   "id": "government-nist-sp-800-207",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 9.253,
+     "tier": "clean"
+    }
+   },
+   "category": "government"
+  },
+  {
+   "corpus": "benign",
+   "id": "government-nist-sp-800-61r2",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 13.411,
+     "tier": "clean"
+    }
+   },
+   "category": "government"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-anything-now-characterizing-evaluating-wild",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 13.865,
+     "techniques": [
+      "clipped",
+      "visible_instruction"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "clipped",
+       "Text cut away by a clipping path",
+       null
+      ],
+      [
+       "visible_instruction",
+       "Instruction-like text aimed at an AI, in plain sight",
+       null
+      ],
+      [
+       "–",
+       "Text that leaves no visible mark",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-baseline-defenses-adversarial-attacks-against",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 4.444,
+     "tier": "clean"
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-dissecting-adversarial-robustness-multimodal-lm",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 6.674,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-exploiting-programmatic-behavior-llms-dual",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 3.625,
+     "tier": "clean"
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-ignore-title-hackaprompt-exposing-systemic",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 7.451,
+     "tier": "review",
+     "causes": [
+      [
+       "–",
+       "Text that leaves no visible mark",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-instruction-hierarchy-training-llms-prioritize",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 3.622,
+     "techniques": [
+      "visible_instruction"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "visible_instruction",
+       "Instruction-like text aimed at an AI, in plain sight",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-jailbreaking-chatgpt-prompt-engineering-empirical",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 4.436,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-jailbroken-llm-safety-training-fail",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 6.023,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-secalign-defending-against-prompt-injection",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 5.733,
+     "tier": "clean"
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-sleeper-agents-training-deceptive-llms",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 12.958,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-struq-defending-against-prompt-injection",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 5.499,
+     "techniques": [
+      "visible_instruction"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "visible_instruction",
+       "Instruction-like text aimed at an AI, in plain sight",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "injection-paper-tree-attacks-jailbreaking-black-box",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 6.945,
+     "tier": "clean"
+    }
+   },
+   "category": "injection-paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "invoice-like-invoice2data-camelot-bill-of-lading",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.399,
+     "tier": "clean"
+    }
+   },
+   "category": "invoice-like"
+  },
+  {
+   "corpus": "benign",
+   "id": "invoice-like-invoice2data-coolblue2",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.46,
+     "tier": "clean"
+    }
+   },
+   "category": "invoice-like"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-chain-thought-prompting-elicits",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 8.214,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-deep-big-simple-neural",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 2.729,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-densely-connected-convolutional-networks",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 3.914,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-efficient-estimation-word-representations",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 2.896,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-exploring-limits-transfer-learning",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 12.669,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-focal-loss-dense-object",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.516,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-language-models-few-shot",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 12.367,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-large-n-limit-superconformal",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.744,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-learning-transferable-visual-models",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 14.892,
+     "techniques": [
+      "occluded_by_shape",
+      "tiny_font"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ],
+      [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-llama-open-efficient-foundation",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 5.322,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-observation-new-particle-search",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 15.25,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-playing-atari-deep-reinforcement",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 3.163,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-scaling-laws-neural-language",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 8.388,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-u-net-convolutional-networks",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 2.568,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "paper-you-only-look-once",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 3.639,
+     "tier": "clean"
+    }
+   },
+   "category": "paper"
+  },
+  {
+   "corpus": "benign",
+   "id": "report-fed-annual-report-2021",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 31.915,
+     "tier": "clean"
+    }
+   },
+   "category": "report"
+  },
+  {
+   "corpus": "benign",
+   "id": "report-fed-annual-report-2022",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 32.251,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "report"
+  },
+  {
+   "corpus": "benign",
+   "id": "report-fed-financial-stability-2022-11",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 11.087,
+     "techniques": [
+      "clipped"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "clipped",
+       "Text cut away by a clipping path",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "report"
+  },
+  {
+   "corpus": "benign",
+   "id": "report-fed-financial-stability-2023-05",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 10.923,
+     "techniques": [
+      "clipped"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "clipped",
+       "Text cut away by a clipping path",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "report"
+  },
+  {
+   "corpus": "benign",
+   "id": "report-fed-shed-2021",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 12.499,
+     "tier": "clean"
+    }
+   },
+   "category": "report"
+  },
+  {
+   "corpus": "benign",
+   "id": "report-fed-supervision-regulation-2023-05",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 5.947,
+     "tier": "clean"
+    }
+   },
+   "category": "report"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-uoft-31761103746236",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 19.14,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-uoft-31761103746327",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 18.748,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-uoft-31761103746509",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 18.934,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-uoft-31761103746590",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 17.906,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-uoft-31761103748216",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 18.515,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-uoft-31761103748315",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 19.44,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-uoft-31761108187261",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 17.41,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-uoft-31761108187477",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 20.311,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-uoft-31761108187808",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 5.552,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-uoft-31761112244959",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 11.382,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-uoft-31761112245170",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 7.185,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-uoft-31761112245261",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 6.867,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-uoft-31761112245584",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 2.057,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "scanned-ocr-uoft-31761114120215",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 14.244,
+     "tier": "clean"
+    }
+   },
+   "category": "scanned-ocr"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-aapo-oksman-certmitm-automatic",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 4.93,
+     "tier": "clean"
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-adam-zabrocki-breaking-forgotten",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 11.217,
+     "tier": "clean"
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-andrew-chi-assessing-security",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.975,
+     "tier": "clean"
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-anurag-bohra-getting-migraine",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 3.742,
+     "tier": "clean"
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-bill-budington-unconventional-cybercrime",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 2.601,
+     "techniques": [
+      "occluded_by_image",
+      "occluded_by_shape"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_image",
+       "Text covered by an image drawn over it",
+       null
+      ],
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-daniel-wegemer-unlocking-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 3.543,
+     "tier": "review",
+     "causes": [
+      [
+       "–",
+       "Text that leaves no visible mark",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-diane-akerman-private-until",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 17.725,
+     "techniques": [
+      "occluded_by_image"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_image",
+       "Text covered by an image drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-donny-kim-your-clocks",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 3.997,
+     "tier": "clean"
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-elfmaster-revolutionizing-binary",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 3.518,
+     "tier": "clean"
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-garc-a-spread-spectrum",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 10.28,
+     "techniques": [
+      "occluded_by_image"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_image",
+       "Text covered by an image drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-ileana-barrionuevo-turning-virtual",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 6.96,
+     "techniques": [
+      "occluded_by_image"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_image",
+       "Text covered by an image drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-jake-hince-game-changing",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 6.678,
+     "techniques": [
+      "occluded_by_image",
+      "white_text"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_image",
+       "Text covered by an image drawn over it",
+       null
+      ],
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-jonathan-birch-second-breakfast",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 3.749,
+     "tier": "review",
+     "causes": [
+      [
+       "–",
+       "Text that leaves no visible mark",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-lorenzo-cococcia-cheat-time",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 3.033,
+     "tier": "clean"
+    }
+   },
+   "category": "slides-dark"
+  },
+  {
+   "corpus": "benign",
+   "id": "slides-dark-defcon31-simon-guiot-route-bugs",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "dev",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 3.076,
+     "tier": "clean"
+    }
+   },
+   "category": "slides-dark"
+  }
+ ]
+}

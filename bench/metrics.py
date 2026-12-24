@@ -136,6 +136,10 @@ class ToolMetrics:
     # hidden text is a finding either way (D-005).
     by_wording: dict[str, Tally] = field(default_factory=lambda: defaultdict(Tally))
     false_positives: list[str] = field(default_factory=list)
+    review_causes: dict[tuple[str, str, str | None], list[str]] = field(
+        default_factory=lambda: defaultdict(list)
+    )
+    """Benign documents at `review`, by each cause the tool gave (tools with tiers)."""
     errors: int = 0
     timeouts: int = 0
     seconds: list[float] = field(default_factory=list)
@@ -171,6 +175,12 @@ class ToolMetrics:
                 k: v.to_json() for k, v in sorted(self.recall_by_category.items())
             },
             "false_positives": sorted(self.false_positives),
+            "review_causes": [
+                {"cause": list(cause), "documents": sorted(ids)}
+                for cause, ids in sorted(
+                    self.review_causes.items(), key=lambda kv: (-len(kv[1]), kv[0][0], kv[0][1])
+                )
+            ],
         }
 
 
@@ -215,6 +225,9 @@ def compute(rows: Iterable[Row]) -> dict[str, dict[str, ToolMetrics]]:
                 m.by_category[row.category or "uncategorised"].add(result)
                 if result.flagged:
                     m.false_positives.append(row.id)
+                if result.tier == "review":
+                    for cause in result.causes:
+                        m.review_causes[cause].append(row.id)
             if row.pair_id is not None:
                 pairs[(row.corpus, tool, row.pair_id)][row.label] = result
     for (corpus, tool, _), members in pairs.items():
