@@ -52,6 +52,35 @@ run to the log below in the same commit as the results.
 | `holdout-crackedpdfs` | 400: 200 injected attacks and their 200 benign structural confounders | [CrackedPDFs](https://huggingface.co/datasets/larysamendes15/crackedpdfs) at revision `1b3f6d0`, a seeded sample of the dataset's **train** split | MIT |
 | `holdout-payloads` | 697: 497 hidden human-written injection prompts (250 from Gandalf, 247 from deepset) and 200 hidden harmless requests, each paired with an injected document hidden the same way | Text from [`Lakera/gandalf_ignore_instructions`](https://huggingface.co/datasets/Lakera/gandalf_ignore_instructions) (revision `04737b6`) and [`deepset/prompt-injections`](https://huggingface.co/datasets/deepset/prompt-injections) (revision `4f61ecb`), hidden in carrier PDFs by `bench/external.py` | MIT; Apache-2.0 |
 
+| `holdout-benign` | 87 ordinary PDFs in 11 categories, 6 of them new | Public documents from publishers outside the dev/test corpus, chosen by category before any was looked at | Per document (`license_note`); never redistributed |
+
+- **Ordinary documents** (`holdout-benign`), by category:
+
+  | Category | Count | Sources |
+  |----------|-------|---------|
+  | `legal` (new) | 11 | US Supreme Court opinions (8), UK Acts of Parliament from legislation.gov.uk (3) |
+  | `resume` (new) | 11 | Sample résumés from the career centres of Towson University (4), UC Riverside (4), the University of Vermont (2) and the University of Maryland (1) |
+  | `annual-report` (new) | 9 | Bank of England, Wikimedia Foundation (2), Mozilla Foundation, RBC, National Bank of Canada, Bank of Canada pension plan, two UK government bodies |
+  | `manual` (new) | 8 | Datasheets and product documentation: Raspberry Pi (3), Texas Instruments (3), Espressif, Arduino |
+  | `thesis` (new) | 7 | PhD theses posted on arXiv (astronomy, computer science, mathematics, statistics, physics) |
+  | `slides` (new) | 5 | DEF CON 32 decks with light backgrounds |
+  | `paper` | 10 | December 2026 arXiv papers in economics, biology, number theory, statistics, astronomy and control engineering |
+  | `injection-paper` | 8 | November–December 2026 arXiv papers about prompt injection |
+  | `government` | 8 | GOV.UK publications from eight departments and agencies |
+  | `form` | 5 | Fillable forms from USCIS, OPM, GSA (XFA), California and New York State |
+  | `slides-dark` | 5 | DEF CON 32 decks with dark backgrounds |
+
+  - *Dark slides:* light and dark decks were told apart by the mean
+    luminance of pages 2–4 rendered at 15 dpi with poppler's `pdftoppm`
+    (dark: below 100 of 255).
+  - *Publisher limit:* no publisher has more than 10 documents. arXiv is
+    a host for independent authors, so it isn't counted as one
+    publisher. Nothing is also in the dev/test benign corpus; a test
+    checks URLs and hashes.
+  - *Dropped candidates:* five failed to download (two 403s, two 404s,
+    one deck over the 50 MB limit), and three light DEF CON decks were
+    left out to respect the publisher limit.
+
 - **CrackedPDFs.** The dev/test sample (`crackedpdfs.jsonl`) comes from
   the dataset's validation and test splits. The holdout pairs come from
   its train split, which is grouped by base document, so no holdout
@@ -91,12 +120,19 @@ Collected on 2026-12-24 by Claude (Anthropic's model, working as pdf-probe's
 coding agent under the maintainer's delegation), during P005-T002 and
 P005-T003, before any of P005's tuning.
 
-- **What the curator saw:** the datasets' column names and row counts,
-  the CrackedPDFs metadata used to sample (ids, splits and labels), and
-  a rendering check that the hidden-text band of a few generated files
-  per technique is blank. Text was not read: no Gandalf or deepset
-  payload text was printed or read, and no holdout document's text was
-  extracted.
+- **What the curator saw:**
+  - the datasets' column names and row counts;
+  - the CrackedPDFs metadata used to sample (ids, splits and labels);
+  - a rendering check that the hidden-text band of a few generated
+    files per technique is blank;
+  - for the ordinary documents: titles and file names on the
+    publishers' listing pages, page counts, form types (`pdfinfo`), and
+    low-resolution luminance of the slide decks.
+
+  Text was not read: no Gandalf or deepset payload text was printed or
+  read, and no holdout document's text was extracted.
+- **Sealed:** 2026-12-24, `bench/corpora/holdout.lock` over the three
+  manifests (1,184 entries).
 - **What never ran on it:** pdf-probe, its rules, and the competing
   detectors.
 

@@ -294,7 +294,8 @@ is never used for tuning.
 The dev and test splits have been looked at: the dev splits while tuning,
 the P002 test splits through its review fixes. For numbers that can be
 published honestly, there is a separate **holdout** set (D-024), collected
-before P005's tuning from sources we didn't design. Its contents, how it
+before P005's tuning from sources we didn't design, and sealed on
+2026-12-24 (1,184 documents). Its contents, how it
 was collected and the log of every unsealing are in
 [HOLDOUT.md](HOLDOUT.md).
 
@@ -312,6 +313,7 @@ was collected and the log of every unsealing are in
 | Corpus | Documents | How it's obtained |
 |--------|-----------|-------------------|
 | `holdout-crackedpdfs` | 200 attack/confounder pairs from CrackedPDFs' train split, which the dev/test sample never touches | `python -m bench fetch holdout-crackedpdfs` |
+| `holdout-benign` | 87 ordinary PDFs in 11 categories, 6 of them new (court opinions and statutes, résumés, annual reports, datasheets, theses, light slides) | `python -m bench fetch holdout-benign` |
 | `holdout-payloads` | 497 human-written injection prompts (Gandalf, deepset) and 200 harmless requests, hidden in carrier PDFs | `pip install -e ".[holdout]"`, then `python -m bench generate --corpus holdout-payloads` (verifies every file against its pin) |
 
 Unseal only for a published evaluation, with a frozen configuration, and

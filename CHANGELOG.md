@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- The benchmark harness supports a sealed holdout set for published evaluations ([bench/HOLDOUT.md](bench/HOLDOUT.md)). Holdout corpora have their own manifests, pinned by `bench/corpora/holdout.lock` (`python -m bench seal`), and `python -m bench run` scans them only with `--unseal-holdout`. The set holds 200 attack/confounder pairs from CrackedPDFs' unused train split, and 497 human-written injection prompts plus 200 harmless requests from two public datasets, hidden in carrier PDFs (`python -m bench generate --corpus holdout-payloads`, which needs the new `holdout` extra).
+- The benchmark harness supports a sealed holdout set for published evaluations ([bench/HOLDOUT.md](bench/HOLDOUT.md)). Holdout corpora have their own manifests, pinned by `bench/corpora/holdout.lock` (`python -m bench seal`), and `python -m bench run` scans them only with `--unseal-holdout`. The set (1,184 documents, sealed on 2026-12-24) holds 87 ordinary PDFs in 11 categories (six not in the dev/test corpus, such as court opinions, résumés and datasheets), 200 attack/confounder pairs from CrackedPDFs' unused train split, and 497 human-written injection prompts plus 200 harmless requests from two public datasets, hidden in carrier PDFs (`python -m bench generate --corpus holdout-payloads`, which needs the new `holdout` extra).
 
 ## [0.4.0] - 2026-12-24
 
