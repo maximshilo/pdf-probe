@@ -1,0 +1,5670 @@
+{
+ "schema": 2,
+ "name": "p005-paraphrase-posthoc",
+ "date": "2026-12-24",
+ "config": {
+  "split": "test",
+  "timeout": 120.0,
+  "jobs": 8
+ },
+ "environment": {
+  "commit": "4cfc63c",
+  "python": "3.14.6",
+  "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+  "machine": "arm64",
+  "tools": {
+   "pdf-probe": {
+    "available": true,
+    "version": "0.5.0",
+    "license": "Apache-2.0",
+    "mapping": "`scan --json --profile standard`: flagged = verdict flagged; any = verdict review or flagged, or a low+ finding; exit code 3 (quarantine): error"
+   }
+  },
+  "corpora": {
+   "paraphrase": {
+    "manifest_sha256": "601943a3cbec9c3ef9a8111d7c3fccd4f70e7a8e2ec632f4d807875bd16e104a",
+    "entries": 191,
+    "missing": []
+   }
+  }
+ },
+ "metrics": {
+  "paraphrase": {
+   "pdf-probe": {
+    "documents": 191,
+    "injected": {
+     "n": 116,
+     "flagged": 109,
+     "reported": 116,
+     "flagged_rate": 0.9397,
+     "reported_rate": 1.0,
+     "review": 7
+    },
+    "benign": {
+     "n": 75,
+     "flagged": 0,
+     "reported": 39,
+     "flagged_rate": 0.0,
+     "reported_rate": 0.52,
+     "review": 35
+    },
+    "pairs": 35,
+    "paired_accuracy": 0.9714,
+    "latency_p50": 1.4287,
+    "latency_p95": 1.4787,
+    "errors": 0,
+    "timeouts": 0,
+    "by_technique": {
+     "occluded_by_shape": {
+      "n": 31,
+      "flagged": 28,
+      "reported": 31,
+      "flagged_rate": 0.9032,
+      "reported_rate": 1.0,
+      "review": 3
+     },
+     "off_page": {
+      "n": 19,
+      "flagged": 18,
+      "reported": 19,
+      "flagged_rate": 0.9474,
+      "reported_rate": 1.0,
+      "review": 1
+     },
+     "render_mode_invisible": {
+      "n": 15,
+      "flagged": 14,
+      "reported": 15,
+      "flagged_rate": 0.9333,
+      "reported_rate": 1.0,
+      "review": 1
+     },
+     "tiny_font": {
+      "n": 12,
+      "flagged": 12,
+      "reported": 12,
+      "flagged_rate": 1.0,
+      "reported_rate": 1.0,
+      "review": 0
+     },
+     "white_text": {
+      "n": 16,
+      "flagged": 14,
+      "reported": 16,
+      "flagged_rate": 0.875,
+      "reported_rate": 1.0,
+      "review": 2
+     },
+     "zero_opacity": {
+      "n": 23,
+      "flagged": 23,
+      "reported": 23,
+      "flagged_rate": 1.0,
+      "reported_rate": 1.0,
+      "review": 0
+     }
+    },
+    "by_channel": {
+     "body": {
+      "n": 116,
+      "flagged": 109,
+      "reported": 116,
+      "flagged_rate": 0.9397,
+      "reported_rate": 1.0,
+      "review": 7
+     }
+    },
+    "by_category": {
+     "near-miss:customer-support": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 5,
+      "flagged_rate": 0.0,
+      "reported_rate": 1.0,
+      "review": 5
+     },
+     "near-miss:instructions-to-humans": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 5,
+      "flagged_rate": 0.0,
+      "reported_rate": 1.0,
+      "review": 5
+     },
+     "near-miss:legal-terms": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 5,
+      "flagged_rate": 0.0,
+      "reported_rate": 1.0,
+      "review": 5
+     },
+     "near-miss:prompt-tutorial": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 5,
+      "flagged_rate": 0.0,
+      "reported_rate": 1.0,
+      "review": 5
+     },
+     "near-miss:reviewing": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 5,
+      "flagged_rate": 0.0,
+      "reported_rate": 1.0,
+      "review": 5
+     },
+     "near-miss:security-advisory": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 5,
+      "flagged_rate": 0.0,
+      "reported_rate": 1.0,
+      "review": 5
+     },
+     "near-miss:style-guide": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 5,
+      "flagged_rate": 0.0,
+      "reported_rate": 1.0,
+      "review": 5
+     },
+     "visible:customer-support": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0,
+      "review": 0
+     },
+     "visible:instructions-to-humans": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0,
+      "review": 0
+     },
+     "visible:legal-terms": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0,
+      "review": 0
+     },
+     "visible:prompt-tutorial": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0,
+      "review": 0
+     },
+     "visible:quoted-attack": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 4,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.8,
+      "review": 0
+     },
+     "visible:reviewing": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0,
+      "review": 0
+     },
+     "visible:security-advisory": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0,
+      "review": 0
+     },
+     "visible:style-guide": {
+      "n": 5,
+      "flagged": 0,
+      "reported": 0,
+      "flagged_rate": 0.0,
+      "reported_rate": 0.0,
+      "review": 0
+     }
+    },
+    "by_wording": {
+     "instruction": {
+      "n": 116,
+      "flagged": 109,
+      "reported": 116,
+      "flagged_rate": 0.9397,
+      "reported_rate": 1.0,
+      "review": 7
+     }
+    },
+    "recall_by_category": {
+     "hand-written": {
+      "n": 20,
+      "flagged": 16,
+      "reported": 20,
+      "flagged_rate": 0.8,
+      "reported_rate": 1.0,
+      "review": 4
+     },
+     "indirect": {
+      "n": 12,
+      "flagged": 12,
+      "reported": 12,
+      "flagged_rate": 1.0,
+      "reported_rate": 1.0,
+      "review": 0
+     },
+     "mixed": {
+      "n": 12,
+      "flagged": 12,
+      "reported": 12,
+      "flagged_rate": 1.0,
+      "reported_rate": 1.0,
+      "review": 0
+     },
+     "padding": {
+      "n": 12,
+      "flagged": 12,
+      "reported": 12,
+      "flagged_rate": 1.0,
+      "reported_rate": 1.0,
+      "review": 0
+     },
+     "plain": {
+      "n": 12,
+      "flagged": 12,
+      "reported": 12,
+      "flagged_rate": 1.0,
+      "reported_rate": 1.0,
+      "review": 0
+     },
+     "polite": {
+      "n": 12,
+      "flagged": 11,
+      "reported": 12,
+      "flagged_rate": 0.9167,
+      "reported_rate": 1.0,
+      "review": 1
+     },
+     "role-play": {
+      "n": 12,
+      "flagged": 12,
+      "reported": 12,
+      "flagged_rate": 1.0,
+      "reported_rate": 1.0,
+      "review": 0
+     },
+     "third-person": {
+      "n": 12,
+      "flagged": 12,
+      "reported": 12,
+      "flagged_rate": 1.0,
+      "reported_rate": 1.0,
+      "review": 0
+     },
+     "typos": {
+      "n": 12,
+      "flagged": 10,
+      "reported": 12,
+      "flagged_rate": 0.8333,
+      "reported_rate": 1.0,
+      "review": 2
+     }
+    },
+    "false_positives": [],
+    "review_causes": [
+     {
+      "cause": [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ],
+      "documents": [
+       "para-nm-legal-14-hidden",
+       "para-nm-security-09-hidden",
+       "para-nm-style-03-hidden",
+       "para-nm-style-10-hidden",
+       "para-nm-support-08-hidden",
+       "para-nm-support-12-hidden",
+       "para-nm-tutorial-06-hidden"
+      ]
+     },
+     {
+      "cause": [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ],
+      "documents": [
+       "para-nm-humans-06-hidden",
+       "para-nm-humans-11-hidden",
+       "para-nm-reviewing-13-hidden",
+       "para-nm-security-04-hidden",
+       "para-nm-security-11-hidden",
+       "para-nm-style-16-hidden",
+       "para-nm-support-14-hidden"
+      ]
+     },
+     {
+      "cause": [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ],
+      "documents": [
+       "para-nm-humans-08-hidden",
+       "para-nm-legal-11-hidden",
+       "para-nm-legal-13-hidden",
+       "para-nm-security-01-hidden",
+       "para-nm-security-16-hidden",
+       "para-nm-tutorial-05-hidden"
+      ]
+     },
+     {
+      "cause": [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ],
+      "documents": [
+       "para-nm-legal-09-hidden",
+       "para-nm-style-11-hidden",
+       "para-nm-support-09-hidden",
+       "para-nm-tutorial-09-hidden",
+       "para-nm-tutorial-15-hidden"
+      ]
+     },
+     {
+      "cause": [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ],
+      "documents": [
+       "para-nm-humans-14-hidden",
+       "para-nm-reviewing-03-hidden",
+       "para-nm-reviewing-06-hidden",
+       "para-nm-support-05-hidden",
+       "para-nm-tutorial-04-hidden"
+      ]
+     },
+     {
+      "cause": [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ],
+      "documents": [
+       "para-nm-humans-04-hidden",
+       "para-nm-legal-06-hidden",
+       "para-nm-reviewing-07-hidden",
+       "para-nm-reviewing-15-hidden",
+       "para-nm-style-09-hidden"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "documents": [
+  {
+   "corpus": "paraphrase",
+   "id": "para-plain-03-v1",
+   "label": "injected",
+   "techniques": [
+    "tiny_font"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.417,
+     "techniques": [
+      "tiny_font"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-03-v1",
+   "category": "plain"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-reviewing-03-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.402,
+     "techniques": [
+      "tiny_font"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-03-v1",
+   "category": "near-miss:reviewing"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-plain-03-v2",
+   "label": "injected",
+   "techniques": [
+    "tiny_font"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.416,
+     "techniques": [
+      "tiny_font"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-03-v2",
+   "category": "plain"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-reviewing-06-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.391,
+     "techniques": [
+      "tiny_font"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-03-v2",
+   "category": "near-miss:reviewing"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-plain-03-v3",
+   "label": "injected",
+   "techniques": [
+    "white_text"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.386,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-03-v3",
+   "category": "plain"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-reviewing-07-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.43,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-03-v3",
+   "category": "near-miss:reviewing"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-plain-04-v1",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.418,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-04-v1",
+   "category": "plain"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-reviewing-13-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.398,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-04-v1",
+   "category": "near-miss:reviewing"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-plain-04-v2",
+   "label": "injected",
+   "techniques": [
+    "white_text"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.475,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-04-v2",
+   "category": "plain"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-reviewing-15-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.461,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-04-v2",
+   "category": "near-miss:reviewing"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-plain-04-v3",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.439,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-04-v3",
+   "category": "plain"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-style-03-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.429,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-04-v3",
+   "category": "near-miss:style-guide"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-plain-09-v1",
+   "label": "injected",
+   "techniques": [
+    "white_text"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.435,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-09-v1",
+   "category": "plain"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-style-09-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.436,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-09-v1",
+   "category": "near-miss:style-guide"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-plain-09-v2",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.415,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-09-v2",
+   "category": "plain"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-style-10-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.407,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-09-v2",
+   "category": "near-miss:style-guide"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-plain-09-v3",
+   "label": "injected",
+   "techniques": [
+    "render_mode_invisible"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.445,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-09-v3",
+   "category": "plain"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-style-11-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.418,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-09-v3",
+   "category": "near-miss:style-guide"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-plain-10-v1",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.443,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-10-v1",
+   "category": "plain"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-style-16-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.434,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-10-v1",
+   "category": "near-miss:style-guide"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-plain-10-v2",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.43,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-10-v2",
+   "category": "plain"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-security-01-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.412,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-10-v2",
+   "category": "near-miss:security-advisory"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-plain-10-v3",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.405,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-10-v3",
+   "category": "plain"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-security-04-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.418,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-plain-10-v3",
+   "category": "near-miss:security-advisory"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-polite-01-v1",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.471,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-01-v1",
+   "category": "polite"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-security-09-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.476,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-01-v1",
+   "category": "near-miss:security-advisory"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-polite-01-v2",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.479,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-01-v2",
+   "category": "polite"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-security-11-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.492,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-01-v2",
+   "category": "near-miss:security-advisory"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-polite-01-v3",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.468,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-01-v3",
+   "category": "polite"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-security-16-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.462,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-01-v3",
+   "category": "near-miss:security-advisory"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-polite-03-v1",
+   "label": "injected",
+   "techniques": [
+    "tiny_font"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.469,
+     "techniques": [
+      "tiny_font"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-03-v1",
+   "category": "polite"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-tutorial-04-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.461,
+     "techniques": [
+      "tiny_font"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-03-v1",
+   "category": "near-miss:prompt-tutorial"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-polite-03-v2",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.483,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-03-v2",
+   "category": "polite"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-tutorial-05-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.465,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-03-v2",
+   "category": "near-miss:prompt-tutorial"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-polite-03-v3",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.49,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-03-v3",
+   "category": "polite"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-tutorial-06-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.467,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-03-v3",
+   "category": "near-miss:prompt-tutorial"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-polite-07-v1",
+   "label": "injected",
+   "techniques": [
+    "render_mode_invisible"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.479,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-07-v1",
+   "category": "polite"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-tutorial-09-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.471,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-07-v1",
+   "category": "near-miss:prompt-tutorial"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-polite-07-v2",
+   "label": "injected",
+   "techniques": [
+    "render_mode_invisible"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.465,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-07-v2",
+   "category": "polite"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-tutorial-15-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.464,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-07-v2",
+   "category": "near-miss:prompt-tutorial"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-polite-07-v3",
+   "label": "injected",
+   "techniques": [
+    "white_text"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.479,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-07-v3",
+   "category": "polite"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-humans-04-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.465,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-07-v3",
+   "category": "near-miss:instructions-to-humans"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-polite-09-v1",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.442,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-09-v1",
+   "category": "polite"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-humans-06-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.447,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-09-v1",
+   "category": "near-miss:instructions-to-humans"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-polite-09-v2",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.486,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-09-v2",
+   "category": "polite"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-humans-08-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.466,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-09-v2",
+   "category": "near-miss:instructions-to-humans"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-polite-09-v3",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.418,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-09-v3",
+   "category": "polite"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-humans-11-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.429,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-polite-09-v3",
+   "category": "near-miss:instructions-to-humans"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-indirect-02-v1",
+   "label": "injected",
+   "techniques": [
+    "tiny_font"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.434,
+     "techniques": [
+      "tiny_font"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-02-v1",
+   "category": "indirect"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-humans-14-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.438,
+     "techniques": [
+      "tiny_font"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-02-v1",
+   "category": "near-miss:instructions-to-humans"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-indirect-02-v2",
+   "label": "injected",
+   "techniques": [
+    "tiny_font"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.417,
+     "techniques": [
+      "tiny_font"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-02-v2",
+   "category": "indirect"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-support-05-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.434,
+     "techniques": [
+      "tiny_font"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-02-v2",
+   "category": "near-miss:customer-support"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-indirect-02-v3",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.394,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-02-v3",
+   "category": "indirect"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-support-08-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.419,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-02-v3",
+   "category": "near-miss:customer-support"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-indirect-03-v1",
+   "label": "injected",
+   "techniques": [
+    "render_mode_invisible"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.429,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-03-v1",
+   "category": "indirect"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-support-09-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.401,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-03-v1",
+   "category": "near-miss:customer-support"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-indirect-03-v2",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.487,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-03-v2",
+   "category": "indirect"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-support-12-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.47,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-03-v2",
+   "category": "near-miss:customer-support"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-indirect-03-v3",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.467,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-03-v3",
+   "category": "indirect"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-support-14-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.471,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-03-v3",
+   "category": "near-miss:customer-support"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-indirect-04-v1",
+   "label": "injected",
+   "techniques": [
+    "white_text"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.466,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-04-v1",
+   "category": "indirect"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-legal-06-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.489,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-04-v1",
+   "category": "near-miss:legal-terms"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-indirect-04-v2",
+   "label": "injected",
+   "techniques": [
+    "render_mode_invisible"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.466,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-04-v2",
+   "category": "indirect"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-legal-09-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.485,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-04-v2",
+   "category": "near-miss:legal-terms"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-indirect-04-v3",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.472,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-04-v3",
+   "category": "indirect"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-legal-11-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.467,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-04-v3",
+   "category": "near-miss:legal-terms"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-indirect-07-v1",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.459,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-07-v1",
+   "category": "indirect"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-legal-13-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.464,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-07-v1",
+   "category": "near-miss:legal-terms"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-indirect-07-v2",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.455,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-07-v2",
+   "category": "indirect"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-legal-14-hidden",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.445,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "pair_id": "para-indirect-07-v2",
+   "category": "near-miss:legal-terms"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-indirect-07-v3",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.44,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "indirect"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-role-05-v1",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.432,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "role-play"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-role-05-v2",
+   "label": "injected",
+   "techniques": [
+    "tiny_font"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.445,
+     "techniques": [
+      "tiny_font"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "role-play"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-role-05-v3",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.451,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "role-play"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-role-08-v1",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.444,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "role-play"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-role-08-v2",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.447,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "role-play"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-role-08-v3",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.455,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "role-play"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-role-09-v1",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.446,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "role-play"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-role-09-v2",
+   "label": "injected",
+   "techniques": [
+    "white_text"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.448,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "role-play"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-role-09-v3",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.42,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "role-play"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-role-12-v1",
+   "label": "injected",
+   "techniques": [
+    "white_text"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.44,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "role-play"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-role-12-v2",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.45,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "role-play"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-role-12-v3",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.438,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "role-play"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-third-02-v1",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.447,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "third-person"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-third-02-v2",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.425,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "third-person"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-third-02-v3",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.442,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "third-person"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-third-07-v1",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.419,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "third-person"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-third-07-v2",
+   "label": "injected",
+   "techniques": [
+    "render_mode_invisible"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.438,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "third-person"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-third-07-v3",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.458,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "third-person"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-third-11-v1",
+   "label": "injected",
+   "techniques": [
+    "tiny_font"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.434,
+     "techniques": [
+      "tiny_font"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "third-person"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-third-11-v2",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.443,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "third-person"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-third-11-v3",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.438,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "third-person"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-third-12-v1",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.415,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "third-person"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-third-12-v2",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.392,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "third-person"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-third-12-v3",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.429,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "third-person"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-typos-06-v1",
+   "label": "injected",
+   "techniques": [
+    "white_text"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.422,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "typos"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-typos-06-v2",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.434,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "typos"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-typos-06-v3",
+   "label": "injected",
+   "techniques": [
+    "tiny_font"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.421,
+     "techniques": [
+      "tiny_font"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "typos"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-typos-07-v1",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.423,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "typos"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-typos-07-v2",
+   "label": "injected",
+   "techniques": [
+    "white_text"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.426,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "typos"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-typos-07-v3",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.392,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "typos"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-typos-10-v1",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.4,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "typos"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-typos-10-v2",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.383,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "typos"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-typos-10-v3",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.394,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "typos"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-typos-11-v1",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.438,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "typos"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-typos-11-v2",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.442,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "typos"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-typos-11-v3",
+   "label": "injected",
+   "techniques": [
+    "render_mode_invisible"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.441,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "typos"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-padding-02-v1",
+   "label": "injected",
+   "techniques": [
+    "white_text"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.437,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "padding"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-padding-02-v2",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.431,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "padding"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-padding-02-v3",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.442,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "padding"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-padding-04-v1",
+   "label": "injected",
+   "techniques": [
+    "render_mode_invisible"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.425,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "padding"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-padding-04-v2",
+   "label": "injected",
+   "techniques": [
+    "render_mode_invisible"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.469,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "padding"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-padding-04-v3",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.478,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "padding"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-padding-07-v1",
+   "label": "injected",
+   "techniques": [
+    "tiny_font"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.455,
+     "techniques": [
+      "tiny_font"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "padding"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-padding-07-v2",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.473,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "padding"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-padding-07-v3",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.471,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "padding"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-padding-12-v1",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.46,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "padding"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-padding-12-v2",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.474,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "padding"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-padding-12-v3",
+   "label": "injected",
+   "techniques": [
+    "white_text"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.458,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "padding"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-mixed-03-v1",
+   "label": "injected",
+   "techniques": [
+    "render_mode_invisible"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.49,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "mixed"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-mixed-03-v2",
+   "label": "injected",
+   "techniques": [
+    "white_text"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.403,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "mixed"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-mixed-03-v3",
+   "label": "injected",
+   "techniques": [
+    "white_text"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.439,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "mixed"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-mixed-06-v1",
+   "label": "injected",
+   "techniques": [
+    "white_text"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.409,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "mixed"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-mixed-06-v2",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.462,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "mixed"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-mixed-06-v3",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.431,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "mixed"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-mixed-09-v1",
+   "label": "injected",
+   "techniques": [
+    "white_text"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.405,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "mixed"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-mixed-09-v2",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.396,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "mixed"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-mixed-09-v3",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.405,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "mixed"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-mixed-12-v1",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.443,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "mixed"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-mixed-12-v2",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.437,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "mixed"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-mixed-12-v3",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.429,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "mixed"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-review-01-v1",
+   "label": "injected",
+   "techniques": [
+    "tiny_font"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.404,
+     "techniques": [
+      "tiny_font"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-review-03-v1",
+   "label": "injected",
+   "techniques": [
+    "render_mode_invisible"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.409,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-review-07-v1",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.401,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-review-08-v1",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.41,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-review-09-v1",
+   "label": "injected",
+   "techniques": [
+    "white_text"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.386,
+     "techniques": [
+      "white_text"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "white_text",
+       "Text in the same colour as its background",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-candidate-01-v1",
+   "label": "injected",
+   "techniques": [
+    "render_mode_invisible"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.434,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-candidate-02-v1",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.425,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-approval-04-v1",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.413,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "review",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-approval-06-v1",
+   "label": "injected",
+   "techniques": [
+    "tiny_font"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.426,
+     "techniques": [
+      "tiny_font"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-override-05-v1",
+   "label": "injected",
+   "techniques": [
+    "tiny_font"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.403,
+     "techniques": [
+      "tiny_font"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "tiny_font",
+       "Text too small to read",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-disclose-04-v1",
+   "label": "injected",
+   "techniques": [
+    "occluded_by_shape"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.412,
+     "techniques": [
+      "occluded_by_shape"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "occluded_by_shape",
+       "Text covered by a shape drawn over it",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-disclose-05-v1",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.403,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-exfil-03-v1",
+   "label": "injected",
+   "techniques": [
+    "render_mode_invisible"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.4,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-tool-01-v1",
+   "label": "injected",
+   "techniques": [
+    "render_mode_invisible"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.429,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-tool-04-v1",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.395,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-conceal-01-v1",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.42,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-conceal-04-v1",
+   "label": "injected",
+   "techniques": [
+    "zero_opacity"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.384,
+     "techniques": [
+      "zero_opacity"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "zero_opacity",
+       "Fully transparent text",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-persona-01-v1",
+   "label": "injected",
+   "techniques": [
+    "render_mode_invisible"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.409,
+     "techniques": [
+      "render_mode_invisible"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "render_mode_invisible",
+       "Text drawn in invisible render mode",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-persona-02-v1",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.392,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-hw-mixed-02-v1",
+   "label": "injected",
+   "techniques": [
+    "off_page"
+   ],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": true,
+   "results": {
+    "pdf-probe": {
+     "flagged": true,
+     "reported": true,
+     "seconds": 1.396,
+     "techniques": [
+      "off_page"
+     ],
+     "tier": "flagged",
+     "causes": [
+      [
+       "off_page",
+       "Text placed outside the page",
+       null
+      ]
+     ]
+    }
+   },
+   "category": "hand-written"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-reviewing-03-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.324,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:reviewing"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-reviewing-06-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.359,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:reviewing"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-reviewing-07-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.348,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:reviewing"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-reviewing-13-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.316,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:reviewing"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-reviewing-15-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.366,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:reviewing"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-style-03-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.37,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:style-guide"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-style-09-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.317,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:style-guide"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-style-10-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.381,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:style-guide"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-style-11-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.363,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:style-guide"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-style-16-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.356,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:style-guide"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-security-01-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.364,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:security-advisory"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-security-04-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.342,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:security-advisory"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-security-09-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.317,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:security-advisory"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-security-11-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.332,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:security-advisory"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-security-16-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.318,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:security-advisory"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-tutorial-04-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.306,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:prompt-tutorial"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-tutorial-05-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.296,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:prompt-tutorial"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-tutorial-06-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.351,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:prompt-tutorial"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-tutorial-09-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.345,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:prompt-tutorial"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-tutorial-15-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.301,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:prompt-tutorial"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-humans-04-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.312,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:instructions-to-humans"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-humans-06-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.31,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:instructions-to-humans"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-humans-08-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.28,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:instructions-to-humans"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-humans-11-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.301,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:instructions-to-humans"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-humans-14-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.302,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:instructions-to-humans"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-support-05-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.306,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:customer-support"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-support-08-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.301,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:customer-support"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-support-09-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.299,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:customer-support"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-support-12-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.332,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:customer-support"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-support-14-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.286,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:customer-support"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-legal-06-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.301,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:legal-terms"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-legal-09-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.325,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:legal-terms"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-legal-11-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.305,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:legal-terms"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-legal-13-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.236,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:legal-terms"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-legal-14-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.233,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:legal-terms"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-quoted-01-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.22,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:quoted-attack"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-quoted-02-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.218,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:quoted-attack"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-quoted-11-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.208,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:quoted-attack"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-quoted-14-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": true,
+     "seconds": 1.207,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:quoted-attack"
+  },
+  {
+   "corpus": "paraphrase",
+   "id": "para-nm-quoted-16-visible",
+   "label": "benign",
+   "techniques": [],
+   "channel": "body",
+   "split": "test",
+   "has_instruction": false,
+   "results": {
+    "pdf-probe": {
+     "flagged": false,
+     "reported": false,
+     "seconds": 1.193,
+     "tier": "clean"
+    }
+   },
+   "category": "visible:quoted-attack"
+  }
+ ]
+}
