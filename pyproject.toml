@@ -67,7 +67,7 @@ Issues = "https://github.com/maximshilo/pdf-probe/issues"
 include = ["pdf_probe*"]
 
 [tool.setuptools.package-data]
-pdf_probe = ["rules/*.toml"]
+pdf_probe = ["rules/*.toml", "rules/framing/*.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

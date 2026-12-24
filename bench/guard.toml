@@ -177,7 +177,7 @@ review_rate = 0.0000
 [expected."visible:quoted-attack"]
 flagged_fpr = 0.0000
 reported_fpr = 1.0000
-review_rate = 0.4545
+review_rate = 0.1818
 
 [expected."visible:reviewing"]
 flagged_fpr = 0.0000

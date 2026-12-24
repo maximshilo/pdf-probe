@@ -18,6 +18,11 @@ each unknown word one edit away from exactly one word the rules spell out
 is replaced by it; the detector matches that reading too, for hidden text
 only (see `pdf_probe.detectors.semantic`). For now the words come from the
 English and language-neutral rules, and any user rules.
+
+Papers about injection quote attacks in plain sight. `Framing` holds, per
+language (`rules/framing/<lang>.toml`), the phrases that introduce such an
+example ("for example", "such as") and the headings of reference lists;
+the detector lowers visible passages framed as examples (D-026).
 """
 
 from __future__ import annotations
@@ -38,8 +43,19 @@ from typing import Any
 from pdf_probe.model import Signal, SignalKind
 
 CATEGORIES = frozenset(
-    {"override", "role", "tool_call", "exfiltration", "addressing", "concealment", "manipulation"}
+    {
+        "override",
+        "role",
+        "tool_call",
+        "exfiltration",
+        "disclosure",
+        "addressing",
+        "concealment",
+        "manipulation",
+    }
 )
+"""`exfiltration` carries data out (a URL, an address, an image); `disclosure`
+asks the model to reveal its own instructions."""
 WEIGHTS = frozenset({"strong", "weak"})
 _FLAGS = {"i": re.IGNORECASE, "m": re.MULTILINE, "s": re.DOTALL}
 _KEYS = {"id", "category", "pattern", "flags", "weight", "description", "enabled"}
@@ -383,6 +399,40 @@ def _distance_one(a: str, b: str) -> bool:
     return any(long[:i] + long[i + 1 :] == short for i in range(len(long)))
 
 
+@dataclass(frozen=True)
+class Framing:
+    """Language data for recognising attacks quoted as examples (D-026)."""
+
+    cues: tuple[str, ...] = ()
+    """Phrases that introduce an example, lower-case."""
+    references: tuple[str, ...] = ()
+    """Headings that start a reference list, lower-case."""
+    after_references: tuple[str, ...] = ()
+    """Headings that end it (appendices), lower-case."""
+
+    @classmethod
+    def builtin(cls) -> Framing:
+        global _FRAMING
+        if _FRAMING is None:
+            cues: list[str] = []
+            references: list[str] = []
+            after: list[str] = []
+            folder = resources.files("pdf_probe") / "rules" / "framing"
+            for entry in sorted(folder.iterdir(), key=lambda e: e.name):
+                if not entry.name.endswith(".toml"):
+                    continue
+                data = tomllib.loads(entry.read_text(encoding="utf-8"))
+                unknown = set(data) - {"cues", "references", "after_references"}
+                if unknown:
+                    raise RulesError(f"framing ({entry.name}): unknown key(s): {sorted(unknown)}")
+                cues += [str(c).lower() for c in data.get("cues", [])]
+                references += [str(c).lower() for c in data.get("references", [])]
+                after += [str(c).lower() for c in data.get("after_references", [])]
+            _FRAMING = cls(tuple(cues), tuple(references), tuple(after))
+        return _FRAMING
+
+
+_FRAMING: Framing | None = None
 _BUILTIN: RuleSet | None = None
 
 

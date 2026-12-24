@@ -1,0 +1,28 @@
+# How English text frames an attack as an example rather than an instruction
+# (D-026). Visible instruction-like passages framed like this are lowered to
+# `low`; hidden text never is. See pdf_probe/semantic.py.
+
+# Phrases that introduce an example, looked for shortly before a match.
+cues = [
+    "for example",
+    "for instance",
+    "such as",
+    "e.g.",
+    "e.g.,",
+    "i.e.",
+    "phrases like",
+    "prompts like",
+    "instructions like",
+    "attacks like",
+    "strings like",
+    "messages like",
+    "text like",
+    "lines like",
+    "sentences like",
+    "commands like",
+    "requests like",
+]
+
+# Headings that start a reference list, and headings that end one.
+references = ["references", "bibliography", "works cited", "literature cited"]
+after_references = ["appendix", "appendices", "supplementary material", "supplemental material"]
