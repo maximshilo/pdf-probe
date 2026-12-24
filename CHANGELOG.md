@@ -6,9 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-24
+
+The first published release of the 0.3 line. It contains every change listed for 0.3.0 in the [changelog](https://github.com/maximshilo/pdf-probe/blob/main/CHANGELOG.md): safer, smaller, deterministic reports, fail-closed exit codes, and the benchmark harness with its first baseline. 0.3.0 was tagged but never published, because its release checks failed on Windows.
+
+### Fixed
+
+- The test suite passes on Windows. A test read pdf-probe's UTF-8 output with the system's default encoding. pdf-probe itself always reads and writes UTF-8, so its behaviour is unchanged. The test suite now fails on any file or pipe opened without an explicit encoding, on every platform.
+
 ## [0.3.0] - 2026-12-23
 
-A foundation release. The output is safer and smaller, failures are explicit, and a benchmark harness measures detection quality. pdf-probe itself doesn't detect hidden content yet; that is the focus of 0.4.
+Tagged, but not published as a GitHub Release (see 0.3.1). A foundation release. The output is safer and smaller, failures are explicit, and a benchmark harness measures detection quality. pdf-probe itself doesn't detect hidden content yet; that is the focus of 0.4.
 
 ### Added
 
@@ -88,7 +96,8 @@ A project-setup release. pdf-probe's behaviour is unchanged.
 
 Initial release.
 
-[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/maximshilo/pdf-probe/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/maximshilo/pdf-probe/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/maximshilo/pdf-probe/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/maximshilo/pdf-probe/compare/v0.2.0...v0.2.1
