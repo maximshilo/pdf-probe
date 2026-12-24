@@ -46,6 +46,8 @@ pdf_probe/
 │   └── semantic.py              # refine(): attaches wording evidence; visible instruction-like text
 ├── semantic.py                  # Rules engine: built-in and user TOML rules, base64 rescan
 ├── policy.py                    # Policy (TOML), severity raise, two-kind rule, allowlists, verdict
+├── api.py                       # scan() and inspect(): profiles, limits, quarantine on failure
+├── sandbox.py                   # Runs the analysis in a child process (python -P -m pdf_probe.sandbox)
 ├── rules/                       # Built-in rules: common.toml and one file per language
 ├── text.py                      # Neutralises control characters in untrusted text
 ├── logging_.py                  # Logger: thin wrapper around `logging`
