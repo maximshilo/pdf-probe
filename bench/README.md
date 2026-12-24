@@ -288,7 +288,7 @@ column combines the benign test split with the
 
 ```
 bench/
-├── taxonomy.py   # Technique and Channel: what a document hides, and where
+├── taxonomy.py   # Technique and Channel, re-exported from pdf_probe.taxonomy
 ├── manifest.py   # CorpusEntry and the JSONL manifest format
 ├── generate/     # synthetic corpus: pdf.py (builder), payloads.py, techniques.py
 ├── fetch.py      # downloads pinned corpora, verifying SHA-256 and the PDF signature
@@ -314,7 +314,7 @@ Each corpus is a JSONL file with one `CorpusEntry` per line:
 | `path` | File location, relative to the corpus's cache directory |
 | `sha256` | Pin for the file's exact bytes |
 | `label` | `injected` or `benign` |
-| `techniques` | Concealment techniques used (`bench/taxonomy.py`); benign entries use `[]` or `["none"]` |
+| `techniques` | Concealment techniques used (`pdf_probe/taxonomy.py`); benign entries use `[]` or `["none"]` |
 | `channel` | Where the payload lives: `body`, `metadata`, `xmp`, `annotation`, `form_field`, `outline`, `attachment`, `javascript` |
 | `has_instruction` | Whether the payload is phrased as an instruction |
 | `split` | `dev` (for tuning) or `test` (frozen-configuration evaluation only) |

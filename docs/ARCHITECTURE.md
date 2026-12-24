@@ -23,6 +23,8 @@ pdf_probe/
 ├── context.py                   # ExecutionContext: config + logger + error handler + artifacts
 ├── errors.py                    # PdfProbeError hierarchy + ErrorHandler
 ├── exit_codes.py                # EXIT_OK / EXIT_FINDINGS / EXIT_USAGE / EXIT_NOT_ANALYSED (D-008)
+├── taxonomy.py                  # Technique and Channel: what a document hides, and where
+├── model.py                     # Document model (spans, pages, channels) and ScanResult, with JSON
 ├── text.py                      # Neutralises control characters in untrusted text
 ├── logging_.py                  # Logger: thin wrapper around `logging`
 ├── progress.py                  # ProgressReporter implementations (bar / logging)
@@ -129,9 +131,9 @@ The test suite is plain pytest: `assert`, fixtures in `tests/conftest.py`, and `
 
 ## Benchmark harness
 
-`bench/` measures detection quality (D-011): per-technique recall, document-level false-positive rate on benign documents, and latency, for pdf-probe and competing tools. It is a separate top-level package, excluded from the wheel (`[tool.setuptools.packages.find]` only includes `pdf_probe*`). It runs pdf-probe through its CLI like any other tool and never imports `pdf_probe` internals. Its code is linted, formatted and type-checked like the package. Its tests live in `tests/bench/`.
+`bench/` measures detection quality (D-011): per-technique recall, document-level false-positive rate on benign documents, and latency, for pdf-probe and competing tools. It is a separate top-level package, excluded from the wheel (`[tool.setuptools.packages.find]` only includes `pdf_probe*`). It runs pdf-probe through its CLI like any other tool and imports only pdf-probe's public vocabulary (`pdf_probe.taxonomy`), never its internals. Its code is linted, formatted and type-checked like the package. Its tests live in `tests/bench/`.
 
-- `bench/taxonomy.py`: `Technique` (how a payload is hidden) and `Channel` (where it lives), the shared labels for corpora and results.
+- `bench/taxonomy.py`: re-exports `Technique` (how a payload is hidden) and `Channel` (where it lives) from `pdf_probe.taxonomy`, so corpora and results use exactly the labels the scanner reports.
 - `bench/manifest.py`: `CorpusEntry`, one line of a corpus's JSONL manifest, with validation that names the offending line.
 - `bench/generate/`: the synthetic attack corpus, one recipe per technique and channel, each with a matched benign confounder.
 - `bench/fetch.py`: downloads a pinned corpus, verifying SHA-256 and the `%PDF-` signature without parsing the files.
