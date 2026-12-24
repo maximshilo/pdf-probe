@@ -30,7 +30,10 @@ time limit, so a hostile file can crash or hang only that process.
    - *semantic*: wording aimed at an AI, in six languages, including
      inside base64, across several hidden passages on a page, in text
      drawn one glyph at a time, and in acrostics (an instruction spelled
-     by the first letters of lines, which counts as hidden).
+     by the first letters of lines, which counts as hidden). Readings
+     without word breaks use only rules that need at least 8 specific
+     letters, so ordinary line initials can't spell a short phrase by
+     chance.
 
    Ordinary reasons for hidden text (the OCR layer over a scan, slide
    template leftovers, accessibility duplicates of visible text, chart
