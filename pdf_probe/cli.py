@@ -30,12 +30,12 @@ from pathlib import Path
 from typing import TextIO
 
 from pdf_probe.api import Limits, inspect, scan
-from pdf_probe.artifacts import ArtifactManager
 from pdf_probe.batch import Input, collect, default_jobs, scan_many
 from pdf_probe.detectors import PROFILES
 from pdf_probe.errors import PdfProbeError
 from pdf_probe.exit_codes import EXIT_FINDINGS, EXIT_NOT_ANALYSED, EXIT_OK, EXIT_USAGE
-from pdf_probe.logging_ import Logger, LogLevel
+from pdf_probe.io import write_atomic
+from pdf_probe.log import configure as configure_logging
 from pdf_probe.model import Finding, ScanResult, Severity, Tier
 from pdf_probe.policy import FAIL_ON_CHOICES, Policy, PolicyError, describe
 from pdf_probe.semantic import RulesError, RuleSet
@@ -205,7 +205,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.print_help(sys.stderr)
         return EXIT_USAGE
     if args.verbose:
-        Logger.configure(LogLevel.DEBUG)
+        configure_logging()
     try:
         if args.command == "inspect":
             return _inspect(args)
@@ -256,7 +256,7 @@ def _scan(args: argparse.Namespace) -> int:
             sys.stdout.write(result.content)
         else:
             try:
-                ArtifactManager(Logger("pdf_probe")).save(Path(output), result.content)
+                write_atomic(Path(output), result.content)
             except OSError as exc:
                 reason = exc.strerror or str(exc)
                 return _error(args, EXIT_NOT_ANALYSED, f"could not write {output}: {reason}", exc)
@@ -331,7 +331,7 @@ def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> 
             )
             try:
                 target.parent.mkdir(parents=True, exist_ok=True)
-                ArtifactManager(Logger("pdf_probe")).save(target, result.content)
+                write_atomic(target, result.content)
                 written = target
             except OSError as exc:
                 code = EXIT_NOT_ANALYSED

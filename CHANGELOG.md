@@ -31,6 +31,7 @@ pdf-probe now detects hidden and injected content. It renders each page to see w
 
 - The `--full` forensic report. `pdf-probe inspect` and `--json` show what pdf-probe extracted.
 - The optional use of `pdfinfo`, `pdftotext` and `qpdf`: pdfium reads every PDF those tools helped with.
+- `pdf_probe.build_report()`, `Application` and `Config`. Use `pdf_probe.scan(path, content=True)`: `result.content` is the Markdown, and the result carries the findings and verdict.
 
 ## [0.3.1] - 2026-12-24
 

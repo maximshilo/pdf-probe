@@ -81,8 +81,8 @@ filterwarnings = [
 ]
 markers = [
     "unit: a single class or function in isolation, no PDF on disk",
-    "integration: pipeline stages run directly against real PDFs",
-    "e2e: the full pipeline through build_report() or the CLI",
+    "integration: extraction, rendering and detectors against generated PDFs",
+    "e2e: scan() with its analysis process, the content Markdown, and the CLI",
     "bench: the benchmark harness in bench/",
 ]
 
