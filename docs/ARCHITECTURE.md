@@ -40,6 +40,7 @@ pdf_probe/
 │   ├── explanations.py          # Benign explanations (OCR layer, ...) that lower, never remove
 │   ├── unicode.py               # Invisible Unicode: tags, zero-width runs, bidi overrides, look-alikes
 │   ├── glyphs.py                # ToUnicode remapping: text that shows one thing and extracts another
+│   ├── channels.py              # Side-channel payloads, hidden annotations, active content
 │   └── semantic.py              # refine(): attaches wording evidence; visible instruction-like text
 ├── semantic.py                  # Rules engine: built-in and user TOML rules, base64 rescan
 ├── rules/                       # Built-in rules: common.toml and one file per language
