@@ -14,7 +14,7 @@ repository = "maximshilo/pdf-probe"
 
 [about]
 # Must equal `description` in pyproject.toml (checked by `nox -s consistency`).
-description = "Turn PDFs into token-efficient Markdown for AI agents, with detection of hidden and injected content (in development)."
+description = "Turn PDFs into token-efficient Markdown for AI agents, containing only what a person would see: hidden and injected content is detected, explained and removed."
 homepage = "https://github.com/maximshilo/pdf-probe/wiki"
 # Lowercase, hyphenated, at most 20. Must include every pyproject `keywords` entry.
 topics = [

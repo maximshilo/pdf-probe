@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
 pdf-probe now detects hidden and injected content. It renders each page to see which text actually shows, checks text attributes, invisible Unicode, remapped glyphs, side channels, active content and the file's structure, weighs the wording, and gives a verdict. The Markdown it writes contains only what a person would see.
 
 ### Added
@@ -127,7 +129,8 @@ A project-setup release. pdf-probe's behaviour is unchanged.
 
 Initial release.
 
-[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/maximshilo/pdf-probe/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/maximshilo/pdf-probe/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/maximshilo/pdf-probe/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/maximshilo/pdf-probe/compare/v0.2.1...v0.2.2
