@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- A library API for detection: `pdf_probe.scan(path)` returns a `ScanResult` with findings (what is hidden or injected, where, and the evidence), a verdict (`clean`, `review`, `flagged` or `quarantine`) and any analysis gaps, with a versioned JSON form (`ScanResult.to_json()`). `pdf_probe.inspect(path)` returns the document model. A policy file sets thresholds, allowlists and the fail-on tier; user rule files add or override the built-in wording rules.
+- A library API for detection: `pdf_probe.scan(path)` returns a `ScanResult` with findings (what is hidden or injected, where, and the evidence), a verdict (`clean`, `review`, `flagged` or `quarantine`) and any analysis gaps, with a versioned JSON form (`ScanResult.to_json()`). `pdf_probe.inspect(path)` returns the document model. `scan(path, content=True)` also returns the content as Markdown for an agent: only the text a person sees on each page, with every hidden passage removed, escaped so it can't create Markdown structure, and a one-line verdict header. A policy file sets thresholds, allowlists and the fail-on tier; user rule files add or override the built-in wording rules.
 - Each file is analysed in a separate process with a timeout (120 s by default), size and page limits, and on Linux a memory limit. A file that crashes, hangs or exceeds a limit is reported as `quarantine` with the reason, never as clean.
 
 ### Changed
