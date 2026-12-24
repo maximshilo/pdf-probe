@@ -8,8 +8,13 @@ fixed order:
    the detectors first, so an OCR-layer finding (`info`) whose text reads
    like an injection ends at `low`, and is then removed from the content.
    Findings whose only evidence is wording aren't raised.
-2. **High needs two kinds.** A `high` finding without two different kinds
-   of evidence becomes `medium`; wording alone is never more than `medium`.
+2. **High means hidden and instruction-like.** A finding stays `high` only
+   if it has wording evidence *and* evidence of another kind (concealment,
+   encoding, structure, active content); otherwise it becomes `medium`.
+   Hidden text with harmless wording (watermarks, OCR layers, layout
+   notes) is common, so it is `review`, not an alarm, and its spans are
+   still removed from the content. Wording alone is never more than
+   `medium`.
 3. **Allowlists** cap matching findings at `info`. They stay in the result,
    marked "allowed by policy": an allowlist can quiet a finding but never
    hide it.
@@ -166,7 +171,7 @@ def _raise(finding: Finding) -> Finding:
     kinds = finding.signal_kinds
     if SignalKind.SEMANTIC in kinds and len(kinds) > 1:
         finding = dataclasses.replace(finding, severity=finding.severity.raised())
-    if finding.severity is Severity.HIGH and len(kinds) < 2:
+    if finding.severity is Severity.HIGH and not (SignalKind.SEMANTIC in kinds and len(kinds) > 1):
         finding = dataclasses.replace(finding, severity=Severity.MEDIUM)
     return finding
 

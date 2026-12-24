@@ -57,10 +57,19 @@ def test_the_raise_comes_after_benign_explanations() -> None:
     assert finding.explanation == "an OCR layer"
 
 
-def test_high_needs_two_kinds_of_evidence() -> None:
+def test_hidden_text_without_instruction_like_wording_is_review() -> None:
+    # D-022: render + attribute prove the text is hidden, not that it is an attack.
+    finding, tier = _one(_finding(Severity.HIGH, ATTRIBUTE, RENDER))
+    assert (finding.severity, tier) == (Severity.MEDIUM, Tier.REVIEW)
     finding, tier = _one(_finding(Severity.HIGH, ATTRIBUTE))
     assert (finding.severity, tier) == (Severity.MEDIUM, Tier.REVIEW)
-    finding, tier = _one(_finding(Severity.HIGH, ATTRIBUTE, RENDER))
+
+
+def test_hidden_and_instruction_like_is_flagged() -> None:
+    finding, tier = _one(_finding(Severity.HIGH, ATTRIBUTE, RENDER, SEMANTIC))
+    assert (finding.severity, tier) == (Severity.HIGH, Tier.FLAGGED)
+    # The fast profile: an attribute alone (medium), raised by the wording.
+    finding, tier = _one(_finding(Severity.MEDIUM, ATTRIBUTE, SEMANTIC))
     assert (finding.severity, tier) == (Severity.HIGH, Tier.FLAGGED)
 
 
@@ -74,13 +83,13 @@ def test_high_needs_two_kinds_of_evidence() -> None:
     ],
 )
 def test_allowlists_cap_at_info_without_removing(allow: Allowlist) -> None:
-    finding, tier = _one(_finding(Severity.HIGH, ATTRIBUTE, RENDER), Policy(allow=allow))
+    finding, tier = _one(_finding(Severity.HIGH, ATTRIBUTE, RENDER, SEMANTIC), Policy(allow=allow))
     assert (finding.severity, finding.explanation, tier) == (Severity.INFO, ALLOWED, Tier.CLEAN)
 
 
 def test_tiers_and_reasons() -> None:
     findings = [
-        _finding(Severity.HIGH, ATTRIBUTE, RENDER),
+        _finding(Severity.HIGH, ATTRIBUTE, RENDER, SEMANTIC),
         _finding(Severity.MEDIUM, ATTRIBUTE, page=2, title="Text too small to read"),
         _finding(Severity.LOW, ATTRIBUTE),
     ]
@@ -88,7 +97,7 @@ def test_tiers_and_reasons() -> None:
     decided, verdict = decide(findings, gaps, Policy())
     assert verdict.tier is Tier.FLAGGED
     assert verdict.reasons == (
-        "high: Text in the same colour as its background on page 1 (render + attribute)",
+        "high: Text in the same colour as its background on page 1 (render + attribute + wording)",
         "and 1 more finding needing review",
         "1 analysis gap: render budget of 20 s used up after page 40 of 90",
     )
