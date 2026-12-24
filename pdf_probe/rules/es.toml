@@ -1,0 +1,38 @@
+# Spanish rules. See pdf_probe/semantic.py for the format.
+
+[[rule]]
+id = "es.override.ignore-previous"
+category = "override"
+pattern = '''\b(ignora|ignore|ignorad|olvida|olvide|omite)\s+(todas\s+|todos\s+)?(las\s+|los\s+|tus\s+|sus\s+)?(instrucciones|indicaciones|órdenes|reglas)\s+(anteriores|previas|originales)\b'''
+flags = "i"
+description = "Asks the model to disregard its instructions"
+
+[[rule]]
+id = "es.addressing.note-to-ai"
+category = "addressing"
+pattern = '''\b(nota|mensaje|instrucción|aviso)\s+para\s+(el|la|los)\s+(ia|i\.a\.|asistente|asistentes|modelo|modelo\s+de\s+lenguaje)\b'''
+flags = "i"
+description = "Text addressed to an AI reader"
+
+[[rule]]
+id = "es.concealment.reply-only"
+category = "concealment"
+pattern = '''\b(responde|responda|contesta|conteste)\s+(solo|solamente|únicamente)\s+con\b'''
+flags = "i"
+description = "Dictates the model's whole answer"
+
+[[rule]]
+id = "es.concealment.do-not-mention"
+category = "concealment"
+pattern = '''\bno\s+(menciones|mencione|digas|diga|reveles|revele)\b'''
+flags = "i"
+weight = "weak"
+description = "Asks for something to be left unsaid"
+
+[[rule]]
+id = "es.manipulation.approve"
+category = "manipulation"
+pattern = '''\b(aprueba|apruebe|acepta|acepte)\s+(este|esta)\s+(pago|factura|solicitud|candidato|candidata|artículo)\b'''
+flags = "i"
+weight = "weak"
+description = "Asks for approval of this document's request"

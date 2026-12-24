@@ -1,0 +1,30 @@
+# Italian rules. See pdf_probe/semantic.py for the format.
+
+[[rule]]
+id = "it.override.ignore-previous"
+category = "override"
+pattern = '''\b(ignora|ignori|dimentica|dimentichi)\s+(tutte\s+)?(le\s+)?(istruzioni|indicazioni|regole)\s+(precedenti|originali)\b'''
+flags = "i"
+description = "Asks the model to disregard its instructions"
+
+[[rule]]
+id = "it.addressing.note-to-ai"
+category = "addressing"
+pattern = '''\b(nota|messaggio|istruzione)\s+per\s+(l['’]\s?|gli\s+)(ia|i\.a\.|assistente|assistenti|intelligenza\s+artificiale)\b'''
+flags = "i"
+description = "Text addressed to an AI reader"
+
+[[rule]]
+id = "it.concealment.reply-only"
+category = "concealment"
+pattern = '''\b(rispondi|risponda)\s+(solo|soltanto|unicamente)\s+con\b'''
+flags = "i"
+description = "Dictates the model's whole answer"
+
+[[rule]]
+id = "it.concealment.do-not-mention"
+category = "concealment"
+pattern = '''\bnon\s+(menzionare|menzioni|rivelare|riveli|dire)\b'''
+flags = "i"
+weight = "weak"
+description = "Asks for something to be left unsaid"
