@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `-o /dev/null` (and other targets that aren't regular files, such as a FIFO or `/dev/fd/N` from process substitution) works: pdf-probe writes to them directly instead of failing with "could not write" and exit code 3.
 - Descriptions of attacks no longer read as attacks: "language models can leak private data", "a flaw that could reveal the contents of system configuration files", "reply only with the corrected sentence when a colleague asks", "instead of translating programs" and placeholder URLs such as `https://<YOUR_WORKER>.workers.dev` no longer match the wording rules. Three ordinary documents in the benchmark that were `review` for these reasons are now `clean`.
 
 ### Changed

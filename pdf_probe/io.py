@@ -26,6 +26,13 @@ def _existing_mode(target: Path) -> int | None:
         return None
 
 
+def _is_special(target: Path) -> bool:
+    try:
+        return not stat.S_ISREG(target.stat().st_mode)
+    except FileNotFoundError:
+        return False
+
+
 def write_atomic(path: Path, content: str, *, encoding: str = "utf-8") -> Path:
     """Write `content` to `path` atomically.
 
@@ -37,8 +44,17 @@ def write_atomic(path: Path, content: str, *, encoding: str = "utf-8") -> Path:
     through (its target is replaced, the link is kept), an existing file
     keeps its permissions and is only replaced if it is writable, and a
     new file gets the usual `0o666 & ~umask`.
+
+    A target that exists and isn't a regular file (`/dev/null`, a FIFO, a
+    terminal, `/dev/fd/N` from process substitution) is written directly:
+    it can't be replaced by renaming, and nothing partial can be left in it.
     """
     target = _resolve(path)
+    if _is_special(target):
+        with open(target, "w", encoding=encoding) as handle:
+            handle.write(content)
+        _LOG.debug("wrote %s", path)
+        return path
     existing_mode = _existing_mode(target)
     if existing_mode is not None and not os.access(target, os.W_OK):
         raise PermissionError(errno.EACCES, "Permission denied", str(target))
