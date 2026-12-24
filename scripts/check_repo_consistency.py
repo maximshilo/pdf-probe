@@ -366,6 +366,22 @@ def check_community_files(repo: Repo) -> list[str]:
 # -------------------------------------------------------------------------- main
 
 
+@check("status-note", "README and the wiki's Home page name the current minor version")
+def check_status_note(repo: Repo) -> list[str]:
+    minor = ".".join(repo.version.split(".")[:2])
+    problems = []
+    for relative in ("README.md", "docs/wiki/Home.md"):
+        path = repo.path(relative)
+        if not path.exists():
+            continue
+        found = re.findall(r"early development \((\d+\.\d+)\.x\)", repo.text(relative))
+        if found and any(version != minor for version in found):
+            problems.append(
+                f"{relative}'s status note says {found[0]}.x, but the version is {minor}"
+            )
+    return problems
+
+
 @check("holdout", "bench/README.md and bench/HOLDOUT.md state the sealed holdout's size and date")
 def check_holdout(repo: Repo) -> list[str]:
     lock = repo.path("bench/corpora/holdout.lock")

@@ -257,6 +257,22 @@ def test_each_drift_is_reported_by_its_check(consistency, repo, mutate, expected
     assert failing(consistency, repo) == {expected}
 
 
+def test_the_status_note_must_name_the_current_minor(consistency, repo):
+    write(
+        repo,
+        "docs/wiki/Home.md",
+        "See [[Usage]].\n> **Project status:** early development (1.2.x).\n",
+    )
+    assert failing(consistency, repo) == set()
+
+    write(
+        repo,
+        "docs/wiki/Home.md",
+        "See [[Usage]].\n> **Project status:** early development (1.1.x).\n",
+    )
+    assert failing(consistency, repo) == {"status-note"}
+
+
 def test_the_holdout_size_and_date_must_match_the_lock(consistency, repo):
     write(
         repo,
