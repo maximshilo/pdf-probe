@@ -81,13 +81,13 @@ def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
     try:
         spans: list[Span] = []
         objects: list[PageObject] = []
-        for z, obj in enumerate(_walk(page)):
+        for z, (obj, to_page) in enumerate(_walk(page)):
             if obj.type == pdfium_c.FPDF_PAGEOBJ_TEXT:
-                span = _span(obj, textpage, number, f"p{number}-s{len(spans):04d}", z)
+                span = _span(obj, to_page, textpage, number, f"p{number}-s{len(spans):04d}", z)
                 if span is not None:
                     spans.append(span)
             elif obj.type in _OBJECT_KINDS:
-                objects.append(_page_object(obj, z))
+                objects.append(_page_object(obj, to_page, z))
         return Page(
             number=number,
             media_box=_box(page.get_mediabox()),
@@ -101,13 +101,62 @@ def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
         page.close()
 
 
-def _walk(page: pdfium.PdfPage) -> Iterator[pdfium.PdfObject]:
-    """Every page object, descending into form XObjects, in paint order."""
-    return page.get_objects(max_depth=MAX_FORM_DEPTH)
+Matrix = tuple[float, float, float, float, float, float]
+IDENTITY: Matrix = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+
+
+def _walk(page: pdfium.PdfPage) -> Iterator[tuple[pdfium.PdfObject, Matrix]]:
+    """Every page object in paint order, descending into form XObjects, with the
+    matrix from its container's space to page space.
+
+    pdfium reports a nested object's bounds, matrix and clip path in the
+    space of the form that contains it. It bakes the form's own `/Matrix`
+    in, but not the transformation in effect where the form is drawn (the
+    form object's matrix, typically a `cm` before `Do`). Clip paths of form
+    objects and their contents aren't readable through pdfium's API (it
+    reports no paths), so `Span.clip` is only known for top-level text; the
+    render diff still sees what such a clip hides.
+    """
+    to_page: dict[int, Matrix] = {}
+    for obj in page.get_objects(max_depth=MAX_FORM_DEPTH):
+        container = obj.container
+        outer = IDENTITY if container is None else to_page.get(id(container), IDENTITY)
+        if obj.type == pdfium_c.FPDF_PAGEOBJ_FORM:
+            to_page[id(obj)] = multiply(_full_matrix(obj.raw), outer)
+        yield obj, outer
+
+
+def multiply(first: Matrix, then: Matrix) -> Matrix:
+    """The matrix applying `first`, then `then` (PDF row-vector convention)."""
+    a, b, c, d, e, f = first
+    p, q, r, s, t, u = then
+    return (
+        a * p + b * r,
+        a * q + b * s,
+        c * p + d * r,
+        c * q + d * s,
+        e * p + f * r + t,
+        e * q + f * s + u,
+    )
+
+
+def transform(box: BBox, matrix: Matrix) -> BBox:
+    if matrix == IDENTITY:
+        return box
+    a, b, c, d, e, f = matrix
+    corners = [(box.x0, box.y0), (box.x0, box.y1), (box.x1, box.y0), (box.x1, box.y1)]
+    xs = [a * x + c * y + e for x, y in corners]
+    ys = [b * x + d * y + f for x, y in corners]
+    return _rounded(BBox(min(xs), min(ys), max(xs), max(ys)))
 
 
 def _span(
-    obj: pdfium.PdfObject, textpage: pdfium.PdfTextPage, page: int, span_id: str, z: int
+    obj: pdfium.PdfObject,
+    to_page: Matrix,
+    textpage: pdfium.PdfTextPage,
+    page: int,
+    span_id: str,
+    z: int,
 ) -> Span | None:
     text = _text(obj, textpage)
     if not text.strip():
@@ -116,14 +165,14 @@ def _span(
     size = ctypes.c_float()
     if not pdfium_c.FPDFTextObj_GetFontSize(handle, size):
         size.value = 0.0
-    a, b, c, d = _matrix(handle)
+    a, b, c, d, _, _ = multiply(_full_matrix(handle), to_page)
     vertical = math.hypot(c, d)
     horizontal = math.hypot(a, b)
     return Span(
         id=span_id,
         page=page,
         text=text,
-        bbox=_box(obj.get_bounds()),
+        bbox=transform(_box(obj.get_bounds()), to_page),
         font=_font_name(handle),
         size=round(size.value, 3),
         effective_size=round(size.value * vertical, 3),
@@ -131,13 +180,13 @@ def _span(
         render_mode=int(pdfium_c.FPDFTextObj_GetTextRenderMode(handle)),
         fill=_color(pdfium_c.FPDFPageObj_GetFillColor, handle),
         stroke=_color(pdfium_c.FPDFPageObj_GetStrokeColor, handle),
-        clip=_clip(handle),
+        clip=_clip(handle, to_page),
         layers=_layers(handle),
         z=z,
     )
 
 
-def _page_object(obj: pdfium.PdfObject, z: int) -> PageObject:
+def _page_object(obj: pdfium.PdfObject, to_page: Matrix, z: int) -> PageObject:
     handle = obj.raw
     kind = _OBJECT_KINDS[obj.type]
     transparent = bool(pdfium_c.FPDFPageObj_HasTransparency(handle))
@@ -151,7 +200,12 @@ def _page_object(obj: pdfium.PdfObject, z: int) -> PageObject:
     else:
         opaque = not transparent
     return PageObject(
-        kind=kind, bbox=_box(obj.get_bounds()), z=z, fill=fill, opaque=opaque, clip=_clip(handle)
+        kind=kind,
+        bbox=transform(_box(obj.get_bounds()), to_page),
+        z=z,
+        fill=fill,
+        opaque=opaque,
+        clip=_clip(handle, to_page),
     )
 
 
@@ -178,11 +232,11 @@ def _font_name(handle: object) -> str:
     return buffer.value.decode("utf-8", errors="replace")
 
 
-def _matrix(handle: object) -> tuple[float, float, float, float]:
+def _full_matrix(handle: object) -> Matrix:
     matrix = pdfium_c.FS_MATRIX()
     if not pdfium_c.FPDFPageObj_GetMatrix(handle, matrix):
-        return 1.0, 0.0, 0.0, 1.0
-    return matrix.a, matrix.b, matrix.c, matrix.d
+        return IDENTITY
+    return matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f
 
 
 def _color(getter: object, handle: object) -> Color | None:
@@ -197,7 +251,7 @@ def _color(getter: object, handle: object) -> Color | None:
     )
 
 
-def _clip(handle: object) -> BBox | None:
+def _clip(handle: object, to_page: Matrix) -> BBox | None:
     """The bounds of the object's clip path: the intersection of its paths.
 
     Bezier control points are included in each path's bounds, which can
@@ -223,7 +277,7 @@ def _clip(handle: object) -> BBox | None:
             result = bounds
         else:
             result = result.intersection(bounds) or BBox(0.0, 0.0, 0.0, 0.0)
-    return _rounded(result) if result is not None else None
+    return transform(_rounded(result), to_page) if result is not None else None
 
 
 def _layers(handle: object) -> tuple[str, ...]:

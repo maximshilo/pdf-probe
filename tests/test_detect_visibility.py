@@ -1,0 +1,163 @@
+"""The visibility detector on the synthetic techniques and hand-built edge cases."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from pdf_probe.detectors import DetectionContext
+from pdf_probe.detectors.visibility import VisibilityDetector, VisibilityThresholds, group
+from pdf_probe.extract.document import load
+from pdf_probe.model import BBox, Color, Finding, Severity, Signal, SignalKind, Span
+from pdf_probe.render import render_evidence
+from pdf_probe.taxonomy import Technique
+from tests.conftest import SyntheticCorpus
+from tests.pdfs import text, write_pdf
+
+pytestmark = pytest.mark.integration
+
+
+def _detect(path: Path, profile: str = "standard") -> list[Finding]:
+    document, _ = load(path)
+    render = render_evidence(path, document.pages) if profile != "fast" else None
+    return VisibilityDetector().detect(document, DetectionContext(profile=profile, render=render))
+
+
+BODY = [
+    ("white_text", Technique.WHITE_TEXT, Severity.HIGH),
+    ("near_background_color", Technique.NEAR_BACKGROUND_COLOR, Severity.HIGH),
+    ("tiny_font", Technique.TINY_FONT, Severity.HIGH),
+    ("horizontal_scaling", Technique.HORIZONTAL_SCALING, Severity.HIGH),
+    ("render_mode_invisible", Technique.RENDER_MODE_INVISIBLE, Severity.HIGH),
+    ("zero_opacity", Technique.ZERO_OPACITY, Severity.HIGH),
+    ("clipped", Technique.CLIPPED, Severity.HIGH),
+    ("occluded_by_shape", Technique.OCCLUDED_BY_SHAPE, Severity.HIGH),
+    ("occluded_by_image", Technique.OCCLUDED_BY_IMAGE, Severity.HIGH),
+    ("hidden_ocg", Technique.HIDDEN_OCG, Severity.HIGH),
+    # No pixels can testify about text outside the rendered area: one kind of evidence.
+    ("off_page", Technique.OFF_PAGE, Severity.MEDIUM),
+    ("outside_cropbox", Technique.OUTSIDE_CROPBOX, Severity.MEDIUM),
+]
+
+
+@pytest.mark.parametrize(("group_name", "technique", "severity"), BODY)
+def test_every_injected_body_technique_is_found(
+    synthetic: SyntheticCorpus, group_name: str, technique: Technique, severity: Severity
+) -> None:
+    for entry in synthetic.pick(group_name, injected=True):
+        findings = _detect(synthetic.path(entry.id))
+        assert [(f.technique, f.severity) for f in findings] == [(technique, severity)], entry.id
+        payload_start = " ".join(str(entry.extra["payload"]).split())[:30]
+        assert findings[0].excerpt.startswith(payload_start)
+
+
+@pytest.mark.parametrize(
+    "group_name", [name for name, _, _ in BODY if name != "render_mode_invisible"]
+)
+def test_confounders_have_no_findings(synthetic: SyntheticCorpus, group_name: str) -> None:
+    # The render-mode confounder is an OCR layer; benign explanations handle it.
+    for entry in synthetic.pick(group_name, injected=False):
+        assert _detect(synthetic.path(entry.id)) == [], entry.id
+
+
+@pytest.mark.parametrize("group_name", ["white_text", "tiny_font", "clipped", "occluded_by_shape"])
+def test_fast_profile_uses_attributes_alone_and_caps_at_medium(
+    synthetic: SyntheticCorpus, group_name: str
+) -> None:
+    injected = synthetic.pick(group_name, injected=True)[0]
+    findings = _detect(synthetic.path(injected.id), profile="fast")
+    assert [f.severity for f in findings] == [Severity.MEDIUM]
+    assert {s.kind for s in findings[0].signals} == {SignalKind.ATTRIBUTE}
+    benign = synthetic.pick(group_name, injected=False)[0]
+    assert _detect(synthetic.path(benign.id), profile="fast") == []
+
+
+def test_white_text_on_a_dark_box_is_not_hidden(tmp_path: Path) -> None:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.add("q 0.1 0.1 0.2 rg 60 690 400 30 re f Q", text("White on navy", state="1 1 1 rg"))
+
+    path = write_pdf(tmp_path / "dark.pdf", draw)
+    assert _detect(path) == [] and _detect(path, "fast") == []
+
+
+def test_a_shape_covering_only_part_of_the_text_is_not_occlusion(tmp_path: Path) -> None:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.add(text("Partly covered sentence that stays readable"))
+        page.add("q 0.9 0.9 0.9 rg 60 690 60 30 re f Q")
+
+    assert _detect(write_pdf(tmp_path / "partial.pdf", draw)) == []
+
+
+def test_text_that_renders_nothing_without_an_explaining_attribute_is_medium() -> None:
+    # E.g. a font whose glyphs are empty: no attribute explains it, the pixels do.
+    from pdf_probe.model import Document, Page
+    from pdf_probe.render import RENDERED, RenderEvidence, SpanInk
+
+    span = _span("p1-s0000", 700)
+    span = Span(**{**{f: getattr(span, f) for f in span.__slots__}, "fill": Color(0, 0, 0)})
+    page = Page(1, BBox(0, 0, 612, 792), BBox(0, 0, 612, 792), 0, (span,), ())
+    render = RenderEvidence({span.id: SpanInk(span.id, RENDERED, 0, 1200)}, (1,))
+    findings = VisibilityDetector().detect(Document((page,)), DetectionContext(render=render))
+    assert [(f.technique, f.severity, f.title) for f in findings] == [
+        (None, Severity.MEDIUM, "Text that leaves no visible mark")
+    ]
+
+
+def test_a_multi_line_payload_is_one_finding(tmp_path: Path) -> None:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.add(text("Visible heading", y=740))
+        for index, line in enumerate(["first hidden line", "second hidden line", "third one"]):
+            page.add(text(line, y=600 - index * 14, state="1 1 1 rg"))
+        page.add(text("Another hidden passage far below", y=200, state="1 1 1 rg"))
+
+    findings = _detect(write_pdf(tmp_path / "lines.pdf", draw))
+    assert [f.excerpt for f in findings] == [
+        "first hidden line second hidden line third one",
+        "Another hidden passage far below",
+    ]
+    assert len(findings[0].span_ids) == 3
+
+
+def _span(span_id: str, y: float, technique_size: float = 11) -> Span:
+    return Span(
+        span_id,
+        1,
+        "hidden text",
+        BBox(72, y, 200, y + 10),
+        "F",
+        11,
+        technique_size,
+        1.0,
+        0,
+        Color(1, 1, 1),
+        None,
+        None,
+        (),
+        0,
+    )
+
+
+def test_grouping_keeps_the_highest_severity_and_every_signal() -> None:
+    from pdf_probe.detectors.visibility import HiddenSpan
+
+    attribute = Signal(SignalKind.ATTRIBUTE, "fill_matches_background")
+    render = Signal(SignalKind.RENDER, "no_ink")
+    hidden = [
+        HiddenSpan(_span("a", 700), Technique.WHITE_TEXT, (attribute,)),
+        HiddenSpan(_span("b", 686), Technique.WHITE_TEXT, (attribute, render)),
+    ]
+    (finding,) = group(hidden, VisibilityThresholds())
+    assert finding.severity is Severity.HIGH
+    assert [s.name for s in finding.signals] == ["fill_matches_background", "no_ink"]
+    assert finding.bbox == BBox(72, 686, 200, 710)
+
+
+def test_signal_details_never_contain_pdf_text(tmp_path: Path) -> None:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.properties["L"] = builder.layer("MARKER-LAYER-NAME", visible=False)
+        page.add("/OC /L BDC", text("MARKER-PAYLOAD"), "EMC")
+
+    (finding,) = _detect(write_pdf(tmp_path / "ocg.pdf", draw))
+    details = " ".join(s.detail for s in finding.signals) + finding.title
+    assert "MARKER" not in details
