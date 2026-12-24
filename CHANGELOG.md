@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The benchmark harness supports a sealed holdout set for published evaluations ([bench/HOLDOUT.md](bench/HOLDOUT.md)). Holdout corpora have their own manifests, pinned by `bench/corpora/holdout.lock` (`python -m bench seal`), and `python -m bench run` scans them only with `--unseal-holdout`.
+
 ## [0.4.0] - 2026-12-24
 
 pdf-probe now detects hidden and injected content. It renders each page to see which text actually shows, checks text attributes, invisible Unicode, remapped glyphs, side channels, active content and the file's structure, weighs the wording, and gives a verdict. The Markdown it writes contains only what a person would see.

@@ -102,6 +102,7 @@ The analysis child isn't measured by `pytest-cov` (it is a separate process); th
 - `bench/adapters/`: one `Adapter` per detector (pdf-probe and the competitors), which builds the tool's command line and maps its output to `flagged`/`reported`. Tools always run as subprocesses; competitors live in pinned venvs (`bench/tools.toml`, `bench/tools.py`).
 - `bench/runner.py`, `bench/metrics.py`, `bench/report.py`: run adapters over corpora, compute recall/FPR/paired accuracy/latency, and render the Markdown summary from the results JSON.
 - `bench/guard.py` (`python -m bench guard`, `nox -s bench_guard`): the CI regression guard. It scans the generated synthetic dev split in-process and compares per-technique recall and the confounders' false-positive rate with `bench/guard.toml`.
+- `bench/holdout.py` (`python -m bench seal`): the sealed holdout set (D-024). Holdout corpora have their own `holdout-*.jsonl` manifests, pinned in turn by `bench/corpora/holdout.lock`; the runner refuses to scan them without an explicit unseal.
 - `bench/corpora/` holds committed manifests (SHA-256 pins, never PDFs). `bench/results/` holds committed result summaries. `bench/.cache/` (git-ignored) holds the untrusted PDFs and the tools' virtualenvs.
 
 See [`bench/README.md`](../bench/README.md) for commands and safety rules.
