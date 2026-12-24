@@ -28,6 +28,10 @@ classifiers = [
 
 dependencies = [
     "pypdf>=7.4.2",
+    # pdfium: spans with their rendering attributes, and page rendering (D-018).
+    "pypdfium2>=5.16",
+    # Pixel differences between renders.
+    "pillow>=11.0",
 ]
 
 [project.optional-dependencies]
@@ -44,10 +48,9 @@ dev = [
     "markdown-it-py>=3.0",
 ]
 
-# The benchmark harness in bench/ (not shipped in the wheel).
-bench = [
-    "pillow>=11.0",
-]
+# The benchmark harness in bench/ (not shipped in the wheel). Its generator
+# needs only Pillow, which is now a core dependency.
+bench = []
 
 [project.scripts]
 pdf-probe = "pdf_probe.__main__:main"
@@ -68,7 +71,11 @@ python_functions = "test_*"
 addopts = "--verbose --strict-markers"
 # With PYTHONWARNDEFAULTENCODING=1 (set by nox and CI), any file or pipe opened
 # without an explicit encoding fails the tests: on Windows the default is not UTF-8.
-filterwarnings = ["error::EncodingWarning"]
+# pypdfium2 reads its own version file that way at import; it's ASCII, so harmless.
+filterwarnings = [
+    "error::EncodingWarning",
+    "ignore::EncodingWarning:pypdfium2_raw.version",
+]
 markers = [
     "unit: a single class or function in isolation, no PDF on disk",
     "integration: pipeline stages run directly against real PDFs",
@@ -105,6 +112,11 @@ check_untyped_defs = true
 [[tool.mypy.overrides]]
 module = ["pdf_probe.*", "bench.*"]
 disallow_untyped_defs = true
+
+# pypdfium2 ships no type information.
+[[tool.mypy.overrides]]
+module = ["pypdfium2", "pypdfium2.*"]
+ignore_missing_imports = true
 
 [tool.ruff]
 line-length = 100

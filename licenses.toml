@@ -31,3 +31,10 @@ excluded_extras = ["dev"]
 
 [exceptions]
 # "package-name" = "Justification for allowing its licence."
+"pypdfium2" = """Its metadata says "BSD-3-Clause, Apache-2.0, dependency licenses", which \
+isn't an SPDX expression. The bindings are Apache-2.0/BSD-3-Clause and pdfium is \
+BSD-3-Clause. The bundled third-party libraries are permissive (FreeType FTL, \
+libjpeg-turbo IJG/BSD, OpenJPEG BSD-2, lcms2 MIT, libpng, zlib, ICU, HarfBuzz MIT, \
+abseil Apache-2.0). Only the musllinux wheels bundle libgcc/libstdc++, under the GCC \
+Runtime Library Exception, which places no copyleft obligations on pdf-probe. \
+Reviewed for P002 (D-018)."""
