@@ -59,7 +59,7 @@ def test_expectations_round_trip(tmp_path: Path) -> None:
     tolerance, expected = load_expectations(path)
     assert tolerance == 5 and expected == {
         "white_text": {"flagged_recall": 0.8, "reported_recall": 1.0},
-        CONFOUNDERS: {"flagged_fpr": 0.0, "reported_fpr": 0.05, "review_rate": 0.0},
+        CONFOUNDERS: {"flagged_fpr": 0.0, "reported_fpr": 0.05},
     }
 
 
@@ -133,3 +133,8 @@ def test_a_rate_equal_to_its_rounded_expectation_is_not_a_rise(tmp_path: Path) -
     path = tmp_path / "guard.toml"
     dump_expectations(measured, 5, path)
     assert compare(measured, load_expectations(path)[1], 5) == ([], [])
+
+
+def test_hidden_near_misses_may_move_from_flagged_to_review() -> None:
+    expected = {"near-miss:x": {"flagged_fpr": 0.1, "reported_fpr": 1.0}}
+    assert compare({"near-miss:x": Measured(10, 0, 10, 10)}, expected, 5) == ([], [])

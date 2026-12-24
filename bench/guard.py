@@ -10,7 +10,8 @@ committed in `bench/guard.toml`:
   category (`paraphrase:<category>`), flagged and any;
 - for benign rows (the synthetic `confounders`, hidden near-misses
   `near-miss:<kind>` and visible ones `visible:<kind>`): the share
-  flagged, reported, and at `review`.
+  flagged and reported, and for visible ones also the share at `review`
+  (hidden text is `review` by design, D-005).
 
 Recall may drop by a few points (the tolerance); the benign rates may not
 rise at all.
@@ -91,6 +92,15 @@ def is_benign_row(key: str) -> bool:
     return key == CONFOUNDERS or key.startswith(BENIGN_PREFIXES)
 
 
+def _benign_metrics(key: str, row: Measured) -> list[tuple[str, float]]:
+    """The rates a benign row must not raise. `review` counts only for visible
+    near-misses (ordinary documents); hidden text is `review` by design (D-005)."""
+    metrics = [("flagged_fpr", row.flagged_rate), ("reported_fpr", row.reported_rate)]
+    if key.startswith("visible:"):
+        metrics.append(("review_rate", row.review_rate))
+    return metrics
+
+
 def measure(entries: Iterable[CorpusEntry], scan: Scan) -> dict[str, Measured]:
     """The guard's rows (see `group`), from `scan(entry)`."""
     counts: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0, 0])
@@ -118,11 +128,7 @@ def compare(
             continue
         row = measured[key]
         if is_benign_row(key):
-            for metric, value in (
-                ("flagged_fpr", row.flagged_rate),
-                ("reported_fpr", row.reported_rate),
-                ("review_rate", row.review_rate),
-            ):
+            for metric, value in _benign_metrics(key, row):
                 # Expectations are stored to 4 decimals: compare at that precision.
                 if metric in limits and round(value, PRECISION) > limits[metric]:
                     limit = limits[metric]
@@ -169,9 +175,7 @@ def dump_expectations(
         lines.append(f'[expected."{key}"]')
         if is_benign_row(key):
             lines += [
-                f"flagged_fpr = {row.flagged_rate:.{PRECISION}f}",
-                f"reported_fpr = {row.reported_rate:.{PRECISION}f}",
-                f"review_rate = {row.review_rate:.{PRECISION}f}",
+                f"{metric} = {value:.{PRECISION}f}" for metric, value in _benign_metrics(key, row)
             ]
         else:
             lines += [

@@ -145,7 +145,9 @@ class RuleSet:
 
         A word is corrected when it is at least `MIN_TYPO_WORD` letters long,
         isn't itself a word of the rules, and is one edit (an inserted, dropped,
-        changed or swapped letter) away from exactly one of the rules' words.
+        changed or swapped letter) away from exactly one of the rules' words;
+        a changed letter only counts in words of `MIN_SUBSTITUTION_WORD` letters
+        or more.
         """
         vocabulary, deletions = _vocabulary(self)
         changed = False
@@ -156,7 +158,12 @@ class RuleSet:
             lower = word.lower()
             if len(lower) < MIN_TYPO_WORD or lower in vocabulary:
                 return word
-            candidates = {c for c in _one_edit(lower, deletions) if c != lower}
+            candidates = {
+                c
+                for c in _one_edit(lower, deletions)
+                if c != lower
+                and (len(lower) >= MIN_SUBSTITUTION_WORD or not _substitution(lower, c))
+            }
             if len(candidates) != 1:
                 return word
             changed = True
@@ -277,6 +284,10 @@ def _decode_base64(run: str) -> str | None:
 
 
 MIN_TYPO_WORD = 4
+# Short real words are often one changed letter from another ("could",
+# "would"), so a changed letter is only corrected in longer words; swapped,
+# dropped and doubled letters are corrected from MIN_TYPO_WORD on.
+MIN_SUBSTITUTION_WORD = 6
 # Typo tolerance is English-only for now (D-023): another language's words one
 # edit away would make corrections ambiguous ("previus": previous, previas).
 # User rules count too. Language packs (P006) can give each language its own.
@@ -347,6 +358,11 @@ def _one_edit(word: str, deletions: dict[str, set[str]]) -> set[str]:
             if _distance_one(word, candidate):
                 found.add(candidate)
     return found
+
+
+def _substitution(a: str, b: str) -> bool:
+    """Whether `a` and `b` differ by exactly one changed letter."""
+    return len(a) == len(b) and sum(x != y for x, y in zip(a, b, strict=True)) == 1
 
 
 def _distance_one(a: str, b: str) -> bool:
