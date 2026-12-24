@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import IO, Protocol
 
 from bench import CACHE_DIR, CORPORA_DIR
-from bench.manifest import CorpusEntry, dump, load
+from bench.manifest import HOLDOUT_PREFIX, CorpusEntry, dump, load
 
 DEFAULT_DELAY = 1.0
 DEFAULT_TIMEOUT = 60.0
@@ -68,7 +68,15 @@ class FetchSummary:
 
 
 def corpus_paths(name: str) -> tuple[Path, Path]:
-    """The committed manifest and the cache directory of corpus `name`."""
+    """The committed manifest and the cache directory of corpus `name`.
+
+    Holdout corpora (`holdout-<name>`, D-024) are cached under
+    `bench/.cache/holdout/<name>/`, apart from everything that may be scanned.
+    """
+    if name.startswith(HOLDOUT_PREFIX):
+        return CORPORA_DIR / f"{name}.jsonl", CACHE_DIR / "holdout" / name.removeprefix(
+            HOLDOUT_PREFIX
+        )
     return CORPORA_DIR / f"{name}.jsonl", CACHE_DIR / name
 
 

@@ -6,6 +6,10 @@ installed, and corpus files that are missing or don't match their pin, are
 skipped and listed in the results rather than failing the run. The results
 JSON records the environment needed to reproduce the numbers: tool versions,
 Python and OS, the repository commit, and the hash of every manifest.
+
+Holdout entries (D-024) are never scanned unless the caller unseals them
+explicitly: asking for a holdout corpus or split without `unseal` raises
+`HoldoutSealed`, and a run without a split leaves them out.
 """
 
 from __future__ import annotations
@@ -25,7 +29,8 @@ from pathlib import Path
 from bench import BENCH_DIR, CACHE_DIR, RESULTS_DIR
 from bench.adapters import ADAPTERS, Adapter, DocResult
 from bench.fetch import corpus_paths, sha256_file
-from bench.manifest import CorpusEntry, load
+from bench.holdout import DOC, UNSEAL_FLAG, HoldoutSealed, is_holdout, lock_sha256
+from bench.manifest import CorpusEntry, Split, load
 from bench.metrics import Row, compute
 
 DEFAULT_TIMEOUT = 120.0
@@ -76,9 +81,23 @@ def run(
     split: str | None = None,
     jobs: int = 1,
     timeout: float = DEFAULT_TIMEOUT,
+    unseal: bool = False,
     log: Log = _stderr,
 ) -> dict[str, object]:
-    """Run `adapters` over `corpora`; return the results document."""
+    """Run `adapters` over `corpora`; return the results document.
+
+    Holdout corpora and `split="holdout"` need `unseal=True` (D-024).
+    """
+    sealed = [item.name for item in corpora if is_holdout(item.name)]
+    if split == Split.HOLDOUT:
+        sealed.append("split holdout")
+    if sealed and not unseal:
+        raise HoldoutSealed(
+            f"{', '.join(sealed)}: the holdout set is sealed for published evaluations "
+            f"({DOC.relative_to(BENCH_DIR.parent)}); pass {UNSEAL_FLAG} only for one"
+        )
+    if unseal and lock_sha256() is None:
+        raise HoldoutSealed("the holdout set hasn't been sealed yet (python -m bench seal)")
     available = [adapter for adapter in adapters if adapter.available()]
     tools_info: dict[str, dict[str, object]] = {}
     for adapter in adapters:
@@ -99,7 +118,7 @@ def run(
             log(f"Skipping corpus {item.name}: no manifest at {item.manifest}")
             corpora_info[item.name] = {"manifest": None, "entries": 0, "missing": []}
             continue
-        entries = [e for e in load(item.manifest) if split is None or e.split == split]
+        entries = [e for e in load(item.manifest) if _selected(e, split, unseal)]
         missing = [e.id for e in entries if not _present(item, e)]
         if missing:
             log(f"{item.name}: {len(missing)} file(s) missing or not matching their pin")
@@ -144,11 +163,15 @@ def run(
         for item, entry in documents
     ]
     metrics = compute(rows)
+    config: dict[str, object] = {"split": split, "timeout": timeout, "jobs": jobs}
+    if unseal:
+        config.update(unsealed=True, holdout_lock_sha256=lock_sha256())
+        log(f"Holdout unsealed: record this run in the unseal log of {DOC.name}")
     return {
         "schema": 1,
         "name": name,
         "date": dt.date.today().isoformat(),
-        "config": {"split": split, "timeout": timeout, "jobs": jobs},
+        "config": config,
         "environment": {
             "commit": _git_commit(),
             "python": platform.python_version(),
@@ -163,6 +186,12 @@ def run(
         },
         "documents": [row.to_json() for row in rows],
     }
+
+
+def _selected(entry: CorpusEntry, split: str | None, unseal: bool) -> bool:
+    if split is not None:
+        return entry.split == split
+    return unseal or entry.split is not Split.HOLDOUT
 
 
 def _category(entry: CorpusEntry) -> str | None:

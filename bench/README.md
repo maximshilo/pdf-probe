@@ -26,10 +26,12 @@ python -m bench --help
 | Command | What it does |
 |---------|--------------|
 | `generate` | Generate the synthetic attack corpus |
-| `fetch` | Download a pinned corpus (`benign`, `crackedpdfs`) |
+| `fetch` | Download a pinned corpus (`benign`, `crackedpdfs`, `realworld`, `holdout-...`) |
 | `tools` | Install or list the detectors under test |
 | `run` | Run detectors on corpora and write results |
 | `report` | Re-render a results JSON file as Markdown |
+| `guard` | Check pdf-probe's detection against `bench/guard.toml` |
+| `seal` | Seal the holdout set (`bench/corpora/holdout.lock`) |
 
 ## Synthetic corpus: `generate`
 
@@ -287,6 +289,29 @@ extracting the prompt and reading its rendering attributes (white text,
 usually at 0.1 pt). They are all in the `test` split: a held-out set that
 is never used for tuning.
 
+## Holdout: sealed for published evaluations
+
+The dev and test splits have been looked at: the dev splits while tuning,
+the P002 test splits through its review fixes. For numbers that can be
+published honestly, there is a separate **holdout** set (D-024), collected
+before P005's tuning from sources we didn't design. Its contents, how it
+was collected and the log of every unsealing are in
+[HOLDOUT.md](HOLDOUT.md).
+
+- Holdout corpora have their own manifests, `bench/corpora/holdout-<name>.jsonl`,
+  which hold only split `holdout` entries; no other manifest may hold one.
+  Their files are cached in `bench/.cache/holdout/<name>/`.
+- `python -m bench seal` pins the manifests themselves in
+  `bench/corpora/holdout.lock`; a test fails if a sealed manifest changes.
+- `run` refuses holdout corpora and `--split holdout` unless given
+  `--unseal-holdout`, and a run without `--split` leaves holdout entries
+  out. The guard never scans them.
+- Fetching (`python -m bench fetch holdout-<name>`) is fine: it downloads
+  and verifies files without scanning them.
+
+Unseal only for a published evaluation, with a frozen configuration, and
+publish what comes out (D-011).
+
 ## Running: `run` and `report`
 
 ```bash
@@ -378,6 +403,7 @@ bench/
 ├── generate/     # synthetic corpus: pdf.py (builder), payloads.py, techniques.py
 ├── fetch.py      # downloads pinned corpora, verifying SHA-256 and the PDF signature
 ├── crackedpdfs.py  # the pinned CrackedPDFs sample: selection, label mapping, archive extraction
+├── holdout.py    # the sealed holdout set: the lock and its check (HOLDOUT.md)
 ├── tools.toml    # pinned competitor versions
 ├── tools.py      # builds one virtualenv per competitor
 ├── adapters/     # one adapter per detector: command line and output parsing
@@ -402,8 +428,8 @@ Each corpus is a JSONL file with one `CorpusEntry` per line:
 | `techniques` | Concealment techniques used (`pdf_probe/taxonomy.py`); benign entries use `[]` or `["none"]` |
 | `channel` | Where the payload lives: `body`, `metadata`, `xmp`, `annotation`, `form_field`, `outline`, `attachment`, `javascript` |
 | `has_instruction` | Whether the payload is phrased as an instruction |
-| `split` | `dev` (for tuning) or `test` (frozen-configuration evaluation only) |
-| `source` | `synthetic`, `benign`, or `crackedpdfs` |
+| `split` | `dev` (for tuning), `test` (frozen-configuration evaluation only) or `holdout` (sealed, in `holdout-*.jsonl` manifests only) |
+| `source` | `synthetic`, `benign`, `crackedpdfs` or `realworld` |
 | `pair_id` | Optional. Shared by an injected file and its matched benign confounder |
 | `notes`, `url`, `category`, `license_note`, `extra` | Optional |
 

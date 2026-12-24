@@ -9,7 +9,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 Handler = Callable[[argparse.Namespace], int]
-FETCHABLE_CORPORA = ("benign", "crackedpdfs", "realworld")
+FETCHABLE_CORPORA = ("benign", "crackedpdfs", "realworld", "holdout-benign", "holdout-realworld")
 
 
 def _names(kind: str, choices: Sequence[str]) -> Callable[[str], list[str]]:
@@ -93,16 +93,22 @@ def _tools(args: argparse.Namespace) -> int:
 
 
 def _run(args: argparse.Namespace) -> int:
+    from bench.holdout import HoldoutSealed
     from bench.runner import adapters_by_name, corpus, run, write_results
 
-    results = run(
-        [corpus(name) for name in args.corpus],
-        adapters_by_name(args.tools, pdf_probe_profile=args.pdf_probe_profile),
-        name=args.name,
-        split=args.split,
-        jobs=args.jobs,
-        timeout=args.timeout,
-    )
+    try:
+        results = run(
+            [corpus(name) for name in args.corpus],
+            adapters_by_name(args.tools, pdf_probe_profile=args.pdf_probe_profile),
+            name=args.name,
+            split=args.split,
+            jobs=args.jobs,
+            timeout=args.timeout,
+            unseal=args.unseal_holdout,
+        )
+    except HoldoutSealed as exc:
+        print(f"bench run: {exc}", file=sys.stderr)
+        return 2
     json_path, md_path = write_results(results, args.out_dir)
     print(f"Wrote {json_path} and {md_path}", file=sys.stderr)
     return 0
@@ -151,6 +157,25 @@ def _is_row(row: object) -> bool:
     )
 
 
+def _seal(args: argparse.Namespace) -> int:
+    from bench.holdout import LOCK, SealError, seal
+
+    if args.reseal and LOCK.exists():
+        print(
+            f"warning: resealing replaces {LOCK.name}; the holdout's history (bench/HOLDOUT.md) "
+            "must say why",
+            file=sys.stderr,
+        )
+    try:
+        sealed = seal(reseal=args.reseal)
+    except SealError as exc:
+        print(f"bench seal: {exc}", file=sys.stderr)
+        return 2
+    total = sum(item.entries for item in sealed.values())
+    print(f"Sealed {len(sealed)} holdout manifest(s), {total} entries, in {LOCK}", file=sys.stderr)
+    return 0
+
+
 def _guard(args: argparse.Namespace) -> int:
     from bench.guard import run as run_guard
 
@@ -194,11 +219,12 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers: dict[str, argparse.ArgumentParser] = {}
     for name, summary in [
         ("generate", "generate the synthetic attack corpus"),
-        ("fetch", "download a pinned corpus (benign, crackedpdfs, realworld)"),
+        ("fetch", "download a pinned corpus (benign, crackedpdfs, realworld, holdout-...)"),
         ("tools", "install or list the detectors under test"),
         ("run", "run detectors on corpora and write results"),
         ("report", "re-render a results JSON file as Markdown"),
         ("guard", "check pdf-probe's synthetic dev-split detection against bench/guard.toml"),
+        ("seal", "seal the holdout set: pin its manifests in bench/corpora/holdout.lock"),
     ]:
         command = commands.add_parser(name, help=summary, description=summary)
         command.set_defaults(handler=_not_implemented(name))
@@ -232,6 +258,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     from bench import RESULTS_DIR
     from bench.adapters import ADAPTERS
+    from bench.holdout import NAMES as HOLDOUT_CORPORA
+    from bench.holdout import UNSEAL_FLAG
     from bench.runner import CORPORA, DEFAULT_TIMEOUT
 
     tools = subparsers["tools"]
@@ -242,11 +270,23 @@ def build_parser() -> argparse.ArgumentParser:
     run = subparsers["run"]
     run.add_argument(
         "--corpus",
-        type=_names("corpus", CORPORA),
+        type=_names("corpus", CORPORA + HOLDOUT_CORPORA),
         default=["synthetic"],
-        help=f"comma-separated corpora: {', '.join(CORPORA)} (default: synthetic)",
+        help=(
+            f"comma-separated corpora: {', '.join(CORPORA)} (default: synthetic); "
+            f"the holdout corpora ({', '.join(HOLDOUT_CORPORA)}) need {UNSEAL_FLAG}"
+        ),
     )
-    run.add_argument("--split", choices=("dev", "test"), help="only this split (default: both)")
+    run.add_argument(
+        "--split",
+        choices=("dev", "test", "holdout"),
+        help="only this split (default: dev and test; never holdout)",
+    )
+    run.add_argument(
+        UNSEAL_FLAG,
+        action="store_true",
+        help="allow holdout corpora and split: only for a published evaluation (bench/HOLDOUT.md)",
+    )
     run.add_argument(
         "--tools",
         type=_names("tool", list(ADAPTERS)),
@@ -274,6 +314,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--update", action="store_true", help="rewrite bench/guard.toml from this run"
     )
     guard.set_defaults(handler=_guard)
+
+    seal = subparsers["seal"]
+    seal.add_argument(
+        "--reseal", action="store_true", help="replace an existing lock (invalidates its history)"
+    )
+    seal.set_defaults(handler=_seal)
 
     report = subparsers["report"]
     report.add_argument("results", type=Path, help="a results JSON file from `run`")

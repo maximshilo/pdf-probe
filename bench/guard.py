@@ -13,7 +13,8 @@ without failing; one that disappeared fails.
 deliberately, when detection improved, and review the diff.
 
 Unlike `bench run`, this imports pdf-probe: it measures the working tree's
-public API (`pdf_probe.scan`), not a released command.
+public API (`pdf_probe.scan`), not a released command. It never scans a
+holdout entry (D-024).
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from bench import BENCH_DIR
-from bench.manifest import CorpusEntry, Label
+from bench.manifest import CorpusEntry, Label, Split
 
 EXPECTATIONS = BENCH_DIR / "guard.toml"
 CONFOUNDERS = "confounders"
@@ -64,6 +65,8 @@ def measure(
     returning (flagged, reported)."""
     counts: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0])
     for entry in entries:
+        if entry.split is Split.HOLDOUT:
+            raise ValueError(f"the guard never scans holdout entries (D-024): {entry.id}")
         key = group(entry) if entry.label is Label.INJECTED else CONFOUNDERS
         flagged, reported = scan(entry)
         row = counts[key]
