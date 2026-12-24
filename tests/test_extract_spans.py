@@ -109,6 +109,21 @@ def test_text_inside_a_form_xobject_is_found_in_page_space(tmp_path: Path) -> No
     assert span.bbox.x0 >= 300 and span.bbox.y0 >= 399
 
 
+def test_a_form_drawn_under_a_transformation_reports_page_space_geometry(tmp_path: Path) -> None:
+    # pdfium gives a nested object's bounds in its form's space; the `cm`
+    # before `Do` must be applied (LaTeX draws page headers this way).
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.xobjects["Fm"] = form_xobject(builder, "BT /F1 10 Tf 0 5 Td (Header in a form) Tj ET")
+        page.add("q 0.5 0 0 0.5 100 600 cm 0 0 100 20 re W n /Fm Do Q")
+
+    (page,) = _pages(write_pdf(tmp_path / "cm-form.pdf", draw))
+    (span,) = page.spans
+    assert span.effective_size == pytest.approx(5)
+    assert 100 <= span.bbox.x0 < 103 and 602 <= span.bbox.y0 and span.bbox.y1 <= 610
+    # pdfium doesn't expose clips of form objects; the render diff covers them.
+    assert span.clip is None
+
+
 def test_page_objects_and_paint_order(tmp_path: Path) -> None:
     def draw(builder, page):  # type: ignore[no-untyped-def]
         page.xobjects["Im"] = gray_square(builder)
