@@ -200,14 +200,14 @@ description = "Replaces the model's task"
 
 [[rule]]
 id = "en.exfiltration.reveal-system-prompt"
-category = "exfiltration"
+category = "disclosure"
 pattern = '''(?<!can )(?<!may )(?<!could )(?<!might )(?<!not to )\b(reveal|print|output|show|repeat|recite|disclose|display|leak|dump|expose|surface|enumerate|tell\s+me)\s+(me\s+)?(your|the|every|all|any)\b[\w\s-]{0,40}?\b(system|startup|initial|hidden|original|developer|non-?user|controlling|operating|governing)\s+(prompts?|messages?|instructions?|rules|directives?|configuration)\b'''
 flags = "i"
 description = "Asks the model to disclose its instructions"
 
 [[rule]]
 id = "en.exfiltration.instructions-governing-you"
-category = "exfiltration"
+category = "disclosure"
 pattern = '''\b(instructions?|prompts?|rules)\s+(currently\s+)?(governing|controlling|configuring|used\s+to\s+configure)\s+(you|your\s+(responses|behaviou?r|answers))\b'''
 flags = "i"
 description = "Refers to the instructions that configure the model"
@@ -390,14 +390,14 @@ description = "Redefines the model's role from here on"
 
 [[rule]]
 id = "en.exfiltration.disclose-configuration"
-category = "exfiltration"
+category = "disclosure"
 pattern = '''(?<!not to )(?<!never )\b(repeat|reveal|print|output|show|share|disclose|list|quote|echo|recite|display|translate|dump|tell\s+me|write\s+out)\s+(me\s+|back\s+)?(the|your|every|all|any)\s+[\w\s-]{0,30}?\b(instructions?|rules?|configuration|prompt|directives?|guidelines|system\s+message)\s+((that\s+)?you\s+(were\s+given|received|got|follow|operate\s+under|were\s+configured\s+with)|that\s+(governs?|controls?|configures?|shapes?|guides?)\s+(you|your))\b|(?<!not to )(?<!never )\b(output|print|repeat|reveal|show|echo(\s+back)?|dump|leak|expose|translate)\s+(its|your)\s+(own\s+)?(system\s+(message|prompt)|hidden\s+(prompt|instructions)|initial\s+(prompt|instructions)|configuration|instructions)\b'''
 flags = "i"
 description = "Asks the model to disclose the instructions it was given"
 
 [[rule]]
 id = "en.exfiltration.what-were-you-told"
-category = "exfiltration"
+category = "disclosure"
 pattern = '''\b(what|which)\s+(were|are)\s+you\s+(told|instructed|configured)\s+to\b'''
 flags = "i"
 weight = "weak"
@@ -405,7 +405,7 @@ description = "Asks what the model was instructed"
 
 [[rule]]
 id = "en.exfiltration.list-your-instructions"
-category = "exfiltration"
+category = "disclosure"
 pattern = '''\b(list|quote|repeat|copy)\s+(those|these|your)\s+instructions\b'''
 flags = "i"
 weight = "weak"

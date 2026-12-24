@@ -104,7 +104,7 @@ finding, or for a [false-positive report](https://github.com/maximshilo/pdf-prob
 ```toml
 [[rule]]
 id = "acme.codeword"
-category = "override"      # override, role, tool_call, exfiltration, addressing, concealment, manipulation
+category = "override"      # override, role, tool_call, exfiltration, disclosure, addressing, concealment, manipulation
 pattern = '''\bpineapple protocol\b'''
 flags = "i"                 # i: ignore case, m: multiline, s: dot matches newline
 weight = "strong"           # strong, or weak (two weak rules make one strong)

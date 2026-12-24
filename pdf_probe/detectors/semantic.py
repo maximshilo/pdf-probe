@@ -10,18 +10,24 @@ This detector works in the `refine` phase, after the others:
   `low` for one strong match, `medium` when a paragraph combines strong
   matches from two categories. A person can read this text, so it is
   reported for review but never removed from the content, and wording
-  alone is never `high`. Papers that quote attacks stay out of `flagged`.
+  alone is never `high`. Papers that quote attacks stay out of `flagged`;
+- a visible passage whose every match is framed as an example (in
+  quotation marks, set in a monospace font, introduced by "for example"
+  or "such as", or in a reference list) is `low`, with the framing as its
+  explanation (D-026). Exfiltration payloads and acrostics never are, and
+  hidden text is never lowered by its framing.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from pdf_probe.content import page_text
 from pdf_probe.detectors import ALL_PROFILES, DetectionContext, register
 from pdf_probe.model import Document, Finding, Page, Severity, Signal, SignalKind, Span
-from pdf_probe.semantic import RuleMatch, RuleSet, semantic_signal, strong_categories
+from pdf_probe.semantic import Framing, RuleMatch, RuleSet, semantic_signal, strong_categories
 from pdf_probe.taxonomy import Channel, Technique
 
 NAME = "semantic"
@@ -52,10 +58,12 @@ class SemanticDetector:
             if finding.severity >= Severity.LOW
             for span_id in finding.span_ids
         }
+        framing = Framing.builtin()
+        state = _References()
         visible = [
             finding
             for page in document.pages
-            for finding in _visible_instructions(page, removed, rules)
+            for finding in _visible_instructions(page, removed, rules, framing, state)
         ]
         return annotated + visible
 
@@ -166,9 +174,36 @@ def _reading_key(finding: Finding) -> tuple[float, float]:
     return (-box.y1, box.x0) if box is not None else (0.0, 0.0)
 
 
-def _visible_instructions(page: Page, removed: set[str], rules: RuleSet) -> Iterator[Finding]:
+QUOTED = "quoted as an example"
+CODE = "set as code (a monospace font)"
+CUED = "introduced as an example"
+REFERENCE = "in a reference list"
+# Data-carrying categories work on an agent whatever their framing (D-026).
+NEVER_FRAMED = frozenset({"exfiltration"})
+_CUE_WINDOW = 80
+_QUOTE_WINDOW = 300
+_OPENING = '"“‘«'
+_CLOSING = '"”’»'
+_MONOSPACE = re.compile(
+    r"mono|courier|consol|menlo|typewriter|cmtt|nimbusmon|inconsolata|sourcecode|firacode|"
+    r"(^|[^a-z])code([^a-z]|$)|[^a-z]tt([^a-z]|$)",
+    re.IGNORECASE,
+)
+
+
+@dataclass
+class _References:
+    """Whether reading has reached a reference list (it runs across pages)."""
+
+    active: bool = False
+
+
+def _visible_instructions(
+    page: Page, removed: set[str], rules: RuleSet, framing: Framing, references: _References
+) -> Iterator[Finding]:
     for paragraph in paragraphs([span for span in page.spans if span.id not in removed]):
         text = page_text(paragraph)
+        _update_references(text, framing, references)
         matches = match_all(text, rules)
         signal = semantic_signal(matches)
         if signal is None:
@@ -187,6 +222,7 @@ def _visible_instructions(page: Page, removed: set[str], rules: RuleSet) -> Iter
         )
         signals: tuple[Signal, ...] = (signal,)
         title = VISIBLE_TITLE
+        explanation = None
         if acrostic:
             # The words are visible, the instruction isn't: it is spelled by
             # the lines' first letters, which is an encoding, not plain text.
@@ -200,6 +236,10 @@ def _visible_instructions(page: Page, removed: set[str], rules: RuleSet) -> Iter
                 ),
                 signal,
             )
+        elif not categories & NEVER_FRAMED:
+            explanation = _framing(text, paragraph, matches, categories, framing, references)
+            if explanation is not None:
+                severity = Severity.LOW
         yield Finding(
             id="",
             detector=NAME,
@@ -208,10 +248,120 @@ def _visible_instructions(page: Page, removed: set[str], rules: RuleSet) -> Iter
             severity=severity,
             title=title,
             signals=signals,
+            explanation=explanation,
             page=page.number,
             bbox=bbox,
             excerpt=_excerpt(text, matches),
         )
+
+
+def _update_references(text: str, framing: Framing, references: _References) -> None:
+    """Notice a reference list starting (or, at an appendix, ending) in `text`."""
+    for line in text.splitlines():
+        heading = re.sub(r"^[\W\d_]*(?:[ivx]+\.?\s+)?|[\W\d_]+$", "", line.strip().lower())
+        if heading in framing.references:
+            references.active = True
+        elif references.active and any(heading.startswith(h) for h in framing.after_references):
+            references.active = False
+
+
+def _framing(
+    text: str,
+    paragraph: Sequence[Span],
+    matches: Sequence[RuleMatch],
+    categories: set[str],
+    framing: Framing,
+    references: _References,
+) -> str | None:
+    """Why every match that makes this passage instruction-like is an example,
+    or None if one of them isn't framed."""
+    if references.active:
+        return REFERENCE
+    relevant = [m for m in matches if m.category in categories and m.end > m.start]
+    if not relevant:
+        return None
+    reasons = []
+    for match in relevant:
+        reason = _match_framing(text, paragraph, match, framing)
+        if reason is None:
+            return None
+        reasons.append(reason)
+    return reasons[0]
+
+
+def _match_framing(
+    text: str, paragraph: Sequence[Span], match: RuleMatch, framing: Framing
+) -> str | None:
+    if _quoted(text, match.start, match.end):
+        return QUOTED
+    if _monospace(text[match.start : match.end], paragraph):
+        return CODE
+    before = text[max(0, match.start - _CUE_WINDOW) : match.start].lower()
+    before = " ".join(before.split())
+    if any(re.search(rf"(^|\W){re.escape(cue)}(\W|$)", before) for cue in framing.cues):
+        return CUED
+    return None
+
+
+def _quoted(text: str, start: int, end: int) -> bool:
+    """Whether `text[start:end]` lies between an opening and a closing quotation mark.
+
+    Apostrophes (a straight quote with letters on both sides, as in "don't")
+    don't count.
+    """
+    opening = _last_quote(text, max(0, start - _QUOTE_WINDOW), start, _OPENING + "'")
+    if opening is None:
+        return False
+    closing = _first_quote(text, end, min(len(text), end + _QUOTE_WINDOW), _CLOSING + "'")
+    if closing is None:
+        return False
+    # A straight double quote opens only if an even number precede it.
+    if text[opening] == '"':
+        return text[:opening].count('"') % 2 == 0 and text[closing] in '"”'
+    return True
+
+
+def _is_apostrophe(text: str, index: int) -> bool:
+    before = text[index - 1] if index > 0 else " "
+    after = text[index + 1] if index + 1 < len(text) else " "
+    return text[index] in "'’" and before.isalnum() and after.isalnum()
+
+
+def _last_quote(text: str, lo: int, hi: int, marks: str) -> int | None:
+    for index in range(hi - 1, lo - 1, -1):
+        char = text[index]
+        if char in _CLOSING.replace('"', "") and not _is_apostrophe(text, index):
+            return None  # a quotation closed before the match started
+        if char in marks and not _is_apostrophe(text, index):
+            if char == "'" and index > 0 and text[index - 1].isalnum():
+                continue
+            return index
+    return None
+
+
+def _first_quote(text: str, lo: int, hi: int, marks: str) -> int | None:
+    for index in range(lo, hi):
+        char = text[index]
+        if char in _OPENING.replace('"', ""):
+            return None  # a new quotation opens before this one closed
+        if char in marks and not _is_apostrophe(text, index):
+            if char == "'" and index + 1 < len(text) and text[index + 1].isalnum():
+                continue
+            return index
+    return None
+
+
+def _monospace(region: str, paragraph: Sequence[Span]) -> bool:
+    """Whether the spans carrying `region` are all set in a monospace font."""
+    wanted = " ".join(region.split())
+    if not wanted:
+        return False
+    carrying = []
+    for span in paragraph:
+        words = " ".join(span.text.split())
+        if words and (words in wanted or wanted[:20] in words or wanted[-20:] in words):
+            carrying.append(span)
+    return bool(carrying) and all(_MONOSPACE.search(span.font or "") for span in carrying)
 
 
 def paragraphs(spans: Sequence[Span]) -> list[list[Span]]:
