@@ -241,3 +241,14 @@ DEV_TEST_CATEGORIES = {
     "report",
     "book-chapter",
 }
+
+
+def test_repository_paths_use_forward_slashes_on_every_os():
+    from pathlib import PurePosixPath, PureWindowsPath
+
+    from bench.runner import repo_path
+
+    windows = PureWindowsPath(r"C:\\work\\pdf-probe")
+    assert repo_path(windows / "bench" / "HOLDOUT.md", windows) == "bench/HOLDOUT.md"
+    posix = PurePosixPath("/work/pdf-probe")
+    assert repo_path(posix / "bench" / "HOLDOUT.md", posix) == "bench/HOLDOUT.md"

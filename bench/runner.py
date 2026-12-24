@@ -24,7 +24,7 @@ import tempfile
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePath
 
 from bench import BENCH_DIR, CACHE_DIR, RESULTS_DIR
 from bench.adapters import ADAPTERS, Adapter, DocResult
@@ -55,6 +55,11 @@ def corpus(name: str) -> Corpus:
         return Corpus(name, CACHE_DIR / name / "manifest.jsonl", CACHE_DIR / name)
     manifest, files = corpus_paths(name)
     return Corpus(name, manifest, files)
+
+
+def repo_path(path: PurePath, root: PurePath) -> str:
+    """`path` relative to the repository `root`, with `/` on every OS (as in the docs)."""
+    return path.relative_to(root).as_posix()
 
 
 def _stderr(message: str) -> None:
@@ -99,7 +104,7 @@ def run(
     if sealed and not unseal:
         raise HoldoutSealed(
             f"{', '.join(sealed)}: the holdout set is sealed for published evaluations "
-            f"({DOC.relative_to(BENCH_DIR.parent)}); pass {UNSEAL_FLAG} only for one"
+            f"({repo_path(DOC, BENCH_DIR.parent)}); pass {UNSEAL_FLAG} only for one"
         )
     if unseal and lock_sha256() is None:
         raise HoldoutSealed("the holdout set hasn't been sealed yet (python -m bench seal)")
