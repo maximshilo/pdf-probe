@@ -9,7 +9,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 Handler = Callable[[argparse.Namespace], int]
-FETCHABLE_CORPORA = ("benign", "crackedpdfs")
+FETCHABLE_CORPORA = ("benign", "crackedpdfs", "realworld")
 
 
 def _names(kind: str, choices: Sequence[str]) -> Callable[[str], list[str]]:

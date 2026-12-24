@@ -29,7 +29,7 @@ from bench.manifest import CorpusEntry, load
 from bench.metrics import Row, compute
 
 DEFAULT_TIMEOUT = 120.0
-CORPORA = ("synthetic", "benign", "crackedpdfs")
+CORPORA = ("synthetic", "benign", "crackedpdfs", "realworld")
 Log = Callable[[str], None]
 
 
