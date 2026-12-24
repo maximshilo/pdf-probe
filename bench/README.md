@@ -258,6 +258,20 @@ number of `flagged` and `review` documents.
 
 Unparseable output, a crash or a timeout is also an error.
 
+## Regression guard: `guard`
+
+```bash
+python -m bench guard            # also: nox -s bench_guard, and CI
+python -m bench guard --update   # accept new numbers (review the diff)
+```
+
+Generates the synthetic corpus into a temporary directory, scans its dev
+split with `pdf_probe.scan()` in-process (`standard` profile, a few
+seconds), and compares each technique's flagged and reported recall, and
+the confounders' false-positive rates, with `bench/guard.toml`. Recall may
+drop by 5 points at most; false-positive rates may not rise. It needs no
+network and no competitor tools.
+
 ## Real-world positives: `fetch realworld`
 
 ```bash
