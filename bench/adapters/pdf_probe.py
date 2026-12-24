@@ -22,6 +22,11 @@ class PdfProbe(Adapter):
     is recorded too, so reports can show how many documents were `review`.
     Exit code 3 (`quarantine`, could not analyse) is an error: it never
     counts in pdf-probe's favour.
+
+    The findings that set the tier (`medium` and `high`) are recorded as
+    causes: technique or channel, title and explanation. Those are
+    pdf-probe's own labels; excerpts and other text from the document are
+    never recorded (D-009).
     """
 
     name = "pdf-probe"
@@ -79,8 +84,39 @@ class PdfProbe(Adapter):
             }
         )
         return Verdict(
-            flagged=tier == "flagged", reported=reported, techniques=tuple(techniques), tier=tier
+            flagged=tier == "flagged",
+            reported=reported,
+            techniques=tuple(techniques),
+            tier=tier,
+            causes=_causes(findings),
         )
+
+
+_MAX_LABEL = 120
+
+
+def _causes(findings: list[dict[str, object]]) -> tuple[tuple[str, str, str | None], ...]:
+    """The tier-setting findings' labels, de-duplicated and sorted."""
+    causes = set()
+    for finding in findings:
+        if finding.get("severity") not in ("medium", "high"):
+            continue
+        channel = finding.get("channel")
+        where = finding.get("technique") or (f"channel:{channel}" if channel != "body" else "–")
+        explanation = finding.get("explanation")
+        causes.add(
+            (
+                _label(where),
+                _label(finding.get("title")),
+                _label(explanation) if explanation is not None else None,
+            )
+        )
+    return tuple(sorted(causes, key=lambda c: (c[0], c[1], c[2] or "")))
+
+
+def _label(value: object) -> str:
+    """One line of at most `_MAX_LABEL` characters (labels are trusted, but bounded anyway)."""
+    return " ".join(str(value).split())[:_MAX_LABEL]
 
 
 @cache
