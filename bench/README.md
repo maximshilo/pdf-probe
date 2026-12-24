@@ -309,6 +309,11 @@ was collected and the log of every unsealing are in
 - Fetching (`python -m bench fetch holdout-<name>`) is fine: it downloads
   and verifies files without scanning them.
 
+| Corpus | Documents | How it's obtained |
+|--------|-----------|-------------------|
+| `holdout-crackedpdfs` | 200 attack/confounder pairs from CrackedPDFs' train split, which the dev/test sample never touches | `python -m bench fetch holdout-crackedpdfs` |
+| `holdout-payloads` | 497 human-written injection prompts (Gandalf, deepset) and 200 harmless requests, hidden in carrier PDFs | `pip install -e ".[holdout]"`, then `python -m bench generate --corpus holdout-payloads` (verifies every file against its pin) |
+
 Unseal only for a published evaluation, with a frozen configuration, and
 publish what comes out (D-011).
 

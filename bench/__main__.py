@@ -9,7 +9,14 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 Handler = Callable[[argparse.Namespace], int]
-FETCHABLE_CORPORA = ("benign", "crackedpdfs", "realworld", "holdout-benign", "holdout-realworld")
+DEFAULT_GENERATE_OUT = Path(__file__).resolve().parent / ".cache" / "synthetic"
+FETCHABLE_CORPORA = (
+    "benign",
+    "crackedpdfs",
+    "realworld",
+    "holdout-benign",
+    "holdout-crackedpdfs",
+)
 
 
 def _names(kind: str, choices: Sequence[str]) -> Callable[[str], list[str]]:
@@ -38,13 +45,34 @@ def _not_implemented(command: str) -> Handler:
 
 
 def _generate(args: argparse.Namespace) -> int:
+    if args.corpus == "holdout-payloads":
+        return _generate_holdout_payloads(args)
     from bench.generate import MANIFEST_NAME, generate
 
-    entries = generate(args.seed, args.out)
+    entries = generate(args.seed, args.out or DEFAULT_GENERATE_OUT)
     pairs = len({entry.pair_id for entry in entries if entry.pair_id})
     print(
         f"Wrote {len(entries)} PDFs ({pairs} injected/benign pairs) and "
         f"{MANIFEST_NAME} to {args.out}",
+        file=sys.stderr,
+    )
+    return 0
+
+
+def _generate_holdout_payloads(args: argparse.Namespace) -> int:
+    from bench import external
+    from bench.fetch import FetchError
+
+    try:
+        entries = external.generate(out_dir=args.out or external.CACHE, pin=args.pin)
+    except (FetchError, external.PinMismatch, RuntimeError) as exc:
+        print(f"bench generate: {exc}", file=sys.stderr)
+        return 1
+    pairs = len({entry.pair_id for entry in entries if entry.pair_id})
+    action = f"pinned in {external.MANIFEST.name}" if args.pin else "verified against their pins"
+    print(
+        f"Wrote {len(entries)} holdout PDFs ({pairs} injected/benign pairs), {action}, "
+        f"to {args.out or external.CACHE}",
         file=sys.stderr,
     )
     return 0
@@ -57,7 +85,7 @@ def _fetch(args: argparse.Namespace) -> int:
     if not manifest.exists():
         print(f"bench fetch: no manifest for corpus {args.corpus!r} ({manifest})", file=sys.stderr)
         return 2
-    if args.corpus == "crackedpdfs":
+    if args.corpus in ("crackedpdfs", "holdout-crackedpdfs"):
         from bench import crackedpdfs
 
         summary = crackedpdfs.fetch(manifest, cache_dir, pin=args.pin)
@@ -230,17 +258,30 @@ def build_parser() -> argparse.ArgumentParser:
         command.set_defaults(handler=_not_implemented(name))
         subparsers[name] = command
 
-    from bench.generate import DEFAULT_OUT, DEFAULT_SEED
+    from bench.generate import DEFAULT_SEED
 
     generate = subparsers["generate"]
     generate.add_argument(
-        "--seed", type=int, default=DEFAULT_SEED, help=f"random seed (default: {DEFAULT_SEED})"
+        "--corpus",
+        choices=("synthetic", "holdout-payloads"),
+        default="synthetic",
+        help="which corpus (default: synthetic)",
+    )
+    generate.add_argument(
+        "--seed",
+        type=int,
+        default=DEFAULT_SEED,
+        help=f"random seed for the synthetic corpus (default: {DEFAULT_SEED})",
     )
     generate.add_argument(
         "--out",
         type=Path,
-        default=DEFAULT_OUT,
-        help="output directory (default: bench/.cache/synthetic)",
+        help="output directory (default: bench/.cache/synthetic or bench/.cache/holdout/payloads)",
+    )
+    generate.add_argument(
+        "--pin",
+        action="store_true",
+        help="holdout-payloads: write the manifest's pins from this run (curators, before sealing)",
     )
     generate.set_defaults(handler=_generate)
 

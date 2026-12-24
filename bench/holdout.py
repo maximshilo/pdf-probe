@@ -28,7 +28,7 @@ from bench import BENCH_DIR, CORPORA_DIR
 from bench.manifest import HOLDOUT_PREFIX, load
 
 PREFIX = HOLDOUT_PREFIX
-NAMES = ("holdout-crackedpdfs", "holdout-payloads", "holdout-realworld", "holdout-benign")
+NAMES = ("holdout-crackedpdfs", "holdout-payloads", "holdout-benign")
 LOCK = CORPORA_DIR / "holdout.lock"
 DOC = BENCH_DIR / "HOLDOUT.md"
 UNSEAL_FLAG = "--unseal-holdout"

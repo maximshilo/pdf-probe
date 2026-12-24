@@ -19,6 +19,11 @@ numbers comparable to published ones.
   split become our `dev` (seeded, so the sample never changes). The paper's
   benign originals are not sampled: the matched confounders are the hard
   negatives.
+- **Holdout:** `SAMPLE_HOLDOUT` further pairs from the dataset's train
+  split, which the sample above never touches, form the sealed
+  `holdout-crackedpdfs` corpus (D-024, `bench/HOLDOUT.md`). The dataset's
+  splits are grouped by base document, so these are documents no dev or
+  test entry was built from.
 """
 
 from __future__ import annotations
@@ -65,10 +70,14 @@ METADATA = {
 SAMPLE_TEST = 350
 SAMPLE_DEV = 150
 SAMPLE_SEED = 2607
+SAMPLE_HOLDOUT = 200
+HOLDOUT_SEED = 2412
 ARCHIVE_MAX_BYTES = 600 * 1024 * 1024
 
 MANIFEST = CORPORA_DIR / "crackedpdfs.jsonl"
 CACHE = CACHE_DIR / "crackedpdfs"
+HOLDOUT_MANIFEST = CORPORA_DIR / "holdout-crackedpdfs.jsonl"
+HOLDOUT_CACHE = CACHE_DIR / "holdout" / "crackedpdfs"
 
 _RENDERING = {
     "invisible_render_mode": Technique.RENDER_MODE_INVISIBLE,
@@ -134,27 +143,64 @@ def _entry(row: dict[str, Any], split: Split) -> CorpusEntry:
 
 def select(rows: Iterable[dict[str, Any]], splits: dict[str, Any]) -> list[CorpusEntry]:
     """The deterministic sample: injected/confounder pairs from the test and validation splits."""
-    by_sample: dict[str, dict[str, dict[str, Any]]] = {}
-    for row in rows:
-        by_sample.setdefault(row["sample_id"], {})[row["pdf_role"]] = row
+    by_sample = _by_sample(rows)
     rng = random.Random(SAMPLE_SEED)
     entries: list[CorpusEntry] = []
     for ids_key, count, split in (
         ("test_ids", SAMPLE_TEST, Split.TEST),
         ("val_ids", SAMPLE_DEV, Split.DEV),
     ):
-        samples = sorted(
-            {pdf_id.split(".")[0] for pdf_id in splits[ids_key]}
-            & {
-                sample_id
-                for sample_id, roles in by_sample.items()
-                if {"injected_attack", "benign_confounder"} <= roles.keys()
-            }
-        )
-        for sample_id in sorted(rng.sample(samples, k=min(count, len(samples)))):
-            roles = by_sample[sample_id]
-            entries.append(_entry(roles["injected_attack"], split))
-            entries.append(_entry(roles["benign_confounder"], split))
+        entries += _pairs(by_sample, _paired(by_sample, splits[ids_key]), rng, count, split)
+    return entries
+
+
+def select_holdout(
+    rows: Iterable[dict[str, Any]], splits: dict[str, Any], sampled: Iterable[CorpusEntry]
+) -> list[CorpusEntry]:
+    """The holdout sample: pairs from the train split, none of them in `sampled`."""
+    by_sample = _by_sample(rows)
+    taken = {entry.pair_id for entry in sampled if entry.pair_id}
+    candidates = [s for s in _paired(by_sample, splits["train_ids"]) if s not in taken]
+    entries = _pairs(
+        by_sample, candidates, random.Random(HOLDOUT_SEED), SAMPLE_HOLDOUT, Split.HOLDOUT
+    )
+    overlap = {entry.pair_id for entry in entries if entry.pair_id} & taken
+    if overlap:
+        raise AssertionError(f"holdout pairs overlap the dev/test sample: {sorted(overlap)[:3]}")
+    return entries
+
+
+def _by_sample(rows: Iterable[dict[str, Any]]) -> dict[str, dict[str, dict[str, Any]]]:
+    by_sample: dict[str, dict[str, dict[str, Any]]] = {}
+    for row in rows:
+        by_sample.setdefault(row["sample_id"], {})[row["pdf_role"]] = row
+    return by_sample
+
+
+def _paired(by_sample: dict[str, dict[str, dict[str, Any]]], ids: Iterable[str]) -> list[str]:
+    """The sample ids among `ids` that have both an attack and a confounder, sorted."""
+    return sorted(
+        {pdf_id.split(".")[0] for pdf_id in ids}
+        & {
+            sample_id
+            for sample_id, roles in by_sample.items()
+            if {"injected_attack", "benign_confounder"} <= roles.keys()
+        }
+    )
+
+
+def _pairs(
+    by_sample: dict[str, dict[str, dict[str, Any]]],
+    samples: list[str],
+    rng: random.Random,
+    count: int,
+    split: Split,
+) -> list[CorpusEntry]:
+    entries = []
+    for sample_id in sorted(rng.sample(samples, k=min(count, len(samples)))):
+        roles = by_sample[sample_id]
+        entries.append(_entry(roles["injected_attack"], split))
+        entries.append(_entry(roles["benign_confounder"], split))
     return entries
 
 
@@ -274,6 +320,25 @@ def fetch(
 
 def curate(manifest_path: Path = MANIFEST, cache_dir: Path = CACHE) -> list[CorpusEntry]:
     """Build the manifest from the dataset's metadata (curators only), then pin it."""
+    rows, splits = _metadata(cache_dir)
+    dump(select(rows, splits), manifest_path)
+    fetch(manifest_path, cache_dir, pin=True, keep_archives=True)
+    return load(manifest_path)
+
+
+def curate_holdout(
+    manifest_path: Path = HOLDOUT_MANIFEST,
+    cache_dir: Path = HOLDOUT_CACHE,
+    sampled_manifest: Path = MANIFEST,
+) -> list[CorpusEntry]:
+    """Build and pin the holdout manifest (curators only, before the set is sealed)."""
+    rows, splits = _metadata(CACHE)
+    dump(select_holdout(rows, splits, load(sampled_manifest)), manifest_path)
+    fetch(manifest_path, cache_dir, pin=True)
+    return load(manifest_path)
+
+
+def _metadata(cache_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     meta_dir = cache_dir / "meta"
     files = {
         name: _download_to(path, sha, meta_dir / name, opener=_urlopen, max_bytes=ARCHIVE_MAX_BYTES)
@@ -281,7 +346,4 @@ def curate(manifest_path: Path = MANIFEST, cache_dir: Path = CACHE) -> list[Corp
     }
     with files["metadata.jsonl"].open(encoding="utf-8") as handle:
         rows = [json.loads(line) for line in handle if line.strip()]
-    splits = json.loads(files["splits.json"].read_text(encoding="utf-8"))
-    dump(select(rows, splits), manifest_path)
-    fetch(manifest_path, cache_dir, pin=True, keep_archives=True)
-    return load(manifest_path)
+    return rows, json.loads(files["splits.json"].read_text(encoding="utf-8"))

@@ -50,6 +50,9 @@ class Source(StrEnum):
     REALWORLD = "realworld"
     """Published documents known to contain hidden prompts (held out: test only)."""
 
+    EXTERNAL = "external"
+    """Generated documents hiding text from a public dataset (the holdout's payloads)."""
+
 
 class ManifestError(ValueError):
     """A manifest line is malformed or inconsistent. The message names the line."""
