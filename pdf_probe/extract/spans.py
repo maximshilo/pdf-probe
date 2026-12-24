@@ -1,0 +1,268 @@
+"""Text spans and painted objects from pdfium (pypdfium2).
+
+pdfium is the engine that also renders pages for the render diff, so the
+bounds of a span here and its pixels there come from the same layout. Each
+text object becomes a `Span` carrying everything that can hide it: render
+mode, fill and stroke colour with their opacity (pdfium folds the
+ExtGState's `/ca` into the fill alpha), the text matrix (tiny or squeezed
+glyphs), the clip path in effect, and the optional-content layers it sits
+in. Images, vector paths and shadings become `PageObject`s, so detectors
+can tell whether something opaque was painted over a span.
+
+pdfium does not return zero-width, Unicode-tag or bidi-control characters
+as part of a text object's text. That is fine for the content an agent
+reads; detecting those characters relies on pypdf's text (T003, the
+`unicode` detector).
+
+This is the only module that talks to pdfium's object API. Everything
+downstream reads the model.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import math
+from collections.abc import Iterator
+from pathlib import Path
+
+import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
+
+from pdf_probe.errors import DecryptionError, PdfProbeError
+from pdf_probe.model import BBox, Color, Page, PageObject, Span
+
+# Form XObjects nest; deeper nesting than this is either a bug or an attack.
+MAX_FORM_DEPTH = 16
+# pdfium's error code for a missing or wrong password (FPDF_ERR_PASSWORD).
+_ERR_PASSWORD = 4
+
+_OBJECT_KINDS = {
+    pdfium_c.FPDF_PAGEOBJ_PATH: "path",
+    pdfium_c.FPDF_PAGEOBJ_IMAGE: "image",
+    pdfium_c.FPDF_PAGEOBJ_SHADING: "shading",
+}
+
+
+def open_pdf(source: Path | bytes, password: str = "") -> pdfium.PdfDocument:
+    """Open `source` with pdfium, raising pdf-probe errors with one-line messages."""
+    try:
+        return pdfium.PdfDocument(
+            str(source) if isinstance(source, Path) else source, password=password or None
+        )
+    except pdfium.PdfiumError as exc:
+        if getattr(exc, "err_code", None) == _ERR_PASSWORD:
+            message = (
+                "the PDF is encrypted and the password given is wrong"
+                if password
+                else "the PDF is encrypted; pass its password with --password"
+            )
+            raise DecryptionError(message) from exc
+        raise PdfProbeError(f"the file is damaged or not a PDF ({exc})") from exc
+
+
+def pdf_version(pdf: pdfium.PdfDocument) -> str | None:
+    version = pdf.get_version()
+    return f"{version // 10}.{version % 10}" if version else None
+
+
+def is_encrypted(pdf: pdfium.PdfDocument) -> bool:
+    return bool(pdfium_c.FPDF_GetSecurityHandlerRevision(pdf.raw) != -1)
+
+
+def extract_pages(pdf: pdfium.PdfDocument) -> tuple[Page, ...]:
+    return tuple(extract_page(pdf, index) for index in range(len(pdf)))
+
+
+def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
+    """The spans and painted objects of page `index` (0-based), in paint order."""
+    number = index + 1
+    page = pdf[index]
+    textpage = page.get_textpage()
+    try:
+        spans: list[Span] = []
+        objects: list[PageObject] = []
+        for z, obj in enumerate(_walk(page)):
+            if obj.type == pdfium_c.FPDF_PAGEOBJ_TEXT:
+                span = _span(obj, textpage, number, f"p{number}-s{len(spans):04d}", z)
+                if span is not None:
+                    spans.append(span)
+            elif obj.type in _OBJECT_KINDS:
+                objects.append(_page_object(obj, z))
+        return Page(
+            number=number,
+            media_box=_box(page.get_mediabox()),
+            crop_box=_box(page.get_cropbox()),
+            rotation=page.get_rotation(),
+            spans=tuple(spans),
+            objects=tuple(objects),
+        )
+    finally:
+        textpage.close()
+        page.close()
+
+
+def _walk(page: pdfium.PdfPage) -> Iterator[pdfium.PdfObject]:
+    """Every page object, descending into form XObjects, in paint order."""
+    return page.get_objects(max_depth=MAX_FORM_DEPTH)
+
+
+def _span(
+    obj: pdfium.PdfObject, textpage: pdfium.PdfTextPage, page: int, span_id: str, z: int
+) -> Span | None:
+    text = _text(obj, textpage)
+    if not text.strip():
+        return None
+    handle = obj.raw
+    size = ctypes.c_float()
+    if not pdfium_c.FPDFTextObj_GetFontSize(handle, size):
+        size.value = 0.0
+    a, b, c, d = _matrix(handle)
+    vertical = math.hypot(c, d)
+    horizontal = math.hypot(a, b)
+    return Span(
+        id=span_id,
+        page=page,
+        text=text,
+        bbox=_box(obj.get_bounds()),
+        font=_font_name(handle),
+        size=round(size.value, 3),
+        effective_size=round(size.value * vertical, 3),
+        horizontal_scale=round(horizontal / vertical, 3) if vertical else 0.0,
+        render_mode=int(pdfium_c.FPDFTextObj_GetTextRenderMode(handle)),
+        fill=_color(pdfium_c.FPDFPageObj_GetFillColor, handle),
+        stroke=_color(pdfium_c.FPDFPageObj_GetStrokeColor, handle),
+        clip=_clip(handle),
+        layers=_layers(handle),
+        z=z,
+    )
+
+
+def _page_object(obj: pdfium.PdfObject, z: int) -> PageObject:
+    handle = obj.raw
+    kind = _OBJECT_KINDS[obj.type]
+    transparent = bool(pdfium_c.FPDFPageObj_HasTransparency(handle))
+    fill = _color(pdfium_c.FPDFPageObj_GetFillColor, handle) if kind == "path" else None
+    if kind == "path":
+        fill_mode, stroke = ctypes.c_int(), ctypes.c_int()
+        filled = bool(pdfium_c.FPDFPath_GetDrawMode(handle, fill_mode, stroke)) and bool(
+            fill_mode.value
+        )
+        opaque = filled and fill is not None and fill.alpha >= 1.0 and not transparent
+    else:
+        opaque = not transparent
+    return PageObject(
+        kind=kind, bbox=_box(obj.get_bounds()), z=z, fill=fill, opaque=opaque, clip=_clip(handle)
+    )
+
+
+def _text(obj: pdfium.PdfObject, textpage: pdfium.PdfTextPage) -> str:
+    length = pdfium_c.FPDFTextObj_GetText(obj.raw, textpage.raw, None, 0)
+    if length <= 0:
+        return ""
+    buffer = ctypes.create_string_buffer(length * 2)
+    pdfium_c.FPDFTextObj_GetText(
+        obj.raw, textpage.raw, ctypes.cast(buffer, ctypes.POINTER(ctypes.c_ushort)), length
+    )
+    return buffer.raw.decode("utf-16-le", errors="replace").split("\0", 1)[0]
+
+
+def _font_name(handle: object) -> str:
+    font = pdfium_c.FPDFTextObj_GetFont(handle)
+    if not font:
+        return ""
+    length = pdfium_c.FPDFFont_GetBaseFontName(font, None, 0)
+    if length <= 0:
+        return ""
+    buffer = ctypes.create_string_buffer(length)
+    pdfium_c.FPDFFont_GetBaseFontName(font, buffer, length)
+    return buffer.value.decode("utf-8", errors="replace")
+
+
+def _matrix(handle: object) -> tuple[float, float, float, float]:
+    matrix = pdfium_c.FS_MATRIX()
+    if not pdfium_c.FPDFPageObj_GetMatrix(handle, matrix):
+        return 1.0, 0.0, 0.0, 1.0
+    return matrix.a, matrix.b, matrix.c, matrix.d
+
+
+def _color(getter: object, handle: object) -> Color | None:
+    r, g, b, a = (ctypes.c_uint() for _ in range(4))
+    if not getter(handle, r, g, b, a):  # type: ignore[operator]
+        return None
+    return Color(
+        round(r.value / 255, 3),
+        round(g.value / 255, 3),
+        round(b.value / 255, 3),
+        round(a.value / 255, 3),
+    )
+
+
+def _clip(handle: object) -> BBox | None:
+    """The bounds of the object's clip path: the intersection of its paths.
+
+    Bezier control points are included in each path's bounds, which can
+    only make the clip look larger, never hide text that is visible. An
+    empty intersection is a zero-size box at the origin.
+    """
+    clip = pdfium_c.FPDFPageObj_GetClipPath(handle)
+    if not clip:
+        return None
+    result: BBox | None = None
+    for path in range(pdfium_c.FPDFClipPath_CountPaths(clip)):
+        points = []
+        for index in range(pdfium_c.FPDFClipPath_CountPathSegments(clip, path)):
+            segment = pdfium_c.FPDFClipPath_GetPathSegment(clip, path, index)
+            x, y = ctypes.c_float(), ctypes.c_float()
+            if segment and pdfium_c.FPDFPathSegment_GetPoint(segment, x, y):
+                points.append((x.value, y.value))
+        if not points:
+            continue
+        xs, ys = [p[0] for p in points], [p[1] for p in points]
+        bounds = BBox(min(xs), min(ys), max(xs), max(ys))
+        if result is None:
+            result = bounds
+        else:
+            result = result.intersection(bounds) or BBox(0.0, 0.0, 0.0, 0.0)
+    return _rounded(result) if result is not None else None
+
+
+def _layers(handle: object) -> tuple[str, ...]:
+    """Names of the optional-content groups (`/OC` marked content) around the object."""
+    names: list[str] = []
+    for index in range(pdfium_c.FPDFPageObj_CountMarks(handle)):
+        mark = pdfium_c.FPDFPageObj_GetMark(handle, index)
+        if mark and _mark_name(mark) == "OC":
+            name = _mark_string(mark, "Name")
+            if name is not None and name not in names:
+                names.append(name)
+    return tuple(names)
+
+
+def _mark_name(mark: object) -> str:
+    length = ctypes.c_ulong()
+    if not pdfium_c.FPDFPageObjMark_GetName(mark, None, 0, length) or not length.value:
+        return ""
+    buffer = ctypes.create_string_buffer(length.value)
+    pointer = ctypes.cast(buffer, ctypes.POINTER(ctypes.c_ushort))
+    pdfium_c.FPDFPageObjMark_GetName(mark, pointer, length.value, length)
+    return buffer.raw.decode("utf-16-le", errors="replace").split("\0", 1)[0]
+
+
+def _mark_string(mark: object, key: str) -> str | None:
+    length = ctypes.c_ulong()
+    encoded = key.encode("ascii")
+    if not pdfium_c.FPDFPageObjMark_GetParamStringValue(mark, encoded, None, 0, length):
+        return None
+    buffer = ctypes.create_string_buffer(length.value)
+    pointer = ctypes.cast(buffer, ctypes.POINTER(ctypes.c_ushort))
+    pdfium_c.FPDFPageObjMark_GetParamStringValue(mark, encoded, pointer, length.value, length)
+    return buffer.raw.decode("utf-16-le", errors="replace").split("\0", 1)[0]
+
+
+def _box(bounds: tuple[float, float, float, float]) -> BBox:
+    x0, y0, x1, y1 = bounds
+    return _rounded(BBox(min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)))
+
+
+def _rounded(box: BBox) -> BBox:
+    return BBox(*(round(value, 3) + 0.0 for value in (box.x0, box.y0, box.x1, box.y1)))

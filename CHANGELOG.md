@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- pdf-probe now depends on [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) (pdfium, BSD-3-Clause/Apache-2.0) and Pillow, which it uses to read each piece of text's rendering attributes and to render pages for hidden-text detection.
+
 ## [0.3.1] - 2026-12-24
 
 The first published release of the 0.3 line. It contains every change listed for 0.3.0 in the [changelog](https://github.com/maximshilo/pdf-probe/blob/main/CHANGELOG.md): safer, smaller, deterministic reports, fail-closed exit codes, and the benchmark harness with its first baseline. 0.3.0 was tagged but never published, because its release checks failed on Windows.

@@ -25,6 +25,8 @@ pdf_probe/
 ├── exit_codes.py                # EXIT_OK / EXIT_FINDINGS / EXIT_USAGE / EXIT_NOT_ANALYSED (D-008)
 ├── taxonomy.py                  # Technique and Channel: what a document hides, and where
 ├── model.py                     # Document model (spans, pages, channels) and ScanResult, with JSON
+├── extract/
+│   └── spans.py                 # pdfium: text spans with rendering attributes, painted objects
 ├── text.py                      # Neutralises control characters in untrusted text
 ├── logging_.py                  # Logger: thin wrapper around `logging`
 ├── progress.py                  # ProgressReporter implementations (bar / logging)
