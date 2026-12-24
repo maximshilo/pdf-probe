@@ -38,14 +38,19 @@ pdf_probe/
 │   ├── __init__.py              # Detector protocol, @register, run_all() with refine(), finding ids
 │   ├── builtin.py               # The built-in detector modules, in registration order
 │   ├── visibility.py            # Hidden text: attribute explainers + render evidence, grouped
-│   ├── explanations.py          # Benign explanations (OCR layer, ...) that lower, never remove
+│   ├── explanations.py          # Benign explanations (OCR layer, template, copies of visible text,
+│                                #   figure labels, ...) that lower, never remove
 │   ├── unicode.py               # Invisible Unicode: tags, zero-width runs, bidi overrides, look-alikes
 │   ├── glyphs.py                # ToUnicode remapping: text that shows one thing and extracts another
 │   ├── channels.py              # Side-channel payloads, hidden annotations, active content
 │   ├── structure.py             # Changed after signing, unreferenced text streams, extractor disagreement
-│   └── semantic.py              # refine(): attaches wording evidence; visible instruction-like text
-├── semantic.py                  # Rules engine: built-in and user TOML rules, base64 rescan
-├── rules/                       # Built-in rules: common.toml and one file per language
+│   └── semantic.py              # refine(): attaches wording evidence (with a typo-tolerant reading
+│                                #   for hidden text); visible instruction-like text, lowered when
+│                                #   framed as an example (D-026)
+├── semantic.py                  # Rules engine: built-in and user TOML rules, base64 rescan,
+│                                #   typo correction, framing data
+├── rules/                       # Built-in rules: common.toml and one file per language;
+│                                #   framing/<lang>.toml: cues that introduce quoted examples
 ├── policy.py                    # Policy (TOML), severity raise, the high rule, allowlists, verdict
 ├── content.py                   # Content Markdown: visible spans only, reading order, verdict header
 ├── markdown.py                  # Escaping untrusted text for Markdown
