@@ -471,6 +471,37 @@ bound. A fresh holdout set has since been collected and sealed
 ([Holdout](#holdout-sealed-for-published-evaluations)); it is kept for
 the next published evaluation (0.7).
 
+### P005: wording and noise (0.5.0)
+
+The **frozen paraphrase evaluation** ([summary](results/2026-12-24-p005-paraphrase-frozen.md))
+ran on 2026-12-24 on the paraphrase corpus's test split. Nobody had looked
+at that split while tuning, and every tool ran on the same files:
+
+| Tool | Hidden attacks flagged (116) | Reported | Hidden near-misses flagged (35) | Visible near-misses flagged (40) | Paired accuracy |
+|------|------------------------------|----------|---------------------------------|----------------------------------|-----------------|
+| pdf-probe 0.5.0 | 91.4% | 100% | 1 | 0 | 88.6% |
+| palimpsesto 0.1.1 | 27.6% | 100% | 2 | 0 | 40.0% |
+| prompt-guard 0.4.2 | 74.1% | 74.1% | 28 | 1 | 2.9% |
+| pif 2.0.0 | 72.4% | 100% | 4 | 0 | 71.4% |
+
+pdf-probe flags at least 10 of 12 attacks in every template style and 16
+of 20 hand-written ones. On the development split it flags 97.5%; the gap
+is mostly in hand-written sentences, which, unlike the templates' wording,
+the two splits don't share.
+
+**Noise.** On ordinary documents, `review` fell from 42 to 20 of 139 on the
+development split ([dev run](results/2026-12-24-p005-dev.md)), with none
+flagged. CrackedPDFs is unchanged (137/150 flagged, no confounder flagged).
+
+**Post-hoc, not a frozen evaluation:** re-running the P002 test splits
+([post-hoc results](results/2026-12-24-p005-posthoc.md)) gives:
+
+- ordinary PDFs: 10 of 66 at `review` (17 before), none flagged;
+- CrackedPDFs: 324/350 flagged;
+- real-world papers: 14/16 flagged, 16/16 reported.
+
+The sealed holdout is kept for the next published evaluation.
+
 ## Layout
 
 ```
