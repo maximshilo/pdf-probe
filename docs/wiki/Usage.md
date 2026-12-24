@@ -31,7 +31,9 @@ path, the JSON result, or the Markdown itself.
 
 | Option | Description |
 |--------|-------------|
-| `pdf` | The PDF to scan. |
+| `PATH ...` | The PDF to scan. Several paths, or directories, scan many files (see below). |
+| `--output-dir DIR` | With several PDFs: write the Markdown files under `DIR`, mirroring the input layout. |
+| `-j`, `--jobs N` | With several PDFs: how many to scan at once (default: up to 4). |
 | `-o`, `--output PATH` | Where to write the Markdown. Defaults to `<pdf>.md` next to the PDF. `-` writes it to stdout. |
 | `--json` | Print the scan result as JSON on stdout (one line) instead of the output path. No Markdown is written unless `-o` is also given. See [[Output format\|Output-Format]]. |
 | `--fail-on {review,flagged,never}` | Exit with `1` when the verdict is at or above this. Default: `flagged` (or the policy's `fail_on`). See [[Exit codes\|Exit-Codes]]. |
@@ -55,6 +57,29 @@ pdf-probe locked.pdf --password 's3cret'        # encrypted PDF
 
 When stderr is a terminal and a scan takes more than a second, a one-line
 spinner shows it is working; it is erased when the scan finishes.
+
+### Many files
+
+```bash
+pdf-probe scan --json -j 8 inbox/ > results.jsonl    # one JSON object per line
+pdf-probe inbox/ --output-dir clean/                 # Markdown for every PDF in clean/
+```
+
+Give several PDFs, or directories: directories are searched recursively
+for `*.pdf` (any case). Symbolic links inside them are not followed, and
+the summary says how many were skipped. Each file is scanned in its own
+process, `-j` at a time, and results are printed in input order:
+
+- with `--json`, one JSON object per line (JSONL): the scan result plus a
+  `path` field. Markdown is written only with `--output-dir`;
+- without `--json`, the Markdown is written next to each PDF (or under
+  `--output-dir`) and its path printed, one per line.
+
+A file that can't be analysed gets its own error line on stderr and the
+others carry on. stderr ends with a summary: counts per verdict and the
+files that need attention. The exit code is the worst outcome: `3` if any
+file couldn't be analysed, otherwise `1` if any reached `--fail-on`,
+otherwise `0`.
 
 ### `inspect`
 

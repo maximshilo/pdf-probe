@@ -31,13 +31,14 @@ from typing import TextIO
 
 from pdf_probe.api import Limits, inspect, scan
 from pdf_probe.artifacts import ArtifactManager
+from pdf_probe.batch import Input, collect, default_jobs, scan_many
 from pdf_probe.detectors import PROFILES
 from pdf_probe.errors import PdfProbeError
 from pdf_probe.exit_codes import EXIT_FINDINGS, EXIT_NOT_ANALYSED, EXIT_OK, EXIT_USAGE
 from pdf_probe.logging_ import Logger, LogLevel
 from pdf_probe.model import Finding, ScanResult, Severity, Tier
 from pdf_probe.policy import FAIL_ON_CHOICES, Policy, PolicyError, describe
-from pdf_probe.semantic import RulesError
+from pdf_probe.semantic import RulesError, RuleSet
 from pdf_probe.text import for_terminal, for_terminal_lines
 
 COMMANDS = ("scan", "inspect")
@@ -79,16 +80,36 @@ def build_parser() -> argparse.ArgumentParser:
             f"Exit codes: {EXIT_OK} success, nothing at or above --fail-on; {EXIT_FINDINGS} the "
             f"verdict reached --fail-on; {EXIT_USAGE} usage error (including a missing input "
             f"file); {EXIT_NOT_ANALYSED} the file couldn't be analysed, or the output couldn't be "
-            "written. Verdicts: clean, review (something needs a look), flagged (hidden "
-            "instruction-like content), quarantine (could not analyse)."
+            "written. With several files: 3 if any file couldn't be analysed, else 1 if any "
+            "reached --fail-on. Verdicts: clean, review (something needs a look), flagged "
+            "(hidden instruction-like content), quarantine (could not analyse). With several "
+            "files, --json prints one JSON object per line (JSONL)."
         ),
     )
-    scan_parser.add_argument("pdf", help="the PDF to scan")
+    scan_parser.add_argument(
+        "pdf",
+        nargs="+",
+        metavar="PATH",
+        help="PDFs to scan, or directories to scan for *.pdf (recursively)",
+    )
     scan_parser.add_argument(
         "-o",
         "--output",
         metavar="PATH",
         help="where to write the Markdown (default: <pdf>.md next to the PDF; '-' for stdout)",
+    )
+    scan_parser.add_argument(
+        "--output-dir",
+        metavar="DIR",
+        help="with several PDFs: write the Markdown files here, mirroring the input layout",
+    )
+    scan_parser.add_argument(
+        "-j",
+        "--jobs",
+        type=_positive_int,
+        default=default_jobs(),
+        metavar="N",
+        help=f"scan this many files at once (default: {default_jobs()})",
     )
     scan_parser.add_argument(
         "--json",
@@ -154,6 +175,16 @@ def _verbosity(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a whole number: {value!r}") from None
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return number
+
+
 def _positive_float(value: str) -> float:
     try:
         number = float(value)
@@ -191,28 +222,28 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _scan(args: argparse.Namespace) -> int:
-    pdf = Path(args.pdf).expanduser()
-    _check_input(pdf)
+    paths = [Path(path).expanduser() for path in args.pdf]
+    for path in paths:
+        if not path.exists():
+            raise UsageError(f"PDF not found: {path}")
     if args.json and args.output == "-":
         raise UsageError("--json and -o - would both print to stdout; choose one")
     try:
         policy = Policy.load(Path(args.policy)) if args.policy else Policy.default()
-    except PolicyError as exc:
+        RuleSet.load(Path(rule) for rule in args.rules)
+    except (PolicyError, RulesError) as exc:
         raise UsageError(str(exc)) from exc
     if args.fail_on:
         policy = replace(policy, fail_on=None if args.fail_on == "never" else Tier(args.fail_on))
+    if len(paths) > 1 or paths[0].is_dir():
+        return _scan_batch(args, paths, policy)
+    if args.output_dir:
+        raise UsageError("--output-dir is for several PDFs; use -o for one")
+    pdf = paths[0]
     output = _output_path(pdf, args)
     with _spinner(pdf, quiet=args.quiet or args.verbose):
         try:
-            result = scan(
-                pdf,
-                policy=policy,
-                profile=args.profile,
-                password=args.password,
-                rules=[Path(rule) for rule in args.rules],
-                limits=replace(Limits(), timeout=args.timeout),
-                content=output is not None,
-            )
+            result = scan(pdf, content=output is not None, **_options(args, policy))  # type: ignore[arg-type]
         except RulesError as exc:
             raise UsageError(str(exc)) from exc
     if result.verdict.tier is Tier.QUARANTINE:
@@ -236,6 +267,105 @@ def _scan(args: argparse.Namespace) -> int:
     if not args.quiet:
         _summary(result, pdf, output, sys.stderr)
     return EXIT_FINDINGS if policy.fails(result.verdict.tier) else EXIT_OK
+
+
+def _options(args: argparse.Namespace, policy: Policy) -> dict[str, object]:
+    return {
+        "policy": policy,
+        "profile": args.profile,
+        "password": args.password,
+        "rules": [Path(rule) for rule in args.rules],
+        "limits": replace(Limits(), timeout=args.timeout),
+    }
+
+
+def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> int:
+    """Several files: one line of stdout per file, a summary at the end."""
+    if args.output:
+        raise UsageError("-o names one output file; with several PDFs use --output-dir DIR")
+    collected = collect(paths)
+    if not collected.inputs:
+        raise UsageError(f"no PDFs found in {', '.join(str(p) for p in paths)}")
+    output_dir = Path(args.output_dir).expanduser() if args.output_dir else None
+    write_content = output_dir is not None or not args.json
+    total = len(collected.inputs)
+    progress = sys.stderr.isatty() and not args.quiet and not args.verbose
+    lock = threading.Lock()
+
+    def started(index: int, item: Input) -> None:
+        if progress:
+            with lock:
+                sys.stderr.write(
+                    f"\r\x1b[K[{index + 1}/{total}] Scanning {for_terminal(str(item.relative))}"
+                )
+                sys.stderr.flush()
+
+    code = EXIT_OK
+    tiers: dict[Tier, list[str]] = {tier: [] for tier in Tier}
+    results = scan_many(
+        collected.inputs,
+        jobs=args.jobs,
+        on_start=started,
+        content=write_content,
+        **_options(args, policy),
+    )
+    for item, result in results:
+        shown = for_terminal(str(item.path))
+        tiers[result.verdict.tier].append(shown)
+        if progress:
+            sys.stderr.write("\r\x1b[K")
+        if result.verdict.tier is Tier.QUARANTINE:
+            code = EXIT_NOT_ANALYSED
+            print(
+                f"pdf-probe: error: could not analyse {shown}: {for_terminal(result.error or '')}",
+                file=sys.stderr,
+            )
+        elif policy.fails(result.verdict.tier) and code == EXIT_OK:
+            code = EXIT_FINDINGS
+        written = None
+        if write_content and result.content is not None:
+            target = (
+                output_dir / item.relative.with_suffix(".md")
+                if output_dir is not None
+                else item.path.with_suffix(".md")
+            )
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                ArtifactManager(Logger("pdf_probe")).save(target, result.content)
+                written = target
+            except OSError as exc:
+                code = EXIT_NOT_ANALYSED
+                reason = exc.strerror or str(exc)
+                print(
+                    f"pdf-probe: error: could not write {for_terminal(str(target))}: {reason}",
+                    file=sys.stderr,
+                )
+        if args.json:
+            data = {"path": str(item.path), **replace(result, content=None).to_json()}
+            sys.stdout.write(safe_json(data) + "\n")
+        elif written is not None:
+            print(for_terminal(str(written)) if sys.stdout.isatty() else written)
+        sys.stdout.flush()
+    if not args.quiet:
+        _batch_summary(tiers, collected.skipped_symlinks, sys.stderr)
+    return code
+
+
+def _batch_summary(tiers: dict[Tier, list[str]], skipped: int, stream: TextIO) -> None:
+    total = sum(len(paths) for paths in tiers.values())
+    counts = ", ".join(f"{len(tiers[tier])} {tier.value}" for tier in Tier if tiers[tier])
+    lines = [f"Scanned {total} file{'s' if total != 1 else ''}: {counts}"]
+    worst = [
+        (tier, path) for tier in reversed(Tier) if tier is not Tier.CLEAN for path in tiers[tier]
+    ]
+    lines += [f"  {tier.value:<10}  {path}" for tier, path in worst[:10]]
+    if len(worst) > 10:
+        lines.append(f"  … and {len(worst) - 10} more (use --json for all of them)")
+    if skipped:
+        lines.append(
+            f"  Skipped {skipped} symbolic link{'s' if skipped != 1 else ''} (not followed)."
+        )
+    stream.write("\n".join(lines) + "\n")
 
 
 def _check_input(pdf: Path) -> None:

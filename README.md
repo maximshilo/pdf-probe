@@ -115,11 +115,13 @@ pdf-probe report.pdf                    # verdict on stderr, report.md written
 pdf-probe scan --json report.pdf        # the full result as JSON on stdout
 pdf-probe report.pdf -o - | your-agent  # the Markdown on stdout
 pdf-probe inspect report.pdf            # every text span and its attributes
+pdf-probe scan --json -j 8 inbox/       # a folder, recursively: one JSON line per PDF
 ```
 
 | Option | Description |
 |--------|-------------|
 | `-o`, `--output PATH` | Where to write the Markdown. Defaults to `<pdf>.md`; `-` for stdout. |
+| `--output-dir DIR`, `-j N` | With several PDFs or a directory: where to write the Markdown files, and how many to scan at once. |
 | `--json` | Print the result as JSON on stdout; no Markdown unless `-o` is given. |
 | `--fail-on {review,flagged,never}` | Exit with `1` at or above this verdict. Default: `flagged`. |
 | `--profile {fast,standard,thorough}` | `fast` skips rendering; `standard` is the default. |

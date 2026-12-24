@@ -144,9 +144,9 @@ def test_a_missing_file_is_a_usage_error(run, tmp_path: Path) -> None:
     assert run(str(missing)) == (2, "", f"pdf-probe: error: PDF not found: {missing}\n")
 
 
-def test_a_directory_is_a_usage_error(run, tmp_path: Path) -> None:
+def test_a_directory_without_pdfs_is_a_usage_error(run, tmp_path: Path) -> None:
     code, _, err = run(str(tmp_path))
-    assert code == 2 and "is a directory" in err
+    assert code == 2 and "no PDFs found" in err
 
 
 def test_a_damaged_pdf_exits_3_with_one_line_and_no_output(run, tmp_path: Path) -> None:

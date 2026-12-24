@@ -49,6 +49,7 @@ pdf_probe/
 ├── api.py                       # scan() and inspect(): profiles, limits, quarantine on failure
 ├── content.py                   # Content Markdown: visible spans only, reading order, verdict header
 ├── sandbox.py                   # Runs the analysis in a child process (python -P -m pdf_probe.sandbox)
+├── batch.py                     # Many files: collect PDFs from directories, scan in parallel, in order
 ├── rules/                       # Built-in rules: common.toml and one file per language
 ├── text.py                      # Neutralises control characters in untrusted text
 ├── logging_.py                  # Logger: thin wrapper around `logging`
