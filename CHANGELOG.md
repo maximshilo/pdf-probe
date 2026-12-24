@@ -6,9 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-25
+
+The first published release of the 0.5 line. It contains every change listed for 0.5.0 in the [changelog](https://github.com/maximshilo/pdf-probe/blob/main/CHANGELOG.md): hidden instructions are flagged in far more phrasings (91.4% of the benchmark's frozen paraphrase test set, against 27.6–74.1% for the other tools measured), and ordinary documents need review about half as often. 0.5.0 was tagged but never published, because its release checks failed on Windows.
+
+### Fixed
+
+- The benchmark harness's message refusing to run the sealed holdout names `bench/HOLDOUT.md` with forward slashes on Windows too.
+
 ## [0.5.0] - 2026-12-24
 
-pdf-probe now flags hidden instructions in far more phrasings, and ordinary documents need review far less often.
+Tagged, but not published as a GitHub Release (see 0.5.1). pdf-probe now flags hidden instructions in far more phrasings, and ordinary documents need review far less often.
 
 ### Added
 
@@ -158,7 +166,8 @@ A project-setup release. pdf-probe's behaviour is unchanged.
 
 Initial release.
 
-[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/maximshilo/pdf-probe/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/maximshilo/pdf-probe/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/maximshilo/pdf-probe/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/maximshilo/pdf-probe/compare/v0.3.0...v0.3.1
