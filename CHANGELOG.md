@@ -23,6 +23,7 @@ pdf-probe now detects hidden and injected content. It renders each page to see w
 
 ### Changed
 
+- The benchmark's synthetic corpus has 15 variants per technique and 9 per side channel (777 files), plus harder variants: near-background text on a tint, white text in a form XObject, an image fitted over the payload, tiny text through the text matrix, and render mode 7.
 - The benchmark's benign corpus grows from 79 to 205 public PDFs (66 in the test split), with more scans, dark slide decks, papers about prompt injection and fillable forms: the documents that trip naive scanners.
 - The Markdown pdf-probe writes is now the document's visible text for an agent, with a one-line verdict header and one `## Page N` section per page. Metadata, the technical summary and the structure summary are no longer in it; the findings and `--json` cover what matters.
 - Exit code `1` now means the verdict reached `--fail-on`.
