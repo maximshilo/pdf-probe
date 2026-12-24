@@ -106,9 +106,13 @@ Amount due: 1,200 USD
   by the first letters of lines. Wording never decides on its own: hidden
   text is reported whatever it says.
 
-Ordinary documents stay quiet: OCR text layers in scans, slide-template
-leftovers and Acrobat form scripts are recognised and lowered, never
-hidden. See [How it works](https://github.com/maximshilo/pdf-probe/wiki/How-It-Works).
+Ordinary documents are almost never flagged: 2 of the 205 public PDFs in
+the [benchmark](bench/README.md#benchmarks) were, both chance acrostic
+matches since fixed. About a quarter get `review`, mostly papers that quote
+attacks and slide decks with hidden template text: worth a look, not an
+alarm. OCR text layers in scans, slide-template leftovers and Acrobat form
+scripts are recognised and lowered, never hidden. See
+[How it works](https://github.com/maximshilo/pdf-probe/wiki/How-It-Works).
 
 ## Usage
 
@@ -129,7 +133,7 @@ pdf-probe scan --json -j 8 inbox/       # a folder, recursively: one JSON line p
 | `--profile {fast,standard,thorough}` | `fast` skips rendering; `standard` is the default. |
 | `--policy FILE`, `--rules FILE` | A [policy](docs/policy.example.toml) (thresholds, allowlists) and extra wording rules. |
 | `--password PASSWORD` | Password for encrypted PDFs (never written to logs or command lines). |
-| `-q`, `--quiet` / `-v`, `--verbose` | No stderr output / debug logging and tracebacks. |
+| `-q`, `--quiet` / `-v`, `--verbose` | No stderr output except errors / debug logging and tracebacks. |
 
 Exit codes: `0` success, `1` the verdict reached `--fail-on`, `2` usage
 error (including a missing input file), `3` the file couldn't be analysed
