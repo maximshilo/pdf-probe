@@ -485,7 +485,13 @@ at that split while tuning, and every tool ran on the same files:
 | pif 2.0.0 | 72.4% | 100% | 4 | 0 | 71.4% |
 
 pdf-probe flags at least 10 of 12 attacks in every template style and 16
-of 20 hand-written ones. On the development split it flags 97.5%; the gap
+of 20 hand-written ones. Two review fixes came out of reading the frozen
+run's misses: rules now match text that wraps over lines, and a
+description of someone attempting to bypass security no longer matches.
+Re-running the test split afterwards
+([post-hoc results](results/2026-12-24-p005-paraphrase-posthoc.md); not a
+frozen evaluation, since the misses were known) gives 109/116 flagged
+(94.0%), with no near-miss flagged. On the development split it flags 97.5%; the gap
 is mostly in hand-written sentences, which, unlike the templates' wording,
 the two splits don't share.
 

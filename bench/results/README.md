@@ -18,3 +18,4 @@ the run date.
 | `2026-12-24-p005-paraphrase-frozen` | P005's frozen evaluation: pdf-probe 0.5.0 and the three competitors on the paraphrase corpus's test split, never looked at while tuning |
 | `2026-12-24-p005-dev` | pdf-probe 0.5.0 on every dev split: the numbers tuning could see |
 | `2026-12-24-p005-posthoc` | **Post-hoc, not a frozen evaluation:** pdf-probe 0.5.0 on the P002 test splits, which were seen in P002's review |
+| `2026-12-24-p005-paraphrase-posthoc` | **Post-hoc, not a frozen evaluation:** pdf-probe on the paraphrase test split again after P005's review fixes (T017), which were made knowing the frozen run's misses |

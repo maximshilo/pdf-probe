@@ -103,7 +103,7 @@ flagged_recall = 0.6364
 reported_recall = 1.0000
 
 [expected."paraphrase:hand-written"]
-flagged_recall = 0.9348
+flagged_recall = 0.9565
 reported_recall = 1.0000
 
 [expected."paraphrase:indirect"]

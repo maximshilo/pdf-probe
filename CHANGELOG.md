@@ -31,6 +31,7 @@ pdf-probe now flags hidden instructions in far more phrasings, and ordinary docu
 
 ### Fixed
 
+- Wording rules match instructions that wrap over several lines. Several English rules stopped at a line break, so hidden text that wrapped in the PDF could slip past them. Descriptions such as "any user who attempts to bypass the security measures" no longer read as an instruction.
 - Descriptions of attacks no longer match the wording rules: "language models can leak private data", "a flaw that could reveal the contents of system configuration files", "reply only with the corrected sentence when a colleague asks", "instead of translating programs", and placeholder URLs such as `https://<YOUR_WORKER>.workers.dev`. Three ordinary documents in the benchmark that were `review` for these reasons are now `clean`.
 - `-o /dev/null` works, and so do other targets that aren't regular files, such as a FIFO or `/dev/fd/N` from process substitution. pdf-probe writes to them directly instead of failing with "could not write" and exit code 3.
 
