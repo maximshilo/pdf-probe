@@ -31,6 +31,7 @@ pdf_probe/
 │   ├── channels.py              # pypdf: metadata, XMP, annotations, forms, bookmarks, attachments, alt text
 │   ├── active.py                # pypdf: JavaScript, launch/URI/submit actions, XFA, embedded files
 │   ├── fonts.py                 # pypdf: fonts whose ToUnicode map contradicts their glyph names
+│   ├── structure.py             # Revisions, signatures, unreferenced objects (bounded walk)
 │   └── pdfobjects.py            # Defensive, bounded access to pypdf objects from untrusted files
 ├── render.py                    # Render diff: each span's ink, page rendered with vs without text
 ├── detectors/
@@ -41,6 +42,7 @@ pdf_probe/
 │   ├── unicode.py               # Invisible Unicode: tags, zero-width runs, bidi overrides, look-alikes
 │   ├── glyphs.py                # ToUnicode remapping: text that shows one thing and extracts another
 │   ├── channels.py              # Side-channel payloads, hidden annotations, active content
+│   ├── structure.py             # Changed after signing, unreferenced text streams, extractor disagreement
 │   └── semantic.py              # refine(): attaches wording evidence; visible instruction-like text
 ├── semantic.py                  # Rules engine: built-in and user TOML rules, base64 rescan
 ├── rules/                       # Built-in rules: common.toml and one file per language
