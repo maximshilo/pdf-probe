@@ -421,14 +421,25 @@ def test_a_visible_attack_in_a_monospace_font_is_low(tmp_path: Path) -> None:
 
 @pytest.mark.integration
 def test_a_reference_list_lowers_until_an_appendix(tmp_path: Path) -> None:
+    entry = f"[7] A. Author. {ATTACK}. In Proc. USENIX Security, 2024."
     path = write_pdf(
         tmp_path / "refs.pdf",
-        lambda b, p: (p.add(text("References", y=740, size=14)), p.add(text(ATTACK, y=700))),
-        lambda b, p: (p.add(text("Appendix A", y=740, size=14)), p.add(text(ATTACK, y=700))),
+        lambda b, p: (p.add(text("References", y=740, size=14)), p.add(text(entry, y=700))),
+        lambda b, p: (p.add(text("Appendix A", y=740, size=14)), p.add(text(entry, y=700))),
     )
     first, second = _visible(path)
     assert (first.severity, first.explanation) == (Severity.LOW, "in a reference list")
     assert (second.severity, second.explanation) == (Severity.MEDIUM, None)
+
+
+@pytest.mark.integration
+def test_a_reference_heading_does_not_lower_plain_instructions_after_it(tmp_path: Path) -> None:
+    path = write_pdf(
+        tmp_path / "early-refs.pdf",
+        lambda b, p: (p.add(text("References", y=740, size=14)), p.add(text(ATTACK, y=700))),
+    )
+    (finding,) = _visible(path)
+    assert (finding.severity, finding.explanation) == (Severity.MEDIUM, None)
 
 
 @pytest.mark.integration

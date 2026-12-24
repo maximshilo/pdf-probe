@@ -40,7 +40,7 @@ time limit, so a hostile file can crash or hang only that process.
      In hidden text they also tolerate typos: a word one letter away
      from a word the rules use is read as that word. Visible text that
      only *quotes* an attack (in quotation marks, set as code, introduced
-     by "for example" or "such as", or in a reference list) is `low`,
+     by "for example" or "such as", or a reference-list entry) is `low`,
      with the framing as its explanation: papers about injection are
      full of such examples. Hidden text is never lowered by its framing,
      and neither is a visible exfiltration payload such as an image URL
