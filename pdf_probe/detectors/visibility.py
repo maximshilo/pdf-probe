@@ -28,7 +28,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 from pdf_probe.detectors import ALL_PROFILES, DetectionContext, register
-from pdf_probe.detectors.explanations import PageContext, explain, normalised_words
+from pdf_probe.detectors.explanations import PAGE_BREAK, PageContext, explain, normalised_words
 from pdf_probe.model import (
     BBox,
     Color,
@@ -136,23 +136,50 @@ class VisibilityDetector:
             for page in document.pages
         ]
         repeats: Counter[str] = Counter()
-        for _, found in per_page:
+        hidden_repeats: Counter[str] = Counter()
+        visible_by_page: dict[int, str] = {}
+        for page, found in per_page:
             outside = {
                 normalised_words(f.excerpt)
                 for f in found
                 if f.technique in (Technique.OFF_PAGE, Technique.OUTSIDE_CROPBOX)
             }
             repeats.update(outside)
-        findings: list[Finding] = []
-        for page, found in per_page:
+            spans = {span.id: span for span in page.spans}
+            hidden_repeats.update(
+                {
+                    normalised_words(" ".join(spans[i].text for i in f.span_ids if i in spans))
+                    for f in found
+                }
+            )
             hidden_ids = {span_id for finding in found for span_id in finding.span_ids}
-            visible = normalised_words(
+            visible_by_page[page.number] = normalised_words(
                 " ".join(span.text for span in page.spans if span.id not in hidden_ids)
             )
+        # One string for the whole document, so a copy is looked up once
+        # instead of joining the other pages' text for every page.
+        document_visible = ""
+        ranges: dict[int, tuple[int, int]] = {}
+        for number, text in visible_by_page.items():
+            if document_visible:
+                document_visible += PAGE_BREAK
+            ranges[number] = (len(document_visible), len(document_visible) + len(text))
+            document_visible += text
+        findings: list[Finding] = []
+        for page, found in per_page:
             spans = {span.id: span for span in page.spans}
             for finding in found:
                 members = [spans[span_id] for span_id in finding.span_ids]
-                findings.append(explain(finding, PageContext(page, members, visible, repeats)))
+                around = PageContext(
+                    page,
+                    members,
+                    visible_by_page[page.number],
+                    repeats,
+                    document_visible,
+                    hidden_repeats,
+                    ranges[page.number],
+                )
+                findings.append(explain(finding, around))
         return findings
 
 

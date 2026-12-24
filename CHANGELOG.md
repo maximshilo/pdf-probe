@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Visible text that quotes an attack as an example (in quotation marks, in a monospace font, after "for example" or "such as", or in a reference list) is now `low` with that explanation instead of `review`, so papers about prompt injection stop needing review for their examples. Hidden text is never lowered by its framing, and neither are exfiltration payloads.
 - Asking the model to reveal its instructions is a rule category of its own, `disclosure`, separate from `exfiltration` (which carries data out through a URL, an address or an image). In visible text it is now `low` unless combined with another category; user rule files can use `category = "disclosure"`.
 
+- Hidden text that is an exact copy of text visible on another page (a footer or header covered on some slides), or the same short text hidden on three or more pages (template leftovers under images and shapes), is now `low` with that explanation instead of `review`. It is still removed from the Markdown, and a copy of an instruction-like passage still needs review.
+
 ### Fixed
 
 - Descriptions of attacks no longer read as attacks: "language models can leak private data", "a flaw that could reveal the contents of system configuration files", "reply only with the corrected sentence when a colleague asks", "instead of translating programs" and placeholder URLs such as `https://<YOUR_WORKER>.workers.dev` no longer match the wording rules. Three ordinary documents in the benchmark that were `review` for these reasons are now `clean`.
