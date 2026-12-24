@@ -20,6 +20,10 @@ $ echo $?
 3
 ```
 
+With several files (or a directory), the exit code is the worst outcome:
+`3` if any file couldn't be analysed, otherwise `1` if any reached
+`--fail-on`, otherwise `0`.
+
 ## Choosing the threshold
 
 `--fail-on` decides when a scan exits with `1`:
