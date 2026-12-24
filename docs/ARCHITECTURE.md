@@ -31,6 +31,10 @@ pdf_probe/
 │   ├── channels.py              # pypdf: metadata, XMP, annotations, forms, bookmarks, attachments, alt text
 │   ├── active.py                # pypdf: JavaScript, launch/URI/submit actions, XFA, embedded files
 │   └── pdfobjects.py            # Defensive, bounded access to pypdf objects from untrusted files
+├── render.py                    # Render diff: each span's ink, page rendered with vs without text
+├── detectors/
+│   ├── __init__.py              # Detector protocol, @register, run_all(), stable finding ids
+│   └── builtin.py               # Imports the built-in detectors (registration order)
 ├── text.py                      # Neutralises control characters in untrusted text
 ├── logging_.py                  # Logger: thin wrapper around `logging`
 ├── progress.py                  # ProgressReporter implementations (bar / logging)
