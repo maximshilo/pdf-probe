@@ -220,11 +220,11 @@ def check_exit_codes(repo: Repo) -> list[str]:
             f"`{ok}` success",
             f"`{usage}` usage error",
             f"`{not_analysed}` the file couldn't be analysed",
-            f"`{findings}` is reserved for findings",
+            f"`{findings}` the verdict reached `--fail-on`",
         ],
         "docs/wiki/Exit-Codes.md": [
             f"| `{ok}` | Success",
-            f"| `{findings}` | Reserved",
+            f"| `{findings}` | The verdict reached `--fail-on`",
             f"| `{usage}` | Usage error",
             f"| `{not_analysed}` | The file couldn't be analysed",
         ],
@@ -331,8 +331,10 @@ def check_wiki(repo: Repo) -> list[str]:
     ]
     problems += [f"docs/wiki/{p}.md isn't linked from _Sidebar.md" for p in sorted(pages - linked)]
     for page in sorted(wiki.glob("*.md")):
-        for target in re.findall(r"\[\[([^\]]+)\]\]", page.read_text(encoding="utf-8")):
-            name = target.split("|")[-1].strip().replace(" ", "-")
+        # GitHub doesn't turn [[...]] in code blocks into links (TOML uses [[table]]).
+        text = re.sub(r"^```.*?^```", "", page.read_text(encoding="utf-8"), flags=re.S | re.M)
+        for target in re.findall(r"\[\[([^\]]+)\]\]", text):
+            name = target.split("|")[-1].strip().replace("\\", "").replace(" ", "-")
             if name not in pages:
                 problems.append(f"docs/wiki/{page.name} links to missing page '{name}'")
     return problems

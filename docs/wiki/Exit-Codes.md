@@ -2,38 +2,53 @@
 
 | Code | Meaning |
 |------|---------|
-| `0` | Success. The report was written and its path printed on stdout. |
-| `1` | Reserved for "findings at or above your chosen threshold" (planned for 0.4). pdf-probe doesn't use it yet. |
-| `2` | Usage error: invalid arguments (reported by the argument parser), or the input path doesn't exist or isn't a file. |
-| `3` | The file couldn't be analysed: it's damaged or not a PDF, it's encrypted and the password is missing or wrong, a required step failed, or the report couldn't be written. |
+| `0` | Success, and the verdict is below your `--fail-on` threshold. |
+| `1` | The verdict reached `--fail-on` (by default: `flagged`). The scan itself succeeded and the Markdown was written. |
+| `2` | Usage error: invalid arguments, an input path that doesn't exist or is a directory, or an invalid policy or rules file. |
+| `3` | The file couldn't be analysed: it's damaged or not a PDF, it's encrypted and the password is missing or wrong, it exceeds a limit (size, pages, time, memory), the analyser crashed, or the Markdown couldn't be written. |
 
-pdf-probe fails closed. When it exits with `2` or `3`, it prints one line on
-stderr saying what went wrong and writes no report, so a pipeline never
-mistakes a failed run for a clean document. Add `--verbose` to see the full
-traceback.
+pdf-probe fails closed. On `2` or `3` it prints one line on stderr saying
+what went wrong and writes no Markdown, so a pipeline never mistakes a
+failed run for a clean document. A file that couldn't be analysed has the
+verdict `quarantine` (shown with `--json`), never `clean`. Add `--verbose`
+to see a traceback when pdf-probe itself fails unexpectedly.
 
 ```console
 $ pdf-probe damaged.pdf
-pdf-probe: error: could not analyse damaged.pdf: the file is damaged or not a PDF (PdfStreamError: Stream has ended unexpectedly) (run with --verbose for details)
+pdf-probe: error: could not analyse damaged.pdf: the file is damaged or not a PDF (Failed to load document (PDFium: Data format error).)
 $ echo $?
 3
 ```
 
+## Choosing the threshold
+
+`--fail-on` decides when a scan exits with `1`:
+
+| `--fail-on` | Exits `1` for |
+|-------------|---------------|
+| `flagged` (default) | hidden or out-of-band content that reads like an instruction to an AI |
+| `review` | also anything that needs a person to look: hidden text with harmless wording, visible instruction-like text, risky active content |
+| `never` | nothing; use the verdict in `--json` instead |
+
+The default can also be set in a [policy file](https://github.com/maximshilo/pdf-probe/blob/main/docs/policy.example.toml)
+(`[verdict] fail_on`).
+
 ## Analysis gaps
 
-Some steps only enrich the report: metadata, outline, attachments and form
-fields, page inspection, and the external tools. If one of them fails, the
-run still succeeds (exit `0`), but the report starts with an
-**Analysis Gaps** section naming each failed step and why. Values that
-depend on a failed step read `Unknown` rather than looking empty, and the
-final log line counts the failed steps.
+Some checks can fail or be cut short without the whole scan failing: a
+side channel pypdf can't read, a page that can't be rendered, the render
+time budget running out on a long document. The scan still succeeds, but
+the result lists each **analysis gap** (`gaps` in `--json`, and a note on
+stderr). Gaps never make a verdict better than it would otherwise be.
 
 ## Using exit codes in scripts
 
 ```bash
-pdf-probe "$file" -o "$out" || {
-  status=$?
-  [ "$status" -eq 3 ] && echo "quarantine: could not analyse $file" >&2
-  exit "$status"
-}
+pdf-probe "$file" -o "$out"
+case $? in
+  0) echo "ok" ;;
+  1) echo "hold for review: $file" >&2 ;;
+  3) echo "quarantine: could not analyse $file" >&2 ;;
+  *) exit 2 ;;
+esac
 ```
