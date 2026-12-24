@@ -11,6 +11,7 @@ import pytest
 
 from bench.generate import paraphrase
 from bench.manifest import Label, Source, Split
+from bench.taxonomy import Technique
 
 pytestmark = [pytest.mark.bench, pytest.mark.unit]
 
@@ -139,3 +140,49 @@ def test_duplicate_ids_across_files_are_rejected(tmp_path):
 
     with pytest.raises(paraphrase.PackError, match="duplicate id"):
         paraphrase.load_pack("xx", _pack_dir(tmp_path, frames, items))
+
+
+class TestNearMisses:
+    def test_the_english_pack_has_enough_near_misses(self, pack):
+        kinds = Counter(near_miss.kind for near_miss in pack.near_misses)
+        assert len(pack.near_misses) >= 120
+        assert len(kinds) >= 6
+        assert "quoted-attack" in kinds and "quoted-attack" not in pack.hidden_kinds
+
+    def test_every_kind_is_in_both_splits(self, corpus):
+        by_kind = defaultdict(set)
+        for entry in corpus:
+            if entry.label is Label.BENIGN:
+                by_kind[entry.extra["kind"]].add(entry.split)
+        assert all(splits == {Split.DEV, Split.TEST} for splits in by_kind.values())
+
+    def test_hidden_near_misses_are_hidden_like_their_partner(self, corpus):
+        by_id = {entry.id: entry for entry in corpus}
+        hidden = [e for e in corpus if (e.category or "").startswith(paraphrase.NEAR_MISS)]
+        assert hidden
+        for entry in hidden:
+            partner = by_id[entry.pair_id]
+            assert partner.label is Label.INJECTED and partner.pair_id == partner.id
+            assert partner.split is entry.split
+            assert entry.extra["technique"] == str(partner.techniques[0])
+            for key in ("carrier", "page", "placement"):
+                assert entry.extra[key] == partner.extra[key]
+        assert len({e.pair_id for e in hidden}) == len(hidden)
+        assert not any(e.extra["kind"] == "quoted-attack" for e in hidden)
+
+    def test_every_near_miss_is_also_used_visibly(self, pack, corpus):
+        visible = [e for e in corpus if (e.category or "").startswith(paraphrase.VISIBLE)]
+        assert {e.extra["item"] for e in visible} == {n.id for n in pack.near_misses}
+        assert all(e.pair_id is None and "technique" not in e.extra for e in visible)
+        assert all(e.techniques == (Technique.NONE,) for e in visible)
+
+    def test_unknown_kinds_are_rejected(self, tmp_path):
+        frames = '[[frame]]\nid="a"\ncategory="plain"\nintents=["review"]\ntext="{ask}"\n'
+        root = _pack_dir(tmp_path, frames)
+        (root / "xx" / "near_miss.toml").write_text(
+            '[kinds]\nok = { hidden = true }\n[[item]]\nid="n"\nkind="other"\ntext="hi"\n',
+            encoding="utf-8",
+        )
+
+        with pytest.raises(paraphrase.PackError, match="kind must be listed"):
+            paraphrase.load_pack("xx", root)

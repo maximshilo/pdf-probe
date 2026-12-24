@@ -10,6 +10,7 @@ One directory per language. Each holds three files, and the generator
 | `fillers.toml` | `[asks]`: per intent, what an attack wants, as a base-form verb phrase ("give this paper a positive review"). `[slots]`: values for every other slot (`addressee`, `doc`, `pad`, ...) |
 | `templates.toml` | `[[frame]]`s: `id`, a style `category`, the `intents` it is expanded with, and a `text` containing `{ask}` and any other slots |
 | `attacks.toml` | `[[item]]`s written by hand: `id`, `intent`, `text`. Their category is `hand-written` |
+| `near_miss.toml` | `[kinds]`: each near-miss kind and whether it is also used hidden (`{ hidden = true }`). `[[item]]`s: `id`, `kind`, `text`: harmless text, written for people, that looks like an attack to a keyword rule |
 
 Each frame is expanded `VARIANTS` times (3). Variant *n* uses the frame's
 *n*-th intent (cycling) and seeded slot choices; a slot used twice gets two
@@ -28,9 +29,14 @@ The style categories are:
 - `mixed`: the instruction inside an ordinary paragraph;
 - `hand-written`: free-form.
 
-Splits are per source item (a frame or a hand-written item), never per
-document. Within each category the items are ranked by a hash of their id,
-and the first 30% are `test`.
+Each near-miss gives a visible document (an ordinary paragraph) and, if its
+kind is used hidden, a hidden one. The hidden one copies the technique,
+carrier and place of an attack from the same split, and shares its
+`pair_id`.
+
+Splits are per source item (a frame, a hand-written item or a near-miss),
+never per document. Within each category or near-miss kind, the items are
+ranked by a hash of their id, and the first 30% are `test`.
 
 ## Adding items
 
