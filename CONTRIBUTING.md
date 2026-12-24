@@ -14,7 +14,7 @@ Install the package with its dev dependencies, ideally inside a virtualenv:
 pip install -e ".[dev,bench]"
 ```
 
-This pulls in `pytest`, `pytest-cov`, `black`, `ruff`, `nox`, `pre-commit`, `pyyaml`, and `mypy` on top of the runtime dependencies (`pypdf`, `pypdfium2` and `pillow`). The `bench` extra is kept for the benchmark harness in `bench/`, which currently needs nothing beyond those.
+This pulls in `pytest`, `pytest-cov`, `black`, `ruff`, `nox`, `pre-commit`, `pyyaml`, and `mypy` on top of the runtime dependencies (`pypdf`, `pypdfium2` and `pillow`). The `bench` extra is kept for the benchmark harness in `bench/`, which currently needs nothing beyond those. The `holdout` extra (`pyarrow`) is only needed to regenerate the sealed holdout's payload corpus.
 
 Then install the git hooks, so formatting and lint run on every commit:
 
