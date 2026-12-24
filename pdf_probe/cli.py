@@ -1,71 +1,382 @@
-"""Command-line argument parsing for pdf-probe."""
+"""The `pdf-probe` command: argument parsing and presentation only.
+
+Everything the command reports comes from `pdf_probe.scan()` and
+`pdf_probe.inspect()` (D-002); this module decides what goes where:
+
+- **stdout** is for machines: the path of the content file, the JSON
+  result (`--json`), the content itself (`-o -`) or the document model
+  (`inspect`). Nothing else is ever printed there.
+- **stderr** is for people: a short verdict summary, errors as one
+  `pdf-probe: error: ...` line, and a spinner when stderr is a terminal and
+  a scan takes more than a second. Nothing on stderr contains text from
+  the PDF, and file names are made terminal-safe.
+
+Exit codes follow `pdf_probe.exit_codes` (D-008).
+"""
 
 from __future__ import annotations
 
 import argparse
-from collections.abc import Sequence
+import json
+import os
+import sys
+import threading
+import traceback
+import unicodedata
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
+from typing import TextIO
 
-from pdf_probe.config import Config
-from pdf_probe.exit_codes import EXIT_NOT_ANALYSED, EXIT_OK, EXIT_USAGE
+from pdf_probe.api import Limits, inspect, scan
+from pdf_probe.artifacts import ArtifactManager
+from pdf_probe.detectors import PROFILES
+from pdf_probe.errors import PdfProbeError
+from pdf_probe.exit_codes import EXIT_FINDINGS, EXIT_NOT_ANALYSED, EXIT_OK, EXIT_USAGE
+from pdf_probe.logging_ import Logger, LogLevel
+from pdf_probe.model import Finding, ScanResult, Severity, Tier
+from pdf_probe.policy import FAIL_ON_CHOICES, Policy, PolicyError, describe
+from pdf_probe.semantic import RulesError
+from pdf_probe.text import for_terminal, for_terminal_lines
+
+COMMANDS = ("scan", "inspect")
+MAX_SUMMARY_LINES = 5
+_COLOURS = {
+    Tier.CLEAN: "32",
+    Tier.REVIEW: "33",
+    Tier.FLAGGED: "1;31",
+    Tier.QUARANTINE: "1;35",
+}
+
+
+class UsageError(Exception):
+    """A mistake in how pdf-probe was called (exit code 2)."""
 
 
 def build_parser() -> argparse.ArgumentParser:
+    from pdf_probe import __version__
+
     parser = argparse.ArgumentParser(
+        prog="pdf-probe",
         description=(
-            "Extract PDF metadata and text and write either a slim human-readable "
-            "report or an exhaustive full report in Markdown."
+            "Find hidden and injected content in PDFs before an AI agent reads them, "
+            "and write the text a person would see as Markdown."
+        ),
+        epilog="Run `pdf-probe scan --help` for the scan options. `scan` is the default command.",
+    )
+    parser.add_argument("--version", action="version", version=f"pdf-probe {__version__}")
+    commands = parser.add_subparsers(dest="command", metavar="COMMAND")
+
+    scan_parser = commands.add_parser(
+        "scan",
+        help="scan a PDF and write its visible text as Markdown (the default)",
+        description=(
+            "Scan a PDF for hidden or injected content, print a verdict on stderr, and write "
+            "the text a person would see as Markdown, with every hidden passage removed."
         ),
         epilog=(
-            f"Exit codes: {EXIT_OK} success; {EXIT_USAGE} usage error (including a missing "
-            f"input file); {EXIT_NOT_ANALYSED} the file couldn't be analysed or the report "
-            "couldn't be written."
+            f"Exit codes: {EXIT_OK} success, nothing at or above --fail-on; {EXIT_FINDINGS} the "
+            f"verdict reached --fail-on; {EXIT_USAGE} usage error (including a missing input "
+            f"file); {EXIT_NOT_ANALYSED} the file couldn't be analysed, or the output couldn't be "
+            "written. Verdicts: clean, review (something needs a look), flagged (hidden "
+            "instruction-like content), quarantine (could not analyse)."
         ),
     )
-    parser.add_argument("pdf", help="Path to the source PDF file")
-    parser.add_argument(
+    scan_parser.add_argument("pdf", help="the PDF to scan")
+    scan_parser.add_argument(
         "-o",
         "--output",
         metavar="PATH",
+        help="where to write the Markdown (default: <pdf>.md next to the PDF; '-' for stdout)",
+    )
+    scan_parser.add_argument(
+        "--json",
+        action="store_true",
         help=(
-            "Path to the output Markdown file "
-            "(defaults to <pdf>.md, or <pdf>.full.md with --full)"
+            "print the scan result as JSON on stdout instead of the output path, and write no "
+            "Markdown unless -o is given"
         ),
     )
-    parser.add_argument(
-        "--password",
-        default="",
-        help="Password for encrypted PDFs, if needed",
+    scan_parser.add_argument(
+        "--fail-on",
+        choices=FAIL_ON_CHOICES,
+        help="exit with code 1 when the verdict is at or above this (default: flagged)",
     )
-    parser.add_argument(
-        "--full",
-        action="store_true",
-        help="Write the exhaustive full report instead of the default slim report",
+    scan_parser.add_argument(
+        "--profile",
+        choices=PROFILES,
+        help=(
+            "fast: no rendering; standard: render pages to check what is visible (default); "
+            "thorough: higher resolution, every page"
+        ),
     )
-    parser.add_argument(
-        "-v",
-        "--verbose",
-        action="store_true",
-        help="Enable debug-level logging on stderr",
+    scan_parser.add_argument("--policy", metavar="FILE", help="a policy file (TOML)")
+    scan_parser.add_argument(
+        "--rules",
+        metavar="FILE",
+        action="append",
+        default=[],
+        help="extra wording rules (TOML); repeat for several files",
     )
+    scan_parser.add_argument("--password", default="", help="password for an encrypted PDF")
+    scan_parser.add_argument(
+        "--timeout",
+        type=_positive_float,
+        default=Limits().timeout,
+        metavar="SECONDS",
+        help=f"give up on a file after this long (default: {Limits().timeout:g})",
+    )
+    _verbosity(scan_parser)
+
+    inspect_parser = commands.add_parser(
+        "inspect",
+        help="print the document model (text spans and their attributes) as JSON",
+        description=(
+            "Print what pdf-probe extracted from a PDF as JSON: every text span with its "
+            "position and rendering attributes, side-channel text and active content. "
+            "Useful for understanding a finding or reporting a false positive."
+        ),
+    )
+    inspect_parser.add_argument("pdf", help="the PDF to inspect")
+    inspect_parser.add_argument("--password", default="", help="password for an encrypted PDF")
+    inspect_parser.add_argument(
+        "--page", type=int, metavar="N", help="only this page's spans (1-based)"
+    )
+    _verbosity(inspect_parser)
     return parser
 
 
-def parse_args(argv: Sequence[str] | None = None) -> Config:
-    args = build_parser().parse_args(argv)
-
-    pdf_path = Path(args.pdf).expanduser().resolve()
-    if args.output:
-        output_path = Path(args.output).expanduser().resolve()
-    elif args.full:
-        output_path = pdf_path.with_suffix(".full.md")
-    else:
-        output_path = pdf_path.with_suffix(".md")
-
-    return Config(
-        pdf_path=pdf_path,
-        output_path=output_path,
-        password=args.password,
-        full=args.full,
-        verbose=args.verbose,
+def _verbosity(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("-q", "--quiet", action="store_true", help="print nothing on stderr")
+    parser.add_argument(
+        "-v", "--verbose", action="store_true", help="debug logging and tracebacks on stderr"
     )
+
+
+def _positive_float(value: str) -> float:
+    try:
+        number = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a number: {value!r}") from None
+    if number <= 0:
+        raise argparse.ArgumentTypeError("must be greater than 0")
+    return number
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if arguments and arguments[0] not in (*COMMANDS, "-h", "--help", "--version"):
+        arguments.insert(0, "scan")
+    parser = build_parser()
+    args = parser.parse_args(arguments)
+    if args.command is None:
+        parser.print_help(sys.stderr)
+        return EXIT_USAGE
+    if args.verbose:
+        Logger.configure(LogLevel.DEBUG)
+    try:
+        if args.command == "inspect":
+            return _inspect(args)
+        return _scan(args)
+    except UsageError as exc:
+        return _error(args, EXIT_USAGE, str(exc))
+    except Exception as exc:  # a bug in pdf-probe: still one line, and fail closed
+        return _error(
+            args, EXIT_NOT_ANALYSED, f"unexpected error: {type(exc).__name__}: {exc}", exc
+        )
+
+
+# ------------------------------------------------------------------ scan
+
+
+def _scan(args: argparse.Namespace) -> int:
+    pdf = Path(args.pdf).expanduser()
+    _check_input(pdf)
+    if args.json and args.output == "-":
+        raise UsageError("--json and -o - would both print to stdout; choose one")
+    try:
+        policy = Policy.load(Path(args.policy)) if args.policy else Policy.default()
+    except PolicyError as exc:
+        raise UsageError(str(exc)) from exc
+    if args.fail_on:
+        policy = replace(policy, fail_on=None if args.fail_on == "never" else Tier(args.fail_on))
+    output = _output_path(pdf, args)
+    with _spinner(pdf, quiet=args.quiet or args.verbose):
+        try:
+            result = scan(
+                pdf,
+                policy=policy,
+                profile=args.profile,
+                password=args.password,
+                rules=[Path(rule) for rule in args.rules],
+                limits=replace(Limits(), timeout=args.timeout),
+                content=output is not None,
+            )
+        except RulesError as exc:
+            raise UsageError(str(exc)) from exc
+    if result.verdict.tier is Tier.QUARANTINE:
+        if args.json:
+            _print_json(result)
+        return _error(args, EXIT_NOT_ANALYSED, f"could not analyse {pdf.name}: {result.error}")
+    if output is not None:
+        assert result.content is not None
+        if output == "-":
+            sys.stdout.write(result.content)
+        else:
+            try:
+                ArtifactManager(Logger("pdf_probe")).save(Path(output), result.content)
+            except OSError as exc:
+                reason = exc.strerror or str(exc)
+                return _error(args, EXIT_NOT_ANALYSED, f"could not write {output}: {reason}", exc)
+    if args.json:
+        _print_json(result)
+    elif output not in (None, "-"):
+        print(for_terminal(str(output)) if sys.stdout.isatty() else output)
+    if not args.quiet:
+        _summary(result, pdf, output, sys.stderr)
+    return EXIT_FINDINGS if policy.fails(result.verdict.tier) else EXIT_OK
+
+
+def _check_input(pdf: Path) -> None:
+    if not pdf.exists():
+        raise UsageError(f"PDF not found: {pdf}")
+    if pdf.is_dir():
+        raise UsageError(f"{pdf} is a directory; give the path of a PDF")
+
+
+def _output_path(pdf: Path, args: argparse.Namespace) -> str | None:
+    if args.output:
+        return str(args.output) if args.output == "-" else str(Path(args.output).expanduser())
+    if args.json:
+        return None
+    return str(pdf.with_suffix(".md"))
+
+
+def _print_json(result: ScanResult) -> None:
+    sys.stdout.write(safe_json(replace(result, content=None).to_json()) + "\n")
+
+
+def safe_json(data: object) -> str:
+    """Compact JSON on one line, with format characters (bidi controls,
+    zero-width characters) and line separators escaped, so text from a PDF
+    can't reorder or split a line in a terminal that displays it."""
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    return "".join(
+        f"\\u{ord(char):04x}" if unicodedata.category(char) in ("Cf", "Zl", "Zp") else char
+        for char in text
+    )
+
+
+# -------------------------------------------------------------- inspect
+
+
+def _inspect(args: argparse.Namespace) -> int:
+    from pdf_probe.model import to_json
+
+    pdf = Path(args.pdf).expanduser()
+    _check_input(pdf)
+    try:
+        document = inspect(pdf, password=args.password)
+    except PdfProbeError as exc:
+        return _error(args, EXIT_NOT_ANALYSED, f"could not analyse {pdf.name}: {exc}")
+    data = to_json(document)
+    if args.page is not None:
+        if not 1 <= args.page <= document.page_count:
+            raise UsageError(f"--page must be between 1 and {document.page_count}")
+        data["pages"] = [data["pages"][args.page - 1]]
+    sys.stdout.write(safe_json(data) + "\n")
+    return EXIT_OK
+
+
+# ------------------------------------------------------------- stderr
+
+
+def _summary(result: ScanResult, pdf: Path, output: str | None, stream: TextIO) -> None:
+    """The verdict for a person: one line, then the findings that matter."""
+    colour = stream.isatty() and "NO_COLOR" not in os.environ
+    tier = result.verdict.tier
+    tier_text = f"\x1b[{_COLOURS[tier]}m{tier.value}\x1b[0m" if colour else tier.value
+    serious = sorted(
+        (f for f in result.findings if f.severity >= Severity.MEDIUM),
+        key=lambda f: (-f.severity.rank, f.id),
+    )
+    minor = len(result.findings) - len(serious)
+    counts = ", ".join(
+        f"{n} {severity.value}"
+        for severity in (Severity.HIGH, Severity.MEDIUM, Severity.LOW, Severity.INFO)
+        if (n := sum(1 for f in result.findings if f.severity is severity))
+    )
+    noun = "finding" if len(result.findings) == 1 else "findings"
+    details = f" ({len(result.findings)} {noun}: {counts})" if result.findings else ""
+    lines = [f"{for_terminal(pdf.name)}: {tier_text}{details}"]
+    for finding in serious[:MAX_SUMMARY_LINES]:
+        lines.append(
+            f"  {finding.severity.value:<6}  {_where(finding):<5}  {describe_short(finding)}"
+        )
+    hidden = len(serious) - MAX_SUMMARY_LINES
+    if hidden > 0:
+        lines.append(f"  … and {hidden} more (use --json for all of them)")
+    elif minor and not serious:
+        lines.append("  Minor findings only; use --json to see them.")
+    if result.gaps:
+        noun = "analysis gap" if len(result.gaps) == 1 else "analysis gaps"
+        lines.append(f"  Note: {len(result.gaps)} {noun}: {result.gaps[0].reason}")
+    if output not in (None, "-"):
+        passages = sum(1 for f in result.findings if f.severity >= Severity.LOW and f.span_ids)
+        if passages:
+            noun = "passage" if passages == 1 else "passages"
+            lines.append(f"Wrote {for_terminal(str(output))} without {passages} hidden {noun}.")
+    stream.write("\n".join(lines) + "\n")
+
+
+def _where(finding: Finding) -> str:
+    if finding.page is not None:
+        return f"p.{finding.page}"
+    return "-"
+
+
+def describe_short(finding: Finding) -> str:
+    """The finding's title and evidence, without the page (shown in its own column)."""
+    return describe(replace(finding, page=None, location=None))
+
+
+@contextmanager
+def _spinner(pdf: Path, *, quiet: bool) -> Iterator[None]:
+    """A one-line spinner on a terminal's stderr, shown only if the scan takes over 1 s."""
+    stream = sys.stderr
+    if quiet or not stream.isatty():
+        yield
+        return
+    done = threading.Event()
+
+    def spin() -> None:
+        if done.wait(1.0):
+            return
+        frames = "|/-\\"
+        index = 0
+        while not done.wait(0.1):
+            stream.write(f"\r{frames[index % 4]} Scanning {for_terminal(pdf.name)}")
+            stream.flush()
+            index += 1
+        stream.write("\r\x1b[K")
+        stream.flush()
+
+    thread = threading.Thread(target=spin, daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        done.set()
+        thread.join(1.0)
+
+
+def _error(
+    args: argparse.Namespace, code: int, message: str, exc: BaseException | None = None
+) -> int:
+    verbose = getattr(args, "verbose", False)
+    if exc is not None and verbose:
+        sys.stderr.write(for_terminal_lines("".join(traceback.format_exception(exc))))
+    hint = " (run with --verbose for details)" if exc is not None and not verbose else ""
+    print(f"pdf-probe: error: {for_terminal(message)}{hint}", file=sys.stderr)
+    return code

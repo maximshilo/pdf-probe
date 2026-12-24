@@ -8,7 +8,8 @@ from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _installed_version
 
 from pdf_probe.api import Limits, inspect, scan
-from pdf_probe.application import Application, build_report, main
+from pdf_probe.application import Application, build_report
+from pdf_probe.cli import main
 from pdf_probe.config import Config
 from pdf_probe.detectors import PROFILES
 from pdf_probe.model import Document, Finding, ScanResult, Severity, Tier, Verdict

@@ -89,7 +89,13 @@ def test_size_and_page_limits(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("program", "message"),
     [
-        ("import os; os.abort()", "crashed (SIGABRT)" if sys.platform != "win32" else "stopped"),
+        # SIGKILL rather than os.abort(): macOS files a crash report (and shows a
+        # dialog) for every SIGABRT, but not for a killed process.
+        pytest.param(
+            "import os, signal; os.kill(os.getpid(), signal.SIGKILL)",
+            "crashed (SIGKILL)",
+            marks=pytest.mark.skipif(sys.platform == "win32", reason="no SIGKILL on Windows"),
+        ),
         ("import time; time.sleep(30)", "timed out after 1 s"),
         ("print('not json')", "malformed answer"),
         ("import sys; sys.exit(3)", "stopped unexpectedly (exit code 3)"),

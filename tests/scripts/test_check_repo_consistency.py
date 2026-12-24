@@ -53,7 +53,7 @@ def repo(tmp_path: Path) -> Path:
         | Code | Meaning |
         |---|---|
         | `0` | Success. |
-        | `1` | Reserved for findings. |
+        | `1` | The verdict reached `--fail-on`. |
         | `2` | Usage error. |
         | `3` | The file couldn't be analysed. |
         """,
@@ -130,7 +130,7 @@ def repo(tmp_path: Path) -> Path:
         "README.md",
         "![Tests](https://github.com/o/r/actions/workflows/tests.yml/badge.svg)\n"
         "Exit codes: `0` success, `2` usage error,\n`3` the file couldn't be analysed.\n"
-        "`1` is reserved for findings.\n",
+        "`1` the verdict reached `--fail-on`.\n",
     )
     write(tmp_path, "docs/brand/logo.svg", "<svg/>\n")
     write(tmp_path, "docs/brand/logo.png", "png")
@@ -245,7 +245,9 @@ def test_consistent_repository_passes(consistency, repo):
         ),
         (lambda r: replace(r, "README.md", "`2` usage error", "`2` bad usage"), "exit-codes"),
         (
-            lambda r: replace(r, "docs/wiki/Exit-Codes.md", "| `1` | Reserved", "| `1` | Findings"),
+            lambda r: replace(
+                r, "docs/wiki/Exit-Codes.md", "| `1` | The verdict reached", "| `1` | Findings"
+            ),
             "exit-codes",
         ),
     ],
@@ -253,6 +255,15 @@ def test_consistent_repository_passes(consistency, repo):
 def test_each_drift_is_reported_by_its_check(consistency, repo, mutate, expected):
     mutate(repo)
     assert failing(consistency, repo) == {expected}
+
+
+def test_wiki_links_in_code_blocks_and_escaped_table_links_are_handled(consistency, repo):
+    write(
+        repo,
+        "docs/wiki/Usage.md",
+        "| a | [[Back\\|Home]] |\n\n```toml\n[[rule]]\nid = 'x'\n```\n",
+    )
+    assert failing(consistency, repo) == set()
 
 
 def test_real_repository_is_consistent(consistency):

@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import sys
 import traceback
-from collections.abc import Sequence
 from pathlib import Path
 
-from pdf_probe.cli import parse_args
 from pdf_probe.config import Config
 from pdf_probe.context import ExecutionContext
 from pdf_probe.errors import PdfProbeError, StageExecutionError
@@ -103,8 +101,3 @@ def build_report(pdf_path: Path, output_path: Path, password: str, full: bool) -
     """
     config = Config(pdf_path=pdf_path, output_path=output_path, password=password, full=full)
     return Application(config).render_report()
-
-
-def main(argv: Sequence[str] | None = None) -> int:
-    config = parse_args(argv)
-    return Application(config).run()

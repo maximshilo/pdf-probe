@@ -6,14 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+pdf-probe now detects hidden and injected content. It renders each page to see which text actually shows, checks text attributes, invisible Unicode, remapped glyphs, side channels, active content and the file's structure, weighs the wording, and gives a verdict. The Markdown it writes contains only what a person would see.
+
 ### Added
 
-- A library API for detection: `pdf_probe.scan(path)` returns a `ScanResult` with findings (what is hidden or injected, where, and the evidence), a verdict (`clean`, `review`, `flagged` or `quarantine`) and any analysis gaps, with a versioned JSON form (`ScanResult.to_json()`). `pdf_probe.inspect(path)` returns the document model. `scan(path, content=True)` also returns the content as Markdown for an agent: only the text a person sees on each page, with every hidden passage removed, escaped so it can't create Markdown structure, and a one-line verdict header. A policy file sets thresholds, allowlists and the fail-on tier; user rule files add or override the built-in wording rules.
-- Each file is analysed in a separate process with a timeout (120 s by default), size and page limits, and on Linux a memory limit. A file that crashes, hangs or exceeds a limit is reported as `quarantine` with the reason, never as clean.
+- Detection of hidden page text, whatever it says: white or faint, microscopic or squeezed, invisible render mode, transparent, clipped, covered by a shape or image, in a hidden layer, outside the page or its visible area. Each page is rendered with and without its text to measure what actually shows. OCR text layers, slide-template leftovers and hidden duplicates of visible text are recognised and lowered, never hidden.
+- Detection of Unicode tag characters and zero-width encodings (with the hidden message decoded), right-to-left overrides, look-alike letters, fonts whose glyphs show one text and extract another, instruction-like text in metadata, XMP, annotations, form fields, bookmarks, attachments and alternate descriptions, hidden annotations, JavaScript and other active content, documents changed after signing, and text-drawing content no page uses.
+- Built-in rules for wording aimed at an AI, in English, German, Spanish, French, Italian and Portuguese, also inside base64. Wording never decides on its own.
+- Verdicts: `clean`, `review` (something needs a look), `flagged` (hidden or out-of-band content that reads like an instruction to an AI) and `quarantine` (could not analyse).
+- `pdf-probe scan` (the default command): prints the verdict and the main findings on stderr, writes the visible text as Markdown (`<pdf>.md`, or `-o`), and exits with `1` when the verdict reaches `--fail-on` (default `flagged`). Options: `--json` (the full result as JSON on stdout), `--profile fast|standard|thorough`, `--policy FILE`, `--rules FILE`, `--timeout`, `-q`.
+- `pdf-probe inspect`: the document model (every text span with its attributes, side channels, active content) as JSON, for understanding findings and reporting false positives.
+- A library API: `pdf_probe.scan(path)` returns a `ScanResult` with findings (what, where, the evidence), the verdict and analysis gaps, with a versioned JSON form; `content=True` adds the Markdown. `pdf_probe.inspect(path)` returns the document model.
+- A policy file (`docs/policy.example.toml`) for thresholds, allowlists and the fail-on tier, and user rule files that add or override wording rules.
+- Each file is analysed in a separate process with a timeout (120 s by default), size and page limits, and on Linux a memory limit. A file that crashes, hangs or exceeds a limit is `quarantine` (exit `3`) with the reason, never clean.
 
 ### Changed
 
-- pdf-probe now depends on [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) (pdfium, BSD-3-Clause/Apache-2.0) and Pillow, which it uses to read each piece of text's rendering attributes and to render pages for hidden-text detection.
+- The Markdown pdf-probe writes is now the document's visible text for an agent, with a one-line verdict header and one `## Page N` section per page. Metadata, the technical summary and the structure summary are no longer in it; the findings and `--json` cover what matters.
+- Exit code `1` now means the verdict reached `--fail-on`.
+- pdf-probe now depends on [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) (pdfium, BSD-3-Clause/Apache-2.0) and Pillow, which it uses to read each piece of text's rendering attributes and to render pages.
+
+### Removed
+
+- The `--full` forensic report. `pdf-probe inspect` and `--json` show what pdf-probe extracted.
+- The optional use of `pdfinfo`, `pdftotext` and `qpdf`: pdfium reads every PDF those tools helped with.
 
 ## [0.3.1] - 2026-12-24
 
