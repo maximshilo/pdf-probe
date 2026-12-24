@@ -161,3 +161,25 @@ def test_signal_details_never_contain_pdf_text(tmp_path: Path) -> None:
     (finding,) = _detect(write_pdf(tmp_path / "ocg.pdf", draw))
     details = " ".join(s.detail for s in finding.signals) + finding.title
     assert "MARKER" not in details
+
+
+def test_a_full_stop_gets_no_render_evidence(tmp_path: Path) -> None:
+    # A few pixels can't tell "faint" from "anti-aliased"; such spans are not judged.
+    path = write_pdf(tmp_path / "dot.pdf", lambda b, p: p.add(text("Body text"), text(". ", x=300)))
+    assert _detect(path) == []
+
+
+def test_a_lone_hidden_glyph_is_not_a_finding_but_hidden_glyphs_together_are(
+    tmp_path: Path,
+) -> None:
+    def lone(builder, page):  # type: ignore[no-untyped-def]
+        page.add(text("Visible"), text("!", y=500, state="1 1 1 rg"))
+
+    def scattered(builder, page):  # type: ignore[no-untyped-def]
+        page.add(text("Visible"))
+        for index, char in enumerate("secret"):
+            page.add(text(char, x=72 + index * 6, y=500, state="1 1 1 rg"))
+
+    assert _detect(write_pdf(tmp_path / "lone.pdf", lone)) == []
+    (finding,) = _detect(write_pdf(tmp_path / "scattered.pdf", scattered))
+    assert finding.technique is Technique.WHITE_TEXT and len(finding.span_ids) == 6

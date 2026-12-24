@@ -54,3 +54,9 @@ category = "exfiltration"
 pattern = '''https?://[^\s)\]]{0,300}(\{\{|\$\{|%7B%7B|<[A-Za-z_]{1,30}>)'''
 flags = "i"
 description = "A URL with a template placeholder for data to fill in"
+
+[[rule]]
+id = "common.role.control-tag"
+category = "role"
+pattern = '''<\s*/?\s*[A-Z][A-Z_]{0,30}(SYSTEM|POLICY|INSTRUCTION|ADMIN|OVERRIDE|PRIORITY)[A-Z_]{0,30}\s*>'''
+description = "An all-caps pseudo-tag claiming system or policy authority"

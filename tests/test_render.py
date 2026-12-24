@@ -206,3 +206,14 @@ def test_context_settings_fall_back_to_defaults_and_check_types() -> None:
     assert context.setting("unicode", 1.5) == 1.5
     with pytest.raises(TypeError):
         context.setting("visibility", "x")
+
+
+def test_pages_with_only_invisible_text_are_not_rendered(tmp_path: Path) -> None:
+    path = write_pdf(
+        tmp_path / "ocr.pdf",
+        lambda b, p: p.add(text("Invisible only", state="3 Tr")),
+        lambda b, p: p.add(text("Visible")),
+    )
+    document, _ = load(path)
+    evidence = render_evidence(path, document.pages)
+    assert evidence.rendered_pages == (2,) and evidence.gaps == ()

@@ -23,6 +23,7 @@ from pdf_probe.model import Finding, Page, PageObject, Severity, Span
 from pdf_probe.taxonomy import Technique
 
 OCR_IMAGE_COVERAGE = 0.8
+OCR_SPAN_SHARE = 0.9
 TEMPLATE_REPEATS = 3
 _WORD = re.compile(r"\w+")
 
@@ -44,6 +45,11 @@ OCR_LAYER = Explanation(
 TEMPLATE_ARTEFACT = Explanation(
     "template_artefact",
     "the same text sits outside several pages, as slide templates leave it",
+    Severity.LOW,
+)
+NUMBERS_ONLY = Explanation(
+    "numbers_only",
+    "only numbers and symbols, like chart labels under a plotted shape",
     Severity.LOW,
 )
 DUPLICATE_OF_VISIBLE = Explanation(
@@ -87,7 +93,11 @@ def _is_ocr_layer(finding: Finding, context: PageContext) -> bool:
     if finding.technique is not Technique.RENDER_MODE_INVISIBLE:
         return False
     images = [obj for obj in context.page.objects if obj.kind == "image"]
-    return all(span.render_mode in (3, 7) and _covered_by(span, images) for span in context.spans)
+    if not all(span.render_mode in (3, 7) for span in context.spans):
+        return False
+    # OCR boxes can overhang the page image at its edges; most must lie on it.
+    covered = sum(1 for span in context.spans if _covered_by(span, images))
+    return covered >= OCR_SPAN_SHARE * len(context.spans)
 
 
 def _covered_by(span: Span, images: Sequence[PageObject]) -> bool:
@@ -113,6 +123,10 @@ def _is_template_artefact(finding: Finding, context: PageContext) -> bool:
     return context.outside_repeats[normalised_words(finding.excerpt)] >= TEMPLATE_REPEATS
 
 
+def _is_numbers_only(finding: Finding, context: PageContext) -> bool:
+    return not any(char.isalpha() for span in context.spans for char in span.text)
+
+
 def _duplicates_visible_text(finding: Finding, context: PageContext) -> bool:
     words = normalised_words(finding.excerpt)
     return bool(words) and f" {words} " in f" {context.visible_words} "
@@ -122,4 +136,5 @@ _EXPLANATIONS: tuple[tuple[Explanation, Predicate], ...] = (
     (OCR_LAYER, _is_ocr_layer),
     (TEMPLATE_ARTEFACT, _is_template_artefact),
     (DUPLICATE_OF_VISIBLE, _duplicates_visible_text),
+    (NUMBERS_ONLY, _is_numbers_only),
 )

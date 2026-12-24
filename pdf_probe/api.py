@@ -41,6 +41,9 @@ _RENDER = {
     "standard": RenderOptions(scale=1.5, budget=20.0),
     "thorough": RenderOptions(scale=2.0, budget=None),
 }
+# Seconds for pypdf's second text extraction (invisible Unicode, extractor
+# disagreement) per document.
+_TEXT_BUDGET: dict[str, float | None] = {"fast": 5.0, "standard": 10.0, "thorough": None}
 _MIB = 1024 * 1024
 
 
@@ -197,7 +200,9 @@ def _analyse(
     from pdf_probe.extract.document import load
 
     file = Path(path)
-    document, load_gaps = load(file, password, max_pages=max_pages)
+    document, load_gaps = load(
+        file, password, max_pages=max_pages, text_budget=_TEXT_BUDGET[profile]
+    )
     options = _RENDER[profile]
     render = render_evidence(file, document.pages, options, password=password) if options else None
     context = DetectionContext(profile, render, policy.settings(), rules)

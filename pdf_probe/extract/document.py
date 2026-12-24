@@ -10,6 +10,7 @@ gap and the rest of the model is still built.
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Any
 
@@ -34,7 +35,11 @@ from pdf_probe.model import (
 
 
 def load(
-    path: Path, password: str = "", *, max_pages: int | None = None
+    path: Path,
+    password: str = "",
+    *,
+    max_pages: int | None = None,
+    text_budget: float | None = None,
 ) -> tuple[Document, tuple[AnalysisGap, ...]]:
     """The document model of `path`, and the analysis steps that failed."""
     pdf = open_pdf(path, password)
@@ -64,7 +69,7 @@ def load(
         channels, channel_gaps = extract_channels(reader)
         active, active_gaps = extract_active(reader)
         gaps += channel_gaps + active_gaps
-        pages, text_gaps = _with_pypdf_text(pages, reader)
+        pages, text_gaps = _with_pypdf_text(pages, reader, text_budget)
         gaps += text_gaps
         try:
             hidden_layers = _hidden_layers(reader)
@@ -99,9 +104,16 @@ def _open_reader(path: Path, password: str) -> PdfReader:
 
 
 def _with_pypdf_text(
-    pages: tuple[Page, ...], reader: PdfReader
+    pages: tuple[Page, ...], reader: PdfReader, budget: float | None = None
 ) -> tuple[tuple[Page, ...], list[AnalysisGap]]:
+    """Each page's text as pypdf extracts it, within `budget` seconds.
+
+    pypdf re-reads a page's fonts for every page, which on some scans costs
+    a third of a second per page; pages past the budget keep empty pypdf
+    text and are recorded as a gap.
+    """
     gaps: list[AnalysisGap] = []
+    start = time.perf_counter()
     if len(reader.pages) != len(pages):
         gaps.append(
             AnalysisGap(
@@ -111,9 +123,19 @@ def _with_pypdf_text(
             )
         )
     updated = []
+    stopped = False
     for index, page in enumerate(pages):
         text = ""
-        if index < len(reader.pages):
+        if not stopped and budget is not None and time.perf_counter() - start >= budget:
+            stopped = True
+            gaps.append(
+                AnalysisGap(
+                    "pypdf_text",
+                    f"second text extraction stopped after page {index} of {len(pages)} "
+                    f"(budget {budget:g} s); invisible Unicode wasn't checked on later pages",
+                )
+            )
+        if not stopped and index < len(reader.pages):
             try:
                 text = reader.pages[index].extract_text() or ""
             except Exception as exc:

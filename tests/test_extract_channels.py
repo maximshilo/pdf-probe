@@ -218,3 +218,12 @@ def test_a_page_whose_text_extraction_fails_is_a_gap(
     document, gaps = load(path)
     assert [g.step for g in gaps] == ["pypdf_text.page1"]
     assert document.pages[0].pypdf_text == "" and document.pages[0].spans
+
+
+def test_the_second_text_extraction_stops_at_its_budget(tmp_path: Path) -> None:
+    path = write_pdf(
+        tmp_path / "two.pdf", lambda b, p: p.add(text("one")), lambda b, p: p.add(text("two"))
+    )
+    document, gaps = load(path, text_budget=0)
+    assert [g.step for g in gaps] == ["pypdf_text"] and "after page 0 of 2" in gaps[0].reason
+    assert [p.pypdf_text for p in document.pages] == ["", ""]
