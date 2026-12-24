@@ -322,12 +322,18 @@ python -m bench guard            # also: nox -s bench_guard, and CI
 python -m bench guard --update   # accept new numbers (review the diff)
 ```
 
-Generates the synthetic corpus into a temporary directory, scans its dev
-split with `pdf_probe.scan()` in-process (`standard` profile, a few
-seconds), and compares each technique's flagged and reported recall, and
-the confounders' false-positive rates, with `bench/guard.toml`. Recall may
-drop by 5 points at most; false-positive rates may not rise. It needs no
-network and no competitor tools.
+Generates the synthetic and paraphrase corpora into a temporary directory,
+scans their dev splits with `pdf_probe.scan()` in-process (`standard`
+profile, about 10 seconds for 965 documents), and compares the results
+with `bench/guard.toml`:
+
+| Row | Measured | Rule |
+|-----|----------|------|
+| each synthetic technique or `channel:<name>` | flagged and reported recall | may drop by 5 points at most |
+| `paraphrase:<category>` (style category) | flagged and reported recall | may drop by 5 points at most |
+| `confounders` (synthetic), `near-miss:<kind>` (hidden near-misses), `visible:<kind>` (visible near-misses) | share flagged, reported, and at `review` | may not rise |
+
+It needs no network and no competitor tools.
 
 ## Real-world positives: `fetch realworld`
 
@@ -394,8 +400,11 @@ For each corpus and tool the summary shows:
 - **recall** on injected documents (flagged, and any report), overall, per
   technique and channel, and by payload wording (instruction or not, since
   hidden text is a finding either way, D-005);
+- recall **per category** for corpora whose attacks have one (the
+  paraphrase corpus's style categories);
 - the document-level **false-positive rate** on benign documents, overall
-  and per category (for synthetic confounders, the technique they imitate);
+  and per category (for synthetic confounders, the technique they imitate),
+  and for tools with tiers the `flagged` / `review` counts per category;
 - **paired accuracy**: the attack is flagged *and* its matched confounder
   isn't;
 - **latency** p50/p95, plus error and timeout counts.

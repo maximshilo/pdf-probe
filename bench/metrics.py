@@ -4,8 +4,10 @@ For each tool and corpus:
 
 - recall on injected documents, both for the tool's alarm (`flagged`) and
   for any report at all (`reported`), overall and per technique and channel;
+- recall per category, for corpora whose injected documents have one (the
+  paraphrase corpus's style categories);
 - the document-level false-positive rate on benign documents, overall and
-  per category;
+  per category, with the `review` count for tools with verdict tiers;
 - paired accuracy: the injected file is flagged *and* its matched benign
   confounder is not, the CrackedPDFs-style measure of whether a tool
   detects concealment rather than unusual structure;
@@ -127,6 +129,9 @@ class ToolMetrics:
     by_technique: dict[str, Tally] = field(default_factory=lambda: defaultdict(Tally))
     by_channel: dict[str, Tally] = field(default_factory=lambda: defaultdict(Tally))
     by_category: dict[str, Tally] = field(default_factory=lambda: defaultdict(Tally))
+    """Benign documents by category."""
+    recall_by_category: dict[str, Tally] = field(default_factory=lambda: defaultdict(Tally))
+    """Injected documents by category, where they have one."""
     # Injected documents by whether the payload is phrased as an instruction:
     # hidden text is a finding either way (D-005).
     by_wording: dict[str, Tally] = field(default_factory=lambda: defaultdict(Tally))
@@ -162,6 +167,9 @@ class ToolMetrics:
             "by_channel": {k: v.to_json() for k, v in sorted(self.by_channel.items())},
             "by_category": {k: v.to_json() for k, v in sorted(self.by_category.items())},
             "by_wording": {k: v.to_json() for k, v in sorted(self.by_wording.items())},
+            "recall_by_category": {
+                k: v.to_json() for k, v in sorted(self.recall_by_category.items())
+            },
             "false_positives": sorted(self.false_positives),
         }
 
@@ -200,6 +208,8 @@ def compute(rows: Iterable[Row]) -> dict[str, dict[str, ToolMetrics]]:
                 m.by_wording["instruction" if row.has_instruction else "non-instruction"].add(
                     result
                 )
+                if row.category is not None:
+                    m.recall_by_category[row.category].add(result)
             else:
                 m.benign.add(result)
                 m.by_category[row.category or "uncategorised"].add(result)
