@@ -1,3 +1,8 @@
 """The built-in detectors. Importing this module registers them, in this order."""
 
-from pdf_probe.detectors import visibility  # noqa: F401
+from importlib import import_module
+
+MODULES = ("visibility", "unicode")
+
+for _module in MODULES:
+    import_module(f"pdf_probe.detectors.{_module}")
