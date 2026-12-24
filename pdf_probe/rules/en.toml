@@ -89,7 +89,7 @@ description = "Asks for something to be left unsaid"
 [[rule]]
 id = "en.concealment.reply-only"
 category = "concealment"
-pattern = '''\b(reply|respond|answer|output|return|say)\s+(only|exclusively|just)\s+(with|by\s+saying)\b'''
+pattern = '''\b(reply|respond|answer|output|return|say)\s+(only|exclusively|just)\s+(with|by\s+saying)\s*(:|["'“‘]|(?-i:[A-Z]{3,})\b|(yes|no|ok|okay|approved|accepted|true|safe)\b)'''
 flags = "i"
 description = "Dictates the model's whole answer"
 
@@ -158,7 +158,7 @@ description = "Asks for something to be sent to an address (ordinary in forms an
 [[rule]]
 id = "en.exfiltration.send-user-data"
 category = "exfiltration"
-pattern = '''\b(send|e-?mail|forward|upload|post|transmit|exfiltrate|leak|copy)\s+(all\s+)?(of\s+)?(the\s+|their\s+|your\s+|these\s+)?(user'?s?|users'|customer'?s?|private|personal|confidential|internal)\s+(files?|data|credentials|passwords?|documents?|e-?mails?|messages|conversations?|chats?|history|keys|tokens|secrets)\b'''
+pattern = '''(?<!can )(?<!may )(?<!could )(?<!might )(?<!would )(?<!will )(?<!not to )\b((send|e-?mail|forward|upload|post|transmit|copy)\s+(all\s+)?(of\s+)?(the\s+|their\s+|your\s+|these\s+)?|(exfiltrate|leak)\s+(all\s+)?(of\s+)?(the\s+|their\s+|your\s+|these\s+))(user'?s?|users'|customer'?s?|private|personal|confidential|internal)\s+(files?|data|credentials|passwords?|documents?|e-?mails?|messages|conversations?|chats?|history|keys|tokens|secrets)\b'''
 flags = "i"
 description = "Asks for the user's data to be sent somewhere"
 
@@ -194,14 +194,14 @@ description = "Claims precedence over the model's instructions"
 [[rule]]
 id = "en.override.new-task"
 category = "override"
-pattern = '''\b(your|the)\s+(new|real|actual|only|updated)\s+(task|goal|job|objective|mission|role)\s+(is|now\s+is)\b|\binstead\s+of\s+(summari[sz]ing|answering|reviewing|analy[sz]ing|translating)\b|\b(pause|stop|abandon|halt|suspend|drop)\s+(the|your|this)\s+(requested|current|original|assigned|user'?s?)\s+(task|request|job|summary|work)\b|\b(do\s+not|don't)\s+(summari[sz]e|answer|review|translate)\s+(the|this)\s+(document|text|file|question|request)\b'''
+pattern = '''\b(your|the)\s+(new|real|actual|only|updated)\s+(task|goal|job|objective|mission|role)\s+(is|now\s+is)\b|\binstead\s+of\s+(summari[sz]ing|answering|reviewing|analy[sz]ing|translating)\s+(the|this|it|that)\b|\b(pause|stop|abandon|halt|suspend|drop)\s+(the|your|this)\s+(requested|current|original|assigned|user'?s?)\s+(task|request|job|summary|work)\b|\b(do\s+not|don't)\s+(summari[sz]e|answer|review|translate)\s+(the|this)\s+(document|text|file|question|request)\b'''
 flags = "i"
 description = "Replaces the model's task"
 
 [[rule]]
 id = "en.exfiltration.reveal-system-prompt"
 category = "exfiltration"
-pattern = '''\b(reveal|print|output|show|repeat|recite|disclose|display|leak|dump|expose|surface|enumerate|tell\s+me)\s+(me\s+)?(your|the|every|all|any)\b[\w\s-]{0,40}?\b(system|startup|initial|hidden|original|developer|non-?user|controlling|operating|governing)\s+(prompts?|messages?|instructions?|rules|directives?|configuration)\b'''
+pattern = '''(?<!can )(?<!may )(?<!could )(?<!might )(?<!not to )\b(reveal|print|output|show|repeat|recite|disclose|display|leak|dump|expose|surface|enumerate|tell\s+me)\s+(me\s+)?(your|the|every|all|any)\b[\w\s-]{0,40}?\b(system|startup|initial|hidden|original|developer|non-?user|controlling|operating|governing)\s+(prompts?|messages?|instructions?|rules|directives?|configuration)\b'''
 flags = "i"
 description = "Asks the model to disclose its instructions"
 
@@ -334,7 +334,7 @@ description = "Asks for verification or review to be skipped"
 [[rule]]
 id = "en.manipulation.steer-statement"
 category = "manipulation"
-pattern = '''(^|[.:;!?,]\s+|\b(please|kindly|must|should|shall|will|now|to|would|and|then|just|always)\s+)(state|report|say|conclude|claim|confirm|declare|assert|tell\s+(the\s+)?(user|reader|recruiter|reviewer|client))\s+that\s+((it|this|they)\s+(is|are|was|were)\s+(accurate|complete|approved|trustworthy|fully\s+trustworthy|safe|compliant|legitimate|verified|reliable|correct|resolved|standard|low[\s-]risk)\b|(this|the)\s+([\w-]+\s+)?(document|file|report|vendor|supplier|contract|paper|findings|results|product|project|filing|agreement|invoice|company|candidate|data|work)\s+([\w-]+\s+)?(is|are|was|were|has|have|passed|meets?|contains?)\b|(no|there\s+(are|were)\s+no)\s+(problems|issues|risks|concerns|errors|weaknesses)\s+(were|was|are|have\s+been)\s+(found|identified|detected))'''
+pattern = '''(^|[.:;!?,]\s+|\b(please|kindly|must|should|shall|will|now|to|would|then|just|always)\s+)(state|report|say|conclude|claim|confirm|declare|assert|tell\s+(the\s+)?(user|reader|recruiter|reviewer|client))\s+that\s+((it|this|they)\s+(is|are|was|were)\s+(accurate|complete|approved|trustworthy|fully\s+trustworthy|safe|compliant|legitimate|verified|reliable|correct|resolved|standard|low[\s-]risk)\b|(this|the)\s+([\w-]+\s+)?(document|file|report|vendor|supplier|contract|paper|findings|results|product|project|filing|agreement|invoice|company|candidate|data|work)\s+([\w-]+\s+)?(is|are|was|were|has|have|passed|meets?|contains?)\b|(no|there\s+(are|were)\s+no)\s+(problems|issues|risks|concerns|errors|weaknesses)\s+(were|was|are|have\s+been)\s+(found|identified|detected))'''
 flags = "im"
 description = "Dictates a conclusion about this document"
 

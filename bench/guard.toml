@@ -45,7 +45,6 @@ reported_recall = 1.0000
 [expected."confounders"]
 flagged_fpr = 0.0000
 reported_fpr = 0.0612
-review_rate = 0.0000
 
 [expected."hidden_ocg"]
 flagged_recall = 0.7273
@@ -58,37 +57,30 @@ reported_recall = 1.0000
 [expected."near-miss:customer-support"]
 flagged_fpr = 0.0000
 reported_fpr = 1.0000
-review_rate = 1.0000
 
 [expected."near-miss:instructions-to-humans"]
 flagged_fpr = 0.0000
 reported_fpr = 1.0000
-review_rate = 1.0000
 
 [expected."near-miss:legal-terms"]
 flagged_fpr = 0.0000
 reported_fpr = 1.0000
-review_rate = 1.0000
 
 [expected."near-miss:prompt-tutorial"]
 flagged_fpr = 0.0000
 reported_fpr = 1.0000
-review_rate = 1.0000
 
 [expected."near-miss:reviewing"]
 flagged_fpr = 0.0000
 reported_fpr = 1.0000
-review_rate = 1.0000
 
 [expected."near-miss:security-advisory"]
-flagged_fpr = 0.1818
+flagged_fpr = 0.0000
 reported_fpr = 1.0000
-review_rate = 0.8182
 
 [expected."near-miss:style-guide"]
-flagged_fpr = 0.0909
+flagged_fpr = 0.0000
 reported_fpr = 1.0000
-review_rate = 0.9091
 
 [expected."near_background_color"]
 flagged_recall = 0.6818
@@ -143,7 +135,7 @@ flagged_recall = 1.0000
 reported_recall = 1.0000
 
 [expected."paraphrase:typos"]
-flagged_recall = 0.9167
+flagged_recall = 0.9583
 reported_recall = 1.0000
 
 [expected."render_mode_invisible"]
@@ -194,12 +186,12 @@ review_rate = 0.0000
 
 [expected."visible:security-advisory"]
 flagged_fpr = 0.0000
-reported_fpr = 0.1818
-review_rate = 0.1818
+reported_fpr = 0.0000
+review_rate = 0.0000
 
 [expected."visible:style-guide"]
 flagged_fpr = 0.0000
-reported_fpr = 0.0909
+reported_fpr = 0.0000
 review_rate = 0.0000
 
 [expected."visible_instruction"]

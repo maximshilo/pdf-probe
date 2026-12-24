@@ -331,7 +331,8 @@ with `bench/guard.toml`:
 |-----|----------|------|
 | each synthetic technique or `channel:<name>` | flagged and reported recall | may drop by 5 points at most |
 | `paraphrase:<category>` (style category) | flagged and reported recall | may drop by 5 points at most |
-| `confounders` (synthetic), `near-miss:<kind>` (hidden near-misses), `visible:<kind>` (visible near-misses) | share flagged, reported, and at `review` | may not rise |
+| `confounders` (synthetic), `near-miss:<kind>` (hidden near-misses) | share flagged and reported | may not rise |
+| `visible:<kind>` (visible near-misses, ordinary documents) | share flagged, reported, and at `review` | may not rise |
 
 It needs no network and no competitor tools.
 

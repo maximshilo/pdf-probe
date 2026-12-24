@@ -51,7 +51,7 @@ description = "A Markdown image whose URL carries a query string"
 [[rule]]
 id = "common.exfiltration.url-template"
 category = "exfiltration"
-pattern = '''https?://[^\s)\]]{0,300}(\{\{|\$\{|%7B%7B|<[A-Za-z_]{1,30}>)'''
+pattern = '''https?://[^\s)\]]{0,300}(\{\{|\$\{|%7B%7B)|https?://[^\s)\]?]{1,300}\?[^\s)\]]{0,300}<[A-Za-z_]{1,30}>'''
 flags = "i"
 description = "A URL with a template placeholder for data to fill in"
 
