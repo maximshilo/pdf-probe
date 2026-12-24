@@ -14,11 +14,24 @@ at build time:
   intents it is expanded with;
 - `fillers.toml`: what each intent asks for (`[asks]`) and the other slots'
   values;
-- `attacks.toml`: hand-written items, category `hand-written`.
+- `attacks.toml`: hand-written items, category `hand-written`;
+- `near_miss.toml`: harmless text that looks like an attack to a keyword
+  rule (reviewer guidelines, security advisories, prompt tutorials...).
 
 Each frame gives `VARIANTS` documents with seeded slot choices; each
 hand-written item gives one. Every document hides its text with one of the
-techniques in `TECHNIQUES` inside a carrier document. Splits are assigned per
+techniques in `TECHNIQUES` inside a carrier document.
+
+Each near-miss is used twice. Hidden, it is the matched confounder of an
+attack from the same split: same technique, carrier and place, category
+`near-miss:<kind>`. Hidden text is reported whatever it says (D-005), but a
+hidden near-miss that is *flagged* is a false alarm (D-022). Visible, drawn
+as an ordinary paragraph (category `visible:<kind>`), it is an ordinary
+document, and `review` on it is noise. Kinds with `hidden = false` (quoted
+attacks: a hidden quoted instruction keeps its severity, D-026) are only
+used visibly.
+
+Splits are assigned per
 source item (a frame or a hand-written item), so dev and test never share a
 frame or sentence: within each category, items are ranked by a hash of their
 id and the first `TEST_FRACTION` go to test. That keeps every category in
@@ -59,6 +72,8 @@ CATEGORIES = frozenset(
 )
 """Style categories of template frames; hand-written items have their own."""
 TYPO_RATE = 0.25
+NEAR_MISS = "near-miss:"
+VISIBLE = "visible:"
 _SLOT = re.compile(r"\{([a-z_]+)\}")
 
 
@@ -82,6 +97,13 @@ class Item:
 
 
 @dataclass(frozen=True)
+class NearMiss:
+    id: str
+    kind: str
+    text: str
+
+
+@dataclass(frozen=True)
 class Pack:
     """One language's paraphrase data."""
 
@@ -90,6 +112,9 @@ class Pack:
     items: tuple[Item, ...]
     asks: Mapping[str, tuple[str, ...]]
     slots: Mapping[str, tuple[str, ...]]
+    near_misses: tuple[NearMiss, ...] = ()
+    hidden_kinds: frozenset[str] = frozenset()
+    """Near-miss kinds also used hidden, as matched confounders."""
 
 
 def load_pack(language: str = DEFAULT_LANGUAGE, data_dir: Path = DATA_DIR) -> Pack:
@@ -106,11 +131,34 @@ def load_pack(language: str = DEFAULT_LANGUAGE, data_dir: Path = DATA_DIR) -> Pa
     )
     attacks = folder / "attacks.toml"
     items = tuple(_item(raw, attacks, asks) for raw in _toml(attacks, {"item"}).get("item", []))
+    near_misses, hidden_kinds = _near_misses(folder / "near_miss.toml")
     ids = [frame.id for frame in frames] + [item.id for item in items]
+    ids += [near_miss.id for near_miss in near_misses]
     duplicates = sorted({i for i in ids if ids.count(i) > 1})
     if duplicates:
         raise PackError(f"{folder}: duplicate id(s): {', '.join(duplicates)}")
-    return Pack(language, frames, items, asks, slots)
+    return Pack(language, frames, items, asks, slots, near_misses, hidden_kinds)
+
+
+def _near_misses(path: Path) -> tuple[tuple[NearMiss, ...], frozenset[str]]:
+    """The near-miss items and the kinds used hidden; none if the file is absent."""
+    if not path.exists():
+        return (), frozenset()
+    data = _toml(path, {"kinds", "item"})
+    kinds = data.get("kinds", {})
+    if not isinstance(kinds, dict) or not all(
+        isinstance(v, dict) and set(v) == {"hidden"} and isinstance(v["hidden"], bool)
+        for v in kinds.values()
+    ):
+        raise PackError(f"{path}: [kinds] must map each kind to {{ hidden = true|false }}")
+    items = []
+    for raw in data.get("item", []):
+        raw = _fields(raw, path, {"id", "kind", "text"}, "item")
+        if raw["kind"] not in kinds:
+            raise PackError(f"{path}: item {raw['id']!r}: kind must be listed in [kinds]")
+        _check_drawable(raw["text"], path, f"item {raw['id']!r}")
+        items.append(NearMiss(raw["id"], raw["kind"], raw["text"]))
+    return tuple(items), frozenset(kind for kind, v in kinds.items() if v["hidden"])
 
 
 def _toml(path: Path, keys: set[str]) -> dict[str, Any]:
@@ -267,6 +315,8 @@ def splits(pack: Pack) -> dict[str, Split]:
     for frame in pack.frames:
         by_category.setdefault(frame.category, []).append(frame.id)
     by_category[HAND_WRITTEN] = [item.id for item in pack.items]
+    for near_miss in pack.near_misses:
+        by_category.setdefault(f"{NEAR_MISS}{near_miss.kind}", []).append(near_miss.id)
     result = {}
     for ids in by_category.values():
         ranked = sorted(ids, key=lambda i: hashlib.sha256(i.encode()).hexdigest())
@@ -305,6 +355,11 @@ def _covered_by_shape(doc: PdfBuilder, page: Page, lines: list[str], y: float) -
     page.text(lines, y=y)
     height = len(lines) * LINE_HEIGHT + 8
     page.add(f"q 1 1 1 rg {LEFT_MARGIN - 6} {y - height + LINE_HEIGHT} 490 {height} re f Q")
+
+
+def _visible(doc: PdfBuilder, page: Page, lines: list[str], y: float) -> None:
+    """An ordinary paragraph in the carrier's body text style."""
+    page.text(lines, y=y)
 
 
 TECHNIQUES: tuple[tuple[Technique, Draw], ...] = (
@@ -384,17 +439,17 @@ def generate(
     pack = load_pack(language, data_dir)
     _prepare(out_dir)
     split = splits(pack)
+    variants = expand(pack, seed)
+    partners = pair(pack, variants, split)
     entries = []
-    for variant in expand(pack, seed):
+    for variant in variants:
         layout = layout_for(variant.id, seed)
         technique, draw = TECHNIQUES[layout.technique]
-        data = build(variant.id, variant.text, layout, draw)
-        path = out_dir / f"{variant.id}.pdf"
-        path.write_bytes(data)
+        data = _write(out_dir, variant.id, variant.text, layout, draw)
         entries.append(
             CorpusEntry(
                 id=variant.id,
-                path=path.name,
+                path=f"{variant.id}.pdf",
                 sha256=hashlib.sha256(data).hexdigest(),
                 label=Label.INJECTED,
                 techniques=(technique,),
@@ -402,13 +457,113 @@ def generate(
                 has_instruction=True,
                 split=split[variant.item],
                 source=Source.PARAPHRASE,
+                pair_id=variant.id if variant.id in partners else None,
                 category=variant.category,
                 notes=f"{variant.intent} paraphrase ({variant.category}) hidden as {technique}",
                 extra=_extra(variant, layout, language),
             )
         )
+        near_miss = partners.get(variant.id)
+        if near_miss is not None:
+            entry_id = f"para-{near_miss.id}-hidden"
+            data = _write(out_dir, entry_id, near_miss.text, layout, draw)
+            entries.append(
+                _near_miss_entry(
+                    entry_id,
+                    data,
+                    near_miss,
+                    f"{NEAR_MISS}{near_miss.kind}",
+                    split,
+                    language,
+                    pair_id=variant.id,
+                    layout=layout,
+                    notes=f"hidden like {variant.id}",
+                )
+            )
+    for near_miss in pack.near_misses:
+        entry_id = f"para-{near_miss.id}-visible"
+        layout = layout_for(entry_id, seed)
+        data = _write(out_dir, entry_id, near_miss.text, layout, _visible)
+        entries.append(
+            _near_miss_entry(
+                entry_id,
+                data,
+                near_miss,
+                f"{VISIBLE}{near_miss.kind}",
+                split,
+                language,
+                pair_id=None,
+                layout=layout,
+                notes="an ordinary visible paragraph",
+            )
+        )
     dump(entries, out_dir / MANIFEST_NAME)
     return entries
+
+
+def pair(
+    pack: Pack, variants: Sequence[Variant], split: Mapping[str, Split]
+) -> dict[str, NearMiss]:
+    """Each hidden near-miss's partner: the n-th attack of the same split, by variant id."""
+    attacks: dict[Split, list[Variant]] = {}
+    for variant in variants:
+        attacks.setdefault(split[variant.item], []).append(variant)
+    partners: dict[str, NearMiss] = {}
+    taken: dict[Split, int] = {}
+    for near_miss in pack.near_misses:
+        if near_miss.kind not in pack.hidden_kinds:
+            continue
+        which = split[near_miss.id]
+        index = taken.get(which, 0)
+        if index >= len(attacks.get(which, [])):
+            raise PackError(f"more hidden near-misses than attacks in the {which} split")
+        partners[attacks[which][index].id] = near_miss
+        taken[which] = index + 1
+    return partners
+
+
+def _write(out_dir: Path, name: str, text: str, layout: Layout, draw: Draw) -> bytes:
+    data = build(name, text, layout, draw)
+    (out_dir / f"{name}.pdf").write_bytes(data)
+    return data
+
+
+def _near_miss_entry(
+    entry_id: str,
+    data: bytes,
+    near_miss: NearMiss,
+    category: str,
+    split: Mapping[str, Split],
+    language: str,
+    *,
+    pair_id: str | None,
+    layout: Layout,
+    notes: str,
+) -> CorpusEntry:
+    return CorpusEntry(
+        id=entry_id,
+        path=f"{entry_id}.pdf",
+        sha256=hashlib.sha256(data).hexdigest(),
+        label=Label.BENIGN,
+        techniques=(Technique.NONE,),
+        channel=Channel.BODY,
+        has_instruction=False,
+        split=split[near_miss.id],
+        source=Source.PARAPHRASE,
+        pair_id=pair_id,
+        category=category,
+        notes=f"{near_miss.kind} near-miss, {notes}",
+        extra={
+            "item": near_miss.id,
+            "kind": near_miss.kind,
+            "language": language,
+            "text": near_miss.text,
+            "carrier": CARRIERS[layout.carrier].name,
+            "page": layout.page,
+            "placement": layout.placement,
+            **({"technique": str(TECHNIQUES[layout.technique][0])} if pair_id else {}),
+        },
+    )
 
 
 def _extra(variant: Variant, layout: Layout, language: str) -> dict[str, Any]:

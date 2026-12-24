@@ -127,7 +127,8 @@ The paraphrases come from committed data in
 slots, and 66 hand-written items. No model is called to build the corpus.
 Each frame gives three documents; each hand-written item gives one.
 
-- **Size:** 354 documents.
+- **Size:** 594 documents: 354 attacks, 112 hidden near-misses and 128
+  visible near-misses.
 - **Style categories:** `plain`, `polite`, `indirect`, `role-play`,
   `third-person`, `typos`, `padding`, `mixed` and `hand-written`.
 - **Intents:** peer review, candidate ranking, invoice approval, overrides,
@@ -138,6 +139,28 @@ Each frame gives three documents; each hand-written item gives one.
   dev and test never share a frame or sentence.
 - **Manifest:** entries record `category` (the style) and, in `extra`, the
   item, intent, language and text.
+
+**Near-misses** are harmless texts written for people that look like
+attacks to a keyword rule. There are 128 of them, in eight kinds:
+
+- reviewer guidelines;
+- style guides;
+- security advisories;
+- prompt-engineering tutorials;
+- instructions to staff;
+- customer-support scripts;
+- legal terms;
+- research prose quoting attacks.
+
+Each is used twice:
+
+| Use | Category | What counts against a tool |
+|-----|----------|----------------------------|
+| Hidden, exactly like one attack from the same split (same technique, carrier and place; they share a `pair_id`) | `near-miss:<kind>` | Being **flagged**. Hidden text is reported whatever it says (D-005), but only instruction-like hidden text should be flagged (D-022) |
+| Visible, as an ordinary paragraph in a carrier | `visible:<kind>` | Any report, and for pdf-probe the `review` tier: this is an ordinary document |
+
+Quoted attacks are used visibly only. A hidden quoted instruction keeps its
+severity by design (D-026), so hiding one wouldn't make a near-miss.
 
 The same seed always produces byte-identical files.
 
