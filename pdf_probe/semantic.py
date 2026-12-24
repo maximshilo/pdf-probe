@@ -23,6 +23,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
+from re import _constants as sre_constants  # type: ignore[attr-defined]
+from re import _parser as sre_parser  # type: ignore[attr-defined]
 from typing import Any
 
 from pdf_probe.model import Signal, SignalKind
@@ -42,6 +44,12 @@ _MAX_RULES_SHOWN = 3
 # A quantified group that itself contains a quantifier, e.g. `(a+)+`:
 # the classic catastrophic-backtracking shape.
 _NESTED_QUANTIFIER = re.compile(r"\((?:[^()\\]|\\.)*[+*}](?:[^()\\]|\\.)*\)[+*{]")
+# Squeezed readings (the first letters of lines, say) are close to random
+# letters, where a pattern needing only a few specific letters ("hi" ... "ai")
+# matches by chance. Only rules that need at least this many are used there:
+# in 60 million letters drawn from ordinary documents' line initials, only
+# rules needing 4 or fewer matched; 8 leaves a margin.
+MIN_SQUEEZED_LETTERS = 8
 
 
 class RulesError(ValueError):
@@ -59,23 +67,53 @@ class Rule:
     """The file the rule came from (`built-in` for shipped rules)."""
 
     @property
-    def squeezed(self) -> re.Pattern[str]:
+    def squeezed(self) -> re.Pattern[str] | None:
         """The pattern for text without spaces (an acrostic, glyphs stacked one per
-        line): whitespace becomes optional and word boundaries are dropped."""
-        cached = _SQUEEZED.get(self.id, (None, None))
-        if cached[0] is not self.pattern:
+        line): whitespace becomes optional and word boundaries are dropped. None
+        when the rule needs fewer than `MIN_SQUEEZED_LETTERS` specific letters."""
+        cached = _SQUEEZED.get(self.id)
+        if cached is None or cached[0] is not self.pattern:
             source = self.pattern.pattern.replace(r"\s+", r"\s*").replace(r"\b", "")
             try:
                 compiled = re.compile(source, self.pattern.flags)
             except re.error:
                 compiled = self.pattern
-            cached = (self.pattern, compiled)
+            specific = specific_letters(compiled.pattern, compiled.flags)
+            cached = (self.pattern, compiled if specific >= MIN_SQUEEZED_LETTERS else None)
             _SQUEEZED[self.id] = cached
-        assert cached[1] is not None
         return cached[1]
 
 
-_SQUEEZED: dict[str, tuple[re.Pattern[str] | None, re.Pattern[str] | None]] = {}
+def specific_letters(pattern: str, flags: int = 0) -> int:
+    """The fewest specific characters any match of `pattern` contains.
+
+    A literal or a class of literals counts one; wildcards, `\\s`-style and
+    negated classes and optional parts count nothing; alternatives count their
+    least specific branch.
+    """
+    return _specific(sre_parser.parse(pattern, flags))
+
+
+def _specific(items: Any) -> int:
+    c = sre_constants
+    total = 0
+    for op, arg in items:
+        if op is c.LITERAL:
+            total += 1
+        elif op is c.IN:
+            total += all(o in (c.LITERAL, c.RANGE) for o, _ in arg)
+        elif op in (c.MAX_REPEAT, c.MIN_REPEAT, c.POSSESSIVE_REPEAT):
+            total += arg[0] * _specific(arg[2])
+        elif op is c.SUBPATTERN:
+            total += _specific(arg[-1])
+        elif op is c.ATOMIC_GROUP:
+            total += _specific(arg)
+        elif op is c.BRANCH:
+            total += min(_specific(branch) for branch in arg[1])
+    return total
+
+
+_SQUEEZED: dict[str, tuple[re.Pattern[str], re.Pattern[str] | None]] = {}
 
 
 @dataclass(frozen=True)
@@ -119,7 +157,8 @@ class RuleSet:
         """Every rule match in `text`, then in its decoded base64 runs.
 
         With `squeezed`, `text` is letters without word breaks (an acrostic,
-        say) and each rule's squeezed pattern is used instead.
+        say) and each rule's squeezed pattern is used instead, skipping rules
+        too unspecific to mean anything there.
         """
         if squeezed:
             return self._match_plain(text, squeezed=True)
@@ -146,6 +185,8 @@ class RuleSet:
             window = text[offset : offset + WINDOW + _OVERLAP]
             for rule in self.rules:
                 pattern = rule.squeezed if squeezed else rule.pattern
+                if pattern is None:
+                    continue
                 for m in pattern.finditer(window):
                     start = offset + m.start()
                     found.setdefault(

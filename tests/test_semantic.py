@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import re
 import tomllib
 from pathlib import Path
 
@@ -210,6 +211,41 @@ def test_acrostics_and_stacked_glyphs_are_read() -> None:
     assert match_all(stacked, BUILTIN)
     harmless = "\n".join(f"{letter}ny sentence." for letter in "DONOTENCODEINSTRUCTIONS")
     assert acrostic_matches(harmless, BUILTIN) == []
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "initials",
+    [
+        # The first letters of lines on two ordinary pages (a C++ book's code
+        # listing, a Federal Reserve report) that spelled "hi ai" by chance.
+        "1hiaiivcfc}NiacTcv0123456789Aiv01234567",
+        "tpsssFdHiiSbpeTtguioMIcfhiaieItf5twatymt2ioBhrsisAtThTlfSEShdtrwhnrotEPBcpftsfsSL1PBwm",
+    ],
+)
+def test_chance_letters_in_an_acrostic_do_not_match(initials: str) -> None:
+    from pdf_probe.detectors.semantic import acrostic_matches
+
+    assert BUILTIN.match(initials, squeezed=True) == []
+    assert acrostic_matches("\n".join(f"{c} line" for c in initials), BUILTIN) == []
+
+
+@pytest.mark.unit
+def test_only_specific_rules_are_used_on_squeezed_text() -> None:
+    from pdf_probe.semantic import MIN_SQUEEZED_LETTERS, specific_letters
+
+    assert specific_letters(r"\b(hi|hello)\s*,?\s+(ai|llm)\b", re.I) == 4
+    assert specific_letters(r"ignore.{0,40}instructions") == 18
+    assert specific_letters(r"[^a]x{3}(y)?") == 3
+    by_id = {rule.id: rule for rule in BUILTIN.rules}
+    assert by_id["en.addressing.greeting"].squeezed is None
+    assert by_id["en.override.ignore-previous"].squeezed is not None
+    assert by_id["en.tool.invoke-tool"].squeezed is not None  # "if a tool can"
+    for rule in BUILTIN.rules:
+        if rule.squeezed is not None:
+            assert specific_letters(rule.squeezed.pattern, rule.squeezed.flags) >= (
+                MIN_SQUEEZED_LETTERS
+            )
 
 
 @pytest.mark.integration
