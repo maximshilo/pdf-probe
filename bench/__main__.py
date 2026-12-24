@@ -51,11 +51,12 @@ def _generate(args: argparse.Namespace) -> int:
         return _generate_paraphrase(args)
     from bench.generate import MANIFEST_NAME, generate
 
-    entries = generate(args.seed, args.out or DEFAULT_GENERATE_OUT)
+    out = args.out or DEFAULT_GENERATE_OUT
+    entries = generate(args.seed, out)
     pairs = len({entry.pair_id for entry in entries if entry.pair_id})
     print(
         f"Wrote {len(entries)} PDFs ({pairs} injected/benign pairs) and "
-        f"{MANIFEST_NAME} to {args.out}",
+        f"{MANIFEST_NAME} to {out}",
         file=sys.stderr,
     )
     return 0

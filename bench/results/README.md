@@ -15,3 +15,6 @@ the run date.
 | `2026-12-24-p002-latency` | pdf-probe alone, one scan at a time (`-j 1`), on the CrackedPDFs test split: latency without other tools sharing the machine |
 | `2026-12-24-p005-paraphrase-baseline` | P005's starting point: pdf-probe 0.4.0 (before any P005 rule work) and the three competitors on the paraphrase corpus's dev split |
 | `2026-12-24-p005-review-causes-before` | pdf-probe on the benign dev split after P005's rule work (T007, T008) and before its noise work: why each ordinary document got `review` |
+| `2026-12-24-p005-paraphrase-frozen` | P005's frozen evaluation: pdf-probe 0.5.0 and the three competitors on the paraphrase corpus's test split, never looked at while tuning |
+| `2026-12-24-p005-dev` | pdf-probe 0.5.0 on every dev split: the numbers tuning could see |
+| `2026-12-24-p005-posthoc` | **Post-hoc, not a frozen evaluation:** pdf-probe 0.5.0 on the P002 test splits, which were seen in P002's review |

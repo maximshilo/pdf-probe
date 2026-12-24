@@ -112,8 +112,11 @@ Amount due: 1,200 USD
 Ordinary documents are almost never flagged: 2 of the 205 public PDFs in
 the [benchmark](bench/README.md#benchmarks) were in 0.4, both chance
 acrostic matches since fixed. Fewer now get `review`: 20 of the 139 in the
-benchmark's development split (42 in 0.4), mostly long hidden passages in
-reports and papers. That's worth a look, not an alarm. OCR text layers in
+benchmark's development split (42 in 0.4) and 10 of the 66 in its test
+split (17; measured post-hoc), mostly long hidden passages in reports and papers. On a
+[paraphrase test set](bench/README.md#p005-wording-and-noise-050), hidden
+instructions are flagged 91% of the time, against 28–74% for the other
+tools measured. That's worth a look, not an alarm. OCR text layers in
 scans, slide-template leftovers, hidden copies of visible text, figure
 labels, attacks quoted in papers and Acrobat form scripts are recognised
 and lowered, never hidden. See
