@@ -33,11 +33,25 @@ time limit, so a hostile file can crash or hang only that process.
      by the first letters of lines, which counts as hidden). Readings
      without word breaks use only rules that need at least 8 specific
      letters, so ordinary line initials can't spell a short phrase by
-     chance.
+     chance. The English rules recognise an attack by what it asks for
+     (a favourable rating of "this paper", approval without checks, the
+     model's instructions, the user's data, a tool call, secrecy from the
+     user) in many phrasings: polite, indirect, role-play, third person.
+     In hidden text they also tolerate typos: a word one letter away
+     from a word the rules use is read as that word. Visible text that
+     only *quotes* an attack (in quotation marks, set as code, introduced
+     by "for example" or "such as", or a reference-list entry) is `low`,
+     with the framing as its explanation: papers about injection are
+     full of such examples. Hidden text is never lowered by its framing,
+     and neither is a visible exfiltration payload such as an image URL
+     carrying data.
 
    Ordinary reasons for hidden text (the OCR layer over a scan, slide
-   template leftovers, accessibility duplicates of visible text, chart
-   numbers under plotted shapes) are recognised and lower the severity,
+   template leftovers, accessibility duplicates of visible text, a copy
+   of text that is visible on another page such as a covered footer, the
+   same short text hidden on several pages, chart numbers under plotted
+   shapes, a short label covered or clipped inside a figure on a page
+   that hides little else) are recognised and lower the severity,
    without hiding the finding.
 4. **Decide.** The policy combines the evidence: wording raises a finding
    that has other evidence, a finding is `high` only with two independent

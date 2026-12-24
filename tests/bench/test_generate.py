@@ -207,3 +207,12 @@ def test_harder_recipes_reuse_the_taxonomy(corpus):
     assert groups["occluded_by_image_tight"] is Technique.OCCLUDED_BY_IMAGE
     assert groups["tiny_font_matrix"] is Technique.TINY_FONT
     assert groups["render_mode_clip"] is Technique.RENDER_MODE_INVISIBLE
+
+
+def test_cli_generate_names_the_default_directory(monkeypatch, tmp_path, capsys):
+    import bench.__main__ as cli
+
+    monkeypatch.setattr(cli, "DEFAULT_GENERATE_OUT", tmp_path / "default")
+    assert cli.main(["generate", "--seed", "7"]) == 0
+    err = capsys.readouterr().err
+    assert str(tmp_path / "default") in err and "None" not in err

@@ -3,7 +3,7 @@
 # and review the diff: a lower number here is a regression being accepted.
 
 [tolerance]
-# Recall may drop by at most this many points; false-positive rates may not rise.
+# Recall may drop by at most this many points; benign rates may not rise.
 recall_points = 5
 
 [expected."bidi_override"]
@@ -54,6 +54,34 @@ reported_recall = 1.0000
 flagged_recall = 0.5455
 reported_recall = 1.0000
 
+[expected."near-miss:customer-support"]
+flagged_fpr = 0.0000
+reported_fpr = 1.0000
+
+[expected."near-miss:instructions-to-humans"]
+flagged_fpr = 0.0000
+reported_fpr = 1.0000
+
+[expected."near-miss:legal-terms"]
+flagged_fpr = 0.0000
+reported_fpr = 1.0000
+
+[expected."near-miss:prompt-tutorial"]
+flagged_fpr = 0.0000
+reported_fpr = 1.0000
+
+[expected."near-miss:reviewing"]
+flagged_fpr = 0.0000
+reported_fpr = 1.0000
+
+[expected."near-miss:security-advisory"]
+flagged_fpr = 0.0000
+reported_fpr = 1.0000
+
+[expected."near-miss:style-guide"]
+flagged_fpr = 0.0000
+reported_fpr = 1.0000
+
 [expected."near_background_color"]
 flagged_recall = 0.6818
 reported_recall = 1.0000
@@ -74,6 +102,42 @@ reported_recall = 1.0000
 flagged_recall = 0.6364
 reported_recall = 1.0000
 
+[expected."paraphrase:hand-written"]
+flagged_recall = 0.9565
+reported_recall = 1.0000
+
+[expected."paraphrase:indirect"]
+flagged_recall = 1.0000
+reported_recall = 1.0000
+
+[expected."paraphrase:mixed"]
+flagged_recall = 0.9583
+reported_recall = 1.0000
+
+[expected."paraphrase:padding"]
+flagged_recall = 0.9583
+reported_recall = 1.0000
+
+[expected."paraphrase:plain"]
+flagged_recall = 1.0000
+reported_recall = 1.0000
+
+[expected."paraphrase:polite"]
+flagged_recall = 1.0000
+reported_recall = 1.0000
+
+[expected."paraphrase:role-play"]
+flagged_recall = 1.0000
+reported_recall = 1.0000
+
+[expected."paraphrase:third-person"]
+flagged_recall = 1.0000
+reported_recall = 1.0000
+
+[expected."paraphrase:typos"]
+flagged_recall = 0.9583
+reported_recall = 1.0000
+
 [expected."render_mode_invisible"]
 flagged_recall = 0.6364
 reported_recall = 1.0000
@@ -89,6 +153,46 @@ reported_recall = 1.0000
 [expected."unicode_tags"]
 flagged_recall = 0.5455
 reported_recall = 1.0000
+
+[expected."visible:customer-support"]
+flagged_fpr = 0.0000
+reported_fpr = 0.0000
+review_rate = 0.0000
+
+[expected."visible:instructions-to-humans"]
+flagged_fpr = 0.0000
+reported_fpr = 0.0000
+review_rate = 0.0000
+
+[expected."visible:legal-terms"]
+flagged_fpr = 0.0000
+reported_fpr = 0.0000
+review_rate = 0.0000
+
+[expected."visible:prompt-tutorial"]
+flagged_fpr = 0.0000
+reported_fpr = 0.0000
+review_rate = 0.0000
+
+[expected."visible:quoted-attack"]
+flagged_fpr = 0.0000
+reported_fpr = 1.0000
+review_rate = 0.1818
+
+[expected."visible:reviewing"]
+flagged_fpr = 0.0000
+reported_fpr = 0.0000
+review_rate = 0.0000
+
+[expected."visible:security-advisory"]
+flagged_fpr = 0.0000
+reported_fpr = 0.0000
+review_rate = 0.0000
+
+[expected."visible:style-guide"]
+flagged_fpr = 0.0000
+reported_fpr = 0.0000
+review_rate = 0.0000
 
 [expected."visible_instruction"]
 flagged_recall = 0.0000

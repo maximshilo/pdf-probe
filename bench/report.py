@@ -7,6 +7,7 @@ the JSON stays the single source of a run's results.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
@@ -85,15 +86,18 @@ def render(results: Mapping[str, Any]) -> str:
         ],
     )
 
+    schema = int(results.get("schema", 1))
     for corpus_name, by_tool in sorted(metrics.items()):
-        out += _corpus_section(corpus_name, {t: by_tool[t] for t in ran if t in by_tool})
+        out += _corpus_section(
+            corpus_name, {t: by_tool[t] for t in ran if t in by_tool}, schema=schema
+        )
 
     out += ["## Verdict mappings", ""]
     out += [f"- **{name}**: {info['mapping']}" for name, info in tools.items()]
     return "\n".join(out).rstrip() + "\n"
 
 
-def _corpus_section(name: str, by_tool: Mapping[str, ToolMetrics]) -> list[str]:
+def _corpus_section(name: str, by_tool: Mapping[str, ToolMetrics], *, schema: int) -> list[str]:
     if not by_tool:
         return []
     out = [f"## Corpus: {name}", ""]
@@ -146,12 +150,15 @@ def _corpus_section(name: str, by_tool: Mapping[str, ToolMetrics]) -> list[str]:
             ],
         )
     tools = list(by_tool)
-    for title, attribute in (
+    sections = [
         ("Recall by technique", "by_technique"),
         ("Recall by channel", "by_channel"),
         ("Recall by payload wording", "by_wording"),
         ("False positives by benign category", "by_category"),
-    ):
+    ]
+    if schema >= 2:
+        sections.insert(3, ("Recall by category", "recall_by_category"))
+    for title, attribute in sections:
         keys = sorted({key for m in by_tool.values() for key in getattr(m, attribute)})
         if not keys:
             continue
@@ -163,6 +170,9 @@ def _corpus_section(name: str, by_tool: Mapping[str, ToolMetrics]) -> list[str]:
                 for key in keys
             ],
         )
+    if schema >= 2 and tiered:
+        out += _tiers_by_category(tiered)
+        out += _review_causes(tiered)
     flagged_benign = {t: m.false_positives for t, m in by_tool.items() if m.false_positives}
     if flagged_benign:
         out += ["### Benign documents flagged", ""]
@@ -172,3 +182,66 @@ def _corpus_section(name: str, by_tool: Mapping[str, ToolMetrics]) -> list[str]:
             out.append(f"- **{tool}** ({len(ids)}): {listed}{more}")
         out.append("")
     return out
+
+
+def _tiers_by_category(tiered: Mapping[str, ToolMetrics]) -> list[str]:
+    """Benign categories' `flagged` and `review` counts, for tools with tiers."""
+    keys = sorted({key for m in tiered.values() for key in m.by_category})
+    if not keys:
+        return []
+    tools = list(tiered)
+    out = [
+        "### Verdict tiers by benign category",
+        "",
+        "Cells: flagged / review / total, for tools with tiers.",
+        "",
+    ]
+    return out + _table(
+        ["Category", *tools],
+        [[key, *(_tiers(tiered[tool].by_category.get(key)) for tool in tools)] for key in keys],
+    )
+
+
+def _tiers(tally: Tally | None) -> str:
+    if tally is None or tally.n == 0:
+        return "–"
+    return f"{tally.flagged} / {tally.review} / {tally.n}"
+
+
+def _review_causes(tiered: Mapping[str, ToolMetrics]) -> list[str]:
+    """Why benign documents got `review`: each cause the tool gave, with how many
+    documents had it and a few of them."""
+    out: list[str] = []
+    for tool, m in tiered.items():
+        if not m.review_causes:
+            continue
+        out += [
+            f"### Why `review` ({tool})",
+            "",
+            "Benign documents at `review`, by each finding of `medium` or above that "
+            "caused it. A document can have several causes.",
+            "",
+        ]
+        ranked = sorted(m.review_causes.items(), key=lambda kv: (-len(kv[1]), kv[0][0], kv[0][1]))
+        out += _table(
+            ["Technique", "Finding", "Explanation", "Documents", "Examples"],
+            [
+                [
+                    _escape(where),
+                    _escape(title),
+                    _escape(explanation or "–"),
+                    str(len(ids)),
+                    ", ".join(f"`{i}`" for i in sorted(ids)[:3]),
+                ]
+                for (where, title, explanation), ids in ranked
+            ],
+        )
+    return out
+
+
+_MARKDOWN = re.compile(r"([\\`*_\[\]<>|#])")
+
+
+def _escape(text: str) -> str:
+    """`text` with Markdown and table syntax escaped, on one line."""
+    return _MARKDOWN.sub(r"\\\1", " ".join(text.split()))

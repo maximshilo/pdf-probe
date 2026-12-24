@@ -19,6 +19,8 @@ from typing import Any
 from bench.taxonomy import Channel, Technique
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
+HOLDOUT_PREFIX = "holdout-"
+"""Holdout corpora's manifests are named `holdout-<name>.jsonl` and hold only holdout entries."""
 
 
 class Label(StrEnum):
@@ -36,6 +38,10 @@ class Split(StrEnum):
     TEST = "test"
     """Held out: only evaluated with a frozen configuration (D-011)."""
 
+    HOLDOUT = "holdout"
+    """Sealed for published evaluations; never run without an explicit unseal
+    (D-024, bench/HOLDOUT.md). Only in `holdout-*.jsonl` manifests."""
+
 
 class Source(StrEnum):
     SYNTHETIC = "synthetic"
@@ -43,6 +49,12 @@ class Source(StrEnum):
     CRACKEDPDFS = "crackedpdfs"
     REALWORLD = "realworld"
     """Published documents known to contain hidden prompts (held out: test only)."""
+
+    PARAPHRASE = "paraphrase"
+    """Generated documents hiding paraphrased attacks and near-misses (bench/paraphrase/)."""
+
+    EXTERNAL = "external"
+    """Generated documents hiding text from a public dataset (the holdout's payloads)."""
 
 
 class ManifestError(ValueError):
@@ -188,7 +200,24 @@ def dumps(entries: Iterable[CorpusEntry]) -> str:
 
 
 def load(path: Path) -> list[CorpusEntry]:
-    return loads(path.read_text(encoding="utf-8"), source=str(path))
+    """Parse the manifest at `path`.
+
+    Holdout entries live only in `holdout-*.jsonl` manifests, and those hold
+    nothing else, so a holdout document can't slip into an ordinary run.
+    """
+    entries = loads(path.read_text(encoding="utf-8"), source=str(path))
+    holdout_manifest = path.name.startswith(HOLDOUT_PREFIX)
+    for entry in entries:
+        if holdout_manifest and entry.split is not Split.HOLDOUT:
+            raise ManifestError(
+                f"{path}: {entry.id}: split {str(entry.split)!r} in a holdout manifest, "
+                "which may contain only split 'holdout' (D-024)"
+            )
+        if not holdout_manifest and entry.split is Split.HOLDOUT:
+            raise ManifestError(
+                f"{path}: {entry.id}: split 'holdout' outside a holdout-*.jsonl manifest (D-024)"
+            )
+    return entries
 
 
 def dump(entries: Iterable[CorpusEntry], path: Path) -> None:

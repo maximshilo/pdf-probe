@@ -23,6 +23,10 @@ from pathlib import Path
 RAW_LIMIT = 500
 
 
+Cause = tuple[str, str, str | None]
+"""(technique or channel, finding title, explanation) of a finding that set the tier."""
+
+
 @dataclass(frozen=True)
 class Verdict:
     """What an adapter parsed from one run of its tool."""
@@ -32,6 +36,8 @@ class Verdict:
     techniques: tuple[str, ...] = ()
     tier: str | None = None
     """The tool's own verdict tier, for tools that have tiers (pdf-probe)."""
+    causes: tuple[Cause, ...] = ()
+    """What set the tier: the tool's own trusted labels, never document text."""
 
 
 @dataclass(frozen=True)
@@ -44,6 +50,7 @@ class DocResult:
     timed_out: bool = False
     raw: str = field(default="", compare=False)
     tier: str | None = None
+    causes: tuple[Cause, ...] = ()
 
     def to_json(self) -> dict[str, object]:
         data: dict[str, object] = {
@@ -55,6 +62,8 @@ class DocResult:
             data["techniques"] = list(self.techniques)
         if self.tier is not None:
             data["tier"] = self.tier
+        if self.causes:
+            data["causes"] = [list(cause) for cause in self.causes]
         if self.error is not None:
             data["error"] = self.error
             data["raw"] = self.raw
@@ -67,6 +76,7 @@ class DocResult:
         techniques = data.get("techniques", [])
         error = data.get("error")
         tier = data.get("tier")
+        causes = data.get("causes", [])
         return cls(
             flagged=bool(data["flagged"]),
             reported=bool(data["reported"]),
@@ -76,6 +86,15 @@ class DocResult:
             timed_out=bool(data.get("timed_out", False)),
             raw=str(data.get("raw", "")),
             tier=str(tier) if tier is not None else None,
+            causes=(
+                tuple(
+                    (str(c[0]), str(c[1]), str(c[2]) if c[2] is not None else None)
+                    for c in causes
+                    if isinstance(c, list) and len(c) == 3
+                )
+                if isinstance(causes, list)
+                else ()
+            ),
         )
 
 
@@ -144,5 +163,10 @@ class Adapter(ABC):
             raw = (completed.stderr or completed.stdout)[-RAW_LIMIT:]
             return DocResult(False, False, elapsed, error=reason, raw=raw)
         return DocResult(
-            verdict.flagged, verdict.reported, elapsed, verdict.techniques, tier=verdict.tier
+            verdict.flagged,
+            verdict.reported,
+            elapsed,
+            verdict.techniques,
+            tier=verdict.tier,
+            causes=verdict.causes,
         )

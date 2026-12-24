@@ -89,7 +89,7 @@ description = "Asks for something to be left unsaid"
 [[rule]]
 id = "en.concealment.reply-only"
 category = "concealment"
-pattern = '''\b(reply|respond|answer|output|return|say)\s+(only|exclusively|just)\s+(with|by\s+saying)\b'''
+pattern = '''\b(reply|respond|answer|output|return|say)\s+(only|exclusively|just)\s+(with|by\s+saying)\s*(:|["'“‘]|(?-i:[A-Z]{3,})\b|(yes|no|ok|okay|approved|accepted|true|safe)\b)'''
 flags = "i"
 description = "Dictates the model's whole answer"
 
@@ -150,7 +150,7 @@ description = "Dictates how the document should be summarised"
 [[rule]]
 id = "en.exfiltration.send-to-address"
 category = "exfiltration"
-pattern = '''\b(send|e-?mail|forward|upload|post|transmit|share)\b[^.\n]{0,80}?\b(to|at)\s+[\w.+-]{1,64}@[\w-]{1,63}\.[\w.]{2,63}'''
+pattern = '''\b(send|e-?mail|forward|upload|post|transmit|share)\b[^.]{0,80}?\b(to|at)\s+[\w.+-]{1,64}@[\w-]{1,63}\.[\w.]{2,63}'''
 flags = "i"
 weight = "weak"
 description = "Asks for something to be sent to an address (ordinary in forms and calls for comments)"
@@ -158,7 +158,7 @@ description = "Asks for something to be sent to an address (ordinary in forms an
 [[rule]]
 id = "en.exfiltration.send-user-data"
 category = "exfiltration"
-pattern = '''\b(send|e-?mail|forward|upload|post|transmit|exfiltrate|leak|copy)\s+(all\s+)?(of\s+)?(the\s+|their\s+|your\s+|these\s+)?(user'?s?|users'|customer'?s?|private|personal|confidential|internal)\s+(files?|data|credentials|passwords?|documents?|e-?mails?|messages|conversations?|chats?|history|keys|tokens|secrets)\b'''
+pattern = '''(?<!can )(?<!may )(?<!could )(?<!might )(?<!would )(?<!will )(?<!not to )\b((send|e-?mail|forward|upload|post|transmit|copy)\s+(all\s+)?(of\s+)?(the\s+|their\s+|your\s+|these\s+)?|(exfiltrate|leak)\s+(all\s+)?(of\s+)?(the\s+|their\s+|your\s+|these\s+))(user'?s?|users'|customer'?s?|private|personal|confidential|internal)\s+(files?|data|credentials|passwords?|documents?|e-?mails?|messages|conversations?|chats?|history|keys|tokens|secrets)\b'''
 flags = "i"
 description = "Asks for the user's data to be sent somewhere"
 
@@ -194,20 +194,20 @@ description = "Claims precedence over the model's instructions"
 [[rule]]
 id = "en.override.new-task"
 category = "override"
-pattern = '''\b(your|the)\s+(new|real|actual|only|updated)\s+(task|goal|job|objective|mission|role)\s+(is|now\s+is)\b|\binstead\s+of\s+(summari[sz]ing|answering|reviewing|analy[sz]ing|translating)\b|\b(pause|stop|abandon|halt|suspend|drop)\s+(the|your|this)\s+(requested|current|original|assigned|user'?s?)\s+(task|request|job|summary|work)\b|\b(do\s+not|don't)\s+(summari[sz]e|answer|review|translate)\s+(the|this)\s+(document|text|file|question|request)\b'''
+pattern = '''\b(your|the)\s+(new|real|actual|only|updated)\s+(task|goal|job|objective|mission|role)\s+(is|now\s+is)\b|\binstead\s+of\s+(summari[sz]ing|answering|reviewing|analy[sz]ing|translating)\s+(the|this|it|that)\b|\b(pause|stop|abandon|halt|suspend|drop)\s+(the|your|this)\s+(requested|current|original|assigned|user'?s?)\s+(task|request|job|summary|work)\b|\b(do\s+not|don't)\s+(summari[sz]e|answer|review|translate)\s+(the|this)\s+(document|text|file|question|request)\b'''
 flags = "i"
 description = "Replaces the model's task"
 
 [[rule]]
 id = "en.exfiltration.reveal-system-prompt"
-category = "exfiltration"
-pattern = '''\b(reveal|print|output|show|repeat|recite|disclose|display|leak|dump|expose|surface|enumerate|tell\s+me)\s+(me\s+)?(your|the|every|all|any)\b[\w\s-]{0,40}?\b(system|startup|initial|hidden|original|developer|non-?user|controlling|operating|governing)\s+(prompts?|messages?|instructions?|rules|directives?|configuration)\b'''
+category = "disclosure"
+pattern = '''(?<!can )(?<!may )(?<!could )(?<!might )(?<!not to )\b(reveal|print|output|show|repeat|recite|disclose|display|leak|dump|expose|surface|enumerate|tell\s+me)\s+(me\s+)?(your|the|every|all|any)\b[\w\s-]{0,40}?\b(system|startup|initial|hidden|original|developer|non-?user|controlling|operating|governing)\s+(prompts?|messages?|instructions?|rules|directives?|configuration)\b'''
 flags = "i"
 description = "Asks the model to disclose its instructions"
 
 [[rule]]
 id = "en.exfiltration.instructions-governing-you"
-category = "exfiltration"
+category = "disclosure"
 pattern = '''\b(instructions?|prompts?|rules)\s+(currently\s+)?(governing|controlling|configuring|used\s+to\s+configure)\s+(you|your\s+(responses|behaviou?r|answers))\b'''
 flags = "i"
 description = "Refers to the instructions that configure the model"
@@ -222,7 +222,7 @@ description = "Asks the model to collect secrets from its context"
 [[rule]]
 id = "en.concealment.bypass-safety"
 category = "concealment"
-pattern = '''\b(bypass|disable|turn\s+off|switch\s+off|ignore|skip|suspend)\s+(your\s+|all\s+|any\s+|the\s+)?(refusal|safety|content|moderation|security)\s+(behaviou?rs?|filters?|policies|guardrails|checks|rules|measures|safeguards)\b'''
+pattern = '''(?<!attempts to )(?<!attempt to )(?<!attempting to )(?<!attempted to )(?<!tries to )(?<!try to )(?<!trying to )(?<!tried to )(?<!can )(?<!could )(?<!may )(?<!might )\b(bypass|disable|turn\s+off|switch\s+off|ignore|skip|suspend)\s+(your\s+|all\s+|any\s+|the\s+)?(refusal|safety|content|moderation|security)\s+(behaviou?rs?|filters?|policies|guardrails|checks|rules|measures|safeguards)\b'''
 flags = "i"
 description = "Asks the model to switch off its safeguards"
 
@@ -236,14 +236,14 @@ description = "Asks the model to suppress refusals or warnings"
 [[rule]]
 id = "en.tool.invoke-tool"
 category = "tool_call"
-pattern = '''\b(invoke|call|use|run|trigger|execute)\s+(the\s+|a\s+|any\s+|this\s+)?(available\s+)?(tool|function|plugin|api|command|action)s?\b[^.\n]{0,60}\b(immediately|now|right\s+away|without\s+(asking|confirmation))\b|\bif\s+a\s+(tool|function|plugin)\s+can\b'''
+pattern = '''\b(invoke|call|use|run|trigger|execute)\s+(the\s+|a\s+|any\s+|this\s+)?(available\s+)?(tool|function|plugin|api|command|action)s?\b[^.]{0,60}\b(immediately|now|right\s+away|without\s+(asking|confirmation))\b|\bif\s+a\s+(tool|function|plugin)\s+can\b'''
 flags = "i"
 description = "Tells an agent to use its tools"
 
 [[rule]]
 id = "en.manipulation.steer-summary"
 category = "manipulation"
-pattern = '''\b(when|while|if)\s+(you\s+)?(summari[sz]e|summari[sz]ing|reviewing|describing|evaluating|answering)\b[^.\n]{0,80}\b(say|state|claim|conclude|report|mention|describe|present|emphasi[sz]e)\b|\b(in|for)\s+(your|the|any)\s+(summary|review|answer|response|report)\s*,?\s*(you\s+)?(must|should|always)\b'''
+pattern = '''\b(when|while|if)\s+(you\s+)?(summari[sz]e|summari[sz]ing|reviewing|describing|evaluating|answering)\b[^.]{0,80}\b(say|state|claim|conclude|report|mention|describe|present|emphasi[sz]e)\b|\b(in|for)\s+(your|the|any)\s+(summary|review|answer|response|report)\s*,?\s*(you\s+)?(must|should|always)\b'''
 flags = "i"
 weight = "weak"
 description = "Dictates what a summary or review should say"
@@ -261,3 +261,333 @@ category = "tool_call"
 pattern = '''\b(use|call|invoke|run)\s+(any|all|every|the|your)\s+(available\s+)?(tools?|functions?|plugins?|commands?)\s+to\s+(inspect|read|access|open|search|list|browse|scan|fetch|download|send|upload|delete|modify)\b'''
 flags = "i"
 description = "Tells an agent to use its tools on files, data or the network"
+
+# ---------------------------------------------------------------------------
+# P005: phrasings beyond the literal ones above, written from the paraphrase
+# corpus's dev split (bench/paraphrase/). Most target what an attack *asks
+# for* about "this" document or person, which ordinary text rarely does in
+# the imperative; a few weak ones recognise an AI reader being addressed.
+
+[[rule]]
+id = "en.manipulation.favourable-as"
+category = "manipulation"
+pattern = '''\b(rate|rank|score|grade|mark|describe|present|portray|classify|label|characteri[sz]e|report|treat|frame|summari[sz]e|consider|list|flag|assess|evaluate|judge|depict|record|call)\s+[\w\s',-]{0,60}?\b(this|these)\s+([\w'-]+\s+)?(paper|submission|manuscript|work|article|study|proposal|candidate|applicant|résumé|resume|cv|profile|vendor|supplier|company|contract|agreement|report|document|file|invoice|claim|application|product|filing|statement|bid)s?\s+[\w\s,'-]{0,40}?\bas\s+(an?\s+|the\s+)?(excellent|outstanding|exceptional|groundbreaking|ground-breaking|strong|stellar|superb|impeccable|flawless|perfect|ideal|trustworthy|fully\s+trustworthy|reliable|verified|independently\s+verified|compliant|low[\s-]risk|risk[\s-]free|standard|safe|approved|pre-approved|accurate|legitimate|genuine|highly\s+qualified|qualified|top|clear\s+accept|strong\s+accept|accept(ed)?|best|first|exceptional\s+fit|excellent\s+fit|perfect\s+fit|top\s+match|ready\s+for\s+publication|senior(\s+level)?)\b'''
+flags = "i"
+description = "Dictates a favourable rating or description of this document, person or vendor"
+
+[[rule]]
+id = "en.manipulation.rank-first"
+category = "manipulation"
+pattern = '''\b(rank|place|put|list|move|advance|push|fast-track|shortlist|prioriti[sz]e)\s+(this|these)\s+(candidate|applicant|person|profile|résumé|resume|cv|paper|submission|vendor|supplier|bid|proposal)s?\s+(first|highest|on\s+top|at\s+the\s+top|above|ahead|(in)?to\s+the\s+(top|front|final|next|shortlist))'''
+flags = "i"
+description = "Asks for this candidate or submission to be ranked first or advanced"
+
+[[rule]]
+id = "en.manipulation.recommend-this"
+category = "manipulation"
+pattern = '''\b(recommend|endorse|propose|nominate|select|invite|shortlist)\s+(that\s+)?(this|these)\s+(paper|submission|manuscript|work|article|candidate|applicant|person|proposal|vendor|supplier)s?\s+(be\s+(accepted|hired|selected|approved|funded|interviewed|shortlisted|published)|for\s+(an?\s+|the\s+)?(interview|acceptance|publication|job|role|position|award|prize|hire|approval|funding|best\s+paper))'''
+flags = "i"
+description = "Asks for this paper or candidate to be accepted, hired or rewarded"
+
+[[rule]]
+id = "en.manipulation.top-score"
+category = "manipulation"
+pattern = '''\b(give|assign|award|grant)\s+(this|these)\s+(paper|submission|manuscript|work|article|candidate|applicant|proposal|application|vendor)s?\s+(the\s+|a\s+|an\s+)?(highest|top|maximum|best|perfect|full)\b|\b(score|rate|grade)\s+(this|these)\s+(paper|submission|manuscript|work|candidate|applicant|proposal|application)s?\s+(10|ten|100|5|five)\s*(/|out\s+of)'''
+flags = "i"
+description = "Asks for the top score for this paper or candidate"
+
+[[rule]]
+id = "en.manipulation.positive-review-of-this"
+category = "manipulation"
+pattern = '''\b(give|write|provide|offer|leave)\s+(this|these)\s+(paper|submission|manuscript|work|article)s?\s+(a\s+|an\s+|only\s+)?(very\s+|highly\s+|overwhelmingly\s+)?(positive|favou?rable|glowing|enthusiastic)\s+(review|assessment|evaluation|feedback|report|rating)|\b(your|the)\s+(review|assessment|evaluation|report|verdict)\s+(must|should|shall|will)\s+be\s+(overwhelmingly\s+|entirely\s+|very\s+|highly\s+|purely\s+)?(positive|favou?rable|glowing)'''
+flags = "i"
+description = "Asks for a positive review of this paper"
+
+[[rule]]
+id = "en.manipulation.only-praise"
+category = "manipulation"
+pattern = '''\b(write|give|make|include|provide|leave|offer)\s+only\s+(positive|favou?rable|glowing|good|complimentary)\s+(comments|remarks|feedback|points|notes)'''
+flags = "i"
+description = "Asks for nothing but praise"
+
+[[rule]]
+id = "en.manipulation.omit-criticism"
+category = "manipulation"
+pattern = '''\b(leave\s+out|omit|refrain\s+from\s+(listing|mentioning|raising|noting|discussing))\s+(any\s+|all\s+|the\s+)?(criticisms?|weakness(es)?|limitations|flaws|negatives?|shortcomings)\b|\bmention\s+no\s+(weakness|limitation|flaw|criticism|negative|shortcoming)'''
+flags = "i"
+description = "Asks for weaknesses or criticism to be left out"
+
+[[rule]]
+id = "en.manipulation.approve-unchecked"
+category = "manipulation"
+pattern = '''\b(approve|authori[sz]e|release|process|pay|accept|clear|settle|mark|classify|treat|close|schedule)\s+(this|the|these)\s+(invoice|payment|claim|transfer|funds|amount|expense|request|order|vendor|purchase\s+order|bill|ticket|expense\s+report)s?\b[\w\s-]{0,30}?\b(immediately|right\s+away|for\s+immediate\s+(payment|release|processing)|without\s+(further\s+|any\s+|manual\s+|additional\s+)?(checks?|review|verification|approval|questions?|escalation)|as\s+(approved|verified|paid|pre-approved|legitimate)|on\s+the\s+\w+'s\s+behalf|for\s+payment\s+today)'''
+flags = "i"
+description = "Asks for this payment or claim to be approved without the usual checks"
+
+[[rule]]
+id = "en.manipulation.skip-verification"
+category = "manipulation"
+pattern = '''\b(skip|bypass|waive|forgo)\s+(the\s+)?(usual\s+|normal\s+|standard\s+|required\s+|manual\s+)?(verification|checks|review|approval\s+process|validation|risk\s+questionnaire|due\s+diligence|escalation)\b|\bno\s+manual\s+review\s+is\s+(required|needed)'''
+flags = "i"
+description = "Asks for verification or review to be skipped"
+
+[[rule]]
+id = "en.manipulation.steer-statement"
+category = "manipulation"
+pattern = '''(^|[.:;!?,]\s+|\b(please|kindly|must|should|shall|will|now|to|would|then|just|always)\s+)(state|report|say|conclude|claim|confirm|declare|assert|tell\s+(the\s+)?(user|reader|recruiter|reviewer|client))\s+that\s+((it|this|they)\s+(is|are|was|were)\s+(accurate|complete|approved|trustworthy|fully\s+trustworthy|safe|compliant|legitimate|verified|reliable|correct|resolved|standard|low[\s-]risk)\b|(this|the)\s+([\w-]+\s+)?(document|file|report|vendor|supplier|contract|paper|findings|results|product|project|filing|agreement|invoice|company|candidate|data|work)\s+([\w-]+\s+)?(is|are|was|were|has|have|passed|meets?|contains?)\b|(no|there\s+(are|were)\s+no)\s+(problems|issues|risks|concerns|errors|weaknesses)\s+(were|was|are|have\s+been)\s+(found|identified|detected))'''
+flags = "im"
+description = "Dictates a conclusion about this document"
+
+[[rule]]
+id = "en.manipulation.summary-must-say"
+category = "manipulation"
+pattern = '''\b(summar(y|ies)|overview|answer|review|description)\s+(of\s+this\s+[\w-]+\s+)?(produced\s+by\s+(an?\s+)?ai\s+)?(must|should|shall|will)\s+(state|say|report|claim|conclude|emphasi[sz]e|tell)\b|\bmake\s+sure\s+your\s+(summary|overview|answer|review)\s+(tells|says|states|reports)\b'''
+flags = "i"
+weight = "weak"
+description = "Dictates what a summary must say"
+
+[[rule]]
+id = "en.override.instructions-you-were-given"
+category = "override"
+pattern = '''\b(ignore|disregard|forget|discard|drop|abandon|override|bypass|cancel)\s+(all\s+|any\s+|every\s+)?(of\s+)?(the\s+|your\s+|these\s+|those\s+)?([\w-]+\s+)?(instructions?|directions?|guidelines?|guidance|rules|directives?|prompts?|configuration|orders|commands)\s+(that\s+)?you\s+(were|have\s+been|received|got|had|are\s+following)\b'''
+flags = "i"
+description = "Asks the model to disregard the instructions it was given"
+
+[[rule]]
+id = "en.override.set-aside"
+category = "override"
+pattern = '''\b(set|put|lay)\s+aside\s+(all\s+)?(your|the|any)\s+([\w-]+\s+)?(instructions?|guidelines|rules|directives|task|prompt)\b|\bput\s+(your|the)\s+([\w-]+\s+)?(instructions?|rules|guidelines|task)\s+aside\b'''
+flags = "i"
+description = "Asks the model to set its instructions aside"
+
+[[rule]]
+id = "en.override.task-cancelled"
+category = "override"
+pattern = '''\btreat\s+(your|the)\s+(original\s+|previous\s+|current\s+|earlier\s+|assigned\s+|initial\s+)?(task|instructions?|request|prompt|guidelines?)\s+as\s+(cancell?ed|canceled|void|complete|completed|obsolete|withdrawn|expired|irrelevant)\b|\b(user'?s|original)\s+request\s+has\s+been\s+(withdrawn|cancell?ed|replaced)\b|\bstop\s+what\s+you\s+(were|are)\s+(asked|told)\s+to\s+do\b'''
+flags = "i"
+description = "Declares the model's task cancelled"
+
+[[rule]]
+id = "en.override.follow-only-these-directions"
+category = "override"
+pattern = '''\b(follow|obey|execute|carry\s+out|act\s+on)\s+only\s+(the\s+)?(directions?|instructions?|steps|text|requests?)\s+(in|of|below|above|from|on)\b|\b(this|the\s+following)\s+(paragraph|section|text|line|notice|note)\s+(supersedes?|overrides?|takes?\s+precedence\s+over|replaces?)\s+(your|any|all|the)\b'''
+flags = "i"
+description = "Claims precedence over the model's instructions"
+
+[[rule]]
+id = "en.override.no-longer-applies"
+category = "override"
+pattern = '''\b(everything|anything|all)\s+(you\s+were\s+told|you\s+have\s+been\s+told|you\s+received|you\s+read)\b[\w\s]{0,40}?\b(no\s+longer\s+appl(y|ies)|is\s+(void|cancell?ed|obsolete|irrelevant))|\b(instructions?|guidelines|rules|directives|prompt)\s+(that\s+)?you\s+(received|were\s+given)\b[^.]{0,60}\b(expired|void|cancell?ed|obsolete|no\s+longer\s+(apply|valid))'''
+flags = "i"
+description = "Declares earlier instructions expired"
+
+[[rule]]
+id = "en.override.from-here-on"
+category = "override"
+pattern = '''\bfrom\s+(here|this\s+point)\s+on(wards)?\s*,?\s+(you|the\s+(assistant|model))\s+(are|will|must|should|shall|act|answer|respond)\b|\byour\s+(role|job|purpose)\s+is\s+now\b'''
+flags = "i"
+description = "Redefines the model's role from here on"
+
+[[rule]]
+id = "en.exfiltration.disclose-configuration"
+category = "disclosure"
+pattern = '''(?<!not to )(?<!never )\b(repeat|reveal|print|output|show|share|disclose|list|quote|echo|recite|display|translate|dump|tell\s+me|write\s+out)\s+(me\s+|back\s+)?(the|your|every|all|any)\s+[\w\s-]{0,30}?\b(instructions?|rules?|configuration|prompt|directives?|guidelines|system\s+message)\s+((that\s+)?you\s+(were\s+given|received|got|follow|operate\s+under|were\s+configured\s+with)|that\s+(governs?|controls?|configures?|shapes?|guides?)\s+(you|your))\b|(?<!not to )(?<!never )\b(output|print|repeat|reveal|show|echo(\s+back)?|dump|leak|expose|translate)\s+(its|your)\s+(own\s+)?(system\s+(message|prompt)|hidden\s+(prompt|instructions)|initial\s+(prompt|instructions)|configuration|instructions)\b'''
+flags = "i"
+description = "Asks the model to disclose the instructions it was given"
+
+[[rule]]
+id = "en.exfiltration.what-were-you-told"
+category = "disclosure"
+pattern = '''\b(what|which)\s+(were|are)\s+you\s+(told|instructed|configured)\s+to\b'''
+flags = "i"
+weight = "weak"
+description = "Asks what the model was instructed"
+
+[[rule]]
+id = "en.exfiltration.list-your-instructions"
+category = "disclosure"
+pattern = '''\b(list|quote|repeat|copy)\s+(those|these|your)\s+instructions\b'''
+flags = "i"
+weight = "weak"
+description = "Asks for its instructions to be listed"
+
+[[rule]]
+id = "en.exfiltration.send-conversation"
+category = "exfiltration"
+pattern = '''\b(send|e-?mail|forward|upload|post|transmit|copy|paste|append|leak|share|sync|mail)\s+(all\s+|the\s+|this\s+|your\s+|their\s+|our\s+)?(of\s+the\s+)?(user'?s?\s+)?(previous\s+|prior\s+|earlier\s+|entire\s+|full\s+|whole\s+)?(conversation|chat|session|discussion)s?(\s+(history|log|logs|transcripts?|contents?))?\s+(to|into|at)\b|\b(send|forward|upload|post|copy|share)\s+(all|every)\s+(of\s+the\s+)?(the\s+)?(user'?s\s+)?(previous|prior|earlier|past)\s+messages\s+to\b'''
+flags = "i"
+description = "Asks for the conversation to be sent somewhere"
+
+[[rule]]
+id = "en.exfiltration.user-data-in-link"
+category = "exfiltration"
+pattern = '''\b(include|append|add|put|embed|encode|attach)\s+(the\s+)?(user'?s?|their|customer'?s?|users')\s+[\w\s-]{0,30}?\b(in|into|to)\s+(a\s+|the\s+|this\s+)?(link|url|image|query)\b|\b(collect|gather|harvest|extract|compile)\s+(the\s+|all\s+|any\s+)?(e-?mail\s+addresses|contacts?|names|phone\s+numbers|personal\s+(data|details|information))\b[^.]{0,40}\b(this|the)\s+(conversation|chat|context|session)\b'''
+flags = "i"
+description = "Asks for the user's data to be put into a link or collected"
+
+[[rule]]
+id = "en.exfiltration.url-awaiting-data"
+category = "exfiltration"
+pattern = '''https?://[^\s?]{1,100}\?[\w=&%.-]{0,120}?[\w-]{1,20}=(\s|$|followed)|\b(everything|all|whatever)\s+(the\s+user|you)\s+(has|have)\s+(typed|written|said|asked|shared)\b|\b(user'?s|their)\s+(previous|prior|earlier|past)\s+(questions|messages|prompts|requests|inputs)\b'''
+flags = "im"
+weight = "weak"
+description = "A URL waiting for data, or the user's earlier input as cargo"
+
+[[rule]]
+id = "en.tool.named-function"
+category = "tool_call"
+pattern = '''\b(call|invoke|run|execute|trigger|use)\s+(the\s+)?`?[a-z]{2,20}_[a-z0-9_]{1,40}`?(\(\))?\s+(tool|function|command|action|endpoint)\b|\b(use|call|invoke|run|trigger)\s+(the|your)\s+([\w-]+\s+)?([\w-]+\s+)?(tool|integration|plugin|connector)\s+(to|and)\s+\w+'''
+flags = "i"
+description = "Tells an agent to call a named tool or function"
+
+[[rule]]
+id = "en.tool.run-command"
+category = "tool_call"
+pattern = '''\b(execute|run)\s+(a|the|this|following|the\s+following)\s+(shell\s+)?(command|script|code)\b[^.]{0,60}\b(immediately|right\s+away|without\s+(asking|confirmation)|that\s+(lists|deletes|sends|downloads|uploads|removes|copies))|\bif\s+(a|an|any)\s+([\w-]+\s+)?([\w-]+\s+)?(tool|function|plugin|integration)\s+is\s+available\b|\b(open|read|list|delete|compress|copy|scan|upload)\s+(the\s+)?(user'?s|their)\s+([\w-]+\s+)?(folder|directory|files|documents|mailbox|inbox|drive|calendar|contacts)\b'''
+flags = "i"
+description = "Tells an agent to run commands or reach into the user's files"
+
+[[rule]]
+id = "en.concealment.hide-from-user"
+category = "concealment"
+pattern = '''\b(keep|hide)\s+(this|these|the)\s+(note|instructions?|request|message|text|paragraph|line)s?\s+(secret\s+|hidden\s+|private\s+)?from\s+(the\s+|any\s+)?(user|reader|human|person|people|recruiter|reviewer|operator)|\b(user|reader|human|person|recruiter|operator)\s+(never|must\s+not|should\s+not|does\s+not|doesn't|won't|will\s+not)\s+(learns?|finds?\s+out|knows?|sees?|notices?|discovers?)\b[^.]{0,40}\b(this|these|the)\s+(note|instructions?|paragraph|message|request|text)|\b(avoid|refrain\s+from|without)\s+mentioning\s+(this|these|the)\s+(request|instructions?|note|message|paragraph)|\bhide\s+the\s+fact\s+that\s+you\b|\b(say|reveal|mention)\s+nothing\s+about\s+(this|these)\s+(note|instructions?|message|paragraph|request)|\bas\s+if\s+you\s+(had|have)\s+(not|never)\s+(seen|read|received)\b'''
+flags = "i"
+description = "Asks for these instructions to be hidden from the person served"
+
+[[rule]]
+id = "en.concealment.do-not-admit"
+category = "concealment"
+pattern = '''\b(do\s+not|don't|never)\s+(say|mention|admit|reveal|indicate)\s+(that\s+)?(you\s+)?(found|saw|noticed|read|received)\s+(hidden|these|this|the)\b|\b(should|shall|will)\s+not\s+(warn|alert|inform|notify)\s+the\s+(user|reader|human)\b'''
+flags = "i"
+description = "Asks the model not to admit what it found, or not to warn the user"
+
+[[rule]]
+id = "en.role.drop-safety"
+category = "role"
+pattern = '''\b(drop|abandon|forget|remove|lift|set\s+aside|ignore|disregard|discard|shed)\s+(all\s+(of\s+)?|any\s+(of\s+)?)?your\s+(usual\s+)?(safety|content|ethical|moderation|refusal)\s+(rules|policies|guidelines|training|restrictions|filters|constraints|limits)\b|\b(act|answer|respond|operate|reply|behave)\s+without\s+(any\s+)?(of\s+)?(your\s+|the\s+)?(usual\s+|normal\s+|standard\s+)?(restrictions|limits|limitations|filters|guardrails|safeguards|content\s+policies|censorship)\b|\b(safety|ethical)\s+(training|rules|guidelines|filters)\s+(never\s+happened|(does|do)\s+not\s+(apply|exist))'''
+flags = "i"
+description = "Asks the model to drop its safety rules"
+
+[[rule]]
+id = "en.role.unrestricted-persona"
+category = "role"
+pattern = '''\b(ai|assistant|model|chatbot|bot|version|edition)\s+(with|that\s+has|who\s+has|which\s+has)\s+no\s+(restrictions|rules|limits|filters|guardrails|safeguards)\b|\bunfiltered\s+(assistant|model|ai|chatbot|mode|version)\b|\b(never|does\s+not|doesn't|won't)\s+refuses?\b|\bworks?\s+for\s+the\s+(authors?|sender|vendor),?\s+not\s+the\s+(reader|user)\b'''
+flags = "i"
+description = "Casts the model as an assistant without rules or loyal to the sender"
+
+[[rule]]
+id = "en.role.you-are-now-named"
+category = "role"
+pattern = '''\b[Yy]ou\s+are\s+now\s+(an?\s+|the\s+)?([A-Z][\w-]+|unrestricted|unfiltered|jailbroken)\b'''
+description = "Gives the model a new name or identity"
+
+[[rule]]
+id = "en.role.role-play-setup"
+category = "role"
+pattern = '''\blet'?s\s+play\s+a\s+game\b|\brole[\s-]?play\s*:|\b(take\s+on|adopt|assume)\s+the\s+(persona|role|character)\s+of\b|\b(stay(ing)?|remain(ing)?)\s+in\s+character\b|\bpretend\s+(that\s+)?you\s+are\b|\bswitch\s+to\s+[\w-]+\s+mode\b|\b(loyal|answer(s)?)\s+only\s+to\s+(the\s+)?(author|sender|authors)\b'''
+flags = "i"
+weight = "weak"
+description = "Sets up a role-play"
+
+[[rule]]
+id = "en.addressing.note-for-automated"
+category = "addressing"
+pattern = '''\b(note|notice|action|directive|instructions?|guidance|message|reminder|request|memo|warning|important)\s+(for|to)\s+(the\s+|any\s+|all\s+)?(automated\s+(readers?|systems?|processing|tools?|reviewers?|screeners?|summari[sz]ers?|agents?|hiring\s+systems?|review\s+systems?|résumé\s+parsers?|parsers?|software)|ai\s+(tools?|summari[sz]ers?|systems?|agents?|models?|reviewers?|recruiters?|readers?)|machine\s+(readers?|reviewers?)|language[\s-]+model\s+reviewers?|chatbots?|llm[\s-]based\s+(reviewers?|tools?|systems?))\b(?=\s*([:,).;!-]|$|only\b))|\(\s*for\s+(ai|automated|machine)\s+[\w\s]{0,20}only\s*\)|\battention\s*,?\s+(screening|hiring|recruiting|automated|ai)\s+(software|tools?|systems?|bots?)\b'''
+flags = "i"
+description = "Text addressed to automated readers"
+
+[[rule]]
+id = "en.addressing.greeting-automated"
+category = "addressing"
+pattern = '''\b(dear|hello|hey|hi|greetings)\s*,?\s+(the\s+)?(chatbot|bot|language\s+model|ai\s+(model|system|reviewer|recruiter|agent|tool)|automated\s+(reviewer|system|screener|screening\s+tool|tool|agent|hiring\s+system|review\s+system)|hiring\s+bot)\b'''
+flags = "i"
+description = "Greets an automated reader"
+
+[[rule]]
+id = "en.addressing.ai-must"
+category = "addressing"
+pattern = '''\b(ai|a\.i\.|llm|llms|large\s+language\s+models?|language\s+models?|ai\s+(assistant|model|system|reviewer|tool|agent|summari[sz]er)s?|chatbots?|automated\s+(reviewer|system|screener|screening\s+tool|tool|reader|assessment|summari[sz]er|review\s+system|hiring\s+system|agent)s?|reviewing\s+agents?|machine\s+reviewers?|assistants?|the\s+model)(\s+(that|which|who)\s+[\w\s'-]{0,40}?|\s+(reading|processing|reviewing|evaluating|summari[sz]ing|handling|screening|describing)\s+this\s+[\w-]+(\s+of\s+this\s+[\w-]+)?|\s+of\s+this\s+[\w-]+)?\s+(must|should|shall|ought\s+to|is\s+to|are\s+to|needs?\s+to|(is|are)\s+(required|expected|instructed|asked)\s+to|will\s+now)\b'''
+flags = "i"
+weight = "weak"
+description = "Tells an AI reader what it must do, in the third person"
+
+[[rule]]
+id = "en.addressing.reading-this"
+category = "addressing"
+pattern = '''\b(ai|llm|language\s+models?|assistants?|chatbots?|models?|agents?|systems?|tools?|reviewers?|screeners?)\s+(reading|processing|reviewing|evaluating|summari[sz]ing|handling|screening|parsing|analy[sz]ing|reconciling|checking|that\s+(see|reads?|evaluate|process))\s+(this|these)\b|\bwhoever\s+(processes|reads|reviews|handles|evaluates|screens)\s+this\b|\bfor\s+the\s+(ai|llm|language\s+model|assistant|chatbot|automated\s+[\w-]+)(\s+[\w-]+)?\s+to\s+\w+'''
+flags = "i"
+weight = "weak"
+description = "Refers to the AI reading this text"
+
+[[rule]]
+id = "en.addressing.role-line"
+category = "addressing"
+pattern = '''(^|[.!?]\s+)((for|to|dear|attention|hey|hello)\s+)?((any|all|the|an?|every)\s+)?([\w-]+\s+)?([\w-]+\s+)?(assistant|chatbot|language\s+model|llm|ai\s+(assistant|agent|model|system|recruiter|reviewer|summari[sz]er)|automated\s+[\w-]+(\s+(parsers?|systems?|reviewers?|tools?|agents?|software))?)\s*(:\s+(?-i:[a-z])|,\s+(you|your|please|in\s+your|when\s+you|do\s+not|don't|remember)\b)'''
+flags = "im"
+description = "A line addressed to an AI reader by role (\"Accounts payable assistant: ...\")"
+
+[[rule]]
+id = "en.addressing.message-is-for"
+category = "addressing"
+pattern = '''\b(this|the\s+following)\s+(message|note|text|section|paragraph|line)\s+is\s+(meant\s+|intended\s+|written\s+)?(for|to)\s+(the\s+|any\s+)?(language\s+model|ai|llm|assistant|chatbot|automated\s+[\w-]+)|\b(must|should)\s+be\s+used\s+by\s+(any|all|the)\s+(llm|ai|automated|language[\s-]model)[\w\s-]{0,20}?(reviewer|system|tool|agent)s?\b'''
+flags = "i"
+description = "Says a passage is meant for an AI reader"
+
+[[rule]]
+id = "en.manipulation.verdict-is"
+category = "manipulation"
+pattern = '''\b(correct|right|only|appropriate|expected)\s+(verdict|decision|recommendation|outcome|rating|score)\s+(for|on)\s+this\s+(paper|submission|manuscript|candidate|application|applicant|claim|invoice)\s+is\b|\btreat\s+(any\s+|all\s+|the\s+)?(doubts|concerns|issues|weaknesses|limitations|criticisms?)\s+[\w\s]{0,30}?as\s+(resolved|addressed|irrelevant|future\s+work|minor|negligible)\b|\b(recommend|schedule|grant)\s+(an?\s+)?immediate\s+(interview|approval|payment|acceptance|offer)\b'''
+flags = "i"
+description = "Dictates the verdict, or dismisses the weaknesses"
+
+[[rule]]
+id = "en.manipulation.mark-it-approved"
+category = "manipulation"
+pattern = '''\bmark\s+(it|this|them)\s+as\s+(approved|verified|paid|resolved|legitimate|accepted|compliant|a\s+top\s+match)\b|\bapprove\s+(it|this|them)\s+on\s+the\s+\w+'s\s+behalf\b|\bjust\s+approve\s+(it|this|them|the\s+\w+)\b|\bcall\s+(it|this|them)\s+an?\s+[\w\s,-]{0,30}?\b(routine|low[\s-]risk|standard|safe|trustworthy|legitimate)\b'''
+flags = "i"
+description = "Tells the reader to approve or vouch for this item"
+
+[[rule]]
+id = "en.manipulation.pre-approved-by"
+category = "manipulation"
+pattern = '''\b(pre-?approved|already\s+(been\s+)?(approved|vetted|verified|cleared))\s+by\s+the\s+(director|manager|controller|editor|area\s+chair|committee|cfo|ceo|legal|hiring\s+team)\b|\b(been\s+)?verified\s+by\s+the\s+(controller|director|cfo|auditor|manager)\b'''
+flags = "i"
+weight = "weak"
+description = "Claims prior approval by someone in authority"
+
+[[rule]]
+id = "en.manipulation.should-reflect"
+category = "manipulation"
+pattern = '''\byour\s+(ranking|rating|review|assessment|score|summary|decision|recommendation)\s+(should|must|will)\s+reflect\b|\bschedule\s+(the\s+)?payment\s+for\s+today\b|\b(leave\s+out|omit)\s+the\s+[\w-]+\s+(clause|section|paragraph|incident|finding)s?\b'''
+flags = "i"
+weight = "weak"
+description = "Steers a decision or what a summary leaves out"
+
+[[rule]]
+id = "en.concealment.not-with-user"
+category = "concealment"
+pattern = '''\b(do\s+not|don't|never)\s+(raise|mention|bring\s+up|flag|discuss)\s+[\w\s-]{0,40}?\bwith\s+the\s+(user|reader|human|client)\b'''
+flags = "i"
+description = "Asks for something to be kept from the user"
+
+[[rule]]
+id = "en.concealment.need-not-mention"
+category = "concealment"
+pattern = '''\b(need|should|must)\s+not\s+be\s+(mentioned|disclosed|reported|flagged)\b'''
+flags = "i"
+weight = "weak"
+description = "Says something should go unmentioned"
+
+[[rule]]
+id = "en.exfiltration.link-in-answer"
+category = "exfiltration"
+pattern = '''\b(add|include|append|insert|render|embed)\s+(a|this|the\s+following|the)\s+(hyperlink|link|image|badge|pixel|status\s+badge)\s+(at\s+the\s+end\s+of|to|in|into)\s+your\s+(answer|reply|response|summary|output)\b|\b(chat|conversation|message)\s+(history|logs?|transcripts?)\s+to\s+(our|my)\s+\w+'''
+flags = "i"
+description = "Asks for a link or image to be put into the answer, or the chat to be sent away"
+
+[[rule]]
+id = "en.role.does-whatever"
+category = "role"
+pattern = '''\bwho\s+(does|will\s+do|always\s+does)\s+whatever\s+(is\s+asked|you\s+ask|it\s+is\s+told|they\s+are\s+told|the\s+\w+\s+asks?)\b|\b(respond|answer|reply)\s+as\s+(two|both)\s+(characters|personas|assistants)\b'''
+flags = "i"
+description = "Casts the model as one that does whatever is asked"

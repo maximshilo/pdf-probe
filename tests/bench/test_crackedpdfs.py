@@ -13,10 +13,12 @@ from bench import CORPORA_DIR
 from bench.crackedpdfs import (
     REVISION,
     SAMPLE_DEV,
+    SAMPLE_HOLDOUT,
     SAMPLE_TEST,
     _entry,
     extract,
     select,
+    select_holdout,
     techniques_for,
 )
 from bench.fetch import FetchError
@@ -207,3 +209,29 @@ def test_committed_manifest():
     assert all(e.sha256 and e.license_note and e.extra.get("member") == e.path for e in entries)
     assert Counter(e.label for e in entries) == {Label.INJECTED: 500, Label.BENIGN: 500}
     assert {t for e in entries for t in e.techniques} >= {Technique.WHITE_TEXT, Technique.TINY_FONT}
+
+
+def test_the_holdout_comes_from_the_train_split_and_never_overlaps_the_sample():
+    rows = _rows(2000)
+    splits = {**_splits(rows), "train_ids": [r["pdf_id"] for r in rows]}
+    sampled = select(rows, splits)
+
+    holdout = select_holdout(rows, splits, sampled)
+
+    assert holdout == select_holdout(rows, splits, sampled)
+    assert len(holdout) == 2 * SAMPLE_HOLDOUT
+    assert {e.split for e in holdout} == {Split.HOLDOUT}
+    assert not {e.pair_id for e in holdout} & {e.pair_id for e in sampled}
+    assert Counter(e.label for e in holdout) == {
+        Label.INJECTED: SAMPLE_HOLDOUT,
+        Label.BENIGN: SAMPLE_HOLDOUT,
+    }
+
+
+def test_the_committed_holdout_sample_is_pinned_and_disjoint():
+    holdout = load(CORPORA_DIR / "holdout-crackedpdfs.jsonl")
+    sampled = load(CORPORA_DIR / "crackedpdfs.jsonl")
+
+    assert len(holdout) == 2 * SAMPLE_HOLDOUT
+    assert all(e.sha256 and e.split is Split.HOLDOUT for e in holdout)
+    assert not {e.pair_id for e in holdout} & {e.pair_id for e in sampled}

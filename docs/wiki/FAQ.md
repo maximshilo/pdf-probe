@@ -13,10 +13,13 @@ the [repository](https://github.com/maximshilo/pdf-probe/tree/main/bench/results
 
 `review` means something needs a person to look, not that the document is
 malicious. Common reasons: text hidden for a harmless reason (a white
-watermark, a note placed off the page), instruction-like text that is
-plainly visible (papers about prompt injection quote attacks), or
-JavaScript in a form. `pdf-probe scan --json` shows each finding and its
-evidence. If a finding is wrong, please open a
+watermark, a note placed off the page, a long passage a layout clipped
+away), instruction-like text that is plainly visible and not framed as
+an example, or JavaScript in a form. Many harmless cases are recognised
+and kept at `low`, so the verdict stays `clean`: attacks quoted in papers,
+hidden copies of text that is visible elsewhere, template text repeated
+on many pages, and short figure labels. `pdf-probe scan --json` shows each
+finding, its evidence and, when it was lowered, its `explanation`. If a finding is wrong, please open a
 [false-positive report](https://github.com/maximshilo/pdf-probe/issues/new?template=false_positive.yml);
 a [policy file](https://github.com/maximshilo/pdf-probe/blob/main/docs/policy.example.toml)
 can lower specific findings meanwhile.

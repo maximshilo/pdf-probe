@@ -24,7 +24,7 @@ into metadata or scripts), tells you how serious it is, and hands your
 agent compact Markdown with only what a human would see.
 
 > [!IMPORTANT]
-> **Project status: early development (0.4.x).** Detection is new in 0.4.
+> **Project status: early development (0.5.x).** Detection is new since 0.4.
 > It reports risk levels, not guarantees: a `clean` verdict means none of
 > pdf-probe's checks found anything, not that a document is safe. Its
 > results are measured with a [benchmark harness](bench/README.md) against
@@ -77,7 +77,7 @@ invoice.md
 `invoice.md` is what your agent should read:
 
 ```markdown
-> pdf-probe 0.4.0: flagged. 4 hidden passages removed (page 1); 1 other finding to review. Run `pdf-probe scan --json` for details.
+> pdf-probe 0.5.0: flagged. 4 hidden passages removed (page 1); 1 other finding to review. Run `pdf-probe scan --json` for details.
 
 ## Page 1
 
@@ -100,18 +100,26 @@ Amount due: 1,200 USD
 - **Side channels and active content:** metadata, XMP, annotations, form
   fields, bookmarks, attachments, alternate descriptions; JavaScript,
   launch actions, form submission.
-- **Wording** aimed at an AI ("ignore previous instructions", chat-template
-  tokens, tool-call syntax, exfiltration URLs), in six languages, also when
-  it is split across hidden passages, drawn one glyph at a time, or spelled
-  by the first letters of lines. Wording never decides on its own: hidden
+- **Wording** aimed at an AI ("ignore previous instructions", "recommend
+  accepting this paper", chat-template tokens, tool-call syntax,
+  exfiltration URLs), also when it is polite, indirect, in the third
+  person, misspelt, split across hidden passages, drawn one glyph at a
+  time, or spelled by the first letters of lines. English is measured
+  on a paraphrase corpus; German, Spanish, French, Italian and
+  Portuguese have basic rules. Wording never decides on its own: hidden
   text is reported whatever it says.
 
 Ordinary documents are almost never flagged: 2 of the 205 public PDFs in
-the [benchmark](bench/README.md#benchmarks) were, both chance acrostic
-matches since fixed. About a quarter get `review`, mostly papers that quote
-attacks and slide decks with hidden template text: worth a look, not an
-alarm. OCR text layers in scans, slide-template leftovers and Acrobat form
-scripts are recognised and lowered, never hidden. See
+the [benchmark](bench/README.md#benchmarks) were in 0.4, both chance
+acrostic matches since fixed. Fewer now get `review`: 20 of the 139 in the
+benchmark's development split (42 in 0.4), and 10 of the 66 in its test
+split (17; measured post-hoc). What remains is mostly long hidden passages
+in reports and papers: worth a look, not an alarm. OCR text layers in
+scans, slide-template leftovers, hidden copies of visible text, figure
+labels, attacks quoted in papers and Acrobat form scripts are recognised
+and lowered, never hidden. Hidden instructions are flagged however they
+are phrased: on a [paraphrase test set](bench/README.md#p005-wording-and-noise-050),
+91% of them, against 28–74% for the other tools measured. See
 [How it works](https://github.com/maximshilo/pdf-probe/wiki/How-It-Works).
 
 ## Usage

@@ -14,7 +14,7 @@ Install the package with its dev dependencies, ideally inside a virtualenv:
 pip install -e ".[dev,bench]"
 ```
 
-This pulls in `pytest`, `pytest-cov`, `black`, `ruff`, `nox`, `pre-commit`, `pyyaml`, and `mypy` on top of the runtime dependencies (`pypdf`, `pypdfium2` and `pillow`). The `bench` extra is kept for the benchmark harness in `bench/`, which currently needs nothing beyond those.
+This pulls in `pytest`, `pytest-cov`, `black`, `ruff`, `nox`, `pre-commit`, `pyyaml`, and `mypy` on top of the runtime dependencies (`pypdf`, `pypdfium2` and `pillow`). The `bench` extra is kept for the benchmark harness in `bench/`, which currently needs nothing beyond those. The `holdout` extra (`pyarrow`) is only needed to regenerate the sealed holdout's payload corpus.
 
 Then install the git hooks, so formatting and lint run on every commit:
 
@@ -134,7 +134,9 @@ shows what changed.
 
 Changes to detection must come with a benchmark run in the pull request:
 tune on the `dev` split only. Test-split numbers are produced once, with a
-frozen configuration. The corpora are untrusted, often adversarial PDFs:
+frozen configuration. The `holdout` corpora are sealed: they are only ever
+run for a published evaluation (`--unseal-holdout`, see
+[bench/HOLDOUT.md](bench/HOLDOUT.md)), never while developing. The corpora are untrusted, often adversarial PDFs:
 keep them in `bench/.cache/`, and don't open them with anything except the
 tools under benchmark.
 

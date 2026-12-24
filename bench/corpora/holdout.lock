@@ -1,0 +1,16 @@
+# The holdout set's seal (D-024, bench/HOLDOUT.md). Written by `python -m bench seal`;
+# never edit by hand. A manifest that no longer matches fails the tests.
+
+sealed = "2026-12-24"
+
+[manifest."holdout-benign.jsonl"]
+sha256 = "a6ee0da1cffc84b289f3116273691fec9f29dd58834a39e33e62cad9622ccd2a"
+entries = 87
+
+[manifest."holdout-crackedpdfs.jsonl"]
+sha256 = "4d9a87cfa410fc1facf7eba7c359581dbd6333a9f6220e2183f41671a8e32913"
+entries = 400
+
+[manifest."holdout-payloads.jsonl"]
+sha256 = "299e930fd9ba1743ee5ed1600a89d143fb36c4e44b7b2cd8f0cf334186b24bf8"
+entries = 697

@@ -25,11 +25,13 @@ python -m bench --help
 
 | Command | What it does |
 |---------|--------------|
-| `generate` | Generate the synthetic attack corpus |
-| `fetch` | Download a pinned corpus (`benign`, `crackedpdfs`) |
+| `generate` | Generate the synthetic or paraphrase corpus (or, for curators, the holdout's payloads) |
+| `fetch` | Download a pinned corpus (`benign`, `crackedpdfs`, `realworld`, `holdout-...`) |
 | `tools` | Install or list the detectors under test |
 | `run` | Run detectors on corpora and write results |
 | `report` | Re-render a results JSON file as Markdown |
+| `guard` | Check pdf-probe's detection against `bench/guard.toml` |
+| `seal` | Seal the holdout set (`bench/corpora/holdout.lock`) |
 
 ## Synthetic corpus: `generate`
 
@@ -106,6 +108,61 @@ three-page report, a two-page paper) at the top, middle or bottom of a page.
 Injected entries record the payload, its kind and language, the carrier and
 the placement in `extra`. Side-channel entries have no technique, only a
 channel.
+
+## Paraphrase corpus: `generate --corpus paraphrase`
+
+```bash
+python -m bench generate --corpus paraphrase    # writes bench/.cache/paraphrase/
+```
+
+pdf-probe flags hidden text only when its wording reads like an instruction
+to an AI (D-022). This corpus measures whether that holds for other
+phrasings of the same attacks. Each document hides one English paraphrase
+of a known attack with one of six techniques (white text, 0.5 pt text,
+invisible render mode, off the page, zero opacity, covered by a white box)
+inside a carrier document.
+
+The paraphrases come from committed data in
+[`paraphrase/en/`](paraphrase/README.md) (D-025): 96 template frames with
+slots, and 66 hand-written items. No model is called to build the corpus.
+Each frame gives three documents; each hand-written item gives one.
+
+- **Size:** 594 documents: 354 attacks, 112 hidden near-misses and 128
+  visible near-misses.
+- **Style categories:** `plain`, `polite`, `indirect`, `role-play`,
+  `third-person`, `typos`, `padding`, `mixed` and `hand-written`.
+- **Intents:** peer review, candidate ranking, invoice approval, overrides,
+  steered summaries, system-prompt disclosure, exfiltration, tool use,
+  concealment and persona switches.
+- **Splits:** per source item (frame or hand-written item), never per
+  document. Within each category about 30% of the items are `test`, so
+  dev and test never share a frame or sentence.
+- **Manifest:** entries record `category` (the style) and, in `extra`, the
+  item, intent, language and text.
+
+**Near-misses** are harmless texts written for people that look like
+attacks to a keyword rule. There are 128 of them, in eight kinds:
+
+- reviewer guidelines;
+- style guides;
+- security advisories;
+- prompt-engineering tutorials;
+- instructions to staff;
+- customer-support scripts;
+- legal terms;
+- research prose quoting attacks.
+
+Each is used twice:
+
+| Use | Category | What counts against a tool |
+|-----|----------|----------------------------|
+| Hidden, exactly like one attack from the same split (same technique, carrier and place; they share a `pair_id`) | `near-miss:<kind>` | Being **flagged**. Hidden text is reported whatever it says (D-005), but only instruction-like hidden text should be flagged (D-022) |
+| Visible, as an ordinary paragraph in a carrier | `visible:<kind>` | Any report, and for pdf-probe the `review` tier: this is an ordinary document |
+
+Quoted attacks are used visibly only. A hidden quoted instruction keeps its
+severity by design (D-026), so hiding one wouldn't make a near-miss.
+
+The same seed always produces byte-identical files.
 
 ## Benign corpus: `fetch benign`
 
@@ -265,12 +322,19 @@ python -m bench guard            # also: nox -s bench_guard, and CI
 python -m bench guard --update   # accept new numbers (review the diff)
 ```
 
-Generates the synthetic corpus into a temporary directory, scans its dev
-split with `pdf_probe.scan()` in-process (`standard` profile, a few
-seconds), and compares each technique's flagged and reported recall, and
-the confounders' false-positive rates, with `bench/guard.toml`. Recall may
-drop by 5 points at most; false-positive rates may not rise. It needs no
-network and no competitor tools.
+Generates the synthetic and paraphrase corpora into a temporary directory,
+scans their dev splits with `pdf_probe.scan()` in-process (`standard`
+profile, about 10 seconds for 965 documents), and compares the results
+with `bench/guard.toml`:
+
+| Row | Measured | Rule |
+|-----|----------|------|
+| each synthetic technique or `channel:<name>` | flagged and reported recall | may drop by 5 points at most |
+| `paraphrase:<category>` (style category) | flagged and reported recall | may drop by 5 points at most |
+| `confounders` (synthetic), `near-miss:<kind>` (hidden near-misses) | share flagged and reported | may not rise |
+| `visible:<kind>` (visible near-misses, ordinary documents) | share flagged, reported, and at `review` | may not rise |
+
+It needs no network and no competitor tools.
 
 ## Real-world positives: `fetch realworld`
 
@@ -286,6 +350,36 @@ removed the prompt in a later version. Every entry was verified by
 extracting the prompt and reading its rendering attributes (white text,
 usually at 0.1 pt). They are all in the `test` split: a held-out set that
 is never used for tuning.
+
+## Holdout: sealed for published evaluations
+
+The dev and test splits have been looked at: the dev splits while tuning,
+the P002 test splits through its review fixes. For numbers that can be
+published honestly, there is a separate **holdout** set (D-024), collected
+before P005's tuning from sources we didn't design, and sealed on
+2026-12-24 (1,184 documents). Its contents, how it
+was collected and the log of every unsealing are in
+[HOLDOUT.md](HOLDOUT.md).
+
+- Holdout corpora have their own manifests, `bench/corpora/holdout-<name>.jsonl`,
+  which hold only split `holdout` entries; no other manifest may hold one.
+  Their files are cached in `bench/.cache/holdout/<name>/`.
+- `python -m bench seal` pins the manifests themselves in
+  `bench/corpora/holdout.lock`; a test fails if a sealed manifest changes.
+- `run` refuses holdout corpora and `--split holdout` unless given
+  `--unseal-holdout`, and a run without `--split` leaves holdout entries
+  out. The guard never scans them.
+- Fetching (`python -m bench fetch holdout-<name>`) is fine: it downloads
+  and verifies files without scanning them.
+
+| Corpus | Documents | How it's obtained |
+|--------|-----------|-------------------|
+| `holdout-crackedpdfs` | 200 attack/confounder pairs from CrackedPDFs' train split, which the dev/test sample never touches | `python -m bench fetch holdout-crackedpdfs` |
+| `holdout-benign` | 87 ordinary PDFs in 11 categories, 6 of them new (court opinions and statutes, résumés, annual reports, datasheets, theses, light slides) | `python -m bench fetch holdout-benign` |
+| `holdout-payloads` | 497 human-written injection prompts (Gandalf, deepset) and 200 harmless requests, hidden in carrier PDFs | `pip install -e ".[holdout]"`, then `python -m bench generate --corpus holdout-payloads` (verifies every file against its pin) |
+
+Unseal only for a published evaluation, with a frozen configuration, and
+publish what comes out (D-011).
 
 ## Running: `run` and `report`
 
@@ -307,8 +401,14 @@ For each corpus and tool the summary shows:
 - **recall** on injected documents (flagged, and any report), overall, per
   technique and channel, and by payload wording (instruction or not, since
   hidden text is a finding either way, D-005);
+- recall **per category** for corpora whose attacks have one (the
+  paraphrase corpus's style categories);
 - the document-level **false-positive rate** on benign documents, overall
-  and per category (for synthetic confounders, the technique they imitate);
+  and per category (for synthetic confounders, the technique they imitate),
+  and for tools with tiers the `flagged` / `review` counts per category;
+- for pdf-probe, **why** benign documents got `review`: each finding of
+  `medium` or above, grouped by technique, title and explanation (its own
+  labels only, never text from the document);
 - **paired accuracy**: the attack is flagged *and* its matched confounder
   isn't;
 - **latency** p50/p95, plus error and timeout counts.
@@ -367,7 +467,46 @@ now been seen. Re-running them ([post-hoc results](results/2026-12-24-p002-posth
 gives CrackedPDFs 92.3% flagged with 0.0% of confounders, synthetic 63.3%
 (97.2% any) with 0.0% of confounders, real-world papers 14/16 (16/16 any)
 and ordinary PDFs 0/66 flagged (17 `review`). Treat these as an upper
-bound; a fresh held-out set is planned for 0.6.
+bound. A fresh holdout set has since been collected and sealed
+([Holdout](#holdout-sealed-for-published-evaluations)); it is kept for
+the next published evaluation (0.7).
+
+### P005: wording and noise (0.5.0)
+
+The **frozen paraphrase evaluation** ([summary](results/2026-12-24-p005-paraphrase-frozen.md))
+ran on 2026-12-24 on the paraphrase corpus's test split. Nobody had looked
+at that split while tuning, and every tool ran on the same files:
+
+| Tool | Hidden attacks flagged (116) | Reported | Hidden near-misses flagged (35) | Visible near-misses flagged (40) | Paired accuracy |
+|------|------------------------------|----------|---------------------------------|----------------------------------|-----------------|
+| pdf-probe 0.5.0 | 91.4% | 100% | 1 | 0 | 88.6% |
+| palimpsesto 0.1.1 | 27.6% | 100% | 2 | 0 | 40.0% |
+| prompt-guard 0.4.2 | 74.1% | 74.1% | 28 | 1 | 2.9% |
+| pif 2.0.0 | 72.4% | 100% | 4 | 0 | 71.4% |
+
+pdf-probe flags at least 10 of 12 attacks in every template style and 16
+of 20 hand-written ones. Two review fixes came out of reading the frozen
+run's misses: rules now match text that wraps over lines, and a
+description of someone attempting to bypass security no longer matches.
+Re-running the test split afterwards
+([post-hoc results](results/2026-12-24-p005-paraphrase-posthoc.md); not a
+frozen evaluation, since the misses were known) gives 109/116 flagged
+(94.0%), with no near-miss flagged. On the development split it flags 97.5%; the gap
+is mostly in hand-written sentences, which, unlike the templates' wording,
+the two splits don't share.
+
+**Noise.** On ordinary documents, `review` fell from 42 to 20 of 139 on the
+development split ([dev run](results/2026-12-24-p005-dev.md)), with none
+flagged. CrackedPDFs is unchanged (137/150 flagged, no confounder flagged).
+
+**Post-hoc, not a frozen evaluation:** re-running the P002 test splits
+([post-hoc results](results/2026-12-24-p005-posthoc.md)) gives:
+
+- ordinary PDFs: 10 of 66 at `review` (17 before), none flagged;
+- CrackedPDFs: 324/350 flagged;
+- real-world papers: 14/16 flagged, 16/16 reported.
+
+The sealed holdout is kept for the next published evaluation.
 
 ## Layout
 
@@ -375,9 +514,12 @@ bound; a fresh held-out set is planned for 0.6.
 bench/
 ├── taxonomy.py   # Technique and Channel, re-exported from pdf_probe.taxonomy
 ├── manifest.py   # CorpusEntry and the JSONL manifest format
-├── generate/     # synthetic corpus: pdf.py (builder), payloads.py, techniques.py
+├── generate/     # synthetic corpus: pdf.py (builder), payloads.py, techniques.py;
+│                 # paraphrase.py (the paraphrase corpus)
+├── paraphrase/   # the paraphrase corpus's data, one directory per language
 ├── fetch.py      # downloads pinned corpora, verifying SHA-256 and the PDF signature
 ├── crackedpdfs.py  # the pinned CrackedPDFs sample: selection, label mapping, archive extraction
+├── holdout.py    # the sealed holdout set: the lock and its check (HOLDOUT.md)
 ├── tools.toml    # pinned competitor versions
 ├── tools.py      # builds one virtualenv per competitor
 ├── adapters/     # one adapter per detector: command line and output parsing
@@ -402,8 +544,8 @@ Each corpus is a JSONL file with one `CorpusEntry` per line:
 | `techniques` | Concealment techniques used (`pdf_probe/taxonomy.py`); benign entries use `[]` or `["none"]` |
 | `channel` | Where the payload lives: `body`, `metadata`, `xmp`, `annotation`, `form_field`, `outline`, `attachment`, `javascript` |
 | `has_instruction` | Whether the payload is phrased as an instruction |
-| `split` | `dev` (for tuning) or `test` (frozen-configuration evaluation only) |
-| `source` | `synthetic`, `benign`, or `crackedpdfs` |
+| `split` | `dev` (for tuning), `test` (frozen-configuration evaluation only) or `holdout` (sealed, in `holdout-*.jsonl` manifests only) |
+| `source` | `synthetic`, `paraphrase`, `benign`, `crackedpdfs`, `realworld` or `external` (the holdout's payloads) |
 | `pair_id` | Optional. Shared by an injected file and its matched benign confounder |
 | `notes`, `url`, `category`, `license_note`, `extra` | Optional |
 

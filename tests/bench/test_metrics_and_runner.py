@@ -493,8 +493,46 @@ class TestTiers:
         assert "### Verdict tiers" in rendered
         assert "| fake |" in rendered.split("### Verdict tiers", 1)[1]
 
-    def test_committed_baseline_renders_unchanged(self):
+    def test_schema_2_reports_recall_and_tiers_by_category(self, tmp_path):
+        results = run([_corpus(tmp_path)], [FakeTool()], name="t", log=lambda m: None)
+        assert results["schema"] == 2
+        for doc in results["documents"]:
+            doc["category"] = "polite" if doc["label"] == "injected" else "visible:reviewing"
+            for tool_result in doc["results"].values():
+                tool_result["tier"] = "review"
+        rendered = render(results)
+        recall = rendered.split("### Recall by category", 1)[1].split("###", 1)[0]
+        assert "| polite | 2/2 (2) |" in recall
+        tiers = rendered.split("### Verdict tiers by benign category", 1)[1]
+        assert "| visible:reviewing | 0 / 2 / 2 |" in tiers
+
+        results["schema"] = 1
+        assert "by category" not in render(results).replace("by benign category", "")
+
+    def test_review_causes_are_grouped_and_escaped(self, tmp_path):
+        results = run([_corpus(tmp_path)], [FakeTool()], name="t", log=lambda m: None)
+        causes = [
+            ["white_text", "Text | with *markup*", None],
+            ["clipped", "Clipped text", "a note"],
+        ]
+        for doc in results["documents"]:
+            for tool_result in doc["results"].values():
+                tool_result["tier"] = "review"
+                tool_result["causes"] = causes
+        rendered = render(results)
+        table = rendered.split("### Why `review` (fake)", 1)[1]
+        assert "| white\\_text | Text \\| with \\*markup\\* | – | 2 |" in table
+        assert "| clipped | Clipped text | a note | 2 |" in table
+        rows = [Row.from_json(doc) for doc in results["documents"]]
+        metrics = compute(rows)["toy"]["fake"].to_json()["review_causes"]
+        assert {tuple(item["cause"][:2]) for item in metrics} == {
+            ("white_text", "Text | with *markup*"),
+            ("clipped", "Clipped text"),
+        }
+
+    def test_committed_results_render_unchanged(self):
         results_dir = Path(__file__).resolve().parents[2] / "bench" / "results"
-        for name in ("2026-12-23-baseline", "2026-12-23-benign-dev-supplement"):
-            data = json.loads((results_dir / f"{name}.json").read_text(encoding="utf-8"))
-            assert render(data) == (results_dir / f"{name}.md").read_text(encoding="utf-8"), name
+        for path in sorted(results_dir.glob("*.json")):
+            data = json.loads(path.read_text(encoding="utf-8"))
+            expected = path.with_suffix(".md").read_text(encoding="utf-8")
+            assert render(data) == expected, path.name

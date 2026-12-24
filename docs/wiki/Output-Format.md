@@ -79,7 +79,7 @@ Each finding:
 | `severity` | `info`, `low`, `medium` or `high`. |
 | `title` | A short description in pdf-probe's words. |
 | `signals` | The evidence: each has a `kind` (`render`, `attribute`, `encoding`, `semantic`, `structure`, `active`), a `name` and a `detail` with measured values. |
-| `explanation` | Why the severity was lowered, if it was (an OCR layer, a template, Acrobat's own form scripts, an allowlist). |
+| `explanation` | Why the severity was lowered, if it was (an OCR layer, a template, Acrobat's own form scripts, an allowlist; for visible instruction-like text: quoted as an example, set as code, introduced as an example, in a reference list). |
 | `page`, `bbox`, `location` | Where: page number, box in PDF points `[x0, y0, x1, y1]`, or a side-channel location such as `metadata /Subject`. |
 | `span_ids` | The text spans it refers to; these are what the Markdown leaves out. |
 | `excerpt` | The text concerned, truncated. **Untrusted**: it is the document's text. |

@@ -38,14 +38,19 @@ pdf_probe/
 │   ├── __init__.py              # Detector protocol, @register, run_all() with refine(), finding ids
 │   ├── builtin.py               # The built-in detector modules, in registration order
 │   ├── visibility.py            # Hidden text: attribute explainers + render evidence, grouped
-│   ├── explanations.py          # Benign explanations (OCR layer, ...) that lower, never remove
+│   ├── explanations.py          # Benign explanations (OCR layer, template, copies of visible text,
+│                                #   figure labels, ...) that lower, never remove
 │   ├── unicode.py               # Invisible Unicode: tags, zero-width runs, bidi overrides, look-alikes
 │   ├── glyphs.py                # ToUnicode remapping: text that shows one thing and extracts another
 │   ├── channels.py              # Side-channel payloads, hidden annotations, active content
 │   ├── structure.py             # Changed after signing, unreferenced text streams, extractor disagreement
-│   └── semantic.py              # refine(): attaches wording evidence; visible instruction-like text
-├── semantic.py                  # Rules engine: built-in and user TOML rules, base64 rescan
-├── rules/                       # Built-in rules: common.toml and one file per language
+│   └── semantic.py              # refine(): attaches wording evidence (with a typo-tolerant reading
+│                                #   for hidden text); visible instruction-like text, lowered when
+│                                #   framed as an example (D-026)
+├── semantic.py                  # Rules engine: built-in and user TOML rules, base64 rescan,
+│                                #   typo correction, framing data
+├── rules/                       # Built-in rules: common.toml and one file per language;
+│                                #   framing/<lang>.toml: cues that introduce quoted examples
 ├── policy.py                    # Policy (TOML), severity raise, the high rule, allowlists, verdict
 ├── content.py                   # Content Markdown: visible spans only, reading order, verdict header
 ├── markdown.py                  # Escaping untrusted text for Markdown
@@ -83,7 +88,7 @@ To add a technique: a module in `detectors/` with a registered class, thresholds
 
 The test suite is plain pytest. Each module declares its category with a registered marker (`unit`, `integration`, `e2e`, `bench`). Fixture PDFs are built in code (`tests/pdfs.py` wraps the benchmark generator's `PdfBuilder`; `tests/conftest.py` has a few hand-built files and a session fixture that generates the whole synthetic corpus in under a second). Binary PDFs are never committed.
 
-- **Unit:** the model, policy, semantic rules (every built-in rule has a positive and a negative example in `tests/data/rules_examples.toml`), escaping, terminal safety, atomic writes.
+- **Unit:** the model, policy, semantic rules (every built-in rule has a positive and a negative example in `tests/data/rules_examples/<language>.toml`, one file per rules file), escaping, terminal safety, atomic writes.
 - **Integration:** extraction, the render diff and each detector against generated PDFs, including every synthetic technique and its confounder.
 - **End-to-end:** `scan()` with the real child process (including crashes, hangs and malformed answers, simulated by swapping the child's command line), the content Markdown (no hidden payload may reach it; PDF text can't create structure), the CLI and batch scanning.
 - **Script tests** (`tests/scripts/`) cover the repository tooling below.
@@ -96,12 +101,13 @@ The analysis child isn't measured by `pytest-cov` (it is a separate process); th
 
 - `bench/taxonomy.py`: re-exports `Technique` (how a payload is hidden) and `Channel` (where it lives) from `pdf_probe.taxonomy`, so corpora and results use exactly the labels the scanner reports.
 - `bench/manifest.py`: `CorpusEntry`, one line of a corpus's JSONL manifest, with validation that names the offending line.
-- `bench/generate/`: the synthetic attack corpus, one recipe per technique and channel, each with a matched benign confounder.
+- `bench/generate/`: the synthetic attack corpus, one recipe per technique and channel, each with a matched benign confounder; `paraphrase.py` builds the paraphrase corpus from the per-language data in `bench/paraphrase/` (D-025).
 - `bench/fetch.py`: downloads a pinned corpus, verifying SHA-256 and the `%PDF-` signature without parsing the files.
 - `bench/crackedpdfs.py`: the pinned CrackedPDFs sample, with label mapping and safe streaming extraction of sampled members from the dataset's tarballs.
 - `bench/adapters/`: one `Adapter` per detector (pdf-probe and the competitors), which builds the tool's command line and maps its output to `flagged`/`reported`. Tools always run as subprocesses; competitors live in pinned venvs (`bench/tools.toml`, `bench/tools.py`).
 - `bench/runner.py`, `bench/metrics.py`, `bench/report.py`: run adapters over corpora, compute recall/FPR/paired accuracy/latency, and render the Markdown summary from the results JSON.
 - `bench/guard.py` (`python -m bench guard`, `nox -s bench_guard`): the CI regression guard. It scans the generated synthetic dev split in-process and compares per-technique recall and the confounders' false-positive rate with `bench/guard.toml`.
+- `bench/holdout.py` (`python -m bench seal`): the sealed holdout set (D-024). Holdout corpora have their own `holdout-*.jsonl` manifests, pinned in turn by `bench/corpora/holdout.lock`; the runner refuses to scan them without an explicit unseal. `bench/external.py` generates the holdout's human-written payload corpus from two pinned public datasets, with frozen drawing code.
 - `bench/corpora/` holds committed manifests (SHA-256 pins, never PDFs). `bench/results/` holds committed result summaries. `bench/.cache/` (git-ignored) holds the untrusted PDFs and the tools' virtualenvs.
 
 See [`bench/README.md`](../bench/README.md) for commands and safety rules.

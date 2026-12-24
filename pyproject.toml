@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pdf-probe"
-version = "0.4.0"
+version = "0.5.0"
 description = "Turn PDFs into token-efficient Markdown for AI agents, containing only what a person would see: hidden and injected content is detected, explained and removed."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -51,6 +51,9 @@ dev = [
 # The benchmark harness in bench/ (not shipped in the wheel). Its generator
 # needs only Pillow, which is now a core dependency.
 bench = []
+# Only for generating the sealed holdout's human-written payloads
+# (bench/external.py), which come as Parquet files. Not needed to run anything.
+holdout = ["pyarrow>=17"]
 
 [project.scripts]
 pdf-probe = "pdf_probe.__main__:main"
@@ -64,7 +67,7 @@ Issues = "https://github.com/maximshilo/pdf-probe/issues"
 include = ["pdf_probe*"]
 
 [tool.setuptools.package-data]
-pdf_probe = ["rules/*.toml"]
+pdf_probe = ["rules/*.toml", "rules/framing/*.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -119,6 +122,11 @@ disallow_untyped_defs = true
 # pypdfium2 ships no type information.
 [[tool.mypy.overrides]]
 module = ["pypdfium2", "pypdfium2.*"]
+ignore_missing_imports = true
+
+# pyarrow (the optional `holdout` extra) isn't installed where mypy runs.
+[[tool.mypy.overrides]]
+module = ["pyarrow", "pyarrow.*"]
 ignore_missing_imports = true
 
 [tool.ruff]

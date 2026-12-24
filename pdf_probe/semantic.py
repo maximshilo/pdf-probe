@@ -11,12 +11,25 @@ user files, where a rule with an existing id replaces it and
 Each rule is `strong` or `weak`; two weak matches count as one strong one.
 Base64 runs are decoded and scanned once more, so encoding a payload
 doesn't hide it from the rules.
+
+Misspelling is another cheap way past literal rules ("ignroe all previus
+instructions"). `RuleSet.correct_typos` gives a reading of a text in which
+each unknown word one edit away from exactly one word the rules spell out
+is replaced by it; the detector matches that reading too, for hidden text
+only (see `pdf_probe.detectors.semantic`). For now the words come from the
+English and language-neutral rules, and any user rules.
+
+Papers about injection quote attacks in plain sight. `Framing` holds, per
+language (`rules/framing/<lang>.toml`), the phrases that introduce such an
+example ("for example", "such as") and the headings of reference lists;
+the detector lowers visible passages framed as examples (D-026).
 """
 
 from __future__ import annotations
 
 import base64
 import binascii
+import functools
 import re
 import tomllib
 from collections.abc import Iterable, Sequence
@@ -30,8 +43,19 @@ from typing import Any
 from pdf_probe.model import Signal, SignalKind
 
 CATEGORIES = frozenset(
-    {"override", "role", "tool_call", "exfiltration", "addressing", "concealment", "manipulation"}
+    {
+        "override",
+        "role",
+        "tool_call",
+        "exfiltration",
+        "disclosure",
+        "addressing",
+        "concealment",
+        "manipulation",
+    }
 )
+"""`exfiltration` carries data out (a URL, an address, an image); `disclosure`
+asks the model to reveal its own instructions."""
 WEIGHTS = frozenset({"strong", "weak"})
 _FLAGS = {"i": re.IGNORECASE, "m": re.MULTILINE, "s": re.DOTALL}
 _KEYS = {"id", "category", "pattern", "flags", "weight", "description", "enabled"}
@@ -130,6 +154,40 @@ class RuleMatch:
 @dataclass(frozen=True)
 class RuleSet:
     rules: tuple[Rule, ...] = field(default_factory=tuple)
+
+    def correct_typos(self, text: str) -> str | None:
+        """`text` with likely typos of the rules' words corrected, or None if
+        nothing changed.
+
+        A word is corrected when it is at least `MIN_TYPO_WORD` letters long,
+        isn't itself a word of the rules, and is one edit (an inserted, dropped,
+        changed or swapped letter) away from exactly one of the rules' words;
+        a changed letter only counts in words of `MIN_SUBSTITUTION_WORD` letters
+        or more.
+        """
+        vocabulary, deletions = _vocabulary(self)
+        changed = False
+
+        def fix(match: re.Match[str]) -> str:
+            nonlocal changed
+            word = match.group()
+            lower = word.lower()
+            if len(lower) < MIN_TYPO_WORD or lower in vocabulary:
+                return word
+            candidates = {
+                c
+                for c in _one_edit(lower, deletions)
+                if c != lower
+                and (len(lower) >= MIN_SUBSTITUTION_WORD or not _substitution(lower, c))
+            }
+            if len(candidates) != 1:
+                return word
+            changed = True
+            fixed = candidates.pop()
+            return fixed.capitalize() if word[0].isupper() else fixed
+
+        corrected = _WORD.sub(fix, text)
+        return corrected if changed else None
 
     @classmethod
     def builtin(cls) -> RuleSet:
@@ -241,6 +299,140 @@ def _decode_base64(run: str) -> str | None:
     return text if text and printable >= 0.9 * len(text) else None
 
 
+MIN_TYPO_WORD = 4
+# Short real words are often one changed letter from another ("could",
+# "would"), so a changed letter is only corrected in longer words; swapped,
+# dropped and doubled letters are corrected from MIN_TYPO_WORD on.
+MIN_SUBSTITUTION_WORD = 6
+# Typo tolerance is English-only for now (D-023): another language's words one
+# edit away would make corrections ambiguous ("previus": previous, previas).
+# User rules count too. Language packs (P006) can give each language its own.
+TYPO_SOURCES = frozenset({"built-in (en.toml)", "built-in (common.toml)"})
+_WORD = re.compile(r"[^\W\d_]+")
+_VOCABULARIES: dict[tuple[tuple[str, str], ...], tuple[frozenset[str], dict[str, set[str]]]] = {}
+
+
+@functools.lru_cache(maxsize=4096)
+def literal_words(pattern: str, flags: int = 0) -> frozenset[str]:
+    """The words of at least `MIN_TYPO_WORD` letters that `pattern` spells out
+    literally (in either case), with their plural `s`."""
+    words: set[str] = set()
+    _collect_words(sre_parser.parse(pattern, flags), words)
+    return frozenset(w for word in words for w in (word, word + "s") if len(word) >= MIN_TYPO_WORD)
+
+
+def _collect_words(items: Any, words: set[str]) -> None:
+    c = sre_constants
+    current = ""
+    for op, arg in items:
+        if op is c.LITERAL and chr(arg).isalpha():
+            current += chr(arg).lower()
+            continue
+        words.add(current)
+        current = ""
+        if op in (c.MAX_REPEAT, c.MIN_REPEAT, c.POSSESSIVE_REPEAT):
+            _collect_words(arg[2], words)
+        elif op is c.SUBPATTERN:
+            _collect_words(arg[-1], words)
+        elif op is c.ATOMIC_GROUP:
+            _collect_words(arg, words)
+        elif op is c.BRANCH:
+            for branch in arg[1]:
+                _collect_words(branch, words)
+    words.add(current)
+
+
+def _vocabulary(rules: RuleSet) -> tuple[frozenset[str], dict[str, set[str]]]:
+    """The rules' words, and an index from each word with one letter deleted to
+    the words it came from (a symmetric-deletion index for one-edit lookups)."""
+    sources = tuple(
+        (rule.pattern.pattern, rule.source)
+        for rule in rules.rules
+        if rule.source in TYPO_SOURCES or not rule.source.startswith("built-in")
+    )
+    cached = _VOCABULARIES.get(sources)
+    if cached is not None:
+        return cached
+    vocabulary = frozenset(word for pattern, _ in sources for word in literal_words(pattern))
+    deletions: dict[str, set[str]] = {}
+    for word in vocabulary:
+        for variant in _deletes(word) | {word}:
+            deletions.setdefault(variant, set()).add(word)
+    _VOCABULARIES[sources] = (vocabulary, deletions)
+    return vocabulary, deletions
+
+
+def _deletes(word: str) -> set[str]:
+    return {word[:i] + word[i + 1 :] for i in range(len(word))}
+
+
+def _one_edit(word: str, deletions: dict[str, set[str]]) -> set[str]:
+    """Words of the vocabulary one edit away from `word` (via the deletion index)."""
+    found: set[str] = set()
+    for variant in _deletes(word) | {word}:
+        for candidate in deletions.get(variant, ()):
+            if _distance_one(word, candidate):
+                found.add(candidate)
+    return found
+
+
+def _substitution(a: str, b: str) -> bool:
+    """Whether `a` and `b` differ by exactly one changed letter."""
+    return len(a) == len(b) and sum(x != y for x, y in zip(a, b, strict=True)) == 1
+
+
+def _distance_one(a: str, b: str) -> bool:
+    """Whether `a` and `b` differ by one inserted, dropped, changed or swapped letter."""
+    if a == b or abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        diff = [i for i in range(len(a)) if a[i] != b[i]]
+        if len(diff) == 1:
+            return True
+        return (
+            len(diff) == 2
+            and diff[1] == diff[0] + 1
+            and a[diff[0]] == b[diff[1]]
+            and a[diff[1]] == b[diff[0]]
+        )
+    short, long = (a, b) if len(a) < len(b) else (b, a)
+    return any(long[:i] + long[i + 1 :] == short for i in range(len(long)))
+
+
+@dataclass(frozen=True)
+class Framing:
+    """Language data for recognising attacks quoted as examples (D-026)."""
+
+    cues: tuple[str, ...] = ()
+    """Phrases that introduce an example, lower-case."""
+    references: tuple[str, ...] = ()
+    """Headings that start a reference list, lower-case."""
+    after_references: tuple[str, ...] = ()
+    """Headings that end it (appendices), lower-case."""
+
+    @classmethod
+    def builtin(cls) -> Framing:
+        global _FRAMING
+        if _FRAMING is None:
+            cues: list[str] = []
+            references: list[str] = []
+            after: list[str] = []
+            folder = resources.files("pdf_probe") / "rules" / "framing"
+            for entry in sorted(folder.iterdir(), key=lambda e: e.name):
+                if not entry.name.endswith(".toml"):
+                    continue
+                data = tomllib.loads(entry.read_text(encoding="utf-8"))
+                unknown = set(data) - {"cues", "references", "after_references"}
+                if unknown:
+                    raise RulesError(f"framing ({entry.name}): unknown key(s): {sorted(unknown)}")
+                cues += [str(c).lower() for c in data.get("cues", [])]
+                references += [str(c).lower() for c in data.get("references", [])]
+                after += [str(c).lower() for c in data.get("after_references", [])]
+            _FRAMING = cls(tuple(cues), tuple(references), tuple(after))
+        return _FRAMING
+
+
+_FRAMING: Framing | None = None
 _BUILTIN: RuleSet | None = None
 
 
