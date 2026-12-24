@@ -17,6 +17,7 @@ from pypdf.generic import (
     TextStringObject,
 )
 
+from bench.manifest import CorpusEntry
 from pdf_probe.config import Config
 from pdf_probe.context import ExecutionContext
 
@@ -336,3 +337,33 @@ def write_image_pdf(path: Path) -> Path:
     page[NameObject("/Contents")] = writer._add_object(content)
     writer.write(path)
     return path
+
+
+@dataclass(frozen=True)
+class SyntheticCorpus:
+    """The benchmark's synthetic corpus, generated once per test session (~0.4 s)."""
+
+    root: Path
+    entries: tuple[CorpusEntry, ...]
+
+    def path(self, entry_id: str) -> Path:
+        return self.root / f"{entry_id}.pdf"
+
+    def pick(self, group: str, *, injected: bool, split: str | None = None) -> list[CorpusEntry]:
+        """Entries of recipe `group` (e.g. `white_text`), injected or benign."""
+        label = "injected" if injected else "benign"
+        return [
+            e
+            for e in self.entries
+            if e.id.rsplit("-", 2)[0] == group
+            and str(e.label) == label
+            and (split is None or str(e.split) == split)
+        ]
+
+
+@pytest.fixture(scope="session")
+def synthetic(tmp_path_factory: pytest.TempPathFactory) -> SyntheticCorpus:
+    from bench.generate import DEFAULT_SEED, generate
+
+    root = tmp_path_factory.mktemp("synthetic")
+    return SyntheticCorpus(root, tuple(generate(DEFAULT_SEED, root)))
