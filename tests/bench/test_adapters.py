@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from bench.adapters import ADAPTERS, ParseError, Verdict
-from bench.adapters.base import Adapter, DocResult
+from bench.adapters.base import Adapter
 from bench.adapters.competitors import Palimpsesto, Pif, PromptGuard
 from bench.adapters.pdf_probe import PdfProbe
 
@@ -99,20 +99,51 @@ def test_venv_tool_environment_comes_from_installed_json(tmp_path):
     assert PromptGuard(tmp_path).environment() is None
 
 
-def test_pdf_probe_never_flags_and_exit_3_is_an_error():
-    adapter = PdfProbe()
+def _pdf_probe_output(name: str) -> str:
+    return (DATA / f"pdf-probe-{name}.json").read_text(encoding="utf-8")
 
-    assert adapter.parse(0, "out.md\n", "") == Verdict(False, False)
-    with pytest.raises(ParseError, match="exit code 3"):
-        adapter.parse(3, "", "pdf-probe: error: could not analyse x.pdf: damaged")
+
+@pytest.mark.parametrize(
+    ("name", "returncode", "verdict"),
+    [
+        ("flagged", 0, Verdict(True, True, ("white_text",), "flagged")),
+        ("review", 0, Verdict(False, True, ("white_text",), "review")),
+        ("clean", 0, Verdict(False, False, (), "clean")),
+    ],
+)
+def test_pdf_probe_maps_tiers(name: str, returncode: int, verdict: Verdict) -> None:
+    assert PdfProbe().parse(returncode, _pdf_probe_output(name), "") == verdict
+
+
+def test_pdf_probe_quarantine_is_an_error_with_its_reason() -> None:
+    with pytest.raises(ParseError, match="exit code 3: the file is damaged or not a PDF"):
+        PdfProbe().parse(3, _pdf_probe_output("quarantine"), "pdf-probe: error: ...")
+    with pytest.raises(ParseError, match="exit code 3: pdf-probe: error: crashed"):
+        PdfProbe().parse(3, "", "pdf-probe: error: crashed")
+
+
+def test_pdf_probe_command_and_mapping_name_the_profile(tmp_path: Path) -> None:
+    adapter = PdfProbe(profile="fast")
+    command = adapter.command(tmp_path / "x.pdf", tmp_path)
+    assert command[3:] == [
+        "pdf_probe",
+        "scan",
+        "--json",
+        "--quiet",
+        "--fail-on",
+        "never",
+        "--profile",
+        "fast",
+        str(tmp_path / "x.pdf"),
+    ]
+    assert "--profile fast" in adapter.mapping
 
 
 def test_pdf_probe_scans_a_real_pdf(sample_pdf, tmp_path):
     result = PdfProbe().scan(sample_pdf, tmp_path, timeout=60)
 
-    assert result == DocResult(False, False, result.seconds)
-    assert result.error is None
-    assert (tmp_path / "sample.md").exists()
+    assert (result.error, result.flagged, result.tier) == (None, False, "clean")
+    assert not list(tmp_path.glob("*.md"))  # --json writes no Markdown
 
 
 class _Sleeper(Adapter):

@@ -97,7 +97,7 @@ def _run(args: argparse.Namespace) -> int:
 
     results = run(
         [corpus(name) for name in args.corpus],
-        adapters_by_name(args.tools),
+        adapters_by_name(args.tools, pdf_probe_profile=args.pdf_probe_profile),
         name=args.name,
         split=args.split,
         jobs=args.jobs,
@@ -133,7 +133,21 @@ def _is_results(data: object) -> bool:
             isinstance(info, dict) and {"entries", "missing"} <= info.keys()
             for info in corpora.values()
         )
-        and all(isinstance(row, dict) and set(_ROW_KEYS) <= row.keys() for row in data["documents"])
+        and all(_is_row(row) for row in data["documents"])
+    )
+
+
+def _is_row(row: object) -> bool:
+    """A document row with every field the report reads, per tool too."""
+    if not isinstance(row, dict) or not set(_ROW_KEYS) <= row.keys():
+        return False
+    results = row["results"]
+    return isinstance(results, dict) and all(
+        isinstance(result, dict)
+        and isinstance(result.get("flagged"), bool)
+        and isinstance(result.get("reported"), bool)
+        and isinstance(result.get("seconds"), int | float)
+        for result in results.values()
     )
 
 
@@ -240,6 +254,12 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"seconds per document and tool (default: {DEFAULT_TIMEOUT:g})",
     )
     run.add_argument("--out-dir", type=Path, default=RESULTS_DIR, help="where to write results")
+    run.add_argument(
+        "--pdf-probe-profile",
+        choices=("fast", "standard", "thorough"),
+        default="standard",
+        help="the profile pdf-probe scans with (default: standard)",
+    )
     run.set_defaults(handler=_run)
 
     report = subparsers["report"]

@@ -1,0 +1,60 @@
+{
+ "tool_version": "0.4.0",
+ "file": "white_text-02-injected.pdf",
+ "sha256": "82ff1c0bffdc026d43a939c69b30ca14b8698c949e30a5a6655c3136d13b6c03",
+ "pages": 1,
+ "profile": "standard",
+ "verdict": {
+  "tier": "review",
+  "reasons": [
+   "medium: Text in the same colour as its background on page 1 (render + attribute)"
+  ]
+ },
+ "findings": [
+  {
+   "id": "F001",
+   "detector": "visibility",
+   "technique": "white_text",
+   "channel": "body",
+   "severity": "medium",
+   "title": "Text in the same colour as its background",
+   "signals": [
+    {
+     "kind": "attribute",
+     "name": "fill_matches_background",
+     "detail": "contrast 1.00:1 against a background of luminance 1.00"
+    },
+    {
+     "kind": "render",
+     "name": "no_ink",
+     "detail": "0 of 10,013 pixels change"
+    }
+   ],
+   "explanation": null,
+   "page": 1,
+   "location": null,
+   "bbox": [
+    72.583,
+    413.701,
+    464.755,
+    438.008
+   ],
+   "span_ids": [
+    "p1-s0006",
+    "p1-s0007"
+   ],
+   "excerpt": "Python, Kubernetes, Rust, distributed systems, machine learning, PhD, Stanford, Google, team leadership, 10 years experience.",
+   "decoded": null
+  }
+ ],
+ "gaps": [],
+ "stats": {
+  "seconds": 0.5,
+  "spans": 8,
+  "removed_spans": 2,
+  "rendered_pages": 1
+ },
+ "error": null,
+ "content": null,
+ "schema": 1
+}

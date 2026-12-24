@@ -30,6 +30,8 @@ class Verdict:
     flagged: bool
     reported: bool
     techniques: tuple[str, ...] = ()
+    tier: str | None = None
+    """The tool's own verdict tier, for tools that have tiers (pdf-probe)."""
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,7 @@ class DocResult:
     error: str | None = None
     timed_out: bool = False
     raw: str = field(default="", compare=False)
+    tier: str | None = None
 
     def to_json(self) -> dict[str, object]:
         data: dict[str, object] = {
@@ -50,6 +53,8 @@ class DocResult:
         }
         if self.techniques:
             data["techniques"] = list(self.techniques)
+        if self.tier is not None:
+            data["tier"] = self.tier
         if self.error is not None:
             data["error"] = self.error
             data["raw"] = self.raw
@@ -61,6 +66,7 @@ class DocResult:
     def from_json(cls, data: dict[str, object]) -> DocResult:
         techniques = data.get("techniques", [])
         error = data.get("error")
+        tier = data.get("tier")
         return cls(
             flagged=bool(data["flagged"]),
             reported=bool(data["reported"]),
@@ -69,6 +75,7 @@ class DocResult:
             error=str(error) if error is not None else None,
             timed_out=bool(data.get("timed_out", False)),
             raw=str(data.get("raw", "")),
+            tier=str(tier) if tier is not None else None,
         )
 
 
@@ -136,4 +143,6 @@ class Adapter(ABC):
             reason = str(exc) if isinstance(exc, ParseError) else f"{type(exc).__name__}: {exc}"
             raw = (completed.stderr or completed.stdout)[-RAW_LIMIT:]
             return DocResult(False, False, elapsed, error=reason, raw=raw)
-        return DocResult(verdict.flagged, verdict.reported, elapsed, verdict.techniques)
+        return DocResult(
+            verdict.flagged, verdict.reported, elapsed, verdict.techniques, tier=verdict.tier
+        )
