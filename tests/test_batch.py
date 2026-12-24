@@ -133,3 +133,15 @@ def test_an_empty_directory_and_output_dir_with_one_file(run, tmp_path: Path) ->
     one = write_pdf(tmp_path / "one.pdf", lambda b, p: p.add(text("x")))
     code, _, err = run(str(one), "--output-dir", str(tmp_path / "o"))
     assert code == 2 and "--output-dir is for several PDFs" in err
+
+
+def test_inputs_that_would_write_the_same_markdown_are_refused(run, tmp_path: Path) -> None:
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    first = write_pdf(tmp_path / "a" / "x.pdf", lambda b, p: p.add(text("One.")))
+    second = write_pdf(tmp_path / "b" / "X.pdf", lambda b, p: p.add(text("Two.")))
+    out_dir = tmp_path / "out"
+    code, out, err = run(str(first), str(second), "--output-dir", str(out_dir))
+    assert code == 2 and out == ""
+    assert str(first) in err and str(second) in err and "would both be written to" in err
+    assert not out_dir.exists()

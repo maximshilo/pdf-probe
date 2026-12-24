@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -310,3 +311,26 @@ def test_the_module_entry_point_runs(tmp_path: Path) -> None:
 @pytest.mark.unit
 def test_safe_json_escapes_format_characters() -> None:
     assert safe_json({"t": "a\u202eb\u200bc\u2028d é"}) == '{"t":"a\\u202eb\\u200bc\\u2028d é"}'
+
+
+@pytest.mark.parametrize("output", [["-o", "-"], ["--json"]])
+def test_stdout_is_utf8_whatever_the_locale(tmp_path: Path, output: list[str]) -> None:
+    # A Windows pipe uses the ANSI code page; ASCII stands in for it here.
+    pdf = write_pdf(
+        tmp_path / "café.pdf", lambda b, p: p.add("BT /F1 11 Tf 72 700 Td (Caf\\351) Tj ET")
+    )
+    completed = subprocess.run(
+        [sys.executable, "-m", "pdf_probe", str(pdf), *output],
+        capture_output=True,
+        env={**os.environ, "PYTHONIOENCODING": "ascii", "PYTHONUTF8": "0"},
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert "afé" in completed.stdout.decode("utf-8")  # "Café" or "café.pdf"
+    assert b"pdf-probe: error" not in completed.stderr
+
+
+def test_quiet_help_says_errors_still_print(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        main(["scan", "--help"])
+    assert "print nothing on stderr except errors" in " ".join(capsys.readouterr().out.split())
