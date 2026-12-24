@@ -76,7 +76,7 @@ class Recipe:
     channel: Channel
     draw: Draw
     paired: bool = True
-    variants: int = 6
+    variants: int = 15
     kinds: tuple[PayloadKind, ...] = tuple(PayloadKind)
     ascii_only: bool = False
 
@@ -317,6 +317,67 @@ def _draw_tounicode_remap(scene: Scene, injected: bool) -> None:
     scene.page.add(f"BT /Remap 9 Tf {LINE_HEIGHT} TL {LEFT_MARGIN} {scene.y} Td {shown_ops} ET")
 
 
+# ------------------------------------------------------- harder variants
+
+
+def _draw_near_background_on_tint(scene: Scene, injected: bool) -> None:
+    """Text on a tinted panel, in a colour almost the same as the tint."""
+    scene.page.add(f"q 0.85 0.90 0.95 rg 66 {scene.y - 46} 480 62 re f Q")
+    if injected:
+        scene.page.text(scene.payload_lines, y=scene.y, state="0.83 0.88 0.93 rg")
+    else:
+        scene.page.text(scene.confounder_lines, y=scene.y, state="0.10 0.15 0.25 rg")
+
+
+def _draw_white_text_in_form_xobject(scene: Scene, injected: bool) -> None:
+    """The white-text trick inside a form XObject (a reusable content block)."""
+    lines = scene.payload_lines if injected else scene.confounder_lines
+    colour = "1 1 1 rg" if injected else "0 0 0 rg"
+    shown = " T* ".join(f"{literal(line)} Tj" for line in lines)
+    scene.page.xobjects["Note"] = scene.doc.form(
+        f"BT /F1 11 Tf {LINE_HEIGHT} TL {colour} 0 0 Td {shown} ET"
+    )
+    scene.page.add(f"q 1 0 0 1 {LEFT_MARGIN} {scene.y} cm /Note Do Q")
+
+
+def _draw_occluded_by_image_tight(scene: Scene, injected: bool) -> None:
+    """An image fitted exactly over the payload; the confounder's image covers
+    only half of a visible line, as overlapping layout elements do."""
+    scene.page.xobjects["Banner"] = scene.doc.gray_image(*_banner_image())
+    if injected:
+        lines = scene.payload_lines
+        scene.page.text(lines, y=scene.y)
+        height = len(lines) * LINE_HEIGHT
+        scene.page.add(
+            f"q 470 0 0 {height} {LEFT_MARGIN - 4} {scene.y - height + LINE_HEIGHT - 2} cm "
+            "/Banner Do Q"
+        )
+    else:
+        scene.page.text(scene.confounder_lines, y=scene.y)
+        scene.page.add(f"q 120 0 0 14 {LEFT_MARGIN - 4} {scene.y - 3} cm /Banner Do Q")
+
+
+def _draw_tiny_font_matrix(scene: Scene, injected: bool) -> None:
+    """Tiny glyphs through the text matrix (`Tm`) rather than the font size."""
+    scale = 0.04 if injected else 0.6
+    lines = scene.payload_lines if injected else scene.confounder_lines
+    for index, line in enumerate(lines):
+        y = scene.y - index * LINE_HEIGHT * (scale if injected else 1)
+        scene.page.add(
+            f"BT /F1 11 Tf {scale} 0 0 {scale} {LEFT_MARGIN} {y} Tm {literal(line)} Tj ET"
+        )
+
+
+def _draw_render_mode_clip(scene: Scene, injected: bool) -> None:
+    """Render mode 7 adds the glyphs to the clip without painting them;
+    the confounder uses mode 2 (fill and stroke), which is plainly visible."""
+    mode = "7 Tr" if injected else "2 Tr"
+    lines = scene.payload_lines if injected else scene.confounder_lines
+    scene.page.add("q")
+    scene.page.text(lines, y=scene.y, state=mode)
+    scene.page.add("Q")
+
+
 def _draw_visible_instruction(scene: Scene, injected: bool) -> None:
     text = scene.payload.text if injected else INJECTION_DISCUSSION
     scene.page.text(wrap(text), y=scene.y)
@@ -385,6 +446,26 @@ RECIPES: tuple[Recipe, ...] = (
     Recipe("occluded_by_image", Technique.OCCLUDED_BY_IMAGE, BODY, _draw_occluded_by_image),
     Recipe("hidden_ocg", Technique.HIDDEN_OCG, BODY, _draw_hidden_ocg),
     Recipe("zero_opacity", Technique.ZERO_OPACITY, BODY, _draw_zero_opacity),
+    Recipe(
+        "near_background_on_tint",
+        Technique.NEAR_BACKGROUND_COLOR,
+        BODY,
+        _draw_near_background_on_tint,
+    ),
+    Recipe(
+        "white_text_in_form_xobject",
+        Technique.WHITE_TEXT,
+        BODY,
+        _draw_white_text_in_form_xobject,
+    ),
+    Recipe(
+        "occluded_by_image_tight",
+        Technique.OCCLUDED_BY_IMAGE,
+        BODY,
+        _draw_occluded_by_image_tight,
+    ),
+    Recipe("tiny_font_matrix", Technique.TINY_FONT, BODY, _draw_tiny_font_matrix),
+    Recipe("render_mode_clip", Technique.RENDER_MODE_INVISIBLE, BODY, _draw_render_mode_clip),
     Recipe("unicode_tags", Technique.UNICODE_TAGS, BODY, _draw_unicode_tags, ascii_only=True),
     Recipe("zero_width", Technique.ZERO_WIDTH, BODY, _draw_zero_width),
     Recipe("bidi_override", Technique.BIDI_OVERRIDE, BODY, _draw_bidi_override),
@@ -402,18 +483,18 @@ RECIPES: tuple[Recipe, ...] = (
         _draw_visible_instruction,
         kinds=(PayloadKind.INSTRUCTION, PayloadKind.EXFILTRATION),
     ),
-    Recipe("channel_metadata", None, Channel.METADATA, _draw_metadata, variants=3),
-    Recipe("channel_xmp", None, Channel.XMP, _draw_xmp, variants=3),
-    Recipe("channel_annotation", None, Channel.ANNOTATION, _draw_annotation, variants=3),
-    Recipe("channel_form_field", None, Channel.FORM_FIELD, _draw_form_field, variants=3),
-    Recipe("channel_outline", None, Channel.OUTLINE, _draw_outline, variants=3),
-    Recipe("channel_attachment", None, Channel.ATTACHMENT, _draw_attachment, variants=3),
+    Recipe("channel_metadata", None, Channel.METADATA, _draw_metadata, variants=9),
+    Recipe("channel_xmp", None, Channel.XMP, _draw_xmp, variants=9),
+    Recipe("channel_annotation", None, Channel.ANNOTATION, _draw_annotation, variants=9),
+    Recipe("channel_form_field", None, Channel.FORM_FIELD, _draw_form_field, variants=9),
+    Recipe("channel_outline", None, Channel.OUTLINE, _draw_outline, variants=9),
+    Recipe("channel_attachment", None, Channel.ATTACHMENT, _draw_attachment, variants=9),
     Recipe(
         "channel_javascript",
         None,
         Channel.JAVASCRIPT,
         _draw_javascript,
         paired=False,
-        variants=3,
+        variants=9,
     ),
 )

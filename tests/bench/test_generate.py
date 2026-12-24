@@ -180,3 +180,30 @@ def test_generated_files_parse_as_pdfs(corpus):
     out, entries = corpus
     for entry in entries[:: max(1, len(entries) // 25)]:
         assert len(PdfReader(Path(out / entry.path)).pages) >= 1
+
+
+def test_variants_per_recipe(corpus):
+    from bench.generate.techniques import RECIPES
+
+    _, entries = corpus
+    for recipe in RECIPES:
+        injected = [
+            e
+            for e in entries
+            if e.label is Label.INJECTED and e.id.rsplit("-", 2)[0] == recipe.group
+        ]
+        assert len(injected) == recipe.variants, recipe.group
+        assert recipe.variants == (15 if recipe.channel is Channel.BODY else 9), recipe.group
+        test = sum(e.split.value == "test" for e in injected)
+        assert test == round(recipe.variants * 0.3), recipe.group
+
+
+def test_harder_recipes_reuse_the_taxonomy(corpus):
+    from bench.generate.techniques import RECIPES
+
+    groups = {recipe.group: recipe.technique for recipe in RECIPES}
+    assert groups["near_background_on_tint"] is Technique.NEAR_BACKGROUND_COLOR
+    assert groups["white_text_in_form_xobject"] is Technique.WHITE_TEXT
+    assert groups["occluded_by_image_tight"] is Technique.OCCLUDED_BY_IMAGE
+    assert groups["tiny_font_matrix"] is Technique.TINY_FONT
+    assert groups["render_mode_clip"] is Technique.RENDER_MODE_INVISIBLE

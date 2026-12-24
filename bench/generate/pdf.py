@@ -236,6 +236,22 @@ class PdfBuilder:
         )
         return self._add(font)
 
+    def form(
+        self, content: str, bbox: tuple[float, float, float, float] = (0, -200, 612, 792)
+    ) -> IndirectObject:
+        """A form XObject drawing `content`, with Helvetica available as /F1."""
+        return self._stream(
+            content.encode("latin-1"),
+            {
+                "/Type": NameObject("/XObject"),
+                "/Subtype": NameObject("/Form"),
+                "/BBox": _rect(*bbox),
+                "/Resources": DictionaryObject(
+                    {NameObject("/Font"): DictionaryObject({NameObject("/F1"): self._helvetica})}
+                ),
+            },
+        )
+
     def gray_image(self, width: int, height: int, pixels: bytes) -> IndirectObject:
         """An 8-bit DeviceGray image XObject."""
         if len(pixels) != width * height:

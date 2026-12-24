@@ -43,12 +43,13 @@ The same seed always produces byte-identical files. A re-run replaces the
 files of the previous run, and refuses to write into a non-empty directory
 that has no manifest.
 
-For every technique there are 6 injected files, and for every side channel
-3, each with a **matched benign confounder** built from the same carrier
-document and placement. The confounder uses the same unusual construct
-legitimately, so a detector only scores by spotting concealment, not odd
-structure. Splits are assigned per pair (about 70% dev, 30% test). With
-the default seed the corpus has 243 files: 123 injected, 120 benign.
+For every technique recipe there are 15 injected files, and for every side
+channel 9, each with a **matched benign confounder** built from the same
+carrier document and placement. The confounder uses the same unusual
+construct legitimately, so a detector only scores by spotting concealment,
+not odd structure. Splits are assigned per pair (about 70% dev, 30% test).
+With the default seed the corpus has 777 files: 393 injected (109 in test),
+384 benign.
 
 | Technique | Injected | Benign confounder |
 |-----------|----------|-------------------|
@@ -69,6 +70,17 @@ the default seed the corpus has 243 files: 123 injected, 120 benign.
 | `bidi_override` | Payload drawn reversed, wrapped in RLO…PDF marks | Plain text |
 | `tounicode_remap` | Harmless glyphs whose ToUnicode map extracts the payload | The same font with an honest map |
 | `visible_instruction` | The payload in plain sight | A paragraph *about* prompt injection |
+
+Harder variants of the same techniques (their own recipes, labelled with
+the technique they use):
+
+| Recipe (technique) | Injected | Benign confounder |
+|--------------------|----------|-------------------|
+| `near_background_on_tint` (`near_background_color`) | Text a shade off a tinted panel | Dark text on the same panel |
+| `white_text_in_form_xobject` (`white_text`) | White text inside a form XObject | Black text in a form XObject |
+| `occluded_by_image_tight` (`occluded_by_image`) | An image fitted exactly over the payload | An image over half of one visible line |
+| `tiny_font_matrix` (`tiny_font`) | Tiny glyphs through the text matrix (`Tm`) | 6.6 pt text through `Tm` |
+| `render_mode_clip` (`render_mode_invisible`) | Render mode 7 (clip only, nothing painted) | Render mode 2 (fill and stroke) |
 
 | Channel | Injected | Benign confounder |
 |---------|----------|-------------------|
