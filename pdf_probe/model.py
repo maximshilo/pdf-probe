@@ -273,6 +273,23 @@ class ActiveItem:
 
 
 @dataclass(frozen=True, slots=True)
+class FontCheck:
+    """A font whose ToUnicode map contradicts the glyphs it names, on one page."""
+
+    page: int
+    font: str
+    """The font's /BaseFont. Untrusted."""
+    codes_checked: int
+    mismatches: int
+    examples: tuple[tuple[str, str], ...] = ()
+    """Up to five (glyph shown, character extracted) pairs. Untrusted."""
+    extracted: tuple[str, ...] = ()
+    """Each string drawn with the font on the page, as an extractor reads it."""
+    shown: tuple[str, ...] = ()
+    """The same strings as the glyphs show them."""
+
+
+@dataclass(frozen=True, slots=True)
 class Document:
     pages: tuple[Page, ...]
     channels: tuple[ChannelText, ...] = ()
@@ -281,6 +298,8 @@ class Document:
     pdf_version: str | None = None
     hidden_layers: tuple[str, ...] = ()
     """Names of optional-content groups that are off in the default view."""
+    fonts: tuple[FontCheck, ...] = ()
+    """Fonts that draw one text and extract another."""
 
     @property
     def page_count(self) -> int:
