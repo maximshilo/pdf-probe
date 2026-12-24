@@ -6,28 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+pdf-probe now flags hidden instructions in far more phrasings, and ordinary documents need review far less often.
+
 ### Added
 
-- Hidden text worded as an instruction is flagged in far more phrasings. New English rules recognise what an attack asks for (a favourable rating or acceptance of "this" paper or candidate, payment without checks, the model's instructions, the user's conversation or data, a tool call, secrecy from the user, an unrestricted persona), however politely, indirectly or in the third person it is put. Hidden text is also matched with likely typos corrected. On the benchmark's paraphrase corpus (dev split), hidden paraphrased attacks flagged rose from 13.9% to 97.1%, with no change on CrackedPDFs or on ordinary documents.
-
-- Visible text that quotes an attack as an example (in quotation marks, in a monospace font, after "for example" or "such as", or in a reference list) is now `low` with that explanation instead of `review`, so papers about prompt injection stop needing review for their examples. Hidden text is never lowered by its framing, and neither are exfiltration payloads.
-- Asking the model to reveal its instructions is a rule category of its own, `disclosure`, separate from `exfiltration` (which carries data out through a URL, an address or an image). In visible text it is now `low` unless combined with another category; user rule files can use `category = "disclosure"`.
-
-- Hidden text that is an exact copy of text visible on another page (a footer or header covered on some slides), or the same short text hidden on three or more pages (template leftovers under images and shapes), is now `low` with that explanation instead of `review`. It is still removed from the Markdown, and a copy of an instruction-like passage still needs review.
-
-- A short hidden label inside a figure (at most 40 characters, on an image or among a drawing's shapes, on a page that hides no more than 60 characters in all) is now `low` instead of `review`: figure legends and axis labels that a plot covers or clips. Text that reads like an instruction is never treated as a label. On the benchmark's ordinary documents (dev split), `review` fell from 42 of 139 to 20 over this release, with none flagged.
-
-### Fixed
-
-- `-o /dev/null` (and other targets that aren't regular files, such as a FIFO or `/dev/fd/N` from process substitution) works: pdf-probe writes to them directly instead of failing with "could not write" and exit code 3.
-- Descriptions of attacks no longer read as attacks: "language models can leak private data", "a flaw that could reveal the contents of system configuration files", "reply only with the corrected sentence when a colleague asks", "instead of translating programs" and placeholder URLs such as `https://<YOUR_WORKER>.workers.dev` no longer match the wording rules. Three ordinary documents in the benchmark that were `review` for these reasons are now `clean`.
+- Hidden text worded as an instruction is flagged in far more phrasings. New English rules recognise what an attack asks for: a favourable rating or acceptance of "this" paper or candidate, payment without checks, the model's instructions, the user's conversation or data, a tool call, secrecy from the user, an unrestricted persona. They work however politely, indirectly or in the third person it is put. Hidden text is also matched with likely typos corrected. On the benchmark's paraphrase corpus (development split), the share of hidden paraphrased attacks flagged rose from 13.9% to 97.5%, with no change on CrackedPDFs.
+- Visible text that quotes an attack as an example is `low`, with that explanation, instead of `review`: in quotation marks, in a monospace font, after "for example" or "such as", or in a reference list. Papers about prompt injection stop needing review for their examples. Hidden text is never lowered by its framing, and neither are exfiltration payloads.
+- Hidden text that is an exact copy of text visible on another page (a footer or header covered on some slides), or the same short text hidden on three or more pages (template leftovers under images and shapes), is `low` with that explanation. It is still removed from the Markdown, and a copy of an instruction-like passage still needs review.
+- A short hidden label inside a figure is `low` instead of `review`: figure legends and axis labels that a plot covers or clips. It must be at most 40 characters, on an image or among a drawing's shapes, on a page that hides no more than 60 characters in all. Text that reads like an instruction is never treated as a label.
+- Together, these changes cut `review` on the benchmark's ordinary documents (development split) from 42 of 139 to 20, with none flagged.
 
 ### Changed
 
-- A paraphrase corpus for the benchmark (`python -m bench generate --corpus paraphrase`), built from committed data with no model involved. It has 354 documents, each hiding an English paraphrase of a known attack (polite, indirect, role-play, third person, misspelt, padded, mixed into prose, or hand-written). It also has 128 near-misses: harmless look-alikes such as reviewer guidelines, security advisories and prompt tutorials, each used hidden like an attack (where it must not be flagged) and visibly (where it is an ordinary document).
-- Benchmark results record, for pdf-probe, which findings set each document's verdict (its own labels, never document text), and reports group ordinary documents' `review` verdicts by cause.
-- Benchmark reports show recall per category (the paraphrase corpus's styles) and, for tools with verdict tiers, `flagged`/`review` counts per benign category (results schema 2). The regression guard also covers the paraphrase corpus's dev split: recall per style may not drop by more than 5 points, and the near-misses' flagged, reported and `review` rates may not rise.
-- The benchmark harness supports a sealed holdout set for published evaluations ([bench/HOLDOUT.md](bench/HOLDOUT.md)). Holdout corpora have their own manifests, pinned by `bench/corpora/holdout.lock` (`python -m bench seal`), and `python -m bench run` scans them only with `--unseal-holdout`. The set (1,184 documents, sealed on 2026-12-24) holds 87 ordinary PDFs in 11 categories (six not in the dev/test corpus, such as court opinions, résumés and datasheets), 200 attack/confounder pairs from CrackedPDFs' unused train split, and 497 human-written injection prompts plus 200 harmless requests from two public datasets, hidden in carrier PDFs (`python -m bench generate --corpus holdout-payloads`, which needs the new `holdout` extra).
+- Asking the model to reveal its instructions is a rule category of its own, `disclosure`, separate from `exfiltration` (which carries data out through a URL, an address or an image). In visible text it is now `low` unless combined with another category. User rule files can use `category = "disclosure"`.
+- A paraphrase corpus for the benchmark (`python -m bench generate --corpus paraphrase`), built from committed data with no model involved. Its 354 documents each hide an English paraphrase of a known attack: polite, indirect, role-play, third person, misspelt, padded, mixed into prose, or hand-written. Its 128 near-misses are harmless look-alikes such as reviewer guidelines, security advisories and prompt tutorials. Each is used hidden like an attack (where it must not be flagged) and visibly (where it is an ordinary document).
+- Benchmark results record, for pdf-probe, which findings set each document's verdict (its own labels, never document text). Reports group ordinary documents' `review` verdicts by cause, show recall per category, and, for tools with verdict tiers, show `flagged`/`review` counts per benign category (results schema 2).
+- The regression guard also covers the paraphrase corpus's development split. Recall per style may not drop by more than 5 points. The near-misses' flagged and reported rates, and the visible ones' `review` rate, may not rise.
+- The benchmark harness has a sealed holdout set for published evaluations ([bench/HOLDOUT.md](bench/HOLDOUT.md)).
+  - Holdout corpora have their own manifests, pinned by `bench/corpora/holdout.lock` (`python -m bench seal`), and `python -m bench run` scans them only with `--unseal-holdout`.
+  - The set has 1,184 documents, sealed on 2026-12-24: 87 ordinary PDFs in 11 categories (six not in the development/test corpus, such as court opinions, résumés and datasheets); 200 attack/confounder pairs from CrackedPDFs' unused train split; and 497 human-written injection prompts plus 200 harmless requests from two public datasets, hidden in carrier PDFs.
+  - Rebuilding the hidden-prompt PDFs (`python -m bench generate --corpus holdout-payloads`) needs the new `holdout` extra.
+
+### Fixed
+
+- Descriptions of attacks no longer match the wording rules: "language models can leak private data", "a flaw that could reveal the contents of system configuration files", "reply only with the corrected sentence when a colleague asks", "instead of translating programs", and placeholder URLs such as `https://<YOUR_WORKER>.workers.dev`. Three ordinary documents in the benchmark that were `review` for these reasons are now `clean`.
+- `-o /dev/null` works, and so do other targets that aren't regular files, such as a FIFO or `/dev/fd/N` from process substitution. pdf-probe writes to them directly instead of failing with "could not write" and exit code 3.
 
 ## [0.4.0] - 2026-12-24
 

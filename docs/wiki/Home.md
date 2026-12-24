@@ -18,7 +18,7 @@ produces:
 3. an explainable verdict: `clean`, `review`, `flagged` or `quarantine`.
 
 > [!IMPORTANT]
-> **Project status:** early development (0.4.x). Detection is new, and its
+> **Project status:** early development (0.5.x). Detection is new, and its
 > verdicts are risk levels, not guarantees. See [[Roadmap]].
 
 ## Start here

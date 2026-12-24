@@ -467,7 +467,9 @@ now been seen. Re-running them ([post-hoc results](results/2026-12-24-p002-posth
 gives CrackedPDFs 92.3% flagged with 0.0% of confounders, synthetic 63.3%
 (97.2% any) with 0.0% of confounders, real-world papers 14/16 (16/16 any)
 and ordinary PDFs 0/66 flagged (17 `review`). Treat these as an upper
-bound; a fresh held-out set is planned for 0.6.
+bound. A fresh holdout set has since been collected and sealed
+([Holdout](#holdout-sealed-for-published-evaluations)); it is kept for
+the next published evaluation (0.7).
 
 ## Layout
 
