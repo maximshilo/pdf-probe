@@ -40,15 +40,16 @@ Run the full check suite with a single command:
 nox
 ```
 
-This runs five sessions, each in its own isolated environment:
+This runs six sessions, each in its own isolated environment:
 
 - `tests`: `pytest` with coverage
 - `lint`: every pre-commit hook on all files
 - `typecheck`: `mypy` over `pdf_probe` and `bench`, configured in `[tool.mypy]` in `pyproject.toml`. New code must be fully typed; every `# type: ignore` needs an error code and a reason
 - `licenses`: the dependency-licence gate
 - `consistency`: checks that public-facing facts agree across files
+- `bench_guard`: the detection regression guard (below)
 
-A pull request should pass all five.
+A pull request should pass all six.
 
 To auto-fix formatting and lint issues instead of just checking them:
 
@@ -122,6 +123,14 @@ python -m bench generate --seed 1234 && python -m bench fetch benign
 python -m bench tools install
 python -m bench run --corpus synthetic,benign --split dev --name my-change -j 4
 ```
+
+`nox -s bench_guard` (part of `nox` and CI) is a fast regression guard: it
+generates the synthetic corpus, scans its dev split with `pdf_probe.scan()`
+and compares recall per technique and the confounders' false-positive rate
+with `bench/guard.toml`. Recall may drop by 5 points at most; false
+positives may not rise. When a change improves detection, run
+`python -m bench guard --update` and commit the new expectations; the diff
+shows what changed.
 
 Changes to detection must come with a benchmark run in the pull request:
 tune on the `dev` split only. Test-split numbers are produced once, with a

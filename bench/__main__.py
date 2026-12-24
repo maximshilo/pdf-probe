@@ -151,6 +151,12 @@ def _is_row(row: object) -> bool:
     )
 
 
+def _guard(args: argparse.Namespace) -> int:
+    from bench.guard import run as run_guard
+
+    return run_guard(update=args.update)
+
+
 def _report(args: argparse.Namespace) -> int:
     from bench.report import render
 
@@ -188,10 +194,11 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers: dict[str, argparse.ArgumentParser] = {}
     for name, summary in [
         ("generate", "generate the synthetic attack corpus"),
-        ("fetch", "download a pinned corpus (benign, crackedpdfs)"),
+        ("fetch", "download a pinned corpus (benign, crackedpdfs, realworld)"),
         ("tools", "install or list the detectors under test"),
         ("run", "run detectors on corpora and write results"),
         ("report", "re-render a results JSON file as Markdown"),
+        ("guard", "check pdf-probe's synthetic dev-split detection against bench/guard.toml"),
     ]:
         command = commands.add_parser(name, help=summary, description=summary)
         command.set_defaults(handler=_not_implemented(name))
@@ -261,6 +268,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="the profile pdf-probe scans with (default: standard)",
     )
     run.set_defaults(handler=_run)
+
+    guard = subparsers["guard"]
+    guard.add_argument(
+        "--update", action="store_true", help="rewrite bench/guard.toml from this run"
+    )
+    guard.set_defaults(handler=_guard)
 
     report = subparsers["report"]
     report.add_argument("results", type=Path, help="a results JSON file from `run`")

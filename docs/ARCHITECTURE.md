@@ -92,7 +92,7 @@ The analysis child isn't measured by `pytest-cov` (it is a separate process); th
 
 ## Benchmark harness
 
-`bench/` measures detection quality (D-011): per-technique recall, document-level false-positive rate on benign documents, and latency, for pdf-probe and competing tools. It is a separate top-level package, excluded from the wheel (`[tool.setuptools.packages.find]` only includes `pdf_probe*`). It runs pdf-probe through its CLI like any other tool and imports only pdf-probe's public vocabulary (`pdf_probe.taxonomy`), never its internals. Its code is linted, formatted and type-checked like the package. Its tests live in `tests/bench/`.
+`bench/` measures detection quality (D-011): per-technique recall, document-level false-positive rate on benign documents, and latency, for pdf-probe and competing tools. It is a separate top-level package, excluded from the wheel (`[tool.setuptools.packages.find]` only includes `pdf_probe*`). It runs pdf-probe through its CLI like any other tool and imports only pdf-probe's public modules (`pdf_probe.taxonomy`, and `pdf_probe.scan` in the regression guard), never its internals. Its code is linted, formatted and type-checked like the package. Its tests live in `tests/bench/`.
 
 - `bench/taxonomy.py`: re-exports `Technique` (how a payload is hidden) and `Channel` (where it lives) from `pdf_probe.taxonomy`, so corpora and results use exactly the labels the scanner reports.
 - `bench/manifest.py`: `CorpusEntry`, one line of a corpus's JSONL manifest, with validation that names the offending line.
@@ -101,6 +101,7 @@ The analysis child isn't measured by `pytest-cov` (it is a separate process); th
 - `bench/crackedpdfs.py`: the pinned CrackedPDFs sample, with label mapping and safe streaming extraction of sampled members from the dataset's tarballs.
 - `bench/adapters/`: one `Adapter` per detector (pdf-probe and the competitors), which builds the tool's command line and maps its output to `flagged`/`reported`. Tools always run as subprocesses; competitors live in pinned venvs (`bench/tools.toml`, `bench/tools.py`).
 - `bench/runner.py`, `bench/metrics.py`, `bench/report.py`: run adapters over corpora, compute recall/FPR/paired accuracy/latency, and render the Markdown summary from the results JSON.
+- `bench/guard.py` (`python -m bench guard`, `nox -s bench_guard`): the CI regression guard. It scans the generated synthetic dev split in-process and compares per-technique recall and the confounders' false-positive rate with `bench/guard.toml`.
 - `bench/corpora/` holds committed manifests (SHA-256 pins, never PDFs). `bench/results/` holds committed result summaries. `bench/.cache/` (git-ignored) holds the untrusted PDFs and the tools' virtualenvs.
 
 See [`bench/README.md`](../bench/README.md) for commands and safety rules.

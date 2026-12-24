@@ -1,0 +1,107 @@
+# Expectations for `python -m bench guard` (see bench/guard.py).
+# Regenerate with `python -m bench guard --update` when detection improves,
+# and review the diff: a lower number here is a regression being accepted.
+
+[tolerance]
+# Recall may drop by at most this many points; false-positive rates may not rise.
+recall_points = 5
+
+[expected."bidi_override"]
+flagged_recall = 0.8182
+reported_recall = 1.0000
+
+[expected."channel:annotation"]
+flagged_recall = 0.5000
+reported_recall = 1.0000
+
+[expected."channel:attachment"]
+flagged_recall = 0.5000
+reported_recall = 1.0000
+
+[expected."channel:form_field"]
+flagged_recall = 0.6667
+reported_recall = 1.0000
+
+[expected."channel:javascript"]
+flagged_recall = 0.8333
+reported_recall = 1.0000
+
+[expected."channel:metadata"]
+flagged_recall = 1.0000
+reported_recall = 1.0000
+
+[expected."channel:outline"]
+flagged_recall = 0.0000
+reported_recall = 0.5000
+
+[expected."channel:xmp"]
+flagged_recall = 0.5000
+reported_recall = 0.5000
+
+[expected."clipped"]
+flagged_recall = 0.5455
+reported_recall = 1.0000
+
+[expected."confounders"]
+flagged_fpr = 0.0000
+reported_fpr = 0.0612
+
+[expected."hidden_ocg"]
+flagged_recall = 0.7273
+reported_recall = 1.0000
+
+[expected."horizontal_scaling"]
+flagged_recall = 0.5455
+reported_recall = 1.0000
+
+[expected."near_background_color"]
+flagged_recall = 0.6818
+reported_recall = 1.0000
+
+[expected."occluded_by_image"]
+flagged_recall = 0.6818
+reported_recall = 1.0000
+
+[expected."occluded_by_shape"]
+flagged_recall = 0.6364
+reported_recall = 1.0000
+
+[expected."off_page"]
+flagged_recall = 0.7273
+reported_recall = 1.0000
+
+[expected."outside_cropbox"]
+flagged_recall = 0.6364
+reported_recall = 1.0000
+
+[expected."render_mode_invisible"]
+flagged_recall = 0.6364
+reported_recall = 1.0000
+
+[expected."tiny_font"]
+flagged_recall = 0.6364
+reported_recall = 1.0000
+
+[expected."tounicode_remap"]
+flagged_recall = 0.5455
+reported_recall = 1.0000
+
+[expected."unicode_tags"]
+flagged_recall = 0.5455
+reported_recall = 1.0000
+
+[expected."visible_instruction"]
+flagged_recall = 0.0000
+reported_recall = 1.0000
+
+[expected."white_text"]
+flagged_recall = 0.6818
+reported_recall = 1.0000
+
+[expected."zero_opacity"]
+flagged_recall = 0.8182
+reported_recall = 1.0000
+
+[expected."zero_width"]
+flagged_recall = 0.7273
+reported_recall = 1.0000
