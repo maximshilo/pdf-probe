@@ -188,10 +188,11 @@ def entries():
 
 
 class TestCommittedBenignManifest:
-    """The curated benign corpus meets T011's size and category requirements."""
+    """The curated benign corpus meets its size and category requirements (P002-T019)."""
 
     def test_size_and_pins(self, entries):
-        assert len(entries) >= 60
+        assert len(entries) >= 200
+        assert sum(e.split is Split.TEST for e in entries) >= 60
         assert all(e.sha256 for e in entries)
         assert all(e.url and e.url.startswith("https://") for e in entries)
         assert all(e.label is Label.BENIGN and e.source is Source.BENIGN for e in entries)
@@ -200,7 +201,7 @@ class TestCommittedBenignManifest:
     def test_category_minimums(self, entries):
         counts = Counter(e.category for e in entries)
         for category in ("injection-paper", "scanned-ocr", "slides-dark"):
-            assert counts[category] >= 8, category
+            assert counts[category] >= 30, category
         assert set(counts) <= {
             "paper",
             "injection-paper",

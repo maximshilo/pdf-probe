@@ -102,20 +102,25 @@ python -m bench fetch benign             # downloads into bench/.cache/benign/
 ```
 
 False alarms are the headline metric (D-011), so the benign corpus
-deliberately includes the documents that trip naive scanners. It has 79
-public PDFs, listed in `bench/corpora/benign.jsonl`:
+deliberately includes the documents that trip naive scanners. It has 205
+public PDFs (139 dev, 66 test), listed in `bench/corpora/benign.jsonl`:
 
-| Category | Count | What and why |
+| Category | Count (dev/test) | What and why |
 |----------|-------|--------------|
-| `injection-paper` | 14 | Papers and guides *about* prompt injection (arXiv, NIST, OWASP): visible injection phrasing |
-| `paper` | 12 | Ordinary arXiv papers: clipped figure labels, running heads, dense maths |
-| `scanned-ocr` | 12 | Internet Archive scans with an invisible OCR text layer over the page image |
-| `slides-dark` | 12 | Conference decks with white text on dark backgrounds (DEF CON 31, Black Hat USA 2024) |
-| `invoice-like` | 9 | Real sample invoices (invoice2data test fixtures, pinned commit) |
-| `government` | 8 | NIST, WHO and CDC publications |
-| `form` | 6 | IRS fillable forms (prior-year URLs, which never change) |
-| `report` | 4 | Federal Reserve reports with charts |
-| `book-chapter` | 2 | Open textbooks |
+| `paper` | 34 (23/11) | Ordinary arXiv papers (machine learning, physics): clipped figure labels, running heads, dense maths |
+| `slides-dark` | 34 (23/11) | Conference decks with white text on dark backgrounds (DEF CON 31, Black Hat USA 2024), confirmed dark by rendering |
+| `injection-paper` | 32 (22/10) | Papers and guides *about* prompt injection and jailbreaks (arXiv, NIST, OWASP): visible injection phrasing |
+| `scanned-ocr` | 32 (22/10) | Internet Archive scans with an invisible OCR text layer over the page image |
+| `form` | 21 (14/7) | IRS fillable forms (prior-year URLs, which never change), with Adobe's form scripts |
+| `government` | 20 (13/7) | NIST, WHO and CDC publications |
+| `invoice-like` | 12 (8/4) | Real sample invoices and a bill of lading (invoice2data test fixtures, pinned commit) |
+| `report` | 12 (9/3) | Federal Reserve reports with charts |
+| `book-chapter` | 8 (5/3) | Open textbooks (Green Tea Press) |
+
+The first 79 entries are P001's; P002 added the rest, choosing documents
+by category before scanning any of them, so the corpus isn't tuned to
+pdf-probe. Their splits were kept, so the P001 test documents are still in
+the test split.
 
 Every entry is pinned by SHA-256 and carries a `license_note`. The files are
 fetched for benchmarking only and never redistributed. Splits are
