@@ -366,6 +366,24 @@ def check_community_files(repo: Repo) -> list[str]:
 # -------------------------------------------------------------------------- main
 
 
+@check("holdout", "bench/README.md and bench/HOLDOUT.md state the sealed holdout's size and date")
+def check_holdout(repo: Repo) -> list[str]:
+    lock = repo.path("bench/corpora/holdout.lock")
+    if not lock.exists():
+        return []
+    data = repo.toml("bench/corpora/holdout.lock")
+    total = f"{sum(int(item['entries']) for item in data.get('manifest', {}).values()):,}"
+    sealed = str(data.get("sealed", ""))
+    problems = []
+    for relative in ("bench/README.md", "bench/HOLDOUT.md"):
+        text = " ".join(repo.text(relative).split())
+        if f"sealed on {sealed}" not in text and f"Sealed:** {sealed}" not in text:
+            problems.append(f"{relative} doesn't give the holdout's seal date ({sealed})")
+        if not re.search(rf"\b{re.escape(total)} (documents|entries)\b", text):
+            problems.append(f"{relative} doesn't give the holdout's size ({total} documents)")
+    return problems
+
+
 def run_checks(root: Path) -> dict[str, list[str]]:
     repo = Repo(root)
     results: dict[str, list[str]] = {}

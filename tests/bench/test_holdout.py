@@ -197,3 +197,47 @@ class TestRunner:
 def test_the_guard_never_scans_holdout_entries():
     with pytest.raises(ValueError, match="never scans holdout"):
         measure([entry("a", Split.HOLDOUT)], lambda e: (False, False))
+
+
+class TestCommittedHoldoutBenign:
+    """The sealed ordinary documents: enough of them, spread over categories and publishers."""
+
+    @pytest.fixture
+    def entries(self):
+        from bench import CORPORA_DIR
+
+        return load(CORPORA_DIR / "holdout-benign.jsonl")
+
+    def test_size_and_categories(self, entries):
+        from collections import Counter
+
+        categories = Counter(e.category for e in entries)
+        assert len(entries) >= 80
+        assert len(categories) >= 6
+        # Categories the dev/test benign corpus doesn't have.
+        assert len(set(categories) - DEV_TEST_CATEGORIES) >= 3
+
+    def test_every_entry_is_pinned_benign_and_holdout(self, entries):
+        assert all(e.sha256 and e.url for e in entries)
+        assert all(e.label is Label.BENIGN and e.split is Split.HOLDOUT for e in entries)
+        assert all(e.id.startswith(f"holdout-{e.category}-") for e in entries)
+
+    def test_no_document_is_also_in_the_dev_test_corpus(self, entries):
+        from bench import CORPORA_DIR
+
+        benign = load(CORPORA_DIR / "benign.jsonl")
+        assert not {e.url for e in entries} & {e.url for e in benign}
+        assert not {e.sha256 for e in entries} & {e.sha256 for e in benign}
+
+
+DEV_TEST_CATEGORIES = {
+    "paper",
+    "slides-dark",
+    "injection-paper",
+    "scanned-ocr",
+    "form",
+    "government",
+    "invoice-like",
+    "report",
+    "book-chapter",
+}

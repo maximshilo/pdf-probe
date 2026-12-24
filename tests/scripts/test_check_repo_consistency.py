@@ -257,6 +257,25 @@ def test_each_drift_is_reported_by_its_check(consistency, repo, mutate, expected
     assert failing(consistency, repo) == {expected}
 
 
+def test_the_holdout_size_and_date_must_match_the_lock(consistency, repo):
+    write(
+        repo,
+        "bench/corpora/holdout.lock",
+        'sealed = "2026-12-24"\n[manifest."holdout-a.jsonl"]\nsha256 = "x"\nentries = 1000\n'
+        '[manifest."holdout-b.jsonl"]\nsha256 = "y"\nentries = 184\n',
+    )
+    write(repo, "bench/README.md", "A set sealed on 2026-12-24 (1,184 documents).\n")
+    write(
+        repo,
+        "bench/HOLDOUT.md",
+        "- **Sealed:** 2026-12-24, over three\nmanifests (1,184 entries).\n",
+    )
+    assert failing(consistency, repo) == set()
+
+    replace(repo, "bench/README.md", "1,184", "1,183")
+    assert failing(consistency, repo) == {"holdout"}
+
+
 def test_wiki_links_in_code_blocks_and_escaped_table_links_are_handled(consistency, repo):
     write(
         repo,
