@@ -23,6 +23,7 @@ pdf-probe now detects hidden and injected content. It renders each page to see w
 
 ### Changed
 
+- The benchmark's benign corpus grows from 79 to 205 public PDFs (66 in the test split), with more scans, dark slide decks, papers about prompt injection and fillable forms: the documents that trip naive scanners.
 - The Markdown pdf-probe writes is now the document's visible text for an agent, with a one-line verdict header and one `## Page N` section per page. Metadata, the technical summary and the structure summary are no longer in it; the findings and `--json` cover what matters.
 - Exit code `1` now means the verdict reached `--fail-on`.
 - pdf-probe now depends on [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) (pdfium, BSD-3-Clause/Apache-2.0) and Pillow, which it uses to read each piece of text's rendering attributes and to render pages.
