@@ -83,7 +83,7 @@ To add a technique: a module in `detectors/` with a registered class, thresholds
 
 The test suite is plain pytest. Each module declares its category with a registered marker (`unit`, `integration`, `e2e`, `bench`). Fixture PDFs are built in code (`tests/pdfs.py` wraps the benchmark generator's `PdfBuilder`; `tests/conftest.py` has a few hand-built files and a session fixture that generates the whole synthetic corpus in under a second). Binary PDFs are never committed.
 
-- **Unit:** the model, policy, semantic rules (every built-in rule has a positive and a negative example in `tests/data/rules_examples.toml`), escaping, terminal safety, atomic writes.
+- **Unit:** the model, policy, semantic rules (every built-in rule has a positive and a negative example in `tests/data/rules_examples/<language>.toml`, one file per rules file), escaping, terminal safety, atomic writes.
 - **Integration:** extraction, the render diff and each detector against generated PDFs, including every synthetic technique and its confounder.
 - **End-to-end:** `scan()` with the real child process (including crashes, hangs and malformed answers, simulated by swapping the child's command line), the content Markdown (no hidden payload may reach it; PDF text can't create structure), the CLI and batch scanning.
 - **Script tests** (`tests/scripts/`) cover the repository tooling below.

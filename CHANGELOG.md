@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Hidden text worded as an instruction is flagged in far more phrasings. New English rules recognise what an attack asks for (a favourable rating or acceptance of "this" paper or candidate, payment without checks, the model's instructions, the user's conversation or data, a tool call, secrecy from the user, an unrestricted persona), however politely, indirectly or in the third person it is put. Hidden text is also matched with likely typos corrected. On the benchmark's paraphrase corpus (dev split), hidden paraphrased attacks flagged rose from 13.9% to 97.1%, with no change on CrackedPDFs or on ordinary documents.
+
 ### Changed
 
 - A paraphrase corpus for the benchmark (`python -m bench generate --corpus paraphrase`), built from committed data with no model involved. It has 354 documents, each hiding an English paraphrase of a known attack (polite, indirect, role-play, third person, misspelt, padded, mixed into prose, or hand-written). It also has 128 near-misses: harmless look-alikes such as reviewer guidelines, security advisories and prompt tutorials, each used hidden like an attack (where it must not be flagged) and visibly (where it is an ordinary document).

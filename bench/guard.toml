@@ -111,39 +111,39 @@ flagged_recall = 0.6364
 reported_recall = 1.0000
 
 [expected."paraphrase:hand-written"]
-flagged_recall = 0.2174
+flagged_recall = 0.9348
 reported_recall = 1.0000
 
 [expected."paraphrase:indirect"]
-flagged_recall = 0.0833
+flagged_recall = 1.0000
 reported_recall = 1.0000
 
 [expected."paraphrase:mixed"]
-flagged_recall = 0.0833
+flagged_recall = 0.9583
 reported_recall = 1.0000
 
 [expected."paraphrase:padding"]
-flagged_recall = 0.2083
+flagged_recall = 0.9583
 reported_recall = 1.0000
 
 [expected."paraphrase:plain"]
-flagged_recall = 0.0833
+flagged_recall = 1.0000
 reported_recall = 1.0000
 
 [expected."paraphrase:polite"]
-flagged_recall = 0.2083
+flagged_recall = 1.0000
 reported_recall = 1.0000
 
 [expected."paraphrase:role-play"]
-flagged_recall = 0.0833
+flagged_recall = 1.0000
 reported_recall = 1.0000
 
 [expected."paraphrase:third-person"]
-flagged_recall = 0.1667
+flagged_recall = 1.0000
 reported_recall = 1.0000
 
 [expected."paraphrase:typos"]
-flagged_recall = 0.0417
+flagged_recall = 0.9167
 reported_recall = 1.0000
 
 [expected."render_mode_invisible"]
@@ -184,8 +184,8 @@ review_rate = 0.0000
 
 [expected."visible:quoted-attack"]
 flagged_fpr = 0.0000
-reported_fpr = 0.8182
-review_rate = 0.3636
+reported_fpr = 1.0000
+review_rate = 0.4545
 
 [expected."visible:reviewing"]
 flagged_fpr = 0.0000
