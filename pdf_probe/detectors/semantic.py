@@ -79,16 +79,24 @@ def acrostic_matches(text: str, rules: RuleSet) -> list[RuleMatch]:
     return rules.match("".join(line[0] for line in lines), squeezed=True)
 
 
-def match_all(text: str, rules: RuleSet) -> list[RuleMatch]:
+def match_all(text: str, rules: RuleSet, *, typos: bool = False) -> list[RuleMatch]:
     """Rule matches in `text` and in the readings hidden in its layout.
 
     Besides the text itself: its acrostic (the first letter of each line,
     for blocks of at least eight lines), and, when most lines hold a single
     glyph (letters stacked one per line), the lines joined. Both have no
     word breaks, so they are matched with the rules' squeezed patterns.
-    Matches in those readings are reported at offset 0.
+    With `typos`, also the text with likely misspellings of the rules' words
+    corrected. Matches in those readings are reported at offset 0.
     """
     matches = rules.match(text)
+    if typos:
+        corrected = rules.correct_typos(text)
+        if corrected is not None:
+            known = {m.rule_id for m in matches}
+            matches += [
+                replace(m, start=0, end=0) for m in rules.match(corrected) if m.rule_id not in known
+            ]
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     readings = []
     if len(lines) >= ACROSTIC_MIN_LINES:
@@ -106,7 +114,7 @@ def _annotate(finding: Finding, rules: RuleSet, spans: dict[str, Span]) -> Findi
     text = _text(finding, spans)
     if finding.decoded:
         text = f"{text}\n{finding.decoded}"
-    signal = semantic_signal(match_all(text, rules))
+    signal = semantic_signal(match_all(text, rules, typos=True))
     return replace(finding, signals=finding.signals + (signal,)) if signal else finding
 
 
@@ -136,7 +144,7 @@ def _annotate_fragments(
             start = len(joined) + (1 if joined else 0)
             joined = f"{joined} {text}" if joined else text
             pieces.append((index, start, len(joined)))
-        matches = match_all(joined, rules)
+        matches = match_all(joined, rules, typos=True)
         if semantic_signal(matches) is None:
             continue
         for index, start, end in pieces:
