@@ -34,9 +34,10 @@ pdf_probe/
 ├── render.py                    # Render diff: each span's ink, page rendered with vs without text
 ├── detectors/
 │   ├── __init__.py              # Detector protocol, @register, run_all(), stable finding ids
-│   ├── builtin.py               # Imports the built-in detectors (registration order)
+│   ├── builtin.py               # The built-in detector modules, in registration order
 │   ├── visibility.py            # Hidden text: attribute explainers + render evidence, grouped
-│   └── explanations.py          # Benign explanations (OCR layer, ...) that lower, never remove
+│   ├── explanations.py          # Benign explanations (OCR layer, ...) that lower, never remove
+│   └── unicode.py               # Invisible Unicode: tags, zero-width runs, bidi overrides, look-alikes
 ├── text.py                      # Neutralises control characters in untrusted text
 ├── logging_.py                  # Logger: thin wrapper around `logging`
 ├── progress.py                  # ProgressReporter implementations (bar / logging)
