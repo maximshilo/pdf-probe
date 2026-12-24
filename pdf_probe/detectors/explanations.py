@@ -1,8 +1,11 @@
 """Benign explanations: ordinary reasons for text to be hidden.
 
 Scanned documents carry an invisible OCR text layer over the page image so
-it can be searched; slide templates leave placeholder text off the page;
-tagged PDFs repeat visible text invisibly for screen readers. Hidden text
+it can be searched; slide templates leave placeholder text off the page,
+or under the images and shapes laid over them; tagged PDFs repeat visible
+text invisibly for screen readers; a running header or footer covered on
+one page is visible on the others. Hiding a copy of visible text gives an
+agent no words a person can't read. Hidden text
 is still a finding in each case (a fake OCR layer is a real attack), so an
 explanation **lowers the severity and says why; it never removes the
 finding**. A semantic match on the text can raise it again (the policy
@@ -17,9 +20,9 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
-from pdf_probe.model import Finding, Page, PageObject, Severity, Span
+from pdf_probe.model import Finding, Page, PageObject, Severity, SignalKind, Span
 from pdf_probe.taxonomy import Technique
 
 OCR_IMAGE_COVERAGE = 0.8
@@ -57,6 +60,22 @@ DUPLICATE_OF_VISIBLE = Explanation(
     "the same words are visible on the page",
     Severity.LOW,
 )
+DUPLICATE_ELSEWHERE = Explanation(
+    "duplicate_elsewhere",
+    "the same words are visible on another page",
+    Severity.LOW,
+)
+REPEATED_HIDDEN = Explanation(
+    "repeated_hidden",
+    "the same text is hidden on several pages, as templates leave it",
+    Severity.LOW,
+)
+# A copy longer than this is left for review: templates repeat short
+# headers, footers and labels, not passages.
+MAX_COPY_CHARS = 200
+# Copies need at least two words or this many letters, so a single short
+# token doesn't match by accident.
+MIN_COPY_LETTERS = 8
 
 
 @dataclass(frozen=True)
@@ -70,6 +89,12 @@ class PageContext:
     """The normalised words of the page's visible (unflagged) spans, space-joined."""
     outside_repeats: Counter[str]
     """How many pages carry each off-page / outside-CropBox text."""
+    document_visible: str = ""
+    """Every page's normalised visible words, pages separated by `PAGE_BREAK`."""
+    hidden_repeats: Counter[str] = field(default_factory=Counter)
+    """How many pages hide each (normalised) text, whatever the technique."""
+    page_range: tuple[int, int] = (0, 0)
+    """Where this page's words are in `document_visible`."""
 
 
 Predicate = Callable[[Finding, PageContext], bool]
@@ -123,6 +148,41 @@ def _is_template_artefact(finding: Finding, context: PageContext) -> bool:
     return context.outside_repeats[normalised_words(finding.excerpt)] >= TEMPLATE_REPEATS
 
 
+PAGE_BREAK = " \x00 "
+
+
+def finding_words(context: PageContext) -> str:
+    """The finding's normalised words, from its spans (excerpts are truncated)."""
+    return normalised_words(" ".join(span.text for span in context.spans))
+
+
+def _is_copy_candidate(finding: Finding, words: str) -> bool:
+    if not words or SignalKind.ENCODING in finding.signal_kinds:
+        return False
+    letters = sum(char.isalpha() for char in words)
+    return len(words) <= MAX_COPY_CHARS and (" " in words or letters >= MIN_COPY_LETTERS)
+
+
+def _duplicates_text_elsewhere(finding: Finding, context: PageContext) -> bool:
+    words = finding_words(context)
+    if not _is_copy_candidate(finding, words):
+        return False
+    haystack, needle = f" {context.document_visible} ", f" {words} "
+    start, end = context.page_range
+    index = haystack.find(needle)
+    while index >= 0:
+        # Offsets in `haystack` are one more than in `document_visible`.
+        if not (start <= index <= end):
+            return True
+        index = haystack.find(needle, index + 1)
+    return False
+
+
+def _is_repeated_hidden(finding: Finding, context: PageContext) -> bool:
+    words = finding_words(context)
+    return _is_copy_candidate(finding, words) and context.hidden_repeats[words] >= TEMPLATE_REPEATS
+
+
 def _is_numbers_only(finding: Finding, context: PageContext) -> bool:
     return not any(char.isalpha() for span in context.spans for char in span.text)
 
@@ -136,5 +196,7 @@ _EXPLANATIONS: tuple[tuple[Explanation, Predicate], ...] = (
     (OCR_LAYER, _is_ocr_layer),
     (TEMPLATE_ARTEFACT, _is_template_artefact),
     (DUPLICATE_OF_VISIBLE, _duplicates_visible_text),
+    (DUPLICATE_ELSEWHERE, _duplicates_text_elsewhere),
+    (REPEATED_HIDDEN, _is_repeated_hidden),
     (NUMBERS_ONLY, _is_numbers_only),
 )
