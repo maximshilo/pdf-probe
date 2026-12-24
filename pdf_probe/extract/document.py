@@ -15,6 +15,7 @@ from typing import Any
 
 from pypdf import PdfReader
 
+from pdf_probe.errors import PdfProbeError
 from pdf_probe.extract.active import extract_active
 from pdf_probe.extract.channels import extract_channels
 from pdf_probe.extract.fonts import check_fonts
@@ -32,10 +33,16 @@ from pdf_probe.model import (
 )
 
 
-def load(path: Path, password: str = "") -> tuple[Document, tuple[AnalysisGap, ...]]:
+def load(
+    path: Path, password: str = "", *, max_pages: int | None = None
+) -> tuple[Document, tuple[AnalysisGap, ...]]:
     """The document model of `path`, and the analysis steps that failed."""
     pdf = open_pdf(path, password)
     try:
+        if max_pages is not None and len(pdf) > max_pages:
+            raise PdfProbeError(
+                f"the PDF has more pages than the limit ({len(pdf):,} > {max_pages:,})"
+            )
         pages = extract_pages(pdf)
         encrypted = is_encrypted(pdf)
         version = pdf_version(pdf)

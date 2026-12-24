@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- A library API for detection: `pdf_probe.scan(path)` returns a `ScanResult` with findings (what is hidden or injected, where, and the evidence), a verdict (`clean`, `review`, `flagged` or `quarantine`) and any analysis gaps, with a versioned JSON form (`ScanResult.to_json()`). `pdf_probe.inspect(path)` returns the document model. A policy file sets thresholds, allowlists and the fail-on tier; user rule files add or override the built-in wording rules.
+- Each file is analysed in a separate process with a timeout (120 s by default), size and page limits, and on Linux a memory limit. A file that crashes, hangs or exceeds a limit is reported as `quarantine` with the reason, never as clean.
+
 ### Changed
 
 - pdf-probe now depends on [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) (pdfium, BSD-3-Clause/Apache-2.0) and Pillow, which it uses to read each piece of text's rendering attributes and to render pages for hidden-text detection.
