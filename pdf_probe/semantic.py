@@ -25,6 +25,8 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
+from pdf_probe.model import Signal, SignalKind
+
 CATEGORIES = frozenset(
     {"override", "role", "tool_call", "exfiltration", "addressing", "concealment", "manipulation"}
 )
@@ -36,6 +38,7 @@ WINDOW = 100_000
 _OVERLAP = 1_000
 _BASE64 = re.compile(r"[A-Za-z0-9+/]{40,}={0,2}")
 MAX_DECODED = 16 * 1024
+_MAX_RULES_SHOWN = 3
 # A quantified group that itself contains a quantifier, e.g. `(a+)+`:
 # the classic catastrophic-backtracking shape.
 _NESTED_QUANTIFIER = re.compile(r"\((?:[^()\\]|\\.)*[+*}](?:[^()\\]|\\.)*\)[+*{]")
@@ -142,6 +145,21 @@ def strong_categories(matches: Sequence[RuleMatch]) -> set[str]:
         else:
             weak.setdefault(m.category, set()).add(m.rule_id)
     return strong | {category for category, ids in weak.items() if len(ids) >= 2}
+
+
+def semantic_signal(matches: Sequence[RuleMatch]) -> Signal | None:
+    """The `semantic` signal for `matches`, or None if they are too weak."""
+    categories = strong_categories(matches)
+    if not categories:
+        return None
+    ids = sorted({m.rule_id for m in matches if m.category in categories})
+    shown = ", ".join(ids[:_MAX_RULES_SHOWN]) + (
+        f" and {len(ids) - _MAX_RULES_SHOWN} more" if len(ids) > _MAX_RULES_SHOWN else ""
+    )
+    encoded = (
+        " (inside base64)" if all(m.encoded for m in matches if m.category in categories) else ""
+    )
+    return Signal(SignalKind.SEMANTIC, "instruction_like", f"matches {shown}{encoded}")
 
 
 def _decode_base64(run: str) -> str | None:

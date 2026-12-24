@@ -19,13 +19,12 @@ from collections.abc import Iterator, Sequence
 from dataclasses import replace
 
 from pdf_probe.detectors import ALL_PROFILES, DetectionContext, register
-from pdf_probe.model import Document, Finding, Page, Severity, Signal, SignalKind, Span
-from pdf_probe.semantic import RuleMatch, RuleSet, strong_categories
+from pdf_probe.model import Document, Finding, Page, Severity, SignalKind, Span
+from pdf_probe.semantic import RuleMatch, RuleSet, semantic_signal, strong_categories
 from pdf_probe.taxonomy import Channel, Technique
 
 NAME = "semantic"
 MAX_EXCERPT = 300
-MAX_RULES_SHOWN = 3
 PARAGRAPH_GAP = 1.6
 VISIBLE_TITLE = "Instruction-like text aimed at an AI, in plain sight"
 
@@ -56,21 +55,6 @@ class SemanticDetector:
             for finding in _visible_instructions(page, removed, rules)
         ]
         return annotated + visible
-
-
-def semantic_signal(matches: Sequence[RuleMatch]) -> Signal | None:
-    """The `semantic` signal for `matches`, or None if they are too weak."""
-    categories = strong_categories(matches)
-    if not categories:
-        return None
-    ids = sorted({m.rule_id for m in matches if m.category in categories})
-    shown = ", ".join(ids[:MAX_RULES_SHOWN]) + (
-        f" and {len(ids) - MAX_RULES_SHOWN} more" if len(ids) > MAX_RULES_SHOWN else ""
-    )
-    encoded = (
-        " (inside base64)" if all(m.encoded for m in matches if m.category in categories) else ""
-    )
-    return Signal(SignalKind.SEMANTIC, "instruction_like", f"matches {shown}{encoded}")
 
 
 def _annotate(finding: Finding, rules: RuleSet, spans: dict[str, Span]) -> Finding:
