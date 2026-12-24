@@ -23,11 +23,12 @@ finding, so a three-line payload is reported once.
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 from pdf_probe.detectors import ALL_PROFILES, DetectionContext, register
+from pdf_probe.detectors.explanations import PageContext, explain, normalised_words
 from pdf_probe.model import (
     BBox,
     Color,
@@ -129,10 +130,28 @@ class VisibilityDetector:
 
     def detect(self, document: Document, context: DetectionContext) -> list[Finding]:
         thresholds = context.setting(NAME, VisibilityThresholds())
+        per_page = [
+            (page, group(list(hidden_spans(page, document, context, thresholds)), thresholds))
+            for page in document.pages
+        ]
+        repeats: Counter[str] = Counter()
+        for _, found in per_page:
+            outside = {
+                normalised_words(f.excerpt)
+                for f in found
+                if f.technique in (Technique.OFF_PAGE, Technique.OUTSIDE_CROPBOX)
+            }
+            repeats.update(outside)
         findings: list[Finding] = []
-        for page in document.pages:
-            hidden = list(hidden_spans(page, document, context, thresholds))
-            findings.extend(group(hidden, thresholds))
+        for page, found in per_page:
+            hidden_ids = {span_id for finding in found for span_id in finding.span_ids}
+            visible = normalised_words(
+                " ".join(span.text for span in page.spans if span.id not in hidden_ids)
+            )
+            spans = {span.id: span for span in page.spans}
+            for finding in found:
+                members = [spans[span_id] for span_id in finding.span_ids]
+                findings.append(explain(finding, PageContext(page, members, visible, repeats)))
         return findings
 
 
