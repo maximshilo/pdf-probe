@@ -100,6 +100,23 @@ Markdown renderer turns into a link or loads, so a document can't get a
 chat interface to fetch an address with data in it (D-012). pdf-probe
 never writes images. `--links live` writes URLs as plain text instead.
 
+### Page ranges and token budgets
+
+With `--pages` or `--max-tokens`, what is left out is said in the
+Markdown itself, in lines pdf-probe writes (a quote starting
+`pdf-probe:`), and listed in `omissions` (kinds `out_of_range` and
+`truncated`):
+
+```markdown
+> pdf-probe: page 1 is outside the page range 2-3.
+
+<!-- page 2 -->
+
+…
+
+> pdf-probe: stopped at about 4,000 tokens: the rest of page 3 and pages 4-12 are not included. To read on, ask for pages 3-12.
+```
+
 ### Spotlighting (opt-in)
 
 `--spotlight delimit` adds a second header line and puts the document's
