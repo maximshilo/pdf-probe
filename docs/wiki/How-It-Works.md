@@ -29,7 +29,8 @@ time limit, so a hostile file can crash or hang only that process.
    - *structure*: changes after signing, text-drawing streams no page
      uses, and words one extractor reads that the other doesn't find;
    - *semantic*: wording aimed at an AI, in six languages, including
-     inside base64, across several hidden passages on a page, in text
+     inside base64, across several hidden passages on a page or on
+     several pages, in text
      drawn one glyph at a time, and in acrostics (an instruction spelled
      by the first letters of lines, which counts as hidden). Readings
      without word breaks use only rules that need at least 8 specific

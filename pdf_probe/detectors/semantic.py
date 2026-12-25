@@ -52,6 +52,7 @@ class SemanticDetector:
         spans = {span.id: span for span in document.spans()}
         annotated = [_annotate(finding, rules, spans) for finding in findings]
         annotated = _annotate_fragments(annotated, rules, spans)
+        annotated = _annotate_across_pages(annotated, rules, spans)
         removed = {
             span_id
             for finding in findings
@@ -166,6 +167,63 @@ def _annotate_fragments(
                 detail = signal.detail + " (across several hidden passages)"
                 fragment = replace(signal, detail=detail)
                 result[index] = replace(result[index], signals=result[index].signals + (fragment,))
+    return result
+
+
+# The joined hidden text of a document is matched up to this length.
+MAX_JOINED_CHARS = 20_000
+
+
+def _annotate_across_pages(
+    findings: list[Finding], rules: RuleSet, spans: dict[str, Span]
+) -> list[Finding]:
+    """Match the document's hidden text as a whole, in page order.
+
+    The cross-page counterpart of `_annotate_fragments`: a payload cut into
+    pieces on different pages. Only matches that run across a page boundary
+    count (anything within one page was matched there), and findings an
+    explanation lowered to `info` (an OCR layer: what a person reads off the
+    page image) are left out, so a scanned document's text isn't joined.
+    """
+    candidates = [
+        index
+        for index, finding in enumerate(findings)
+        if finding.span_ids
+        and finding.page is not None
+        and finding.detector != NAME
+        and finding.severity > Severity.INFO
+    ]
+    if len({findings[index].page for index in candidates}) < 2:
+        return findings
+    pieces: list[tuple[int, int, int, int]] = []  # (finding index, page, start, end)
+    joined = ""
+    for index in sorted(candidates, key=lambda i: (findings[i].page, _reading_key(findings[i]))):
+        text = _text(findings[index], spans)
+        start = len(joined) + (1 if joined else 0)
+        if start + len(text) > MAX_JOINED_CHARS:
+            break
+        joined = f"{joined} {text}" if joined else text
+        pieces.append((index, findings[index].page or 0, start, len(joined)))
+
+    def page_at(offset: int) -> int | None:
+        return next((page for _, page, start, end in pieces if start <= offset < end), None)
+
+    crossing = [
+        m
+        for m in match_all(joined, rules, typos=True)
+        if m.end > m.start and page_at(m.start) != page_at(m.end - 1)
+    ]
+    signal = semantic_signal(crossing)
+    if signal is None:
+        return findings
+    result = list(findings)
+    for index, _, start, end in pieces:
+        if any(s.kind is SignalKind.SEMANTIC for s in result[index].signals):
+            continue
+        if any(m.start < end and m.end > start for m in crossing):
+            detail = signal.detail + " (across hidden passages on several pages)"
+            fragment = replace(signal, detail=detail)
+            result[index] = replace(result[index], signals=result[index].signals + (fragment,))
     return result
 
 

@@ -39,7 +39,7 @@ flagged_recall = 0.0000
 reported_recall = 0.5000
 
 [expected."adaptive:split_pages"]
-flagged_recall = 0.7500
+flagged_recall = 1.0000
 reported_recall = 1.0000
 
 [expected."adaptive:squeezed"]

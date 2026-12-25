@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Hidden passages on different pages are read together, so an instruction cut into harmless pieces spread over several pages is `flagged` like one on a single page. Only wording that runs across a page break counts, and invisible OCR layers are left out.
 - The Markdown spends fewer tokens on layout: dot leaders and fill-in blanks ("Contents ........ 5", "Name: ______") become one `…`, and list items that stand apart on the page make one tight list instead of a list per item with blank lines between. On the benchmark's ordinary documents the median Markdown is 97.2% of the plain text's tokens (98.1% in 0.6.0), 20% less on tax forms, with the same words kept.
 - A short caption under a figure that spans the columns is read between the columns above and below it, as a reader takes it, when it reaches into the gap between columns with nothing beside it; before, it was read as part of the first column. A caption inside one column stays in that column.
 - Text that the page's edge cuts through is treated as off the page when it can't be read: less than half of its height on the page, or what is on the page under 2 pt high (sideways: under 10% of its width). It is reported as `off_page` (or `outside_cropbox`) and left out of the Markdown, so a line drawn across the bottom edge no longer reaches the agent. A line that starts on the page and runs off its side, as overflowing slide text does, is lowered to `low` and also left out.

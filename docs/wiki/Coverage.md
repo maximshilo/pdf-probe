@@ -59,7 +59,11 @@ Wording rules are measured in English on a
 (91.4% of hidden instructions flagged in its frozen test split, against
 1.3% of harmless look-alikes); German, Spanish, French, Italian and
 Portuguese have basic rules. Hidden text is reported in every language,
-whatever it says.
+whatever it says. Hidden passages are also read together, so an
+instruction cut into harmless pieces is recognised whether the pieces
+are on one page or spread over several (the synthetic `adaptive:split_pages`
+recipe: 8/8 flagged on its dev split; OCR layers are left out of the
+cross-page reading).
 
 ## Channels
 
