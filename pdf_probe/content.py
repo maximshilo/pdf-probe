@@ -21,8 +21,16 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from pdf_probe.layout import clean_text, page_blocks
-from pdf_probe.layout.paragraphs import Vocabulary, paragraphs
+from pdf_probe.layout import Block, Line, body_size, clean_text, page_blocks
+from pdf_probe.layout.headings import LARGER, Headings
+from pdf_probe.layout.lists import Item, split_lists
+from pdf_probe.layout.paragraphs import (
+    Vocabulary,
+    join_texts,
+    paragraph_groups,
+    paragraph_text,
+    paragraphs,
+)
 from pdf_probe.markdown import escape_inline
 from pdf_probe.model import Document, Finding, Page, Severity, Span, Tier, Verdict
 
@@ -43,13 +51,11 @@ def render_content(
 ) -> str:
     removed = removed_span_ids(findings)
     pages = [(page.number, page_blocks(visible_spans(page, removed))) for page in document.pages]
-    vocabulary = Vocabulary([line.text for line in block.lines] for _, b in pages for block in b)
-    out = [header(findings, verdict, version), ""]
-    for number, blocks in pages:
-        out += [page_marker(number), ""]
-        texts = [p for block in blocks for p in paragraphs(block.lines, vocabulary)]
-        out += [escape_inline(text) for text in texts if text.strip()] or [EMPTY_PAGE]
-    return _blank_lines_between(out)
+    out = [header(findings, verdict, version)]
+    for number, units in _structure(pages):
+        out.append(page_marker(number))
+        out += units or [EMPTY_PAGE]
+    return "\n\n".join(out) + "\n"
 
 
 def page_marker(number: int) -> str:
@@ -57,9 +63,71 @@ def page_marker(number: int) -> str:
     return f"<!-- page {number} -->"
 
 
-def _blank_lines_between(lines: Sequence[str]) -> str:
-    """One block per line (the header and markers included), a blank line between."""
-    return "\n\n".join(line for line in lines if line) + "\n"
+Unit = tuple[str, object]
+
+
+def _structure(pages: Sequence[tuple[int, Sequence[Block]]]) -> list[tuple[int, list[str]]]:
+    """Each page's Markdown blocks: headings, paragraphs and lists."""
+    vocabulary = Vocabulary([line.text for line in block.lines] for _, b in pages for block in b)
+    body = body_size(
+        [span for _, blocks in pages for b in blocks for ln in b.lines for span in ln.spans]
+    )
+    split = [
+        (number, [unit for block in blocks for unit in _units(block, body)])
+        for number, blocks in pages
+    ]
+    headings = Headings(
+        [(number, [u[1] for u in units if u[0] == "lines"]) for number, units in split],  # type: ignore[misc]
+        [line for _, blocks in pages for block in blocks for line in block.lines],
+    )
+    rendered = []
+    for number, units in split:
+        out: list[str] = []
+        for kind, value in units:
+            if kind == "list":
+                out.append(_list(value, vocabulary))  # type: ignore[arg-type]
+                continue
+            group: list[Line] = value  # type: ignore[assignment]
+            text = paragraph_text(group, vocabulary)
+            if not text.strip():
+                continue
+            level = headings.level(group, number) if kind == "lines" else None
+            out.append(("#" * level + " " if level else "") + escape_inline(text))
+        rendered.append((number, out))
+    return rendered
+
+
+def _units(block: Block, body: float) -> list[Unit]:
+    if block.kind == "margin":
+        return [("margin", list(block.lines))]
+    units: list[Unit] = []
+    for kind, value in split_lists(block.lines, LARGER * body):
+        if kind == "list":
+            units.append(("list", value))
+        else:
+            units += [("lines", group) for group in paragraph_groups(value)]  # type: ignore[arg-type]
+    return units
+
+
+def _list(items: Sequence[Item], vocabulary: Vocabulary) -> str:
+    lines = []
+    count = 0
+    indent = 2
+    for item in items:
+        text = escape_inline(join_texts(item.text_lines, vocabulary))
+        if item.ordered and item.number is not None:
+            count = item.number
+            prefix = f"{count}. "
+        elif item.ordered:
+            prefix = "- " + escape_inline(item.marker) + " "
+        else:
+            prefix = "- "
+        if item.level == 0:
+            indent = len(prefix) if prefix[0].isdigit() else 2
+            lines.append(prefix + text)
+        else:
+            lines.append(" " * indent + prefix + text)
+    return "\n".join(lines)
 
 
 def header(findings: Sequence[Finding], verdict: Verdict, version: str) -> str:

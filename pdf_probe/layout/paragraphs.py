@@ -101,6 +101,16 @@ def unspaced(char: str) -> bool:
 
 def paragraphs(lines: Sequence[Line], vocabulary: Vocabulary) -> list[str]:
     """The block's paragraphs, each as one line of (unescaped) text."""
+    return [paragraph_text(group, vocabulary) for group in paragraph_groups(lines)]
+
+
+def paragraph_text(group: Sequence[Line], vocabulary: Vocabulary) -> str:
+    """One paragraph's lines joined into one line of (unescaped) text."""
+    return join_texts([line.text for line in group], vocabulary)
+
+
+def paragraph_groups(lines: Sequence[Line]) -> list[list[Line]]:
+    """The block's lines grouped into paragraphs."""
     lines = [line for line in lines if line.text]
     if not lines:
         return []
@@ -122,7 +132,7 @@ def paragraphs(lines: Sequence[Line], vocabulary: Vocabulary) -> list[str]:
             result.append([line])
         else:
             result[-1].append(line)
-    return [_join([line.text for line in group], vocabulary) for group in result]
+    return result
 
 
 class _Shape:
@@ -170,7 +180,8 @@ def _bold(line: Line) -> bool:
     return all(span.bold for span in line.spans)
 
 
-def _join(texts: Sequence[str], vocabulary: Vocabulary) -> str:
+def join_texts(texts: Sequence[str], vocabulary: Vocabulary) -> str:
+    """Lines of one paragraph (or list item) joined into one line."""
     text = texts[0].rstrip()
     for following in texts[1:]:
         following = following.strip()

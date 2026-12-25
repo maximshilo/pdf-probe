@@ -109,7 +109,12 @@ def _quality(args: argparse.Namespace) -> int:
         )
         return 2
     results = quality.run(
-        args.tool, corpus_dir, split=args.split, jobs=args.jobs, timeout=args.timeout
+        args.tool,
+        corpus_dir,
+        split=args.split,
+        jobs=args.jobs,
+        timeout=args.timeout,
+        python=args.python,
     )
     print(quality.render(results), end="")
     if args.name:
@@ -443,6 +448,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     quality.add_argument(
         "--name", help="also write results as bench/results/<date>-<name>.{json,md}"
+    )
+    quality.add_argument(
+        "--python",
+        help="the Python that runs pdf-probe, e.g. another release's venv (default: this one)",
     )
     quality.add_argument("--out-dir", type=Path, default=RESULTS_DIR, help="where to write results")
     quality.add_argument(
