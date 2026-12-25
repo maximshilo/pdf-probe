@@ -35,7 +35,7 @@ path, the JSON result, or the Markdown itself.
 | `--output-dir DIR` | With several PDFs: write the Markdown files under `DIR`, mirroring the input layout. |
 | `-j`, `--jobs N` | With several PDFs: how many to scan at once (default: up to 4). |
 | `-o`, `--output PATH` | Where to write the Markdown. Defaults to `<pdf>.md` next to the PDF. `-` writes it to stdout. |
-| `--report PATH` | Also write a report about the scan. The suffix picks the format: `.json` (the full result, indented) or `.md` (a report for a person: verdict, findings with their evidence, the text concerned in code blocks, analysis gaps, what the Markdown leaves out). Repeat for several. With several PDFs, one report covers them all. A suffix pdf-probe doesn't know is a usage error, before anything is scanned. |
+| `--report PATH` | Also write a report about the scan. The suffix picks the format: `.json` (the full result, indented), `.md` (a report for a person: verdict, findings with their evidence, the text concerned in code blocks, analysis gaps, what the Markdown leaves out) or `.sarif` (SARIF 2.1.0 for code scanning, such as GitHub's Security tab). Repeat for several. With several PDFs, one report covers them all. A suffix pdf-probe doesn't know is a usage error, before anything is scanned. |
 | `--json` | Print the scan result as JSON on stdout (one line) instead of the output path. No Markdown is written unless `-o` is also given. See [[Output format\|Output-Format]]. |
 | `--fail-on {review,flagged,never}` | Exit with `1` when the verdict is at or above this. Default: `flagged` (or the policy's `fail_on`). See [[Exit codes\|Exit-Codes]]. |
 | `--hidden {exclude,mark,include}` | What the Markdown does with hidden text. `exclude` (default) leaves it out. `mark` keeps it where it is on the page, inside `<hidden reason="...">` tags pdf-probe writes, so a person or agent can see what was hidden in context. `include` keeps it unmarked, as a naive extractor would: for forensics only, never for an agent. The header says which. |
@@ -60,6 +60,7 @@ pdf-probe report.pdf -o - | your-agent          # Markdown on stdout
 pdf-probe scan --json report.pdf | jq .verdict  # the verdict for a pipeline
 pdf-probe report.pdf --fail-on review           # exit 1 on anything to review
 pdf-probe inbox/ --report review.md             # one report for a folder
+pdf-probe docs/ --report pdf-probe.sarif --fail-on never   # for code scanning
 pdf-probe locked.pdf --password 's3cret'        # encrypted PDF
 pdf-probe report.pdf --hidden mark -o -         # see the hidden text in place, tagged
 pdf-probe big.pdf --pages 3-5 --max-tokens 4000 -o -   # a part, within a budget

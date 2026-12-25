@@ -212,6 +212,18 @@ for a person or a pipeline:
   each finding with its evidence and, in a code block, the text concerned
   and anything decoded; analysis gaps; and what the Markdown left out.
   With several PDFs it starts with a summary table.
+- **`.sarif`**: SARIF 2.1.0, one run for all files. Each finding is a
+  result: the rule is the technique (`white_text`, `unicode_tags`...) or
+  `<detector>/<channel>`; `level` is `error`, `warning`, `note` or
+  `none` for high, medium, low and info; each rule's `security-severity`
+  is its worst result's (8.0, 5.5, 3.0), so GitHub ranks them. PDFs have
+  no lines, so the location is the file at line 1, with the page and box
+  in `properties`. `partialFingerprints` keep an alert's identity across
+  runs. The message is pdf-probe's words only; the text concerned is in
+  `properties.excerpt` (and `decoded`). A file that couldn't be analysed
+  is an `analysis-failed` error and makes the run unsuccessful; gaps are
+  notifications. Upload it with GitHub's `upload-sarif` action (the
+  calling workflow needs `security-events: write`).
 
 Text from the PDF and file names are escaped or fenced in every report,
 so a document can't add a heading, a table row or a verdict to it.

@@ -137,7 +137,7 @@ pdf-probe scan --json -j 8 inbox/       # a folder, recursively: one JSON line p
 | `-o`, `--output PATH` | Where to write the Markdown. Defaults to `<pdf>.md`; `-` for stdout. |
 | `--output-dir DIR`, `-j N` | With several PDFs or a directory: where to write the Markdown files, and how many to scan at once. |
 | `--json` | Print the result as JSON on stdout; no Markdown unless `-o` is given. |
-| `--report PATH` | Also write a report: `.json` or `.md` (for a person); one report for a whole folder. |
+| `--report PATH` | Also write a report: `.json`, `.md` (for a person) or `.sarif` (code scanning); one report for a whole folder. |
 | `--fail-on {review,flagged,never}` | Exit with `1` at or above this verdict. Default: `flagged`. |
 | `--links {inert,live}`, `--spotlight {off,delimit,datamark}` | URLs as inert code spans (default) or plain text; optionally mark the document's text as untrusted data for the model. |
 | `--pages RANGE`, `--max-tokens N` | Only some pages in the Markdown, or stop before about `N` tokens; either way it says what is left out. |
