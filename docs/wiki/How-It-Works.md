@@ -83,8 +83,10 @@ Exceeding a limit is `quarantine`, never `clean`.
 - Text whose glyphs are drawn by fonts without glyph names, remapped to
   extract differently, needs OCR to catch (planned).
 - An "OCR layer" over an unrelated image is lowered like a real one when
-  its wording looks harmless; comparing it with the image needs OCR
-  (planned).
+  its wording looks harmless, unless Tesseract is installed: then a few
+  lines of each layer (on up to five pages) are read off the image and
+  compared, and a layer the image contradicts is reported as hidden text.
+  Without Tesseract the check is listed as an analysis gap.
 - Clip paths set inside form XObjects aren't exposed by pdfium; the render
   diff still catches the text they hide.
 

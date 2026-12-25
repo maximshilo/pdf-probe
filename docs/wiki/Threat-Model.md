@@ -92,8 +92,10 @@ These hold by design and are tested.
     not `review`) unless they read like an instruction.
 - **Text a person sees only as pixels.** Text drawn as images or vector
   paths isn't read (no OCR yet), so the agent doesn't get it either; an
-  "OCR layer" over an unrelated image looks like an ordinary scan; fonts
-  that remap glyphs without glyph names need OCR to catch.
+  "OCR layer" over an unrelated image looks like an ordinary scan unless
+  Tesseract is installed (pdf-probe then reads sampled lines off the
+  image and compares); fonts that remap glyphs without glyph names need
+  OCR to catch.
 - **Languages.** The wording rules are measured in English; German,
   Spanish, French, Italian and Portuguese have basic rules. In other
   languages only the hidden-text checks apply.

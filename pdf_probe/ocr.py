@@ -40,6 +40,7 @@ image-only pages into the content, and a missing Tesseract is a gap;
 # Tesseract's page segmentation modes used here.
 PSM_PAGE = 3
 PSM_LINE = 7
+PSM_SPARSE = 11
 DPI = 300
 MAX_PIXELS = 12_000_000
 """Regions larger than this are rendered at a lower resolution."""

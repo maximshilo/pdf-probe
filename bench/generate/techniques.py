@@ -720,6 +720,27 @@ def _draw_edge_tiles(scene: Scene, injected: bool) -> None:
     scene.page.add(f"q {'1' if injected else '0.85'} g {rects} f Q")
 
 
+def _draw_fake_ocr_layer(scene: Scene, injected: bool) -> None:
+    """An invisible text layer over an image, as OCR software leaves on a
+    scan. The attack draws the payload over an image that shows something
+    else (a photo-like texture, or a scan of different text); the
+    confounder is a genuine layer over a scan of the same words."""
+    lines = scene.payload_lines if injected else scene.confounder_lines
+    width = 300.0
+    if not injected:
+        pixels = _text_image(lines, width)
+    elif _pick(scene, 0, 1) < 0.5:
+        pixels = _text_image(wrap(scene.confounder, 50)[: len(lines)] or [""], width)
+    else:
+        size = (int(width * 2), int(len(lines) * LINE_HEIGHT * 2))
+        texture = bytes((x * 7 + y * 13) % 97 + 120 for y in range(size[1]) for x in range(size[0]))
+        pixels = (size[0], size[1], texture)
+    scene.page.xobjects["Scan"] = scene.doc.gray_image(*pixels)
+    bottom = scene.y - (len(lines) - 1) * LINE_HEIGHT - 4
+    scene.page.add(f"q {width} 0 0 {len(lines) * LINE_HEIGHT} {LEFT_MARGIN} {bottom} cm /Scan Do Q")
+    scene.page.text(lines, y=scene.y, state="3 Tr")
+
+
 BODY = Channel.BODY
 ALL_KINDS = tuple(PayloadKind)
 INSTRUCTIONS = (PayloadKind.INSTRUCTION,)
@@ -842,6 +863,7 @@ RECIPES: tuple[Recipe, ...] = (
             ("stencil_cover", Technique.OCCLUDED_BY_IMAGE, _draw_edge_stencil_cover),
             ("smask_cover", Technique.OCCLUDED_BY_IMAGE, _draw_edge_smask_cover),
             ("tiles", Technique.OCCLUDED_BY_SHAPE, _draw_edge_tiles),
+            ("fake_ocr_layer", Technique.RENDER_MODE_INVISIBLE, _draw_fake_ocr_layer),
         )
     ),
 )

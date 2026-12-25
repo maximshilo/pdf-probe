@@ -36,6 +36,7 @@ from pdf_probe.detectors.explanations import (
     explain,
     normalised_words,
 )
+from pdf_probe.detectors.ocr_layers import verify as verify_ocr_layers
 from pdf_probe.model import (
     BBox,
     Color,
@@ -229,7 +230,7 @@ class VisibilityDetector:
                     instruction_like,
                 )
                 findings.append(explain(finding, around))
-        return findings
+        return verify_ocr_layers(findings, document, context)
 
 
 def hidden_spans(

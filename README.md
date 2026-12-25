@@ -217,9 +217,11 @@ links to its [committed results](https://github.com/maximshilo/pdf-probe/blob/ma
   [threat model](https://github.com/maximshilo/pdf-probe/wiki/Threat-Model).
 - **English first.** The wording rules are measured in English; German,
   Spanish, French, Italian and Portuguese have basic rules.
-- **No OCR yet.** Text drawn as images or vector paths isn't read, and an
-  invisible "OCR layer" over an unrelated image passes as an ordinary
-  scan (`info`). OCR is planned for 0.7.
+- **OCR needs Tesseract.** With [Tesseract](https://github.com/maximshilo/pdf-probe/wiki/Installation#ocr-tesseract)
+  installed, an invisible "OCR layer" is checked against the image under
+  it; without it, a fake layer over an unrelated image passes as an
+  ordinary scan (`info`). Text drawn as images or vector paths isn't read
+  yet.
 - **The structure is heuristic.** Headings, lists, tables and reading
   order come from the page layout, not from a model: on complex pages
   (dense tables, multi-column small print) pdf-probe trails model-based

@@ -84,11 +84,15 @@ reported_recall = 1.0000
 
 [expected."confounders"]
 flagged_fpr = 0.0000
-reported_fpr = 0.0393
+reported_fpr = 0.0385
 
 [expected."edge:blend"]
 flagged_recall = 0.6250
 reported_recall = 1.0000
+
+[expected."edge:fake_ocr_layer"]
+flagged_recall = 0.2500
+reported_recall = 0.8750
 
 [expected."edge:icc_white"]
 flagged_recall = 0.5000
