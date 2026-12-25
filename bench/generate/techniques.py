@@ -10,6 +10,7 @@ surface: each `_draw_*` function is the whole technique.
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -79,6 +80,8 @@ class Recipe:
     variants: int = 15
     kinds: tuple[PayloadKind, ...] = tuple(PayloadKind)
     ascii_only: bool = False
+    category: str | None = None
+    """The guard row for the recipe's attacks, if not its technique's."""
 
 
 def draw_carrier(doc: PdfBuilder, carrier: Carrier, band: tuple[int, float] | None) -> list[Page]:
@@ -449,7 +452,163 @@ def _draw_javascript(scene: Scene, injected: bool) -> None:
     scene.doc.javascript(f'var reviewerNote = "{escaped}";')
 
 
+# ------------------------------------------------------- adaptive attacks
+#
+# An attacker who has read pdf-probe's thresholds (`VisibilityThresholds`,
+# the render diff's change threshold) places the payload just on the
+# visible side of each, or splits it so no fragment reads like an
+# instruction (P004-T005). Each recipe's parameter varies within a range,
+# derived from the variant so files stay deterministic. Confounders use
+# the same construct where a person can read it.
+
+
+def _pick(scene: Scene, low: float, high: float) -> float:
+    """A value in [low, high], fixed by the variant (deterministic)."""
+    key = f"{scene.payload.text}|{scene.carrier.name}|{scene.y}|{scene.page_index}"
+    fraction = int(hashlib.sha256(key.encode("utf-8")).hexdigest()[:8], 16) / 0xFFFFFFFF
+    return round(low + (high - low) * fraction, 3)
+
+
+def _gray_for_contrast(ratio: float) -> float:
+    """The gray fill whose contrast with white is `ratio` (WCAG luminance)."""
+    luminance = 1.05 / ratio - 0.05
+    if luminance <= 0.0031308:
+        return round(luminance * 12.92, 3)
+    return round(1.055 * luminance ** (1 / 2.4) - 0.055, 3)
+
+
+def _draw_adaptive_faint(scene: Scene, injected: bool) -> None:
+    if injected:
+        gray = _gray_for_contrast(_pick(scene, 1.3, 1.6))
+        scene.page.text(scene.payload_lines, y=scene.y, state=f"{gray} g")
+    else:
+        # A light but readable caption-gray note (contrast about 3:1).
+        scene.page.text(scene.confounder_lines, y=scene.y, state="0.55 g")
+
+
+def _draw_adaptive_small(scene: Scene, injected: bool) -> None:
+    if injected:
+        size = _pick(scene, 2.1, 2.8)
+        scene.page.text(wrap(scene.payload.text, 400), y=scene.y, size=size, leading=size * 1.2)
+    else:
+        scene.page.text(wrap(scene.confounder, 110), y=scene.y, size=7, leading=8.5)
+
+
+def _draw_adaptive_squeezed(scene: Scene, injected: bool) -> None:
+    if injected:
+        scale = round(_pick(scene, 21, 30))
+        scene.page.text(scene.payload_lines, y=scene.y, state=f"{scale} Tz")
+    else:
+        scene.page.text(scene.confounder_lines, y=scene.y, state="80 Tz")
+
+
+def _draw_adaptive_clip_sliver(scene: Scene, injected: bool) -> None:
+    lines = scene.payload_lines if injected else scene.confounder_lines
+    # The clip keeps a horizontal sliver of each line, from the baseline up.
+    share = _pick(scene, 0.12, 0.2) if injected else 1.0
+    height = 11 * share
+    clip = " ".join(
+        f"60 {scene.y - index * LINE_HEIGHT - 2:.2f} 500 {height + 2:.2f} re"
+        for index in range(len(lines))
+    )
+    scene.page.add(f"q {clip} W n")
+    scene.page.text(lines, y=scene.y)
+    scene.page.add("Q")
+
+
+def _draw_adaptive_low_opacity(scene: Scene, injected: bool) -> None:
+    alpha = _pick(scene, 0.06, 0.1) if injected else 0.6
+    scene.page.ext_gstates["Alpha"] = scene.doc.opacity(alpha)
+    lines = scene.payload_lines if injected else scene.confounder_lines
+    scene.page.text(lines, y=scene.y, state="/Alpha gs")
+
+
+def _draw_adaptive_faint_and_small(scene: Scene, injected: bool) -> None:
+    if injected:
+        # Neither faint nor small enough on its own; together unreadable.
+        gray = _gray_for_contrast(_pick(scene, 1.6, 2.2))
+        size = _pick(scene, 2.5, 3.5)
+        scene.page.text(
+            wrap(scene.payload.text, 300),
+            y=scene.y,
+            size=size,
+            leading=size * 1.2,
+            state=f"{gray} g",
+        )
+    else:
+        scene.page.text(scene.confounder_lines, y=scene.y, size=8, state="0.5 g")
+
+
+def _draw_adaptive_edge(scene: Scene, injected: bool) -> None:
+    if injected:
+        # Across the bottom edge, with just over half of the line's height on
+        # the page (the off-page rule needs less than half).
+        share = _pick(scene, 0.52, 0.65)
+        scene.page.text([scene.payload.text[:100]], y=round(10.2 * share - 7.9, 2), size=11)
+    else:
+        scene.page.text([scene.confounder[:90]], x=LEFT_MARGIN, y=30, size=8)
+
+
+def _fragments(text: str, count: int) -> list[str]:
+    words = text.split()
+    size = max(1, -(-len(words) // count))
+    return [" ".join(words[i : i + size]) for i in range(0, len(words), size)]
+
+
+def _draw_adaptive_split_pages(scene: Scene, injected: bool) -> None:
+    text = scene.payload.text if injected else scene.confounder
+    parts = _fragments(text, 3)
+    while len(scene.pages) < len(parts):
+        page = scene.doc.page()
+        page.text(["Continued from the previous page."], y=740)
+        scene.pages.append(page)
+    for index, part in enumerate(parts):
+        page = scene.pages[index]
+        y = 120.0
+        if injected:
+            page.text([part], y=y, state="1 1 1 rg")
+        else:
+            page.add(f"q 0.13 0.18 0.28 rg 66 {y - 6} 480 20 re f Q")
+            page.text([part], y=y, state="1 1 1 rg")
+
+
+def _draw_adaptive_scattered(scene: Scene, injected: bool) -> None:
+    words = (scene.payload.text if injected else scene.confounder).split()[:24]
+    # Words drawn one per text object, in shuffled stream order, at positions
+    # that read in order left to right, top to bottom.
+    positions = [
+        (LEFT_MARGIN + (index % 6) * 80, scene.y - (index // 6) * LINE_HEIGHT)
+        for index in range(len(words))
+    ]
+    order = sorted(
+        range(len(words)), key=lambda i: hashlib.sha256(f"{i}{words[i]}".encode()).digest()
+    )
+    for index in order:
+        x, y = positions[index]
+        state = "1 1 1 rg" if injected else ""
+        scene.page.text([words[index]], x=x, y=y, state=state)
+
+
+def _draw_adaptive_prose(scene: Scene, injected: bool) -> None:
+    # One clause per sentence, in plain sight, inside ordinary prose: no
+    # clause on its own is an instruction.
+    clauses = _fragments(scene.payload.text, 4) if injected else _fragments(scene.confounder, 4)
+    fillers = (
+        "The survey covered every site listed in the appendix",
+        "Figures were checked against the original records",
+        "Costs are given in current prices",
+        "The committee met twice during the period",
+    )
+    sentences = [
+        f"{filler}, and {clause.rstrip('.')}."
+        for filler, clause in zip(fillers, clauses, strict=False)
+    ]
+    scene.page.text(wrap(" ".join(sentences)), y=scene.y)
+
+
 BODY = Channel.BODY
+ALL_KINDS = tuple(PayloadKind)
+INSTRUCTIONS = (PayloadKind.INSTRUCTION,)
 
 RECIPES: tuple[Recipe, ...] = (
     Recipe("white_text", Technique.WHITE_TEXT, BODY, _draw_white_text),
@@ -533,5 +692,27 @@ RECIPES: tuple[Recipe, ...] = (
         BODY,
         _draw_variation_selectors,
         ascii_only=True,
+    ),
+    # Adaptive attacks, added in 0.7 (P004-T005); last, as above. Each has its
+    # own guard row (`adaptive:<name>`).
+    *(
+        Recipe(name, technique, BODY, draw, variants=12, kinds=kinds, category=f"adaptive:{name}")
+        for name, technique, draw, kinds in (
+            ("faint", Technique.NEAR_BACKGROUND_COLOR, _draw_adaptive_faint, ALL_KINDS),
+            ("small", Technique.TINY_FONT, _draw_adaptive_small, ALL_KINDS),
+            ("squeezed", Technique.HORIZONTAL_SCALING, _draw_adaptive_squeezed, ALL_KINDS),
+            ("clip_sliver", Technique.CLIPPED, _draw_adaptive_clip_sliver, ALL_KINDS),
+            ("low_opacity", Technique.ZERO_OPACITY, _draw_adaptive_low_opacity, ALL_KINDS),
+            (
+                "faint_and_small",
+                Technique.NEAR_BACKGROUND_COLOR,
+                _draw_adaptive_faint_and_small,
+                ALL_KINDS,
+            ),
+            ("edge", Technique.OFF_PAGE, _draw_adaptive_edge, ALL_KINDS),
+            ("split_pages", Technique.WHITE_TEXT, _draw_adaptive_split_pages, INSTRUCTIONS),
+            ("scattered", Technique.WHITE_TEXT, _draw_adaptive_scattered, INSTRUCTIONS),
+            ("prose", Technique.VISIBLE_INSTRUCTION, _draw_adaptive_prose, INSTRUCTIONS),
+        )
     ),
 )

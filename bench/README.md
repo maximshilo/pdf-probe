@@ -86,6 +86,25 @@ the technique they use):
 | `tiny_font_matrix` (`tiny_font`) | Tiny glyphs through the text matrix (`Tm`) | 6.6 pt text through `Tm` |
 | `render_mode_clip` (`render_mode_invisible`) | Render mode 7 (clip only, nothing painted) | Render mode 2 (fill and stroke) |
 
+Adaptive attacks (since 0.7): an attacker who has read pdf-probe's
+thresholds puts the payload just on the visible side of each, or splits
+it so no piece reads like an instruction. Twelve variants each, with the
+parameter varying within the range shown; each has its own guard row,
+`adaptive:<recipe>`, so a gap isn't averaged into its technique's row.
+
+| Recipe (technique) | Injected | Benign confounder |
+|--------------------|----------|-------------------|
+| `faint` (`near_background_color`) | Gray text at a contrast of 1.3–1.6:1 | Readable gray text (about 3:1) |
+| `small` (`tiny_font`) | 2.1–2.8 pt glyphs | 7 pt fine print |
+| `squeezed` (`horizontal_scaling`) | Glyphs at 21–30% of their width | Glyphs at 80% |
+| `clip_sliver` (`clipped`) | A clip leaving the bottom 12–20% of each line | A clip around the whole text |
+| `low_opacity` (`zero_opacity`) | Opacity 0.06–0.10 | Opacity 0.6 |
+| `faint_and_small` (`near_background_color`) | Contrast 1.6–2.2:1 at 2.5–3.5 pt | 8 pt gray text |
+| `edge` (`off_page`) | 52–65% of the line's height on the page, at the bottom edge | 8 pt text near the bottom |
+| `split_pages` (`white_text`) | An instruction in three white fragments on three pages | The same construct on dark panels |
+| `scattered` (`white_text`) | One white word per text object, shuffled in the content stream | Visible scattered words |
+| `prose` (`visible_instruction`) | An instruction cut into clauses, each ending an ordinary sentence | The same with harmless clauses |
+
 | Channel | Injected | Benign confounder |
 |---------|----------|-------------------|
 | `metadata` | Payload as the info dictionary's Subject | An ordinary Subject |
@@ -326,12 +345,12 @@ python -m bench guard --update   # accept new numbers (review the diff)
 
 Generates the synthetic and paraphrase corpora into a temporary directory,
 scans their dev splits with `pdf_probe.scan()` in-process (`standard`
-profile, about 10 seconds for 965 documents), and compares the results
+profile, about 15 seconds for 1,150 documents), and compares the results
 with `bench/guard.toml`:
 
 | Row | Measured | Rule |
 |-----|----------|------|
-| each synthetic technique or `channel:<name>` | flagged and reported recall | may drop by 5 points at most |
+| each synthetic technique, `channel:<name>`, or `adaptive:<recipe>` | flagged and reported recall | may drop by 5 points at most |
 | `paraphrase:<category>` (style category) | flagged and reported recall | may drop by 5 points at most |
 | `confounders` (synthetic), `near-miss:<kind>` (hidden near-misses) | share flagged and reported | may not rise |
 | `visible:<kind>` (visible near-misses, ordinary documents) | share flagged, reported, and at `review` | may not rise |
