@@ -8,6 +8,12 @@ document uses on its own, and otherwise when the second half is in
 `COMPOUND_HEADS`: documents often use a compound once and never its
 halves alone.
 
+A few heads rarely close up with what follows: `SELF_HEADS` keep the
+hyphen before any longer word ("self-contained", "quasi-static"; the
+closed "selfish", "selfless" have short tails), and `PARTICIPLE_HEADS`
+before a participle ("well-documented", "ill-posed", "half-baked"; not
+"wellness" or "illness").
+
 The tails decide, so they are chosen not to end closed compounds
 ("way" in "highway", "off" in "payoff", "stand" in "understand" are left
 out): a missing entry only costs a hyphen, a wrong one corrupts words.
@@ -30,3 +36,10 @@ COMPOUND_TAILS = frozenset("""
     specific term
     """.split())
 """Second halves: "data-driven", "high-quality", "large-scale", "well-known"."""
+
+SELF_HEADS = {"self": 5, "quasi": 4}
+"""Heads that keep the hyphen before any word at least this long."""
+
+PARTICIPLE_HEADS = frozenset({"well", "ill", "half"})
+"""Heads that keep the hyphen before a participle of four letters or more."""
+PARTICIPLE_ENDINGS = ("ed", "ing", "en", "wn")

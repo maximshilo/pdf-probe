@@ -37,7 +37,8 @@ Amount due: 1,200 USD
     stays when the word really has one ("English-to-German"): when the
     document spells it with a hyphen elsewhere, both halves are words it
     uses on their own, or it is a common English compound ("long-term",
-    "data-driven"), unless the document spells it joined elsewhere;
+    "data-driven", "well-documented", "self-contained"), unless the
+    document spells it joined elsewhere;
   - **headings** come from the fonts: text noticeably larger than the body
     text, or bold where the body isn't, becomes `#` (the title, used once
     on the first page) to `####`, by size; numbering such as "2.1"
