@@ -199,6 +199,23 @@ Characters that could reorder or split a line in a terminal (bidi
 controls, zero-width characters, line separators) are written as `\u`
 escapes, so the JSON stays valid and safe to display.
 
+## Reports (`--report`)
+
+Separate from the Markdown an agent reads, a report describes the scan
+for a person or a pipeline:
+
+- **`.json`**: the result above, indented, without `content`. With
+  several PDFs, `{"schema": 2, "files": [{"path": ..., ...}]}`, each
+  entry shaped like a `--json` line.
+- **`.md`**: a report to read: the verdict and its reasons, the file's
+  facts (pages, profile, SHA-256, token counts), a table of findings, then
+  each finding with its evidence and, in a code block, the text concerned
+  and anything decoded; analysis gaps; and what the Markdown left out.
+  With several PDFs it starts with a summary table.
+
+Text from the PDF and file names are escaped or fenced in every report,
+so a document can't add a heading, a table row or a verdict to it.
+
 ## Verdicts and severities
 
 | Tier | Means |

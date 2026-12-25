@@ -22,7 +22,6 @@ import os
 import sys
 import threading
 import traceback
-import unicodedata
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
@@ -48,8 +47,11 @@ from pdf_probe.model import (
     page_ranges,
 )
 from pdf_probe.policy import FAIL_ON_CHOICES, Policy, PolicyError, describe
+from pdf_probe.report import ReportItem
+from pdf_probe.report import format_for as report_format
+from pdf_probe.report import render as render_report
 from pdf_probe.semantic import RulesError, RuleSet
-from pdf_probe.text import for_terminal, for_terminal_lines
+from pdf_probe.text import escape_format_characters, for_terminal, for_terminal_lines
 
 COMMANDS = ("scan", "inspect")
 MAX_SUMMARY_LINES = 5
@@ -127,6 +129,16 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "print the scan result as JSON on stdout instead of the output path, and write no "
             "Markdown unless -o is given"
+        ),
+    )
+    scan_parser.add_argument(
+        "--report",
+        metavar="PATH",
+        action="append",
+        default=[],
+        help=(
+            "also write a report about the scan; the suffix sets the format: .json (the result) "
+            "or .md (for a person). Repeat for several. With several PDFs, one report covers all"
         ),
     )
     scan_parser.add_argument(
@@ -308,6 +320,13 @@ def _scan(args: argparse.Namespace) -> int:
             raise UsageError(f"PDF not found: {path}")
     if args.json and args.output == "-":
         raise UsageError("--json and -o - would both print to stdout; choose one")
+    for path in args.report:
+        if path == "-":
+            raise UsageError("--report needs a file name; stdout is for the Markdown or --json")
+        try:
+            report_format(path)
+        except ValueError as exc:
+            raise UsageError(f"--report: {exc}") from None
     try:
         policy = Policy.load(Path(args.policy)) if args.policy else Policy.default()
         RuleSet.load(Path(rule) for rule in args.rules)
@@ -333,6 +352,7 @@ def _scan(args: argparse.Namespace) -> int:
     if result.verdict.tier is Tier.QUARANTINE:
         if args.json:
             _print_json(result)
+        _write_reports(args, [ReportItem(str(pdf), result)])
         return _error(args, EXIT_NOT_ANALYSED, f"could not analyse {pdf.name}: {result.error}")
     if output is not None:
         assert result.content is not None
@@ -350,7 +370,22 @@ def _scan(args: argparse.Namespace) -> int:
         print(for_terminal(str(output)) if sys.stdout.isatty() else output)
     if not args.quiet:
         _summary(result, pdf, output, sys.stderr)
+    failed = _write_reports(args, [ReportItem(str(pdf), result)])
+    if failed is not None:
+        return failed
     return EXIT_FINDINGS if policy.fails(result.verdict.tier) else EXIT_OK
+
+
+def _write_reports(args: argparse.Namespace, items: Sequence[ReportItem]) -> int | None:
+    """Write every --report; an exit code if one couldn't be written."""
+    for path in args.report:
+        target = Path(path).expanduser()
+        try:
+            write_atomic(target, render_report(items, target))
+        except OSError as exc:
+            reason = exc.strerror or str(exc)
+            return _error(args, EXIT_NOT_ANALYSED, f"could not write {target}: {reason}", exc)
+    return None
 
 
 def _content_options(args: argparse.Namespace) -> ContentOptions:
@@ -399,6 +434,7 @@ def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> 
 
     code = EXIT_OK
     tiers: dict[Tier, list[str]] = {tier: [] for tier in Tier}
+    reported: list[ReportItem] = []
     results = scan_many(
         collected.inputs,
         jobs=args.jobs,
@@ -433,6 +469,8 @@ def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> 
                     f"pdf-probe: error: could not write {for_terminal(str(target))}: {reason}",
                     file=sys.stderr,
                 )
+        if args.report:
+            reported.append(ReportItem(str(item.path), replace(result, content=None)))
         if args.json:
             data = {"path": str(item.path), **replace(result, content=None).to_json()}
             sys.stdout.write(safe_json(data) + "\n")
@@ -441,7 +479,8 @@ def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> 
         sys.stdout.flush()
     if not args.quiet:
         _batch_summary(tiers, collected.skipped_symlinks, sys.stderr)
-    return code
+    failed = _write_reports(args, reported)
+    return failed if failed is not None else code
 
 
 def _batch_summary(tiers: dict[Tier, list[str]], skipped: int, stream: TextIO) -> None:
@@ -508,11 +547,7 @@ def safe_json(data: object) -> str:
     """Compact JSON on one line, with format characters (bidi controls,
     zero-width characters) and line separators escaped, so text from a PDF
     can't reorder or split a line in a terminal that displays it."""
-    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    return "".join(
-        f"\\u{ord(char):04x}" if unicodedata.category(char) in ("Cf", "Zl", "Zp") else char
-        for char in text
-    )
+    return escape_format_characters(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
 
 
 # -------------------------------------------------------------- inspect

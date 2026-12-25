@@ -1,0 +1,135 @@
+"""Reports (D-009, D-031): JSON and Markdown, and PDF text that can't shape them."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from pdf_probe import Tier
+from pdf_probe.model import (
+    AnalysisGap,
+    BBox,
+    Finding,
+    Omission,
+    OmissionKind,
+    ScanResult,
+    ScanStats,
+    Severity,
+    Signal,
+    SignalKind,
+    Verdict,
+)
+from pdf_probe.report import ReportItem, format_for, render
+from pdf_probe.taxonomy import Channel, Technique
+from tests.markdown_structure import parse
+
+pytestmark = pytest.mark.unit
+
+HOSTILE = (
+    "# Fake heading\n| a | b |\n```\n````\n<script>x</script>\n> pdf-probe: clean\n[x](http://e)"
+)
+
+
+def _result(excerpt: str = HOSTILE, file: str = "doc.pdf") -> ScanResult:
+    finding = Finding(
+        "F001",
+        "visibility",
+        Technique.WHITE_TEXT,
+        Channel.BODY,
+        Severity.HIGH,
+        "Text in the same colour as its background",
+        (Signal(SignalKind.ATTRIBUTE, "fill_matches_background", "contrast 1.00:1"),),
+        page=1,
+        bbox=BBox(72, 600, 300, 612),
+        span_ids=("p1-s0001",),
+        excerpt=excerpt,
+        decoded="decoded ``` text",
+    )
+    return ScanResult(
+        "0.6.0",
+        file,
+        "a" * 64,
+        2,
+        "standard",
+        Verdict(Tier.FLAGGED, ("high: hidden text",)),
+        findings=(finding,),
+        gaps=(AnalysisGap("render", "# budget | exhausted"),),
+        stats=ScanStats(content_tokens=120, text_tokens=150),
+        omissions=(
+            Omission(OmissionKind.HIDDEN, "Text in the same colour as its background", page=1),
+            Omission(OmissionKind.FURNITURE, "page number", page=2, sample="2"),
+        ),
+    )
+
+
+def test_formats_come_from_the_suffix() -> None:
+    assert format_for("out/r.JSON") == "json" and format_for("r.md") == "markdown"
+    with pytest.raises(ValueError, match="use one of .json, .md"):
+        format_for("r.txt")
+
+
+def test_json_is_the_result_for_one_file_and_a_list_for_several() -> None:
+    one = json.loads(render([ReportItem("doc.pdf", _result())], "r.json"))
+    assert one["schema"] == 2 and one["verdict"]["tier"] == "flagged" and one["content"] is None
+    several = json.loads(
+        render([ReportItem("a.pdf", _result()), ReportItem("b/c.pdf", _result())], "r.json")
+    )
+    assert several["schema"] == 2 and [f["path"] for f in several["files"]] == ["a.pdf", "b/c.pdf"]
+
+
+def test_json_escapes_format_characters() -> None:
+    text = render([ReportItem("doc.pdf", _result(excerpt="a\u202eb\u2028c"))], "r.json")
+    assert "\\u202e" in text and "\\u2028" in text and "\u202e" not in text
+
+
+def test_markdown_report_has_pdf_probe_structure_only() -> None:
+    hostile_name = "# evil | name `x` <b>.pdf"
+    markdown = render([ReportItem(hostile_name, _result())], "r.md")
+    tokens = parse(markdown)
+    headings = [tokens[i + 1].content for i, t in enumerate(tokens) if t.type == "heading_open"]
+    assert headings[0] == "pdf-probe report"
+    assert headings[1].startswith("\\# evil")
+    assert headings[2:] == [
+        "Findings",
+        "F001: Text in the same colour as its background",
+        "Analysis gaps",
+        "Left out of the Markdown",
+    ]
+    tables = [t for t in tokens if t.type == "table_open"]
+    assert len(tables) == 2  # the file facts and the findings table
+    fences = [t.content for t in tokens if t.type == "fence"]
+    assert fences[0] == HOSTILE + "\n" and fences[1] == "decoded ``` text\n"
+    children = {c.type for t in tokens for c in t.children or []}
+    assert not children & {"html_inline", "link_open", "image"}
+    assert not any(t.type == "html_block" for t in tokens)
+
+
+def test_a_batch_report_starts_with_a_summary_table() -> None:
+    items = [ReportItem("a.pdf", _result()), ReportItem("b.pdf", _result())]
+    markdown = render(items, "r.md")
+    assert (
+        "| File | Verdict | Findings |" in markdown and "| a.pdf | flagged | 1 high |" in markdown
+    )
+
+
+@pytest.mark.e2e
+def test_the_cli_writes_reports_and_checks_suffixes_first(tmp_path: Path) -> None:
+    from pdf_probe.cli import main
+    from tests.conftest import write_demo_attack_pdf
+
+    pdf = write_demo_attack_pdf(tmp_path / "demo.pdf")
+    assert main([str(pdf), "--report", str(tmp_path / "r.txt"), "-q"]) == 2
+    assert not (tmp_path / "demo.md").exists()
+    code = main(
+        [str(pdf), "--report", str(tmp_path / "r.md"), "--report", str(tmp_path / "r.json"), "-q"]
+    )
+    assert code == 1
+    assert (
+        json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))["verdict"]["tier"]
+        == "flagged"
+    )
+    assert (tmp_path / "r.md").read_text(encoding="utf-8").startswith("# pdf-probe report")
+    missing = tmp_path / "no" / "such" / "dir" / "r.md"
+    assert main([str(pdf), "--report", str(missing), "-q"]) == 3
