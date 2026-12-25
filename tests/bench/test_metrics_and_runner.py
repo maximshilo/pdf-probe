@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from bench import quality
 from bench.adapters.base import Adapter, DocResult, ParseError, Verdict
 from bench.manifest import CorpusEntry, Label, Source, Split, dump
 from bench.metrics import Row, compute, percentile
@@ -535,4 +536,7 @@ class TestTiers:
         for path in sorted(results_dir.glob("*.json")):
             data = json.loads(path.read_text(encoding="utf-8"))
             expected = path.with_suffix(".md").read_text(encoding="utf-8")
-            assert render(data) == expected, path.name
+            if data.get("kind") == "quality":
+                assert quality.render(data) == expected, path.name
+            else:
+                assert render(data) == expected, path.name

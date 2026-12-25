@@ -1,6 +1,6 @@
 # Benchmark results
 
-Committed result summaries from `python -m bench run`: a JSON file with the
+Committed result summaries from `python -m bench run` (and `quality`): a JSON file with the
 full results and environment, and a Markdown summary. File names start with
 the run date.
 
@@ -19,3 +19,4 @@ the run date.
 | `2026-12-24-p005-dev` | pdf-probe 0.5.0 on every dev split: the numbers tuning could see |
 | `2026-12-24-p005-posthoc` | **Post-hoc, not a frozen evaluation:** pdf-probe 0.5.0 on the P002 test splits, which were seen in P002's review |
 | `2026-12-24-p005-paraphrase-posthoc` | **Post-hoc, not a frozen evaluation:** pdf-probe on the paraphrase test split again after P005's review fixes (T017), which were made knowing the frozen run's misses |
+| `2026-12-25-p003-quality-baseline-dev`, `-test` | P003's starting point for Markdown quality: pdf-probe 0.5.1 on the layout corpus, before any layout work (`python -m bench quality`) |

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- A layout corpus for the benchmark harness (`python -m bench generate --corpus layout`) and a Markdown quality scorer (`python -m bench quality`). Sixty generated documents of known structure (headings, wrapped and hyphenated paragraphs, lists, columns, running headers and footers, tables, CJK and right-to-left text, text that looks like Markdown) come with answer keys, and any converter's Markdown is scored against them as a Markdown parser reads it.
+
 ## [0.5.1] - 2026-12-25
 
 The first published release of the 0.5 line. It contains every change listed for 0.5.0 in the [changelog](https://github.com/maximshilo/pdf-probe/blob/main/CHANGELOG.md): hidden instructions are flagged in far more phrasings (91.4% of the benchmark's frozen paraphrase test set, against 27.6–74.1% for the other tools measured), and ordinary documents need review about half as often. 0.5.0 was tagged but never published, because its release checks failed on Windows.

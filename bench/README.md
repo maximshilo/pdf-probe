@@ -25,13 +25,14 @@ python -m bench --help
 
 | Command | What it does |
 |---------|--------------|
-| `generate` | Generate the synthetic or paraphrase corpus (or, for curators, the holdout's payloads) |
+| `generate` | Generate the synthetic, paraphrase or layout corpus (or, for curators, the holdout's payloads) |
 | `fetch` | Download a pinned corpus (`benign`, `crackedpdfs`, `realworld`, `holdout-...`) |
 | `tools` | Install or list the detectors under test |
 | `run` | Run detectors on corpora and write results |
 | `report` | Re-render a results JSON file as Markdown |
 | `guard` | Check pdf-probe's detection against `bench/guard.toml` |
 | `seal` | Seal the holdout set (`bench/corpora/holdout.lock`) |
+| `quality` | Score converters' Markdown against the layout corpus's answer keys |
 
 ## Synthetic corpus: `generate`
 
@@ -508,6 +509,55 @@ flagged. CrackedPDFs is unchanged (137/150 flagged, no confounder flagged).
 
 The sealed holdout is kept for the next published evaluation.
 
+## Layout corpus and Markdown quality: `generate --corpus layout`, `quality`
+
+Detection is half of what pdf-probe does; the other half is Markdown that
+reads like the document (D-028). The layout corpus measures it:
+
+```bash
+python -m bench generate --corpus layout          # 60 PDFs with answer keys, < 1 s
+python -m bench quality --split dev                # score pdf-probe's Markdown
+python -m bench quality --split dev --name smoke   # also write bench/results/<date>-smoke.*
+```
+
+Each document is drawn with known structure (`bench/generate/layout.py`,
+text from `bench/layout/text.toml`): articles with titles, sections and
+subsections and hyphenated paragraphs; bullet and numbered lists; one to
+three columns with a full-width caption; several pages with running
+headers, footers and page numbers; ruled and unruled tables next to a form
+that is aligned like one but isn't; a rotated margin stamp; slides;
+Chinese/Japanese and Hebrew/Arabic smoke pages (drawn with a box font whose
+ToUnicode map gives the real characters); and visible text that looks like
+Markdown or like pdf-probe's own markers. Ten recipes, six seeded variants
+each; two variants per recipe are the **test** split, never used for
+tuning.
+
+Next to each PDF, `<id>.json` lists checks, scored on the Markdown as a
+CommonMark + GFM parser reads it (`bench/quality.py`):
+
+| Check | Passes when |
+|-------|-------------|
+| `present` | the text is inside one block (a paragraph split in two, or a word broken by a line-end hyphen, fails) |
+| `absent` | the text appears nowhere (running headers, footers, page numbers) |
+| `order` | one text comes before another |
+| `heading` / `not_heading` | the text is (not) a heading; the level is scored separately |
+| `list_item` | the text is a list item of the right kind (bulleted or numbered) |
+| `table` / `not_table` | the text is the cell at a row and column (row 0 is the header), or is not in a table |
+| `literal` | text that looks like Markdown is still text (it created no heading, list, link or HTML) |
+
+Every heading a document draws has a check, so the report also counts
+**spurious headings**: emitted headings that match none. Checks carry a
+group (`ruled`, `whitespace`, `columns-3`, `rtl`...) for a breakdown. The
+check types follow olmOCR-bench's present/absent/order/table tests; the
+implementation is ours, so the numbers aren't comparable with its
+leaderboard.
+
+Each converter runs as a separate process and writes its Markdown to
+`bench/.cache/quality/<tool>/`. Results hold counts and our own check text
+only. The starting point, pdf-probe 0.5.1 before any P003 layout work, is
+in `results/2026-12-25-p003-quality-baseline-{dev,test}`; the test numbers
+there were taken before any tuning, so they leak nothing.
+
 ## Layout
 
 ```
@@ -515,8 +565,10 @@ bench/
 ├── taxonomy.py   # Technique and Channel, re-exported from pdf_probe.taxonomy
 ├── manifest.py   # CorpusEntry and the JSONL manifest format
 ├── generate/     # synthetic corpus: pdf.py (builder), payloads.py, techniques.py;
-│                 # paraphrase.py (the paraphrase corpus)
+│                 # paraphrase.py (the paraphrase corpus); layout.py (the layout corpus)
 ├── paraphrase/   # the paraphrase corpus's data, one directory per language
+├── layout/       # the layout corpus's text
+├── quality.py    # Markdown quality: parses converters' Markdown, scores the answer keys
 ├── fetch.py      # downloads pinned corpora, verifying SHA-256 and the PDF signature
 ├── crackedpdfs.py  # the pinned CrackedPDFs sample: selection, label mapping, archive extraction
 ├── holdout.py    # the sealed holdout set: the lock and its check (HOLDOUT.md)
