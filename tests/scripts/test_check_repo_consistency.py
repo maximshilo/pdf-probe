@@ -175,6 +175,32 @@ def test_consistent_repository_passes(consistency, repo):
     assert failing(consistency, repo) == set()
 
 
+def _append(repo: Path, relative: str, text: str) -> None:
+    path = repo / relative
+    path.write_text(path.read_text(encoding="utf-8") + text, encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "mutate, expected",
+    [
+        (lambda r: _append(r, "README.md", "\nSee [the licence](LICENSE).\n"), "readme-links"),
+        (
+            lambda r: _append(r, "pyproject.toml", "\n[project.optional-dependencies]\nmcp = []\n"),
+            "extras",
+        ),
+        (
+            lambda r: write(
+                r, "action.yml", "runs:\n  steps:\n    - uses: actions/setup-python@v6\n"
+            ),
+            "workflows",
+        ),
+    ],
+)
+def test_newer_checks_report_their_drift(consistency, repo, mutate, expected):
+    mutate(repo)
+    assert expected in failing(consistency, repo)
+
+
 @pytest.mark.parametrize(
     "mutate, expected",
     [

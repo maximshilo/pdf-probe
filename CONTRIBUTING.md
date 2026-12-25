@@ -217,6 +217,16 @@ Releases are cut from `main` and fully automated after the tag is pushed:
    - attests their build provenance
    - publishes a GitHub Release whose notes come from the changelog section
      (`scripts/changelog_section.py`)
+   - publishes the same files to PyPI by trusted publishing (job `pypi`,
+     environment `pypi`, no API token), with attestations
+
+`nox -s package` (also a CI job) builds the sdist and wheel, runs
+`twine check --strict` on them, installs the wheel in a fresh virtual
+environment and runs `pdf-probe --version` and `pdf-probe doctor`: run it
+before tagging. One-time setup for PyPI: a pending trusted publisher on
+pypi.org (project `pdf-probe`, owner `maximshilo`, repository `pdf-probe`,
+workflow `release.yml`, environment `pypi`) and a `pypi` environment in
+the repository's settings.
 
 To create a release for an older tag that has none, run
 `scripts/backfill_release.sh vX.Y.Z`. It prints what it would do; add
