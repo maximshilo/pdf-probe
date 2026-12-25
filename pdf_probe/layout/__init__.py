@@ -8,20 +8,23 @@ detector keeps the reading order its rules were tuned on
 
 The steps:
 
-1. **Fragments** (`lines.py`): spans on the same baseline and close to
+1. **Pieces:** a span whose characters have wide gaps between them (a
+   table row drawn as one text object) is split at those gaps first
+   (`Span.pieces`, found by extraction).
+2. **Fragments** (`lines.py`): spans on the same baseline and close to
    each other become one fragment of a line. A wide gap (a column gutter,
    a table's column) ends a fragment, so a fragment never crosses columns.
    Text that doesn't run left to right on the page (a rotated margin
    stamp) is set aside.
-2. **Reading order** (`order.py`): a recursive XY-cut over the fragments.
+3. **Reading order** (`order.py`): a recursive XY-cut over the fragments.
    Columns are found from vertical gutters that run through most of a
    region; elements that cross a gutter (a title, a wide caption) split
    the columns into bands, read top to bottom. Regions without columns
    are split into rows at large vertical gaps. On a right-to-left page,
    columns are read right to left.
-3. **Tables** (`tables.py`) are found on the fragments first, from rules
+4. **Tables** (`tables.py`) are found on the fragments first, from rules
    or aligned columns, and take part in the reading order as one piece.
-4. **Blocks**: each leaf region's fragments are joined into lines (by
+5. **Blocks**: each leaf region's fragments are joined into lines (by
    baseline), top to bottom; a table is a block of its own. Set-aside
    rotated text becomes `margin` blocks after the page body.
 
@@ -33,6 +36,7 @@ the script (D-023).
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 from pdf_probe.layout.lines import (
     LINE_TOLERANCE,
@@ -55,7 +59,7 @@ def page_blocks(spans: Sequence[Span], objects: Sequence[PageObject] = ()) -> li
     """The page's visible spans as blocks of lines, in reading order.
 
     `objects` are the page's painted objects, whose rules outline tables."""
-    usable = [span for span in spans if clean_text(span.text).strip()]
+    usable = [span for span in _expanded(spans) if clean_text(span.text).strip()]
     if not usable:
         return []
     upright = [span for span in usable if span.rotation == 0]
@@ -83,6 +87,24 @@ def page_blocks(spans: Sequence[Span], objects: Sequence[PageObject] = ()) -> li
         if run:
             blocks.append(_block(run, rtl))
     return blocks + margin_blocks(turned)
+
+
+def _expanded(spans: Sequence[Span]) -> list[Span]:
+    """Spans with pieces (a table row drawn as one text object) replaced by
+    one span per piece, so the layout can split them like separate objects.
+    The derived ids (`<span id>:<n>`) are for layout only: findings and
+    removal refer to the original spans (D-013)."""
+    result: list[Span] = []
+    for span in spans:
+        if not span.pieces:
+            result.append(span)
+            continue
+        for number, piece in enumerate(span.pieces):
+            box = BBox(piece.x0, span.bbox.y0, piece.x1, span.bbox.y1)
+            result.append(
+                replace(span, id=f"{span.id}:{number}", text=piece.text, bbox=box, pieces=())
+            )
+    return result
 
 
 def _block(region: Sequence[Line], rtl: bool) -> Block:

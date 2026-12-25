@@ -19,7 +19,7 @@ _SPACES = re.compile(r"[ \t\u00a0]+")
 LINE_TOLERANCE = 0.7
 # A horizontal gap wider than this many times the text size ends a
 # fragment: wider than any word space, narrower than a column gutter.
-FRAGMENT_GAP = 1.0
+FRAGMENT_GAP = 0.8
 # A gap wider than this many times the text size gets a space when joining.
 WORD_GAP = 0.25
 # Invisible unless a line breaks at it, and lines are reflowed here.

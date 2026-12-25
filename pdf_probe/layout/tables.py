@@ -11,9 +11,8 @@ worked out; a table then takes part in the reading order as one piece.
   (cells are split at narrower gaps inside a ruled region). Rows come
   from the horizontal rules when they separate most of the text's rows (a
   grid, where a cell's wrapped text stays one cell), otherwise from the
-  text's baselines. Cells that share one text object (TeX often draws a
-  whole table row as one) can't be told apart without character
-  positions, which the model doesn't keep.
+  text's baselines. A row drawn as one text object (as TeX often does)
+  arrives already split at its wide character gaps (`Span.pieces`).
 - **Whitespace tables** have no rules: at least three consecutive rows of
   at least two fragments that line up in columns, each fragment in one
   column. To keep label/value forms, prose in columns, side-by-side lists

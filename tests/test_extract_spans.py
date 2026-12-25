@@ -282,3 +282,16 @@ def test_the_baseline_direction_is_extracted(tmp_path: Path, matrix: str, rotati
 
     span = _only_span(write_pdf(tmp_path / "turned.pdf", draw), "Turned")
     assert span.rotation == pytest.approx(rotation, abs=0.2)
+
+
+def test_a_row_drawn_as_one_text_object_is_split_into_pieces(tmp_path: Path) -> None:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.add("BT /F1 10 Tf 72 700 Td [(Eastern viaduct) -9000 (23) -9000 (High)] TJ ET")
+        page.add("BT /F1 10 Tf 72 680 Td (An ordinary line of running text, nothing more.) Tj ET")
+
+    pages = _pages(write_pdf(tmp_path / "row.pdf", draw))
+    row, line = pages[0].spans
+    assert [piece.text for piece in row.pieces] == ["Eastern viaduct", "23", "High"]
+    assert row.pieces[0].x1 < row.pieces[1].x0 < row.pieces[1].x1 < row.pieces[2].x0
+    assert row.bbox.x0 <= row.pieces[0].x0 and row.pieces[2].x1 <= row.bbox.x1 + 1
+    assert line.pieces == ()

@@ -200,6 +200,15 @@ class SignalKind(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class Piece:
+    """Part of a span's text, set apart from the rest by a wide gap."""
+
+    text: str
+    x0: float
+    x1: float
+
+
+@dataclass(frozen=True, slots=True)
 class Span:
     """One text object as pdfium sees it: the unit detection and sanitisation work on."""
 
@@ -236,6 +245,10 @@ class Span:
     """Direction of the baseline in page space, in degrees counter-clockwise:
     0 for ordinary text, 90 for text running upwards. Within 2 degrees of a
     right angle it is snapped to it."""
+    pieces: tuple[Piece, ...] = ()
+    """For a text object whose characters have wide gaps between them (a
+    table row drawn in one go): its text split at the gaps, with each part's
+    horizontal extent. Empty for ordinary text."""
 
 
 @dataclass(frozen=True, slots=True)
