@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol, TypeVar
 
 from pdf_probe.model import AnalysisGap, Document, Finding
+from pdf_probe.ocr import Access
 from pdf_probe.render import RenderEvidence
 from pdf_probe.semantic import RuleSet
 
@@ -45,6 +46,8 @@ class DetectionContext:
     """Per-detector threshold objects from the policy, keyed by detector name."""
     rules: RuleSet | None = None
     """Semantic rules; None means the built-in ones."""
+    ocr: Access = field(default_factory=Access)
+    """OCR of page regions, for checks the text layer can't settle (D-034)."""
 
     def ruleset(self) -> RuleSet:
         return self.rules if self.rules is not None else RuleSet.builtin()

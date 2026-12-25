@@ -10,6 +10,7 @@ install.
 
 from __future__ import annotations
 
+import os
 import platform
 import sys
 import tempfile
@@ -68,15 +69,53 @@ def checks() -> list[Check]:
         )
     )
     found += [
-        Check("ocr", PLANNED, "targeted OCR is planned for 0.7, not available in this version"),
+        _ocr(),
         Check("ml signals", PLANNED, "optional model signals are planned, not in this version"),
     ]
     return found
 
 
+# Parts whose absence leaves pdf-probe working (they are listed, not failed).
+OPTIONAL = frozenset({"mcp server", "ocr"})
+OCR_INSTALL = (
+    "install Tesseract: brew install tesseract (macOS), apt install tesseract-ocr "
+    "(Debian, Ubuntu), choco install tesseract (Windows); or set PDF_PROBE_TESSERACT"
+)
+
+
+def _ocr() -> Check:
+    from pdf_probe import ocr
+
+    engine = ocr.find()
+    named = os.environ.get(ocr.ENV_VAR)
+    if engine is None and named:
+        return Check(
+            "ocr",
+            MISSING,
+            f"{ocr.ENV_VAR} names {named}, which isn't a working Tesseract",
+            f"point {ocr.ENV_VAR} at the tesseract program, or unset it",
+        )
+    if engine is None:
+        return Check(
+            "ocr",
+            MISSING,
+            "Tesseract not found: invisible text layers and remapped fonts aren't checked, "
+            "and pages that are only images of text give no Markdown",
+            OCR_INSTALL,
+        )
+    if not engine.has("eng"):
+        return Check(
+            "ocr",
+            MISSING,
+            f"Tesseract {engine.version} ({engine.path}) has no English data (eng)",
+            "install the English language data (tesseract-ocr-eng)",
+        )
+    return Check("ocr", OK, f"Tesseract {engine.version} ({engine.path})")
+
+
 def healthy(results: list[Check]) -> bool:
     """Whether the core works: every required check is ok."""
-    return all(c.status not in (FAILED, MISSING) for c in results if c.name != "mcp server")
+    return all(c.status not in (FAILED, MISSING) for c in results if c.name not in OPTIONAL)
 
 
 def _package(name: str, *, required: bool) -> Check:

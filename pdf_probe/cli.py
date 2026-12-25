@@ -47,6 +47,7 @@ from pdf_probe.model import (
     Tier,
     page_ranges,
 )
+from pdf_probe.ocr import MODES as OCR_MODES
 from pdf_probe.policy import FAIL_ON_CHOICES, Policy, PolicyError, describe
 from pdf_probe.report import ReportItem
 from pdf_probe.report import format_for as report_format
@@ -159,6 +160,16 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "fast: no rendering; standard: render pages to check what is visible (default); "
             "thorough: higher resolution, every page"
+        ),
+    )
+    scan_parser.add_argument(
+        "--ocr",
+        choices=OCR_MODES,
+        default="auto",
+        help=(
+            "OCR with Tesseract, if it is installed: auto (default) uses it to check invisible "
+            "text layers and remapped fonts; on also reads pages that are only images of text "
+            "into the Markdown, and notes when Tesseract is missing; off never runs it"
         ),
     )
     scan_parser.add_argument(
@@ -528,6 +539,7 @@ def _options(args: argparse.Namespace, policy: Policy) -> dict[str, Any]:
         "password": args.password,
         "rules": [Path(rule) for rule in args.rules],
         "limits": replace(Limits(), timeout=args.timeout),
+        "ocr": args.ocr,
     }
 
 

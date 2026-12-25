@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Optional OCR with [Tesseract](https://github.com/tesseract-ocr/tesseract), if it is installed (`brew install tesseract`, `apt install tesseract-ocr`, `choco install tesseract`; or name it with `PDF_PROBE_TESSERACT`). `--ocr auto` (the default) uses it for targeted checks, `--ocr on` also for pages that are only images of text, `--ocr off` never; `scan(ocr=...)` in Python. It runs as a separate program on page regions pdf-probe renders itself, with time and size limits; when a check can't run, it is listed as an analysis gap. `pdf-probe doctor` shows whether Tesseract is found.
+
 ### Changed
 
 - Text that only just clears the hidden-text thresholds is no longer treated as visible when it is hard to read: faint (a contrast of 1.3:1), tiny (2.5 pt), squeezed, clipped to a sliver, or close to several thresholds at once (faint *and* small). It is reported (`hard_to_read`, under the closest technique) and left out of the Markdown; on the benchmark's ordinary documents nothing more is reported at `review`, because small or faint labels inside figures and short light phrases inside visible lines are lowered to `low`. The thresholds are in the policy file (`min_legibility` and the `legible_*` values).

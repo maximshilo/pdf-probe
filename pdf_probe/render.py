@@ -191,6 +191,17 @@ class _DeviceMapper:
         )
         return float(device_x.value), float(device_y.value)
 
+    def inverse(self, left: float, top: float) -> Callable[[float, float], tuple[float, float]]:
+        """Pixels of a crop whose corner is at (`left`, `top`) back to page space."""
+        a, b, c, d, e, f = self._matrix
+        determinant = a * d - b * c
+
+        def to_page(x: float, y: float) -> tuple[float, float]:
+            dx, dy = x + left - e, y + top - f
+            return (d * dx - c * dy) / determinant, (a * dy - b * dx) / determinant
+
+        return to_page
+
     def __call__(self, box: BBox) -> tuple[int, int, int, int] | None:
         """The pixel box (left, top, right, bottom) clamped to the bitmap; None if outside."""
         a, b, c, d, e, f = self._matrix
@@ -300,3 +311,46 @@ def _median(histogram: Sequence[int]) -> int:
         if running * 2 >= total:
             return value
     return 255
+
+
+class PageImages:
+    """Pages of one document rendered for OCR (`ocr.Reader`): grayscale, the
+    CropBox, without annotations, at up to `max_pixels`. The last page
+    rendered is kept, since checks often read several regions of a page."""
+
+    def __init__(self, source: Path | bytes, password: str = "", max_pixels: int = 12_000_000):
+        self._pdf = open_pdf(source, password)
+        self._max_pixels = max_pixels
+        self._cached: tuple[int, float, Image.Image, _DeviceMapper] | None = None
+
+    def close(self) -> None:
+        self._pdf.close()
+
+    def __call__(
+        self, page: int, region: BBox | None, scale: float
+    ) -> tuple[Image.Image, Callable[[float, float], tuple[float, float]]]:
+        image, mapper = self._page(page, scale)
+        left, top = 0, 0
+        if region is not None:
+            box = mapper(region)
+            if box is None:
+                raise ValueError("the region is outside the rendered page")
+            left, top, right, bottom = box
+            image = image.crop((left, top, max(right, left + 1), max(bottom, top + 1)))
+        to_page = mapper.inverse(left, top)
+        return image, to_page
+
+    def _page(self, number: int, scale: float) -> tuple[Image.Image, _DeviceMapper]:
+        if self._cached is not None and self._cached[:2] == (number, scale):
+            return self._cached[2], self._cached[3]
+        handle = self._pdf[number - 1]
+        try:
+            width, height = handle.get_size()
+            if width * height * scale * scale > self._max_pixels:
+                scale = (self._max_pixels / (width * height)) ** 0.5
+            image = _render(handle, scale)
+            mapper = _DeviceMapper(handle, image.size)
+        finally:
+            handle.close()
+        self._cached = (number, scale, image, mapper)
+        return image, mapper
