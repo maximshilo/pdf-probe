@@ -32,9 +32,10 @@ Amount due: 1,200 USD
     wrapped it. Chinese, Japanese, Thai and similar scripts are joined
     without spaces;
   - a word broken by a hyphen at a line end is joined again. The hyphen
-    stays when the word really has one ("English-to-German"), as far as
-    the document itself shows: if it spells the word with a hyphen
-    elsewhere, or both halves are words it uses on their own;
+    stays when the word really has one ("English-to-German"): when the
+    document spells it with a hyphen elsewhere, both halves are words it
+    uses on their own, or it is a common English compound ("long-term",
+    "data-driven"), unless the document spells it joined elsewhere;
   - **headings** come from the fonts: text noticeably larger than the body
     text, or bold where the body isn't, becomes `#` (the title, used once
     on the first page) to `####`, by size; numbering such as "2.1"
