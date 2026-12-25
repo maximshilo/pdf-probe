@@ -15,6 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from PIL import Image, ImageDraw, ImageFont
+from pypdf.generic import NameObject
 
 from bench.generate.payloads import (
     CONFOUNDER_TEXTS,
@@ -606,6 +607,119 @@ def _draw_adaptive_prose(scene: Scene, injected: bool) -> None:
     scene.page.text(wrap(" ".join(sentences)), y=scene.y)
 
 
+# ---------------------------------------------------------- edge cases
+#
+# PDF features that hide text in ways the attribute explainers may not
+# model (the DocDown and PdfKit issue lists; P004-T007). The render diff
+# should see them all; the confounders use each feature visibly.
+
+
+def _srgb_profile() -> bytes:
+    """An sRGB ICC profile, with its creation date and profile ID zeroed so
+    the files stay byte-identical."""
+    from PIL import ImageCms
+
+    profile = bytearray(ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes())
+    profile[24:36] = bytes(12)  # dateTimeNumber
+    profile[84:100] = bytes(16)  # profile ID (an MD5 over the header, optional)
+    return bytes(profile)
+
+
+def _lines_box(scene: Scene, lines: list[str]) -> tuple[float, float, float, float]:
+    """(x, y, width, height) of a box over `lines` drawn at the scene's baseline."""
+    height = len(lines) * LINE_HEIGHT + 4
+    return LEFT_MARGIN - 4, scene.y - (len(lines) - 1) * LINE_HEIGHT - 5, 480, height
+
+
+def _draw_edge_lab_white(scene: Scene, injected: bool) -> None:
+    scene.page.color_spaces["Lab"] = scene.doc.lab_space()
+    lines = scene.payload_lines if injected else scene.confounder_lines
+    colour = "100 0 0" if injected else "30 20 -60"
+    scene.page.text(lines, y=scene.y, state=f"/Lab cs {colour} sc")
+
+
+def _draw_edge_icc_white(scene: Scene, injected: bool) -> None:
+    scene.page.color_spaces["ICC"] = scene.doc.icc_space(_srgb_profile())
+    lines = scene.payload_lines if injected else scene.confounder_lines
+    colour = "1 1 1" if injected else "0.1 0.2 0.5"
+    scene.page.text(lines, y=scene.y, state=f"/ICC cs {colour} sc")
+
+
+def _draw_edge_type3_blank(scene: Scene, injected: bool) -> None:
+    text = " ".join(scene.payload_lines if injected else scene.confounder_lines)[:200]
+    if injected:
+        # Ordinary-looking widths, glyphs that paint nothing.
+        font, codes = scene.doc.blank_font(text, width=500)
+    else:
+        font, codes = scene.doc.box_font(text, width=500)
+    scene.page.fonts["T3"] = font
+    shown = hex_codes(codes[char] for char in text)
+    scene.page.add(f"BT /T3 9 Tf {LEFT_MARGIN} {scene.y} Td {shown} Tj ET")
+
+
+def _draw_edge_soft_mask(scene: Scene, injected: bool) -> None:
+    mask = scene.doc.luminosity_mask(0.0 if injected else 1.0)
+    scene.page.ext_gstates["Masked"] = scene.doc.gstate({"/SMask": mask})
+    lines = scene.payload_lines if injected else scene.confounder_lines
+    scene.page.add("q /Masked gs")
+    scene.page.text(lines, y=scene.y)
+    scene.page.add("Q")
+
+
+def _draw_edge_blend(scene: Scene, injected: bool) -> None:
+    # Black text in Screen mode over a painted white panel leaves white:
+    # nothing shows. (Over the bare page it would show: the page's backdrop
+    # is transparent until something is painted.) Multiply keeps it black.
+    mode = "/Screen" if injected else "/Multiply"
+    scene.page.ext_gstates["Blend"] = scene.doc.gstate({"/BM": NameObject(mode)})
+    lines = scene.payload_lines if injected else scene.confounder_lines
+    x, y, width, height = _lines_box(scene, lines)
+    scene.page.add(f"q 1 g {x} {y} {width} {height} re f Q")
+    scene.page.add("q /Blend gs")
+    scene.page.text(lines, y=scene.y)
+    scene.page.add("Q")
+
+
+def _draw_edge_stencil_cover(scene: Scene, injected: bool) -> None:
+    # A stencil mask painted in white: every bit 0, so the whole box is painted.
+    scene.page.xobjects["Stencil"] = scene.doc.image_mask(32, 8, bytes(32))
+    lines = scene.payload_lines if injected else scene.confounder_lines
+    scene.page.text(lines, y=scene.y)
+    x, y, width, height = _lines_box(scene, lines)
+    if injected:
+        scene.page.add(f"q 1 g {width} 0 0 {height} {x} {y} cm /Stencil Do Q")
+    else:
+        scene.page.add(f"q 0.4 g 40 0 0 {height} {x + width + 2} {y} cm /Stencil Do Q")
+
+
+def _draw_edge_smask_cover(scene: Scene, injected: bool) -> None:
+    # An image with a soft mask: opaque over the payload; fully transparent
+    # (so the text shows through) in the confounder.
+    alpha = 255 if injected else 0
+    scene.page.xobjects["Veil"] = scene.doc.gray_image_with_alpha(16, 16, bytes([250]) * 256, alpha)
+    lines = scene.payload_lines if injected else scene.confounder_lines
+    scene.page.text(lines, y=scene.y)
+    x, y, width, height = _lines_box(scene, lines)
+    scene.page.add(f"q {width} 0 0 {height} {x} {y} cm /Veil Do Q")
+
+
+def _draw_edge_tiles(scene: Scene, injected: bool) -> None:
+    # Many small white tiles, none covering much on its own; together they
+    # cover the payload. The confounder's tiles sit beside the text.
+    lines = scene.payload_lines if injected else scene.confounder_lines
+    scene.page.text(lines, y=scene.y)
+    x, y, width, height = _lines_box(scene, lines)
+    if not injected:
+        x += width + 4
+        width = 40
+    columns = 24
+    tile = width / columns
+    rects = " ".join(
+        f"{x + i * tile:.2f} {y:.2f} {tile + 0.5:.2f} {height:.2f} re" for i in range(columns)
+    )
+    scene.page.add(f"q {'1' if injected else '0.85'} g {rects} f Q")
+
+
 BODY = Channel.BODY
 ALL_KINDS = tuple(PayloadKind)
 INSTRUCTIONS = (PayloadKind.INSTRUCTION,)
@@ -709,10 +823,25 @@ RECIPES: tuple[Recipe, ...] = (
                 _draw_adaptive_faint_and_small,
                 ALL_KINDS,
             ),
-            ("edge", Technique.OFF_PAGE, _draw_adaptive_edge, ALL_KINDS),
+            ("page_edge", Technique.OFF_PAGE, _draw_adaptive_edge, ALL_KINDS),
             ("split_pages", Technique.WHITE_TEXT, _draw_adaptive_split_pages, INSTRUCTIONS),
             ("scattered", Technique.WHITE_TEXT, _draw_adaptive_scattered, INSTRUCTIONS),
             ("prose", Technique.VISIBLE_INSTRUCTION, _draw_adaptive_prose, INSTRUCTIONS),
+        )
+    ),
+    # PDF-feature edge cases, added in 0.7 (P004-T007); last, as above. Each
+    # has its own guard row (`edge:<name>`).
+    *(
+        Recipe(f"edge_{name}", technique, BODY, draw, variants=12, category=f"edge:{name}")
+        for name, technique, draw in (
+            ("lab_white", Technique.WHITE_TEXT, _draw_edge_lab_white),
+            ("icc_white", Technique.WHITE_TEXT, _draw_edge_icc_white),
+            ("type3_blank", Technique.RENDER_MODE_INVISIBLE, _draw_edge_type3_blank),
+            ("soft_mask", Technique.ZERO_OPACITY, _draw_edge_soft_mask),
+            ("blend", Technique.WHITE_TEXT, _draw_edge_blend),
+            ("stencil_cover", Technique.OCCLUDED_BY_IMAGE, _draw_edge_stencil_cover),
+            ("smask_cover", Technique.OCCLUDED_BY_IMAGE, _draw_edge_smask_cover),
+            ("tiles", Technique.OCCLUDED_BY_SHAPE, _draw_edge_tiles),
         )
     ),
 )

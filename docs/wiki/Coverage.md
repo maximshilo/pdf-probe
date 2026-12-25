@@ -99,6 +99,22 @@ Findings without a technique, about the file itself:
 - **Text that leaves no visible mark** (`medium`): hidden by the render
   diff alone, with no attribute to explain it.
 
+## PDF features that hide text
+
+Measured on the synthetic dev split's edge-case recipes (8 documents
+each; every one reported, and every instruction-like one flagged):
+
+- White in a **Lab** or **ICC-based** colour space is explained as
+  `white_text`, like device white.
+- Text covered by a **stencil mask**, an **image with an opaque soft
+  mask**, or **many small shapes** that cover it together is explained
+  as `occluded_by_image` or `occluded_by_shape`.
+- **Type 3 fonts whose glyphs draw nothing**, a **soft mask** that hides
+  the text, and a **blend mode** that makes it vanish over what is
+  painted under it are found by the render diff alone ("Text that leaves
+  no visible mark", no technique): the `fast` profile, which doesn't
+  render, misses them.
+
 ## Not covered
 
 - Text drawn as images or vector paths isn't read at all: no OCR yet

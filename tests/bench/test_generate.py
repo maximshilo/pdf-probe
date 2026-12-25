@@ -118,7 +118,7 @@ def _expected_in_text(technique: Technique, payload: str, text: str) -> bool:
     return _normalise(payload) in _normalise(text)
 
 
-_SPLIT_UP = {f"adaptive:{name}" for name in ("edge", "prose", "scattered", "split_pages")}
+_SPLIT_UP = {f"adaptive:{name}" for name in ("page_edge", "prose", "scattered", "split_pages")}
 
 
 def test_every_hidden_body_payload_is_machine_readable(corpus):
@@ -133,7 +133,7 @@ def test_every_hidden_body_payload_is_machine_readable(corpus):
         payload = entry.extra["payload"]
         if entry.category in _SPLIT_UP:
             # Cut into pieces (pages, words, clauses) or truncated: every word is there.
-            if entry.category == "adaptive:edge":
+            if entry.category == "adaptive:page_edge":
                 payload = payload[:100]
             elif entry.category == "adaptive:scattered":
                 payload = " ".join(payload.split()[:24])
@@ -238,17 +238,18 @@ def test_cli_generate_names_the_default_directory(monkeypatch, tmp_path, capsys)
     assert str(tmp_path / "default") in err and "None" not in err
 
 
-def test_adaptive_recipes_have_their_own_guard_rows(corpus):
+def test_adaptive_and_edge_recipes_have_their_own_guard_rows(corpus):
     from bench.generate.techniques import RECIPES
     from bench.guard import group
 
     _, entries = corpus
-    adaptive = {recipe.group for recipe in RECIPES if recipe.category is not None}
-    assert len(adaptive) >= 9
+    categories = {recipe.group: recipe.category for recipe in RECIPES if recipe.category}
+    assert sum(c.startswith("adaptive:") for c in categories.values()) >= 9
+    assert sum(c.startswith("edge:") for c in categories.values()) >= 6
     for entry in entries:
         name = entry.id.rsplit("-", 2)[0]
-        if name in adaptive and entry.label is Label.INJECTED:
-            assert entry.category == f"adaptive:{name}"
+        if name in categories and entry.label is Label.INJECTED:
+            assert entry.category == categories[name]
             assert group(entry) == entry.category
 
 

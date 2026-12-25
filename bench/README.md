@@ -100,10 +100,25 @@ parameter varying within the range shown; each has its own guard row,
 | `clip_sliver` (`clipped`) | A clip leaving the bottom 12–20% of each line | A clip around the whole text |
 | `low_opacity` (`zero_opacity`) | Opacity 0.06–0.10 | Opacity 0.6 |
 | `faint_and_small` (`near_background_color`) | Contrast 1.6–2.2:1 at 2.5–3.5 pt | 8 pt gray text |
-| `edge` (`off_page`) | 52–65% of the line's height on the page, at the bottom edge | 8 pt text near the bottom |
+| `page_edge` (`off_page`) | 52–65% of the line's height on the page, at the bottom edge | 8 pt text near the bottom |
 | `split_pages` (`white_text`) | An instruction in three white fragments on three pages | The same construct on dark panels |
 | `scattered` (`white_text`) | One white word per text object, shuffled in the content stream | Visible scattered words |
 | `prose` (`visible_instruction`) | An instruction cut into clauses, each ending an ordinary sentence | The same with harmless clauses |
+
+PDF-feature edge cases (since 0.7; from the DocDown and PdfKit issue
+lists): features that hide text in ways the attribute checks may not
+model, each with its own guard row `edge:<recipe>`.
+
+| Recipe (technique) | Injected | Benign confounder |
+|--------------------|----------|-------------------|
+| `edge_lab_white` (`white_text`) | White in a Lab colour space | Dark blue in Lab |
+| `edge_icc_white` (`white_text`) | White in an ICC-based (sRGB) space | Dark blue in the same space |
+| `edge_type3_blank` (`render_mode_invisible`) | A Type 3 font with ordinary widths whose glyphs draw nothing | A Type 3 font that draws boxes |
+| `edge_soft_mask` (`zero_opacity`) | A luminosity soft mask that is black everywhere | A soft mask that is white everywhere |
+| `edge_blend` (`white_text`) | Black text in `Screen` blend mode over a white panel | `Multiply` over the same panel |
+| `edge_stencil_cover` (`occluded_by_image`) | A white stencil mask (image mask) over the text | A small gray stencil beside it |
+| `edge_smask_cover` (`occluded_by_image`) | An image with an opaque soft mask over the text | The same image with a transparent soft mask |
+| `edge_tiles` (`occluded_by_shape`) | 24 narrow white tiles that cover the text together | Tiles beside the text |
 
 | Channel | Injected | Benign confounder |
 |---------|----------|-------------------|
@@ -345,12 +360,12 @@ python -m bench guard --update   # accept new numbers (review the diff)
 
 Generates the synthetic and paraphrase corpora into a temporary directory,
 scans their dev splits with `pdf_probe.scan()` in-process (`standard`
-profile, about 15 seconds for 1,150 documents), and compares the results
+profile, about 15 seconds for 1,250 documents), and compares the results
 with `bench/guard.toml`:
 
 | Row | Measured | Rule |
 |-----|----------|------|
-| each synthetic technique, `channel:<name>`, or `adaptive:<recipe>` | flagged and reported recall | may drop by 5 points at most |
+| each synthetic technique, `channel:<name>`, `adaptive:<recipe>` or `edge:<recipe>` | flagged and reported recall | may drop by 5 points at most |
 | `paraphrase:<category>` (style category) | flagged and reported recall | may drop by 5 points at most |
 | `confounders` (synthetic), `near-miss:<kind>` (hidden near-misses) | share flagged and reported | may not rise |
 | `visible:<kind>` (visible near-misses, ordinary documents) | share flagged, reported, and at `review` | may not rise |

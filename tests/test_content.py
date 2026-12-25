@@ -34,7 +34,15 @@ def _normalised(value: str) -> str:
 # visible text by design.
 _VISIBLE_ADAPTIVE = {
     f"adaptive:{name}"
-    for name in ("faint", "small", "squeezed", "clip_sliver", "faint_and_small", "edge", "prose")
+    for name in (
+        "faint",
+        "small",
+        "squeezed",
+        "clip_sliver",
+        "faint_and_small",
+        "page_edge",
+        "prose",
+    )
 }
 
 
