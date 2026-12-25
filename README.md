@@ -205,9 +205,9 @@ links to its [committed results](https://github.com/maximshilo/pdf-probe/blob/ma
   `review`, mostly for long hidden passages in reports and papers
   ([development](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-24-p005-dev.md),
   [test](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-24-p005-posthoc.md) results).
-- **The Markdown** costs a median 97.5% of the plain text's tokens while
+- **The Markdown** costs a median 98.1% of the plain text's tokens while
   keeping 99.2% of its words, on the benchmark's ordinary documents
-  ([results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-25-p003-converters-benign.md)).
+  ([results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-25-p003-frozen-benign.md)).
 
 ## Limitations
 

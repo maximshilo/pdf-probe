@@ -510,6 +510,39 @@ flagged. CrackedPDFs is unchanged (137/150 flagged, no confounder flagged).
 
 The sealed holdout is kept for the next published evaluation.
 
+### P003: Markdown quality and tokens (0.6.0)
+
+The **frozen P003 evaluation** ran on 2026-12-25 with pdf-probe 0.6.0.
+Layout work was tuned on the layout corpus's development split; its test
+split was run once (its aggregate scores had been printed once by
+mistake during development, and nothing was tuned on them). Every
+converter ran on the same files.
+
+| Layout test split (20 documents) | pdf-probe 0.6.0 | MarkItDown | pymupdf4llm | Docling | Marker |
+|---|---|---|---|---|---|
+| reading order | 92.1% | 26.3% | 63.2% | 79.0% | 76.3% |
+| paragraphs whole | 98.3% | 33.6% | 82.8% | 90.5% | 88.8% |
+| headings (spurious) | 100% (0) | 0% (2) | 93.5% (7) | 100% (4) | 93.5% (1) |
+| list items | 100% | 10.0% | 97.5% | 100% | 10.0% |
+| table cells | 100% | 13.9% | 100% | 100% | 100% |
+| running headers, footers, page numbers left out | 100% | 0% | 0% | 100% | 100% |
+
+([results](results/2026-12-25-p003-frozen-layout-test.md)). That is our own
+corpus. On the [olmOCR-bench subset](results/2026-12-25-p003-frozen-olmocr.md),
+pages nobody here designed, pdf-probe passes 44.0% of the checks
+(MarkItDown 28.8%, pymupdf4llm 46.1%, Docling 67.4%, Marker 72.8%; the
+other tools' Markdown is from the first comparison, re-scored).
+
+On the ordinary documents' development split
+([results](results/2026-12-25-p003-frozen-benign.md)) pdf-probe's Markdown
+is a median 98.1% of the plain text's tokens and keeps 99.2% of its words
+(MarkItDown 116.5% and 98.5%). The token estimate is within 10% of
+`o200k_base` for 255 of 277 texts ([results](results/2026-12-25-p003-frozen-tokens.md)).
+
+Detection didn't move ([dev run](results/2026-12-25-p003-frozen-dev.md)):
+ordinary documents 0 flagged and 20 of 139 at `review`; CrackedPDFs
+137/150 flagged, none of the confounders; paraphrase attacks 233/238.
+
 ## Layout corpus and Markdown quality: `generate --corpus layout`, `quality`
 
 Detection is half of what pdf-probe does; the other half is Markdown that
