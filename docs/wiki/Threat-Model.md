@@ -90,9 +90,12 @@ These hold by design and are tested.
 - **A compromised analysis process.** A PDF that exploits pdfium or pypdf
   could run code in the analysis process, which has your user's
   permissions (pdf-probe doesn't use an operating-system sandbox), and
-  could report any verdict: pdf-probe trusts a well-formed answer. Only
-  Linux enforces the memory limit. Run pdf-probe in a container or VM
-  when that matters.
+  could report a false verdict. pdf-probe reads at most 256 MiB of its
+  answer and rejects answers that contradict themselves (a verdict that
+  doesn't follow from the findings, findings on pages the document
+  doesn't have), but a self-consistent lie gets through. Only Linux
+  enforces the memory limit. Run pdf-probe in a container or VM when
+  that matters.
 - **Other ways to the PDF.** pdf-probe can't stop an agent from opening
   the original file another way. The Claude Code hook covers Claude
   Code's Read tool; elsewhere, give the agent the MCP server or the

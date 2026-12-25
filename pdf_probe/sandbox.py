@@ -15,7 +15,9 @@ directory off the child's import path, so a file such as `json.py` sitting
 next to untrusted downloads is never imported. The answer comes back as
 JSON on stdout, which the parent parses strictly; nothing from the child is
 ever unpickled, so even a child taken over by a hostile file couldn't run
-code in the parent.
+code in the parent. The parent reads that answer as it arrives and kills
+the child the moment it exceeds `MAX_RESULT_BYTES`, so such a child can't
+make the parent buffer more than that either.
 """
 
 from __future__ import annotations
@@ -24,8 +26,10 @@ import json
 import signal
 import subprocess
 import sys
+import threading
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import IO, Any
 
 MAX_RESULT_BYTES = 256 * 1024 * 1024
 # The child stops itself this long after the parent's timeout, in case the
@@ -47,9 +51,18 @@ class AnalysisFailed(Exception):
 
 
 def run_isolated(
-    task: str, request: dict[str, Any], *, timeout: float, memory: int | None
+    task: str,
+    request: dict[str, Any],
+    *,
+    timeout: float,
+    memory: int | None,
+    max_bytes: int | None = None,
 ) -> Outcome:
-    """Run `task` (`scan` or `inspect`) on `request` in a fresh process."""
+    """Run `task` (`scan` or `inspect`) on `request` in a fresh process.
+
+    At most `max_bytes` (default `MAX_RESULT_BYTES`) of the answer are ever
+    held in memory: a child that sends more is killed as soon as it does."""
+    limit = MAX_RESULT_BYTES if max_bytes is None else max_bytes
     message = json.dumps(
         {"task": task, "request": request, "memory": memory, "deadline": timeout + DEADLINE_GRACE}
     ).encode("utf-8")
@@ -62,14 +75,22 @@ def run_isolated(
         )
     except OSError as exc:
         return Outcome(error=f"couldn't start the analysis process ({exc.strerror or exc})")
+    assert process.stdin is not None and process.stdout is not None
+    reader = BoundedReader(process.stdout, limit, on_overflow=process.kill)
+    writer = threading.Thread(target=_send, args=(process.stdin, message), daemon=True)
+    reader.start()
+    writer.start()
     try:
-        stdout, _ = process.communicate(message, timeout=timeout)
+        process.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
         process.kill()
-        process.communicate()
+        process.wait()
+        reader.join()
         return Outcome(error=f"the analysis timed out after {timeout:g} s")
-    if len(stdout) > MAX_RESULT_BYTES:
+    reader.join()
+    if reader.overflowed:
         return Outcome(error="the analysis sent back more data than allowed")
+    stdout = reader.data
     if process.returncode != 0 or not stdout:
         return Outcome(error=_died(process.returncode))
     try:
@@ -81,6 +102,58 @@ def run_isolated(
     if "error" in answer:
         return Outcome(error=" ".join(str(answer["error"]).split()))
     return Outcome(value=answer["ok"])
+
+
+class BoundedReader(threading.Thread):
+    """Reads a pipe to its end in the background, keeping at most `limit`
+    bytes. Past that it stops keeping data, calls `on_overflow` (which kills
+    the writer) and drains the rest, so the writer never blocks on a full
+    pipe while it is being killed."""
+
+    CHUNK = 1 << 16
+
+    def __init__(
+        self, pipe: IO[bytes], limit: int, on_overflow: Callable[[], None] = lambda: None
+    ) -> None:
+        super().__init__(daemon=True)
+        self._pipe = pipe
+        self._limit = limit
+        self._on_overflow = on_overflow
+        self._chunks: list[bytes] = []
+        self.kept = 0
+        self.overflowed = False
+
+    @property
+    def data(self) -> bytes:
+        return b"".join(self._chunks)
+
+    def run(self) -> None:
+        try:
+            while chunk := self._pipe.read1(self.CHUNK):  # type: ignore[attr-defined]
+                if self.overflowed:
+                    continue
+                if self.kept + len(chunk) > self._limit:
+                    self.overflowed = True
+                    self._chunks.clear()
+                    self.kept = 0
+                    self._on_overflow()
+                    continue
+                self._chunks.append(chunk)
+                self.kept += len(chunk)
+        except (OSError, ValueError):
+            pass
+        finally:
+            self._pipe.close()
+
+
+def _send(pipe: IO[bytes], message: bytes) -> None:
+    """Write the request and close stdin. A child that dies (or never reads)
+    breaks the pipe; its exit status says why, so that isn't an error here."""
+    try:
+        pipe.write(message)
+        pipe.close()
+    except (OSError, ValueError):
+        pass
 
 
 def _command() -> list[str]:
