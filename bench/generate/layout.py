@@ -243,14 +243,14 @@ def article(draft: Draft, rng: random.Random, text: Text) -> None:
     sheet.paragraph(byline, size=body, font="italic", gap=16)
     draft.check("not_heading", byline)
     headings = rng.sample(text["headings"], 4)
+    section_size = body if numbered else body + rng.choice([3.5, 4.0, 5.0])
     paragraphs = iter(_paragraphs(rng, text, 12))
     previous: str | None = None
     for number, heading in enumerate(headings, start=1):
         if sheet.y < BOTTOM + 120:
             sheet = _new_sheet(draft, sheets)
         label = f"{number} {heading}" if numbered else heading
-        size = body if numbered else body + rng.choice([3.5, 4.0, 5.0])
-        sheet.paragraph(label, size=size, font="bold", gap=6)
+        sheet.paragraph(label, size=section_size, font="bold", gap=6)
         draft.check("heading", label, level=2)
         if previous is not None:
             draft.check("order", previous, other=label)
@@ -298,7 +298,10 @@ def lists(draft: Draft, rng: random.Random, text: Text) -> None:
     draft.check("present", middle)
     style = rng.choice(["1.", "1)", "(a)", "i."])
     numbered = rng.sample([i for i in text["list_items"] if i not in items + nested], 4)
-    _list(sheet, draft, numbered, [_marker(style, k) for k in range(4)], body, ordered=True)
+    # Markdown numbers lists with digits only; letter and roman markers may be
+    # kept as text in a bulleted list, so either kind passes.
+    kind = True if style in ("1.", "1)") else None
+    _list(sheet, draft, numbered, [_marker(style, k) for k in range(4)], body, ordered=kind)
     closing = _paragraphs(rng, text, 1, 2)[0]
     sheet.y -= 4
     sheet.paragraph(closing, size=body)
@@ -323,7 +326,7 @@ def _list(
     items: Sequence[str],
     markers: Sequence[str],
     size: float,
-    ordered: bool,
+    ordered: bool | None,
     indent: float = 0.0,
 ) -> None:
     leading = size * 1.25
@@ -526,7 +529,7 @@ def cjk(draft: Draft, rng: random.Random, text: Text) -> None:
     sheet.y -= 10
     sheet.codes("FC", [code[c] for c in data["title"]], MARGIN, sheet.y, 20)
     sheet.y -= 30
-    draft.check("present", data["title"], group="cjk")
+    draft.check("heading", data["title"], group="cjk")
     per_line = rng.choice([18, 22, 26])
     for paragraph in data["paragraphs"]:
         for start in range(0, len(paragraph), per_line):
@@ -556,7 +559,7 @@ def rtl(draft: Draft, rng: random.Random, text: Text) -> None:
     col_width = (WIDTH - gutter) / 2
     title_words = data["title"].split()
     _rtl_line(sheet, title_words, code, PAGE_WIDTH - MARGIN, TOP - 20, 18)
-    draft.check("present", data["title"], group="rtl")
+    draft.check("heading", data["title"], group="rtl")
     per_line = rng.choice([4, 5])
     top = TOP - 60
     for column, paragraphs in enumerate((data["paragraphs"][:2], data["paragraphs"][2:])):

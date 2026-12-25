@@ -62,15 +62,20 @@ def _cut(fragments: list[Line], size: float, rtl: bool, depth: int) -> list[list
 
 
 def _rows(fragments: Sequence[Line], size: float) -> list[list[Line]]:
+    """Fragments split at vertical gaps wider than ROW_GAP times the larger of
+    the body size and the text on either side (big type has big line gaps)."""
     rows: list[list[Line]] = []
     bottom = 0.0
+    above = size
     for fragment in sorted(fragments, key=_top_down):
-        if rows and fragment.bbox.y1 >= bottom - ROW_GAP * size:
+        gap = ROW_GAP * max(size, above, fragment.size)
+        if rows and fragment.bbox.y1 >= bottom - gap:
             rows[-1].append(fragment)
             bottom = min(bottom, fragment.bbox.y0)
         else:
             rows.append([fragment])
             bottom = fragment.bbox.y0
+        above = fragment.size
     return rows
 
 

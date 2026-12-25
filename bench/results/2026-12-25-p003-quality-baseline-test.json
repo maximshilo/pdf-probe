@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "kind": "quality",
- "created": "2026-12-25T09:36:54Z",
+ "created": "2026-12-25T10:16:11Z",
  "corpus": "layout",
  "split": "test",
  "documents": 20,
@@ -32,7 +32,7 @@
     },
     "heading": {
      "passed": 0,
-     "total": 27,
+     "total": 31,
      "rate": 0.0
     },
     "list_item": {
@@ -62,8 +62,8 @@
     },
     "present": {
      "passed": 41,
-     "total": 120,
-     "rate": 0.3417
+     "total": 116,
+     "rate": 0.3534
     },
     "table": {
      "passed": 0,
@@ -78,9 +78,9 @@
      "rate": 1.0
     },
     "cjk": {
-     "passed": 2,
+     "passed": 0,
      "total": 12,
-     "rate": 0.1667
+     "rate": 0.0
     },
     "columns-2": {
      "passed": 5,
@@ -158,15 +158,12 @@
      "failed": [
       0,
       2,
-      4,
       5,
-      7,
+      8,
       9,
-      10,
       12,
-      15,
-      16,
-      18
+      14,
+      16
      ],
      "converted": true
     },
@@ -177,11 +174,12 @@
       0,
       2,
       3,
+      4,
       5,
-      8,
+      7,
       9,
       12,
-      14,
+      15,
       16,
       18,
       19
@@ -489,6 +487,7 @@
      "id": "layout-cjk-04",
      "checks": 6,
      "failed": [
+      0,
       1,
       2,
       3,
@@ -501,6 +500,7 @@
      "id": "layout-cjk-06",
      "checks": 6,
      "failed": [
+      0,
       1,
       2,
       3,

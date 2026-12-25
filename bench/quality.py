@@ -392,12 +392,17 @@ def run(
     corpus: str = "layout",
     jobs: int = 1,
     timeout: float = DEFAULT_TIMEOUT,
+    python: str | None = None,
     log: Log = lambda message: print(message, file=sys.stderr),
 ) -> dict[str, object]:
+    """Score `tools` on the corpus. `python` runs pdf-probe from another
+    environment (e.g. an older release, for a baseline)."""
     entries = [e for e in load_manifest(corpus_dir) if split is None or e.split == split]
     scores: dict[str, object] = {}
     for name in tools:
-        converter = CONVERTERS[name]()
+        converter = (
+            PdfProbeConverter(python) if name == "pdf-probe" and python else CONVERTERS[name]()
+        )
         if not converter.available():
             log(f"{name}: not installed, skipped")
             continue

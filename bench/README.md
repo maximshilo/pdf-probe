@@ -553,10 +553,12 @@ implementation is ours, so the numbers aren't comparable with its
 leaderboard.
 
 Each converter runs as a separate process and writes its Markdown to
-`bench/.cache/quality/<tool>/`. Results hold counts and our own check text
+`bench/.cache/quality/<tool>/`. `--python PATH` runs pdf-probe from another
+environment, such as a venv with an older release, for a baseline. Results hold counts and our own check text
 only. The starting point, pdf-probe 0.5.1 before any P003 layout work, is
-in `results/2026-12-25-p003-quality-baseline-{dev,test}`; the test numbers
-there were taken before any tuning, so they leak nothing.
+in `results/2026-12-25-p003-quality-baseline-{dev,test}` (made with
+`--python` pointing at a 0.5.1 install); the test numbers there were taken
+before any tuning, so they leak nothing.
 
 ## Layout
 

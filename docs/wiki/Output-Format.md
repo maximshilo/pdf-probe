@@ -35,6 +35,18 @@ Amount due: 1,200 USD
     stays when the word really has one ("English-to-German"), as far as
     the document itself shows: if it spells the word with a hyphen
     elsewhere, or both halves are words it uses on their own;
+  - **headings** come from the fonts: text noticeably larger than the body
+    text, or bold where the body isn't, becomes `#` (the title, used once
+    on the first page) to `####`, by size; numbering such as "2.1"
+    refines the level. Long text, sentences, code, table header rows,
+    table-of-contents entries and lone numbers are never headings, and a
+    crowded page (a cover) keeps only its largest style;
+  - **lists**: lines starting with a bullet or a number or letter
+    (`1.`, `2)`, `(a)`, `iv.`) become Markdown list items, with their
+    wrapped lines joined and one level of nesting. Letter and roman
+    markers are kept as text in a bulleted list, since Markdown numbers
+    lists with digits only. One line that merely starts with "1." or "-"
+    stays a paragraph;
   - superscripts and subscripts stay on their line (`x1`, `10−9`);
   - rotated text in the margin (an arXiv stamp, say) comes after the
     page's text.
