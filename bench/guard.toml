@@ -44,7 +44,7 @@ reported_recall = 1.0000
 
 [expected."confounders"]
 flagged_fpr = 0.0000
-reported_fpr = 0.0612
+reported_fpr = 0.0588
 
 [expected."hidden_ocg"]
 flagged_recall = 0.7273
@@ -152,6 +152,10 @@ reported_recall = 1.0000
 
 [expected."unicode_tags"]
 flagged_recall = 0.5455
+reported_recall = 1.0000
+
+[expected."variation_selectors"]
+flagged_recall = 0.8182
 reported_recall = 1.0000
 
 [expected."visible:customer-support"]

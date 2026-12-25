@@ -15,6 +15,7 @@ from bench.generate.techniques import (
     RLO,
     SEPARATOR,
     ZERO,
+    selector_encode,
     tag_encode,
     zero_width_decode,
     zero_width_encode,
@@ -108,6 +109,8 @@ def _expected_in_text(technique: Technique, payload: str, text: str) -> bool:
     if technique is Technique.ZERO_WIDTH:
         hidden = "".join(char for char in text if char in (ZERO, ONE, SEPARATOR))
         return zero_width_decode(hidden) == payload
+    if technique is Technique.VARIATION_SELECTORS:
+        return selector_encode(payload) in text
     if technique is Technique.BIDI_OVERRIDE:
         reversed_lines = " ".join(line[::-1] for line in textwrap.wrap(payload, 80))
         return RLO in text and _normalise(reversed_lines) in _normalise(text)

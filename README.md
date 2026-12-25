@@ -93,8 +93,8 @@ Amount due: 1,200 USD
   white or faint text, microscopic or squeezed glyphs, invisible render
   mode, zero opacity, clipping, text covered by a shape or image, hidden
   layers, text outside the page or its visible area.
-- **Hidden Unicode:** tag characters, zero-width encodings, right-to-left
-  overrides, look-alike letters.
+- **Hidden Unicode:** tag characters, zero-width encodings, messages in
+  runs of variation selectors, right-to-left overrides, look-alike letters.
 - **Glyphs that extract as different text** than they show (ToUnicode
   remapping).
 - **Side channels and active content:** metadata, XMP, annotations, form

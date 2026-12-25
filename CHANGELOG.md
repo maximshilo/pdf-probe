@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Detection of messages smuggled in runs of Unicode variation selectors (one selector per byte after a visible character, the "emoji smuggling" trick): reported as technique `variation_selectors` with the message decoded, `flagged` when it reads like an instruction. Ordinary variation sequences (an emoji's colour form, a CJK ideograph's variant) are left alone. The benchmark's synthetic corpus gains the technique and a matched confounder.
 - `--pages RANGE` limits the Markdown to some pages, and `--max-tokens N` stops it at a block boundary before about `N` tokens; a line pdf-probe writes says what was left out and which pages to ask for next, and the omissions record lists it. The verdict always covers the whole document.
 - URLs in the Markdown are inert: each is written in a code span, which no renderer links or loads (`--links live` for plain text). Opt-in Spotlighting marks the document's text as data: `--spotlight delimit` puts it between `<untrusted-content id="…">` tags with an id derived from the file's hash, and `--spotlight datamark` also replaces its spaces with `ˆ`.
 - `--hidden mark` keeps hidden text in the Markdown where it is on the page, inside `<hidden reason="...">` tags, so you can see what was hidden in context; `--hidden include` keeps it unmarked, for forensics (the header says so). The default stays `exclude`. `--nfkc` applies NFKC normalisation to the Markdown.
