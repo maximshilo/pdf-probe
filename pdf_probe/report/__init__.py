@@ -8,6 +8,7 @@ leaves out. Formats come from the output file's suffix:
 |--------|--------|
 | `.json` | the scan result(s), indented |
 | `.md` | a report for a person to read |
+| `.html` | a self-contained report with page crops, for a person |
 | `.sarif` | SARIF 2.1.0, for code scanning (GitHub's Security tab) |
 
 Every renderer is pure: it formats `ScanResult`s and never opens a PDF.
@@ -18,7 +19,7 @@ the report or forge a verdict.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import PurePath
 
@@ -37,11 +38,12 @@ Renderer = Callable[[Sequence[ReportItem]], str]
 
 
 def _renderers() -> dict[str, tuple[str, Renderer]]:
-    from pdf_probe.report import json_report, markdown_report, sarif_report
+    from pdf_probe.report import html_report, json_report, markdown_report, sarif_report
 
     return {
         ".json": ("json", json_report.render),
         ".md": ("markdown", markdown_report.render),
+        ".html": ("html", html_report.render),
         ".sarif": ("sarif", sarif_report.render),
     }
 
@@ -64,7 +66,16 @@ def format_for(path: str | PurePath) -> str:
     return renderers[suffix][0]
 
 
-def render(items: Sequence[ReportItem], path: str | PurePath) -> str:
-    """The report for `items` in the format `path`'s suffix names."""
-    format_for(path)
+def render(
+    items: Sequence[ReportItem],
+    path: str | PurePath,
+    *,
+    images: Mapping[tuple[str, str], bytes] | None = None,
+) -> str:
+    """The report for `items` in the format `path`'s suffix names. `images`
+    are page crops by (item path, finding id), for HTML (`api.page_crops`)."""
+    if format_for(path) == "html":
+        from pdf_probe.report import html_report
+
+        return html_report.render(items, images)
     return _renderers()[PurePath(path).suffix.lower()][1](items)

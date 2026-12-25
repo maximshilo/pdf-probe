@@ -194,3 +194,67 @@ def test_a_quarantined_file_is_an_error_result_and_an_unsuccessful_run() -> None
     assert run["invocations"][0]["executionSuccessful"] is False
     assert run["results"][0]["ruleId"] == "analysis-failed"
     assert [a["location"]["uri"] for a in run["artifacts"]] == ["bad.pdf", "doc.pdf"]
+
+
+def test_html_escapes_everything_and_loads_nothing() -> None:
+    import re
+
+    hostile = '<script>alert(1)</script></pre><img src=x onerror=alert(2)> javascript:x "q"'
+    html = render(
+        [ReportItem('<b onmouseover="x">evil</b>.pdf', _result(excerpt=hostile))],
+        "r.html",
+        images={('<b onmouseover="x">evil</b>.pdf', "F001"): b"\x89PNG fake"},
+    )
+    assert "Content-Security-Policy" in html and "default-src 'none'" in html
+    assert not re.search(r"<script|<img src=x|<b |<b>", html, re.IGNORECASE)
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;&lt;/pre&gt;" in html
+    resources = re.findall(r'(?:src|href)="([^"]*)"', html)
+    assert resources and all(r.startswith(("data:image/png;base64,", "#file-")) for r in resources)
+    assert "<pre>" in html and html.count("<pre>") == html.count("</pre>")
+
+
+def test_html_tier_colours_have_accessible_contrast() -> None:
+    import re
+
+    from pdf_probe.model import Color, contrast_ratio
+    from pdf_probe.report.html_report import STYLE
+
+    def luminance(hex_colour: str) -> float:
+        r, g, b = (int(hex_colour[i : i + 2], 16) / 255 for i in (1, 3, 5))
+        return Color(r, g, b).luminance()
+
+    light, dark = STYLE.split("@media (prefers-color-scheme: dark)")
+    for block, background in ((light, "#FFFFFF"), (dark, "#0D1117")):
+        for name in ("ink", "muted", "clean", "review", "flagged", "quarantine"):
+            colour = re.search(rf"--{name}: (#[0-9A-Fa-f]{{6}})", block)
+            assert colour is not None, name
+            ratio = contrast_ratio(luminance(colour.group(1)), luminance(background))
+            assert ratio >= 4.5, (name, background, round(ratio, 2))
+
+
+@pytest.mark.e2e
+def test_the_html_report_embeds_page_crops(tmp_path: Path) -> None:
+    from pdf_probe.cli import main
+    from tests.conftest import write_demo_attack_pdf
+
+    pdf = write_demo_attack_pdf(tmp_path / "demo.pdf")
+    out = tmp_path / "r.html"
+    assert main([str(pdf), "--report", str(out), "-q", "-o", str(tmp_path / "demo.md")]) == 1
+    html = out.read_text(encoding="utf-8")
+    assert html.count('src="data:image/png;base64,') == 3  # the three on-page hidden passages
+    assert "leaves no visible mark inside the box" in html
+
+
+@pytest.mark.e2e
+def test_page_crops_isolated_and_in_process_agree(tmp_path: Path) -> None:
+    from pdf_probe import scan
+    from pdf_probe.api import page_crops
+    from pdf_probe.crops import Region
+    from tests.conftest import write_demo_attack_pdf
+
+    pdf = write_demo_attack_pdf(tmp_path / "demo.pdf")
+    result = scan(pdf)
+    regions = [Region(f.id, f.page, f.bbox) for f in result.findings if f.page and f.bbox]
+    isolated, local = page_crops(pdf, regions), page_crops(pdf, regions, isolate=False)
+    assert isolated == local and all(image.startswith(b"\x89PNG") for image in isolated.values())
+    assert page_crops(pdf, [Region("x", 99, regions[0].bbox)]) == {}

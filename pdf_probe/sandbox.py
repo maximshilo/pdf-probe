@@ -138,7 +138,11 @@ def main() -> None:
     try:
         from pdf_probe import api
 
-        handler = {"scan": api.analyse_request, "inspect": api.model_request}[message["task"]]
+        handler = {
+            "scan": api.analyse_request,
+            "inspect": api.model_request,
+            "crops": api.crops_request,
+        }[message["task"]]
         answer = {"ok": handler(message["request"])}
     except MemoryError:
         answer = {"error": "the analysis ran out of memory"}

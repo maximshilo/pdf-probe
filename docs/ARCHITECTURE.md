@@ -19,7 +19,7 @@ pdf-probe is a library with a thin command line on top. `pdf_probe.scan(path)` d
 pdf_probe/
 ├── __init__.py                  # Public API: scan, inspect, ScanResult, Policy, Limits, ...
 ├── __main__.py                  # `python -m pdf_probe`
-├── api.py                       # scan() and inspect(): profiles, limits, quarantine on failure
+├── api.py                       # scan(), inspect(), page_crops(): profiles, limits, quarantine
 ├── sandbox.py                   # The analysis child: python -P -m pdf_probe.sandbox, JSON over pipes
 ├── batch.py                     # Many files: collect PDFs from directories, scan in parallel, in order
 ├── cli.py                       # argparse, stdout/stderr presentation, exit codes. No detection logic
@@ -34,6 +34,7 @@ pdf_probe/
 │   ├── structure.py             # Revisions, signatures, unreferenced objects (bounded walk)
 │   └── pdfobjects.py            # Defensive, bounded access to pypdf objects from untrusted files
 ├── render.py                    # Render diff: each span's ink, page rendered with vs without text
+├── crops.py                     # Page crops around findings for the HTML report (in the child)
 ├── detectors/
 │   ├── __init__.py              # Detector protocol, @register, run_all() with refine(), finding ids
 │   ├── builtin.py               # The built-in detector modules, in registration order
@@ -68,6 +69,7 @@ pdf_probe/
 ├── report/                      # Reports about a scan (D-031): render(items, path) by suffix
 │   ├── json_report.py           # .json: the result(s), indented
 │   ├── markdown_report.py       # .md: for a person, PDF text escaped or fenced
+│   ├── html_report.py           # .html: self-contained, CSP, page crops
 │   └── sarif_report.py          # .sarif: SARIF 2.1.0 for code scanning
 ├── markdown.py                  # Escaping untrusted text for Markdown
 ├── tokens.py                    # Token estimates without a tokenizer (D-029)

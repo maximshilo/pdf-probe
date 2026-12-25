@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `--report report.html` writes a self-contained HTML report to open in a browser: the verdict, every finding with its evidence and the text concerned, and a crop of the page around each finding with its box outlined. No script and no external resources; light and dark themes. `pdf_probe.page_crops()` renders the crops in the isolated analysis process.
 - `--report results.sarif` writes SARIF 2.1.0 for code scanning (GitHub's Security tab and others): one result per finding with a severity GitHub can rank, a stable fingerprint, the page and box in its properties, and no text from the PDF in any message.
 - `--report PATH` writes a report about the scan, separate from the Markdown: `.json` (the result, indented) or `.md` (for a person: verdict, findings with evidence, the text concerned in code blocks, gaps and omissions). Repeat it for several formats; with several PDFs one report covers them all. `pdf_probe.report.render()` does the same from Python.
 - Detection of messages smuggled in runs of Unicode variation selectors (one selector per byte after a visible character, the "emoji smuggling" trick): reported as technique `variation_selectors` with the message decoded, `flagged` when it reads like an instruction. Ordinary variation sequences (an emoji's colour form, a CJK ideograph's variant) are left alone. The benchmark's synthetic corpus gains the technique and a matched confounder.
