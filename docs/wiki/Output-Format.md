@@ -87,7 +87,7 @@ with a new pdf-probe release, and `schema` says which version it is):
 
 | Field | Meaning |
 |-------|---------|
-| `schema` | `1`. |
+| `schema` | `2` (since 0.6; 0.4 and 0.5 wrote `1`). |
 | `tool_version` | The pdf-probe version that produced it. |
 | `file`, `sha256`, `pages` | The file's name (no directories), its SHA-256, its page count. |
 | `profile` | `fast`, `standard` or `thorough`. |
@@ -95,9 +95,24 @@ with a new pdf-probe release, and `schema` says which version it is):
 | `verdict.reasons` | Up to three short sentences, in pdf-probe's words, explaining the tier. |
 | `findings` | What was found (see below), ordered by page and position. |
 | `gaps` | Analysis steps that failed or were cut short: `step` and `reason`. |
-| `stats` | `seconds`, `spans` (text spans read), `removed_spans`, `rendered_pages`. |
+| `stats` | `seconds`, `spans` (text spans read), `removed_spans`, `rendered_pages`; `content_tokens`, the Markdown's estimated tokens (`null` without Markdown), and `text_tokens`, the estimated tokens of the document's plain extracted text, hidden text included: what a pipeline without pdf-probe would pass on. Both are estimates (see below). |
 | `error` | For `quarantine`: why the file couldn't be analysed. Otherwise `null`. |
 | `content` | Always `null` in `--json` output; the Markdown goes to its own file. |
+| `omissions` | What the Markdown leaves out, and why (empty without Markdown): see below. |
+| `options` | How the Markdown was written (`null` without Markdown): `hidden`, `links`, `spotlight`, `nfkc`, `max_tokens`, `pages`. |
+
+Each omission has a `kind`, a `reason` in pdf-probe's words, the `page`,
+how many `spans` and `chars` it covers, and, for hidden text, the
+`finding` behind it. Kinds: `hidden` (text a finding of severity `low` or
+above refers to), `furniture` (running headers, footers, page numbers;
+`sample` holds some of the text, **untrusted**), `truncated` and
+`out_of_range` (a token budget or page range), `invisible_characters`.
+
+**Token counts are estimates.** pdf-probe doesn't ship a tokenizer: every
+model counts differently, and a tokenizer would mean a dependency and a
+download. The estimate weighs the kinds of pieces tokenizers split text
+into; on the benchmark's ordinary documents it is within 10% of OpenAI's
+`o200k_base` count for 92% of texts (see `bench/results/`).
 
 Each finding:
 

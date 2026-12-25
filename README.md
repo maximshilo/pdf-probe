@@ -70,7 +70,7 @@ invoice.pdf: flagged (5 findings: 4 high, 1 medium)
   high    p.1    Text drawn in invisible render mode (render + attribute + wording)
   high    -      Instruction-like text in the document metadata (wording + structure)
   medium  p.1    Text placed outside the page (attribute)
-Wrote invoice.md without 4 hidden passages.
+Wrote invoice.md: ≈60 tokens (plain text ≈65), without 4 hidden passages.
 invoice.md
 ```
 
@@ -159,7 +159,7 @@ print(result.verdict.tier)          # Tier.FLAGGED
 for finding in result.findings:
     print(finding.severity, finding.title, finding.page)
 markdown = result.content           # the visible text, hidden passages removed
-result.to_json()                    # versioned JSON ("schema": 1)
+result.to_json()                    # versioned JSON ("schema": 2)
 ```
 
 Each file is analysed in a separate process with a timeout and size,

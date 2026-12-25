@@ -492,11 +492,22 @@ def _summary(result: ScanResult, pdf: Path, output: str | None, stream: TextIO) 
         noun = "analysis gap" if len(result.gaps) == 1 else "analysis gaps"
         lines.append(f"  Note: {len(result.gaps)} {noun}: {result.gaps[0].reason}")
     if output not in (None, "-"):
-        passages = sum(1 for f in result.findings if f.severity >= Severity.LOW and f.span_ids)
-        if passages:
-            noun = "passage" if passages == 1 else "passages"
-            lines.append(f"Wrote {for_terminal(str(output))} without {passages} hidden {noun}.")
+        lines.append(_wrote(result, str(output)))
     stream.write("\n".join(lines) + "\n")
+
+
+def _wrote(result: ScanResult, output: str) -> str:
+    """`Wrote x.md: ≈1,234 tokens (plain text ≈1,890), without 4 hidden passages.`"""
+    line = f"Wrote {for_terminal(output)}"
+    stats = result.stats
+    if stats.content_tokens is not None:
+        line += f": ≈{stats.content_tokens:,} tokens"
+        if stats.text_tokens:
+            line += f" (plain text ≈{stats.text_tokens:,})"
+    passages = sum(1 for f in result.findings if f.severity >= Severity.LOW and f.span_ids)
+    if passages:
+        line += f", without {passages} hidden passage{'s' if passages != 1 else ''}"
+    return line + "."
 
 
 def _where(finding: Finding) -> str:

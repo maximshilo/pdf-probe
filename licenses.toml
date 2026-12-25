@@ -38,3 +38,10 @@ libjpeg-turbo IJG/BSD, OpenJPEG BSD-2, lcms2 MIT, libpng, zlib, ICU, HarfBuzz MI
 abseil Apache-2.0). Only the musllinux wheels bundle libgcc/libstdc++, under the GCC \
 Runtime Library Exception, which places no copyleft obligations on pdf-probe. \
 Reviewed for P002 (D-018)."""
+"tiktoken" = """MIT (its LICENSE file, Copyright OpenAI); the metadata puts the whole licence \
+text in the License field instead of an SPDX identifier. Only in the `bench` extra, \
+which counts tokens for the benchmark (P003-T009, D-029); never imported by pdf-probe."""
+"regex" = """Apache-2.0 AND CNRI-Python: the module is Apache-2.0 and the parts derived from \
+CPython's sre engine are under the CNRI Python licence, a permissive, OSI-approved \
+licence like the PSF's, with no copyleft. A dependency of tiktoken, in the `bench` \
+extra only (P003-T009)."""

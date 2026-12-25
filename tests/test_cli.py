@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -67,7 +68,11 @@ def test_a_bare_path_is_a_scan_that_writes_the_content(run, tmp_path: Path) -> N
     assert out == f"{pdf.with_suffix('.md')}\n"
     content = pdf.with_suffix(".md").read_text(encoding="utf-8")
     assert content.startswith("> pdf-probe ") and "An ordinary sentence." in content
-    assert err == "clean.pdf: clean\n"
+    first, wrote = err.splitlines()
+    assert first == "clean.pdf: clean"
+    assert re.fullmatch(
+        rf"Wrote {re.escape(str(pdf.with_suffix('.md')))}: ≈\d+ tokens \(plain text ≈\d+\)\.", wrote
+    )
 
 
 def test_flagged_exits_1_and_summarises_without_pdf_text(run, tmp_path: Path) -> None:
@@ -77,7 +82,11 @@ def test_flagged_exits_1_and_summarises_without_pdf_text(run, tmp_path: Path) ->
     assert lines[0] == "flagged.pdf: flagged (1 finding: 1 high)"
     assert lines[1].split()[:2] == ["high", "p.1"]
     assert "Text in the same colour as its background" in lines[1]
-    assert lines[2] == f"Wrote {tmp_path / 'flagged.md'} without 1 hidden passage."
+    assert re.fullmatch(
+        rf"Wrote {re.escape(str(tmp_path / 'flagged.md'))}: ≈\d+ tokens \(plain text ≈\d+\), "
+        r"without 1 hidden passage\.",
+        lines[2],
+    )
     assert MARKER not in err and MARKER not in out
     assert MARKER not in (tmp_path / "flagged.md").read_text(encoding="utf-8")
 
@@ -106,7 +115,7 @@ def test_json_prints_the_result_and_writes_no_markdown(run, tmp_path: Path) -> N
     assert code == 1
     data = json.loads(out)
     assert out.count("\n") == 1
-    assert data["schema"] == 1 and data["verdict"]["tier"] == "flagged"
+    assert data["schema"] == 2 and data["verdict"]["tier"] == "flagged"
     assert data["content"] is None and data["file"] == "flagged.pdf"
     assert not pdf.with_suffix(".md").exists()
     assert err.startswith("flagged.pdf: flagged")

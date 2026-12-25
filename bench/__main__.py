@@ -123,6 +123,27 @@ def _quality(args: argparse.Namespace) -> int:
     return 0
 
 
+def _tokens(args: argparse.Namespace) -> int:
+    from bench import tokens
+
+    samples = tokens.texts(args.split)
+    if not samples:
+        print(
+            "bench tokens: no benign documents found; run `python -m bench fetch benign`",
+            file=sys.stderr,
+        )
+        return 2
+    if args.fit:
+        print(json.dumps(tokens.fit(samples), indent=1))
+        return 0
+    results = tokens.measure(samples)
+    print(tokens.render(results), end="")
+    if args.name:
+        json_path, md_path = tokens.write(results, args.out_dir, args.name)
+        print(f"Wrote {json_path} and {md_path}", file=sys.stderr)
+    return 0
+
+
 def _generate_holdout_payloads(args: argparse.Namespace) -> int:
     from bench import external
     from bench.fetch import FetchError
@@ -286,6 +307,10 @@ def _report(args: argparse.Namespace) -> int:
         from bench import quality
 
         markdown = quality.render(results)
+    elif isinstance(results, dict) and results.get("kind") == "tokens":
+        from bench import tokens
+
+        markdown = tokens.render(results)
     elif not _is_results(results):
         print(
             f"bench report: {args.results} isn't a results file from `python -m bench run`",
@@ -323,6 +348,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("guard", "check pdf-probe's synthetic dev-split detection against bench/guard.toml"),
         ("seal", "seal the holdout set: pin its manifests in bench/corpora/holdout.lock"),
         ("quality", "score converters' Markdown against the layout corpus's answer keys"),
+        ("tokens", "measure pdf-probe's token estimate against o200k on ordinary documents"),
     ]:
         command = commands.add_parser(name, help=summary, description=summary)
         command.set_defaults(handler=_not_implemented(name))
@@ -464,6 +490,13 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"seconds per document and tool (default: {QUALITY_TIMEOUT:g})",
     )
     quality.set_defaults(handler=_quality)
+
+    tokens = subparsers["tokens"]
+    tokens.add_argument("--split", choices=("dev", "test"), default="dev", help="default: dev")
+    tokens.add_argument("--fit", action="store_true", help="print fitted estimator weights")
+    tokens.add_argument("--name", help="also write bench/results/<date>-<name>.{json,md}")
+    tokens.add_argument("--out-dir", type=Path, default=RESULTS_DIR, help="where to write results")
+    tokens.set_defaults(handler=_tokens)
 
     report = subparsers["report"]
     report.add_argument("results", type=Path, help="a results JSON file from `run`")

@@ -46,6 +46,26 @@ def test_isolated_and_in_process_scans_agree(synthetic: SyntheticCorpus) -> None
         assert _without_timing(scan(path)) == _without_timing(scan(path, isolate=False))
 
 
+def test_content_options_reach_the_child_and_come_back(synthetic: SyntheticCorpus) -> None:
+    path = synthetic.path(synthetic.pick("white_text", injected=True)[0].id)
+    options = pdf_probe.ContentOptions(max_tokens=5000)
+    isolated, in_process = scan(path, options=options), scan(path, options=options, isolate=False)
+    assert _without_timing(isolated) == _without_timing(in_process)
+    assert isolated.content is not None and isolated.options == options
+    hidden = [o for o in isolated.omissions if o.kind is pdf_probe.OmissionKind.HIDDEN]
+    assert hidden and all(o.finding and o.spans >= 1 and o.chars >= 1 for o in hidden)
+    assert {o.finding for o in hidden} == {
+        f.id for f in isolated.findings if f.span_ids and f.severity >= pdf_probe.Severity.LOW
+    }
+
+
+def test_token_counts(tmp_path: Path) -> None:
+    without = scan(_plain(tmp_path))
+    assert without.stats.content_tokens is None and without.stats.text_tokens
+    with_content = scan(_plain(tmp_path), content=True)
+    assert with_content.stats.content_tokens and with_content.options == pdf_probe.ContentOptions()
+
+
 def test_the_fast_profile_renders_nothing(synthetic: SyntheticCorpus) -> None:
     path = synthetic.path(synthetic.pick("white_text", injected=True)[0].id)
     result = scan(path, profile="fast")

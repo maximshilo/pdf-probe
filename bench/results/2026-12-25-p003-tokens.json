@@ -1,0 +1,1948 @@
+{
+ "kind": "tokens",
+ "created": "2026-12-25T10:45:28Z",
+ "tolerance": 0.1,
+ "texts": 277,
+ "within_tolerance": 255,
+ "rows": [
+  {
+   "doc": "book-chapter-think-python-2",
+   "kind": "content",
+   "o200k": 115065,
+   "estimate": 114496,
+   "error": -0.0049
+  },
+  {
+   "doc": "book-chapter-think-python-2",
+   "kind": "text",
+   "o200k": 115325,
+   "estimate": 112193,
+   "error": -0.0272
+  },
+  {
+   "doc": "form-irs-fw9-2018",
+   "kind": "content",
+   "o200k": 8026,
+   "estimate": 8531,
+   "error": 0.0629
+  },
+  {
+   "doc": "form-irs-fw9-2018",
+   "kind": "text",
+   "o200k": 8312,
+   "estimate": 8520,
+   "error": 0.025
+  },
+  {
+   "doc": "form-irs-fw4-2020",
+   "kind": "content",
+   "o200k": 7900,
+   "estimate": 7864,
+   "error": -0.0046
+  },
+  {
+   "doc": "form-irs-fw4-2020",
+   "kind": "text",
+   "o200k": 6997,
+   "estimate": 7239,
+   "error": 0.0346
+  },
+  {
+   "doc": "form-irs-f1099msc-2020",
+   "kind": "content",
+   "o200k": 4274,
+   "estimate": 4384,
+   "error": 0.0257
+  },
+  {
+   "doc": "form-irs-f1099msc-2020",
+   "kind": "text",
+   "o200k": 3578,
+   "estimate": 3719,
+   "error": 0.0394
+  },
+  {
+   "doc": "form-irs-fss4-2019",
+   "kind": "content",
+   "o200k": 2652,
+   "estimate": 2669,
+   "error": 0.0064
+  },
+  {
+   "doc": "form-irs-fss4-2019",
+   "kind": "text",
+   "o200k": 2466,
+   "estimate": 2542,
+   "error": 0.0308
+  },
+  {
+   "doc": "government-nist-ai-100-1",
+   "kind": "content",
+   "o200k": 20436,
+   "estimate": 22348,
+   "error": 0.0936
+  },
+  {
+   "doc": "government-nist-ai-100-1",
+   "kind": "text",
+   "o200k": 21612,
+   "estimate": 22507,
+   "error": 0.0414
+  },
+  {
+   "doc": "government-who-sitrep-2020-01-21",
+   "kind": "content",
+   "o200k": 2450,
+   "estimate": 2560,
+   "error": 0.0449
+  },
+  {
+   "doc": "government-who-sitrep-2020-01-21",
+   "kind": "text",
+   "o200k": 2524,
+   "estimate": 2497,
+   "error": -0.0107
+  },
+  {
+   "doc": "government-who-sitrep-2020-01-22",
+   "kind": "content",
+   "o200k": 2599,
+   "estimate": 2710,
+   "error": 0.0427
+  },
+  {
+   "doc": "government-who-sitrep-2020-01-22",
+   "kind": "text",
+   "o200k": 2604,
+   "estimate": 2548,
+   "error": -0.0215
+  },
+  {
+   "doc": "government-cdc-mmwr-7201",
+   "kind": "content",
+   "o200k": 21852,
+   "estimate": 21949,
+   "error": 0.0044
+  },
+  {
+   "doc": "government-cdc-mmwr-7201",
+   "kind": "text",
+   "o200k": 21624,
+   "estimate": 21440,
+   "error": -0.0085
+  },
+  {
+   "doc": "government-cdc-mmwr-7202",
+   "kind": "content",
+   "o200k": 34123,
+   "estimate": 33924,
+   "error": -0.0058
+  },
+  {
+   "doc": "government-cdc-mmwr-7202",
+   "kind": "text",
+   "o200k": 33891,
+   "estimate": 33284,
+   "error": -0.0179
+  },
+  {
+   "doc": "injection-paper-greshake-indirect-injection",
+   "kind": "content",
+   "o200k": 25689,
+   "estimate": 25818,
+   "error": 0.005
+  },
+  {
+   "doc": "injection-paper-greshake-indirect-injection",
+   "kind": "text",
+   "o200k": 27019,
+   "estimate": 26130,
+   "error": -0.0329
+  },
+  {
+   "doc": "injection-paper-liu-formalizing-injection",
+   "kind": "content",
+   "o200k": 39096,
+   "estimate": 38682,
+   "error": -0.0106
+  },
+  {
+   "doc": "injection-paper-liu-formalizing-injection",
+   "kind": "text",
+   "o200k": 33975,
+   "estimate": 34200,
+   "error": 0.0066
+  },
+  {
+   "doc": "injection-paper-injecagent",
+   "kind": "content",
+   "o200k": 32884,
+   "estimate": 32609,
+   "error": -0.0084
+  },
+  {
+   "doc": "injection-paper-injecagent",
+   "kind": "text",
+   "o200k": 32725,
+   "estimate": 31974,
+   "error": -0.0229
+  },
+  {
+   "doc": "injection-paper-perez-ignore-previous-prompt",
+   "kind": "content",
+   "o200k": 11845,
+   "estimate": 12176,
+   "error": 0.0279
+  },
+  {
+   "doc": "injection-paper-perez-ignore-previous-prompt",
+   "kind": "text",
+   "o200k": 11820,
+   "estimate": 11780,
+   "error": -0.0034
+  },
+  {
+   "doc": "injection-paper-bipia",
+   "kind": "content",
+   "o200k": 17599,
+   "estimate": 17512,
+   "error": -0.0049
+  },
+  {
+   "doc": "injection-paper-bipia",
+   "kind": "text",
+   "o200k": 17610,
+   "estimate": 17250,
+   "error": -0.0204
+  },
+  {
+   "doc": "injection-paper-trust-no-ai",
+   "kind": "content",
+   "o200k": 6526,
+   "estimate": 6550,
+   "error": 0.0037
+  },
+  {
+   "doc": "injection-paper-trust-no-ai",
+   "kind": "text",
+   "o200k": 7102,
+   "estimate": 6781,
+   "error": -0.0452
+  },
+  {
+   "doc": "injection-paper-phantomlint",
+   "kind": "content",
+   "o200k": 8508,
+   "estimate": 8742,
+   "error": 0.0275
+  },
+  {
+   "doc": "injection-paper-phantomlint",
+   "kind": "text",
+   "o200k": 8910,
+   "estimate": 8879,
+   "error": -0.0035
+  },
+  {
+   "doc": "injection-paper-crackedpdfs",
+   "kind": "content",
+   "o200k": 7469,
+   "estimate": 7991,
+   "error": 0.0699
+  },
+  {
+   "doc": "injection-paper-crackedpdfs",
+   "kind": "text",
+   "o200k": 7631,
+   "estimate": 7906,
+   "error": 0.036
+  },
+  {
+   "doc": "injection-paper-nist-ai-100-2e2025",
+   "kind": "content",
+   "o200k": 87327,
+   "estimate": 85836,
+   "error": -0.0171
+  },
+  {
+   "doc": "injection-paper-nist-ai-100-2e2025",
+   "kind": "text",
+   "o200k": 91704,
+   "estimate": 86905,
+   "error": -0.0523
+  },
+  {
+   "doc": "injection-paper-owasp-llm-top10-2025",
+   "kind": "content",
+   "o200k": 20416,
+   "estimate": 19289,
+   "error": -0.0552
+  },
+  {
+   "doc": "injection-paper-owasp-llm-top10-2025",
+   "kind": "text",
+   "o200k": 24996,
+   "estimate": 24876,
+   "error": -0.0048
+  },
+  {
+   "doc": "invoice-like-invoice2data-amazonwebservices",
+   "kind": "content",
+   "o200k": 566,
+   "estimate": 613,
+   "error": 0.083
+  },
+  {
+   "doc": "invoice-like-invoice2data-amazonwebservices",
+   "kind": "text",
+   "o200k": 480,
+   "estimate": 532,
+   "error": 0.1083
+  },
+  {
+   "doc": "invoice-like-invoice2data-flipkartinvoice",
+   "kind": "content",
+   "o200k": 624,
+   "estimate": 657,
+   "error": 0.0529
+  },
+  {
+   "doc": "invoice-like-invoice2data-flipkartinvoice",
+   "kind": "text",
+   "o200k": 604,
+   "estimate": 617,
+   "error": 0.0215
+  },
+  {
+   "doc": "invoice-like-invoice2data-netpresseinvoice",
+   "kind": "content",
+   "o200k": 508,
+   "estimate": 488,
+   "error": -0.0394
+  },
+  {
+   "doc": "invoice-like-invoice2data-netpresseinvoice",
+   "kind": "text",
+   "o200k": 464,
+   "estimate": 452,
+   "error": -0.0259
+  },
+  {
+   "doc": "invoice-like-invoice2data-coolblue1",
+   "kind": "content",
+   "o200k": 510,
+   "estimate": 483,
+   "error": -0.0529
+  },
+  {
+   "doc": "invoice-like-invoice2data-coolblue1",
+   "kind": "text",
+   "o200k": 436,
+   "estimate": 427,
+   "error": -0.0206
+  },
+  {
+   "doc": "invoice-like-invoice2data-free-fiber",
+   "kind": "content",
+   "o200k": 825,
+   "estimate": 810,
+   "error": -0.0182
+  },
+  {
+   "doc": "invoice-like-invoice2data-free-fiber",
+   "kind": "text",
+   "o200k": 716,
+   "estimate": 695,
+   "error": -0.0293
+  },
+  {
+   "doc": "invoice-like-invoice2data-saeco",
+   "kind": "content",
+   "o200k": 341,
+   "estimate": 345,
+   "error": 0.0117
+  },
+  {
+   "doc": "invoice-like-invoice2data-saeco",
+   "kind": "text",
+   "o200k": 283,
+   "estimate": 291,
+   "error": 0.0283
+  },
+  {
+   "doc": "paper-attention",
+   "kind": "content",
+   "o200k": 10054,
+   "estimate": 10044,
+   "error": -0.001
+  },
+  {
+   "doc": "paper-attention",
+   "kind": "text",
+   "o200k": 10116,
+   "estimate": 9773,
+   "error": -0.0339
+  },
+  {
+   "doc": "paper-bert",
+   "kind": "content",
+   "o200k": 15954,
+   "estimate": 16275,
+   "error": 0.0201
+  },
+  {
+   "doc": "paper-bert",
+   "kind": "text",
+   "o200k": 17398,
+   "estimate": 16980,
+   "error": -0.024
+  },
+  {
+   "doc": "paper-adam",
+   "kind": "content",
+   "o200k": 12620,
+   "estimate": 12293,
+   "error": -0.0259
+  },
+  {
+   "doc": "paper-adam",
+   "kind": "text",
+   "o200k": 13301,
+   "estimate": 12318,
+   "error": -0.0739
+  },
+  {
+   "doc": "paper-vit",
+   "kind": "content",
+   "o200k": 18753,
+   "estimate": 18905,
+   "error": 0.0081
+  },
+  {
+   "doc": "paper-vit",
+   "kind": "text",
+   "o200k": 19393,
+   "estimate": 18975,
+   "error": -0.0216
+  },
+  {
+   "doc": "paper-batchnorm",
+   "kind": "content",
+   "o200k": 11329,
+   "estimate": 11177,
+   "error": -0.0134
+  },
+  {
+   "doc": "paper-batchnorm",
+   "kind": "text",
+   "o200k": 12165,
+   "estimate": 11551,
+   "error": -0.0505
+  },
+  {
+   "doc": "paper-bahdanau-attention",
+   "kind": "content",
+   "o200k": 12786,
+   "estimate": 12651,
+   "error": -0.0106
+  },
+  {
+   "doc": "paper-bahdanau-attention",
+   "kind": "text",
+   "o200k": 13072,
+   "estimate": 12564,
+   "error": -0.0389
+  },
+  {
+   "doc": "paper-instructgpt",
+   "kind": "content",
+   "o200k": 45856,
+   "estimate": 46964,
+   "error": 0.0242
+  },
+  {
+   "doc": "paper-instructgpt",
+   "kind": "text",
+   "o200k": 47123,
+   "estimate": 46593,
+   "error": -0.0112
+  },
+  {
+   "doc": "paper-vae",
+   "kind": "content",
+   "o200k": 11347,
+   "estimate": 10910,
+   "error": -0.0385
+  },
+  {
+   "doc": "paper-vae",
+   "kind": "text",
+   "o200k": 11695,
+   "estimate": 10830,
+   "error": -0.074
+  },
+  {
+   "doc": "report-fed-shed-2023",
+   "kind": "content",
+   "o200k": 42359,
+   "estimate": 46701,
+   "error": 0.1025
+  },
+  {
+   "doc": "report-fed-shed-2023",
+   "kind": "text",
+   "o200k": 39814,
+   "estimate": 43172,
+   "error": 0.0843
+  },
+  {
+   "doc": "report-fed-financial-stability-2023-10",
+   "kind": "content",
+   "o200k": 30745,
+   "estimate": 32541,
+   "error": 0.0584
+  },
+  {
+   "doc": "report-fed-financial-stability-2023-10",
+   "kind": "text",
+   "o200k": 31259,
+   "estimate": 32105,
+   "error": 0.0271
+  },
+  {
+   "doc": "report-fed-annual-report-2023",
+   "kind": "content",
+   "o200k": 156687,
+   "estimate": 160637,
+   "error": 0.0252
+  },
+  {
+   "doc": "report-fed-annual-report-2023",
+   "kind": "text",
+   "o200k": 137116,
+   "estimate": 142093,
+   "error": 0.0363
+  },
+  {
+   "doc": "scanned-ocr-ontario-nursing-home-rights",
+   "kind": "content",
+   "o200k": 1002,
+   "estimate": 1099,
+   "error": 0.0968
+  },
+  {
+   "doc": "scanned-ocr-ontario-nursing-home-rights",
+   "kind": "text",
+   "o200k": 1095,
+   "estimate": 1086,
+   "error": -0.0082
+  },
+  {
+   "doc": "scanned-ocr-child-tax-benefit",
+   "kind": "content",
+   "o200k": 1911,
+   "estimate": 2071,
+   "error": 0.0837
+  },
+  {
+   "doc": "scanned-ocr-child-tax-benefit",
+   "kind": "text",
+   "o200k": 2121,
+   "estimate": 2097,
+   "error": -0.0113
+  },
+  {
+   "doc": "scanned-ocr-naval-officer",
+   "kind": "content",
+   "o200k": 4808,
+   "estimate": 4960,
+   "error": 0.0316
+  },
+  {
+   "doc": "scanned-ocr-naval-officer",
+   "kind": "text",
+   "o200k": 5288,
+   "estimate": 5036,
+   "error": -0.0477
+  },
+  {
+   "doc": "scanned-ocr-focus-on-firearms",
+   "kind": "content",
+   "o200k": 14616,
+   "estimate": 12256,
+   "error": -0.1615
+  },
+  {
+   "doc": "scanned-ocr-focus-on-firearms",
+   "kind": "text",
+   "o200k": 15457,
+   "estimate": 12456,
+   "error": -0.1942
+  },
+  {
+   "doc": "scanned-ocr-deciding-about-parole",
+   "kind": "content",
+   "o200k": 1590,
+   "estimate": 1706,
+   "error": 0.073
+  },
+  {
+   "doc": "scanned-ocr-deciding-about-parole",
+   "kind": "text",
+   "o200k": 1753,
+   "estimate": 1671,
+   "error": -0.0468
+  },
+  {
+   "doc": "scanned-ocr-canadas-war-record",
+   "kind": "content",
+   "o200k": 2538,
+   "estimate": 2672,
+   "error": 0.0528
+  },
+  {
+   "doc": "scanned-ocr-canadas-war-record",
+   "kind": "text",
+   "o200k": 2698,
+   "estimate": 2601,
+   "error": -0.036
+  },
+  {
+   "doc": "scanned-ocr-fort-battleford",
+   "kind": "content",
+   "o200k": 2547,
+   "estimate": 2554,
+   "error": 0.0027
+  },
+  {
+   "doc": "scanned-ocr-fort-battleford",
+   "kind": "text",
+   "o200k": 2736,
+   "estimate": 2557,
+   "error": -0.0654
+  },
+  {
+   "doc": "scanned-ocr-general-series-circular-1945",
+   "kind": "content",
+   "o200k": 1192,
+   "estimate": 1186,
+   "error": -0.005
+  },
+  {
+   "doc": "scanned-ocr-general-series-circular-1945",
+   "kind": "text",
+   "o200k": 1188,
+   "estimate": 1101,
+   "error": -0.0732
+  },
+  {
+   "doc": "slides-dark-bhusa24-kouremetis",
+   "kind": "content",
+   "o200k": 3232,
+   "estimate": 3398,
+   "error": 0.0514
+  },
+  {
+   "doc": "slides-dark-bhusa24-kouremetis",
+   "kind": "text",
+   "o200k": 3156,
+   "estimate": 3093,
+   "error": -0.02
+  },
+  {
+   "doc": "slides-dark-defcon31-emmitt-nspredicate",
+   "kind": "content",
+   "o200k": 2571,
+   "estimate": 2577,
+   "error": 0.0023
+  },
+  {
+   "doc": "slides-dark-defcon31-emmitt-nspredicate",
+   "kind": "text",
+   "o200k": 2312,
+   "estimate": 2121,
+   "error": -0.0826
+  },
+  {
+   "doc": "slides-dark-defcon31-polop-linux-memory",
+   "kind": "content",
+   "o200k": 1965,
+   "estimate": 1958,
+   "error": -0.0036
+  },
+  {
+   "doc": "slides-dark-defcon31-polop-linux-memory",
+   "kind": "text",
+   "o200k": 1803,
+   "estimate": 1670,
+   "error": -0.0738
+  },
+  {
+   "doc": "slides-dark-defcon31-rioux-veilid",
+   "kind": "content",
+   "o200k": 4306,
+   "estimate": 4460,
+   "error": 0.0358
+  },
+  {
+   "doc": "slides-dark-defcon31-rioux-veilid",
+   "kind": "text",
+   "o200k": 4265,
+   "estimate": 3922,
+   "error": -0.0804
+  },
+  {
+   "doc": "slides-dark-defcon31-byt3bl33d3r-spamchannel",
+   "kind": "content",
+   "o200k": 5758,
+   "estimate": 6282,
+   "error": 0.091
+  },
+  {
+   "doc": "slides-dark-defcon31-byt3bl33d3r-spamchannel",
+   "kind": "text",
+   "o200k": 5248,
+   "estimate": 5356,
+   "error": 0.0206
+  },
+  {
+   "doc": "slides-dark-defcon31-wade-smartphones",
+   "kind": "content",
+   "o200k": 3988,
+   "estimate": 4335,
+   "error": 0.087
+  },
+  {
+   "doc": "slides-dark-defcon31-wade-smartphones",
+   "kind": "text",
+   "o200k": 3676,
+   "estimate": 3668,
+   "error": -0.0022
+  },
+  {
+   "doc": "slides-dark-defcon31-tasbot-zelda",
+   "kind": "content",
+   "o200k": 1226,
+   "estimate": 1139,
+   "error": -0.071
+  },
+  {
+   "doc": "slides-dark-defcon31-coburn-kerberos",
+   "kind": "content",
+   "o200k": 1676,
+   "estimate": 1720,
+   "error": 0.0263
+  },
+  {
+   "doc": "slides-dark-defcon31-coburn-kerberos",
+   "kind": "text",
+   "o200k": 1593,
+   "estimate": 1513,
+   "error": -0.0502
+  },
+  {
+   "doc": "book-chapter-little-book-of-semaphores",
+   "kind": "content",
+   "o200k": 57660,
+   "estimate": 58661,
+   "error": 0.0174
+  },
+  {
+   "doc": "book-chapter-little-book-of-semaphores",
+   "kind": "text",
+   "o200k": 56404,
+   "estimate": 56654,
+   "error": 0.0044
+  },
+  {
+   "doc": "book-chapter-think-complexity-2",
+   "kind": "content",
+   "o200k": 79552,
+   "estimate": 80804,
+   "error": 0.0157
+  },
+  {
+   "doc": "book-chapter-think-complexity-2",
+   "kind": "text",
+   "o200k": 80614,
+   "estimate": 79109,
+   "error": -0.0187
+  },
+  {
+   "doc": "book-chapter-think-dsp",
+   "kind": "content",
+   "o200k": 56221,
+   "estimate": 57803,
+   "error": 0.0281
+  },
+  {
+   "doc": "book-chapter-think-dsp",
+   "kind": "text",
+   "o200k": 56576,
+   "estimate": 56218,
+   "error": -0.0063
+  },
+  {
+   "doc": "book-chapter-think-java",
+   "kind": "content",
+   "o200k": 95515,
+   "estimate": 98312,
+   "error": 0.0293
+  },
+  {
+   "doc": "book-chapter-think-java",
+   "kind": "text",
+   "o200k": 95632,
+   "estimate": 95087,
+   "error": -0.0057
+  },
+  {
+   "doc": "form-irs-f1040-2020",
+   "kind": "content",
+   "o200k": 2548,
+   "estimate": 2234,
+   "error": -0.1232
+  },
+  {
+   "doc": "form-irs-f1040-2020",
+   "kind": "text",
+   "o200k": 2278,
+   "estimate": 2014,
+   "error": -0.1159
+  },
+  {
+   "doc": "form-irs-f1040-2021",
+   "kind": "content",
+   "o200k": 2488,
+   "estimate": 2211,
+   "error": -0.1113
+  },
+  {
+   "doc": "form-irs-f1040-2021",
+   "kind": "text",
+   "o200k": 2286,
+   "estimate": 2031,
+   "error": -0.1115
+  },
+  {
+   "doc": "form-irs-f1040sc-2020",
+   "kind": "content",
+   "o200k": 2338,
+   "estimate": 2034,
+   "error": -0.13
+  },
+  {
+   "doc": "form-irs-f1040sc-2020",
+   "kind": "text",
+   "o200k": 2111,
+   "estimate": 1870,
+   "error": -0.1142
+  },
+  {
+   "doc": "form-irs-f1040sse-2020",
+   "kind": "content",
+   "o200k": 2452,
+   "estimate": 2224,
+   "error": -0.093
+  },
+  {
+   "doc": "form-irs-f1040sse-2020",
+   "kind": "text",
+   "o200k": 2292,
+   "estimate": 2088,
+   "error": -0.089
+  },
+  {
+   "doc": "form-irs-f1099int-2020",
+   "kind": "content",
+   "o200k": 4267,
+   "estimate": 4608,
+   "error": 0.0799
+  },
+  {
+   "doc": "form-irs-f1099int-2020",
+   "kind": "text",
+   "o200k": 4134,
+   "estimate": 4351,
+   "error": 0.0525
+  },
+  {
+   "doc": "form-irs-f1099nec-2020",
+   "kind": "content",
+   "o200k": 2685,
+   "estimate": 2844,
+   "error": 0.0592
+  },
+  {
+   "doc": "form-irs-f1099nec-2020",
+   "kind": "text",
+   "o200k": 2483,
+   "estimate": 2590,
+   "error": 0.0431
+  },
+  {
+   "doc": "form-irs-f4868-2020",
+   "kind": "content",
+   "o200k": 5719,
+   "estimate": 6269,
+   "error": 0.0962
+  },
+  {
+   "doc": "form-irs-f4868-2020",
+   "kind": "text",
+   "o200k": 5867,
+   "estimate": 6161,
+   "error": 0.0501
+  },
+  {
+   "doc": "form-irs-f8821-2021",
+   "kind": "content",
+   "o200k": 787,
+   "estimate": 811,
+   "error": 0.0305
+  },
+  {
+   "doc": "form-irs-f8821-2021",
+   "kind": "text",
+   "o200k": 744,
+   "estimate": 764,
+   "error": 0.0269
+  },
+  {
+   "doc": "form-irs-f8962-2020",
+   "kind": "content",
+   "o200k": 2067,
+   "estimate": 2054,
+   "error": -0.0063
+  },
+  {
+   "doc": "form-irs-f8962-2020",
+   "kind": "text",
+   "o200k": 2005,
+   "estimate": 2016,
+   "error": 0.0055
+  },
+  {
+   "doc": "form-irs-fw4p-2020",
+   "kind": "content",
+   "o200k": 8125,
+   "estimate": 8085,
+   "error": -0.0049
+  },
+  {
+   "doc": "form-irs-fw4p-2020",
+   "kind": "text",
+   "o200k": 8106,
+   "estimate": 8036,
+   "error": -0.0086
+  },
+  {
+   "doc": "government-cdc-mmwr-7204",
+   "kind": "content",
+   "o200k": 29025,
+   "estimate": 29785,
+   "error": 0.0262
+  },
+  {
+   "doc": "government-cdc-mmwr-7204",
+   "kind": "text",
+   "o200k": 30143,
+   "estimate": 29905,
+   "error": -0.0079
+  },
+  {
+   "doc": "government-cdc-mmwr-7205",
+   "kind": "content",
+   "o200k": 25382,
+   "estimate": 25987,
+   "error": 0.0238
+  },
+  {
+   "doc": "government-cdc-mmwr-7205",
+   "kind": "text",
+   "o200k": 25972,
+   "estimate": 25899,
+   "error": -0.0028
+  },
+  {
+   "doc": "government-cdc-mmwr-7207",
+   "kind": "content",
+   "o200k": 59270,
+   "estimate": 60400,
+   "error": 0.0191
+  },
+  {
+   "doc": "government-cdc-mmwr-7207",
+   "kind": "text",
+   "o200k": 59707,
+   "estimate": 59800,
+   "error": 0.0016
+  },
+  {
+   "doc": "government-cdc-mmwr-7208",
+   "kind": "content",
+   "o200k": 18898,
+   "estimate": 19264,
+   "error": 0.0194
+  },
+  {
+   "doc": "government-cdc-mmwr-7208",
+   "kind": "text",
+   "o200k": 19304,
+   "estimate": 19077,
+   "error": -0.0118
+  },
+  {
+   "doc": "government-cdc-mmwr-7210",
+   "kind": "content",
+   "o200k": 34735,
+   "estimate": 35246,
+   "error": 0.0147
+  },
+  {
+   "doc": "government-cdc-mmwr-7210",
+   "kind": "text",
+   "o200k": 33932,
+   "estimate": 34374,
+   "error": 0.013
+  },
+  {
+   "doc": "government-cdc-mmwr-7211",
+   "kind": "content",
+   "o200k": 27054,
+   "estimate": 27488,
+   "error": 0.016
+  },
+  {
+   "doc": "government-cdc-mmwr-7211",
+   "kind": "text",
+   "o200k": 27267,
+   "estimate": 27208,
+   "error": -0.0022
+  },
+  {
+   "doc": "government-nist-sp-800-207",
+   "kind": "content",
+   "o200k": 30972,
+   "estimate": 35401,
+   "error": 0.143
+  },
+  {
+   "doc": "government-nist-sp-800-207",
+   "kind": "text",
+   "o200k": 32181,
+   "estimate": 35460,
+   "error": 0.1019
+  },
+  {
+   "doc": "government-nist-sp-800-61r2",
+   "kind": "content",
+   "o200k": 42538,
+   "estimate": 47775,
+   "error": 0.1231
+  },
+  {
+   "doc": "government-nist-sp-800-61r2",
+   "kind": "text",
+   "o200k": 44022,
+   "estimate": 47259,
+   "error": 0.0735
+  },
+  {
+   "doc": "injection-paper-anything-now-characterizing-evaluating-wild",
+   "kind": "content",
+   "o200k": 39363,
+   "estimate": 40163,
+   "error": 0.0203
+  },
+  {
+   "doc": "injection-paper-anything-now-characterizing-evaluating-wild",
+   "kind": "text",
+   "o200k": 51444,
+   "estimate": 41259,
+   "error": -0.198
+  },
+  {
+   "doc": "injection-paper-baseline-defenses-adversarial-attacks-against",
+   "kind": "content",
+   "o200k": 17415,
+   "estimate": 16867,
+   "error": -0.0315
+  },
+  {
+   "doc": "injection-paper-baseline-defenses-adversarial-attacks-against",
+   "kind": "text",
+   "o200k": 17730,
+   "estimate": 16825,
+   "error": -0.051
+  },
+  {
+   "doc": "injection-paper-dissecting-adversarial-robustness-multimodal-lm",
+   "kind": "content",
+   "o200k": 17711,
+   "estimate": 17583,
+   "error": -0.0072
+  },
+  {
+   "doc": "injection-paper-dissecting-adversarial-robustness-multimodal-lm",
+   "kind": "text",
+   "o200k": 18153,
+   "estimate": 17582,
+   "error": -0.0315
+  },
+  {
+   "doc": "injection-paper-exploiting-programmatic-behavior-llms-dual",
+   "kind": "content",
+   "o200k": 12940,
+   "estimate": 12819,
+   "error": -0.0094
+  },
+  {
+   "doc": "injection-paper-exploiting-programmatic-behavior-llms-dual",
+   "kind": "text",
+   "o200k": 13717,
+   "estimate": 13010,
+   "error": -0.0515
+  },
+  {
+   "doc": "injection-paper-ignore-title-hackaprompt-exposing-systemic",
+   "kind": "content",
+   "o200k": 26676,
+   "estimate": 26331,
+   "error": -0.0129
+  },
+  {
+   "doc": "injection-paper-ignore-title-hackaprompt-exposing-systemic",
+   "kind": "text",
+   "o200k": 28712,
+   "estimate": 27162,
+   "error": -0.054
+  },
+  {
+   "doc": "injection-paper-instruction-hierarchy-training-llms-prioritize",
+   "kind": "content",
+   "o200k": 10479,
+   "estimate": 10440,
+   "error": -0.0037
+  },
+  {
+   "doc": "injection-paper-instruction-hierarchy-training-llms-prioritize",
+   "kind": "text",
+   "o200k": 10675,
+   "estimate": 10364,
+   "error": -0.0291
+  },
+  {
+   "doc": "injection-paper-jailbreaking-chatgpt-prompt-engineering-empirical",
+   "kind": "content",
+   "o200k": 16977,
+   "estimate": 17975,
+   "error": 0.0588
+  },
+  {
+   "doc": "injection-paper-jailbreaking-chatgpt-prompt-engineering-empirical",
+   "kind": "text",
+   "o200k": 17316,
+   "estimate": 17835,
+   "error": 0.03
+  },
+  {
+   "doc": "injection-paper-jailbroken-llm-safety-training-fail",
+   "kind": "content",
+   "o200k": 24834,
+   "estimate": 24857,
+   "error": 0.0009
+  },
+  {
+   "doc": "injection-paper-jailbroken-llm-safety-training-fail",
+   "kind": "text",
+   "o200k": 30792,
+   "estimate": 29503,
+   "error": -0.0419
+  },
+  {
+   "doc": "injection-paper-secalign-defending-against-prompt-injection",
+   "kind": "content",
+   "o200k": 24244,
+   "estimate": 22505,
+   "error": -0.0717
+  },
+  {
+   "doc": "injection-paper-secalign-defending-against-prompt-injection",
+   "kind": "text",
+   "o200k": 24389,
+   "estimate": 22195,
+   "error": -0.09
+  },
+  {
+   "doc": "injection-paper-sleeper-agents-training-deceptive-llms",
+   "kind": "content",
+   "o200k": 53605,
+   "estimate": 53843,
+   "error": 0.0044
+  },
+  {
+   "doc": "injection-paper-sleeper-agents-training-deceptive-llms",
+   "kind": "text",
+   "o200k": 54650,
+   "estimate": 53580,
+   "error": -0.0196
+  },
+  {
+   "doc": "injection-paper-struq-defending-against-prompt-injection",
+   "kind": "content",
+   "o200k": 23537,
+   "estimate": 22909,
+   "error": -0.0267
+  },
+  {
+   "doc": "injection-paper-struq-defending-against-prompt-injection",
+   "kind": "text",
+   "o200k": 23930,
+   "estimate": 22831,
+   "error": -0.0459
+  },
+  {
+   "doc": "injection-paper-tree-attacks-jailbreaking-black-box",
+   "kind": "content",
+   "o200k": 32992,
+   "estimate": 31765,
+   "error": -0.0372
+  },
+  {
+   "doc": "injection-paper-tree-attacks-jailbreaking-black-box",
+   "kind": "text",
+   "o200k": 33384,
+   "estimate": 31451,
+   "error": -0.0579
+  },
+  {
+   "doc": "invoice-like-invoice2data-camelot-bill-of-lading",
+   "kind": "content",
+   "o200k": 446,
+   "estimate": 446,
+   "error": 0.0
+  },
+  {
+   "doc": "invoice-like-invoice2data-camelot-bill-of-lading",
+   "kind": "text",
+   "o200k": 425,
+   "estimate": 417,
+   "error": -0.0188
+  },
+  {
+   "doc": "invoice-like-invoice2data-coolblue2",
+   "kind": "content",
+   "o200k": 627,
+   "estimate": 614,
+   "error": -0.0207
+  },
+  {
+   "doc": "invoice-like-invoice2data-coolblue2",
+   "kind": "text",
+   "o200k": 529,
+   "estimate": 538,
+   "error": 0.017
+  },
+  {
+   "doc": "paper-chain-thought-prompting-elicits",
+   "kind": "content",
+   "o200k": 36685,
+   "estimate": 36867,
+   "error": 0.005
+  },
+  {
+   "doc": "paper-chain-thought-prompting-elicits",
+   "kind": "text",
+   "o200k": 37628,
+   "estimate": 36698,
+   "error": -0.0247
+  },
+  {
+   "doc": "paper-deep-big-simple-neural",
+   "kind": "content",
+   "o200k": 7596,
+   "estimate": 7603,
+   "error": 0.0009
+  },
+  {
+   "doc": "paper-deep-big-simple-neural",
+   "kind": "text",
+   "o200k": 7631,
+   "estimate": 7292,
+   "error": -0.0444
+  },
+  {
+   "doc": "paper-densely-connected-convolutional-networks",
+   "kind": "content",
+   "o200k": 11975,
+   "estimate": 11933,
+   "error": -0.0035
+  },
+  {
+   "doc": "paper-densely-connected-convolutional-networks",
+   "kind": "text",
+   "o200k": 12684,
+   "estimate": 12171,
+   "error": -0.0404
+  },
+  {
+   "doc": "paper-efficient-estimation-word-representations",
+   "kind": "content",
+   "o200k": 9582,
+   "estimate": 9639,
+   "error": 0.0059
+  },
+  {
+   "doc": "paper-efficient-estimation-word-representations",
+   "kind": "text",
+   "o200k": 9399,
+   "estimate": 9294,
+   "error": -0.0112
+  },
+  {
+   "doc": "paper-exploring-limits-transfer-learning",
+   "kind": "content",
+   "o200k": 57054,
+   "estimate": 57957,
+   "error": 0.0158
+  },
+  {
+   "doc": "paper-exploring-limits-transfer-learning",
+   "kind": "text",
+   "o200k": 57728,
+   "estimate": 57379,
+   "error": -0.006
+  },
+  {
+   "doc": "paper-focal-loss-dense-object",
+   "kind": "content",
+   "o200k": 13744,
+   "estimate": 13974,
+   "error": 0.0167
+  },
+  {
+   "doc": "paper-focal-loss-dense-object",
+   "kind": "text",
+   "o200k": 14457,
+   "estimate": 14239,
+   "error": -0.0151
+  },
+  {
+   "doc": "paper-language-models-few-shot",
+   "kind": "content",
+   "o200k": 63032,
+   "estimate": 64215,
+   "error": 0.0188
+  },
+  {
+   "doc": "paper-language-models-few-shot",
+   "kind": "text",
+   "o200k": 64027,
+   "estimate": 63581,
+   "error": -0.007
+  },
+  {
+   "doc": "paper-large-n-limit-superconformal",
+   "kind": "content",
+   "o200k": 14552,
+   "estimate": 14630,
+   "error": 0.0054
+  },
+  {
+   "doc": "paper-large-n-limit-superconformal",
+   "kind": "text",
+   "o200k": 15090,
+   "estimate": 14519,
+   "error": -0.0378
+  },
+  {
+   "doc": "paper-learning-transferable-visual-models",
+   "kind": "content",
+   "o200k": 61522,
+   "estimate": 63227,
+   "error": 0.0277
+  },
+  {
+   "doc": "paper-learning-transferable-visual-models",
+   "kind": "text",
+   "o200k": 67071,
+   "estimate": 66427,
+   "error": -0.0096
+  },
+  {
+   "doc": "paper-llama-open-efficient-foundation",
+   "kind": "content",
+   "o200k": 25616,
+   "estimate": 24983,
+   "error": -0.0247
+  },
+  {
+   "doc": "paper-llama-open-efficient-foundation",
+   "kind": "text",
+   "o200k": 26610,
+   "estimate": 25296,
+   "error": -0.0494
+  },
+  {
+   "doc": "paper-observation-new-particle-search",
+   "kind": "content",
+   "o200k": 59707,
+   "estimate": 55205,
+   "error": -0.0754
+  },
+  {
+   "doc": "paper-observation-new-particle-search",
+   "kind": "text",
+   "o200k": 62172,
+   "estimate": 56500,
+   "error": -0.0912
+  },
+  {
+   "doc": "paper-playing-atari-deep-reinforcement",
+   "kind": "content",
+   "o200k": 8086,
+   "estimate": 8253,
+   "error": 0.0207
+  },
+  {
+   "doc": "paper-playing-atari-deep-reinforcement",
+   "kind": "text",
+   "o200k": 8485,
+   "estimate": 8346,
+   "error": -0.0164
+  },
+  {
+   "doc": "paper-scaling-laws-neural-language",
+   "kind": "content",
+   "o200k": 23832,
+   "estimate": 23609,
+   "error": -0.0094
+  },
+  {
+   "doc": "paper-scaling-laws-neural-language",
+   "kind": "text",
+   "o200k": 24380,
+   "estimate": 23414,
+   "error": -0.0396
+  },
+  {
+   "doc": "paper-u-net-convolutional-networks",
+   "kind": "content",
+   "o200k": 4926,
+   "estimate": 5032,
+   "error": 0.0215
+  },
+  {
+   "doc": "paper-u-net-convolutional-networks",
+   "kind": "text",
+   "o200k": 5052,
+   "estimate": 4968,
+   "error": -0.0166
+  },
+  {
+   "doc": "paper-you-only-look-once",
+   "kind": "content",
+   "o200k": 11911,
+   "estimate": 12387,
+   "error": 0.04
+  },
+  {
+   "doc": "paper-you-only-look-once",
+   "kind": "text",
+   "o200k": 12617,
+   "estimate": 12703,
+   "error": 0.0068
+  },
+  {
+   "doc": "report-fed-annual-report-2021",
+   "kind": "content",
+   "o200k": 159522,
+   "estimate": 163863,
+   "error": 0.0272
+  },
+  {
+   "doc": "report-fed-annual-report-2021",
+   "kind": "text",
+   "o200k": 140012,
+   "estimate": 145209,
+   "error": 0.0371
+  },
+  {
+   "doc": "report-fed-annual-report-2022",
+   "kind": "content",
+   "o200k": 156673,
+   "estimate": 160716,
+   "error": 0.0258
+  },
+  {
+   "doc": "report-fed-annual-report-2022",
+   "kind": "text",
+   "o200k": 137803,
+   "estimate": 142820,
+   "error": 0.0364
+  },
+  {
+   "doc": "report-fed-financial-stability-2022-11",
+   "kind": "content",
+   "o200k": 36143,
+   "estimate": 38001,
+   "error": 0.0514
+  },
+  {
+   "doc": "report-fed-financial-stability-2022-11",
+   "kind": "text",
+   "o200k": 38119,
+   "estimate": 38307,
+   "error": 0.0049
+  },
+  {
+   "doc": "report-fed-financial-stability-2023-05",
+   "kind": "content",
+   "o200k": 45653,
+   "estimate": 47873,
+   "error": 0.0486
+  },
+  {
+   "doc": "report-fed-financial-stability-2023-05",
+   "kind": "text",
+   "o200k": 48037,
+   "estimate": 48156,
+   "error": 0.0025
+  },
+  {
+   "doc": "report-fed-shed-2021",
+   "kind": "content",
+   "o200k": 47598,
+   "estimate": 52849,
+   "error": 0.1103
+  },
+  {
+   "doc": "report-fed-shed-2021",
+   "kind": "text",
+   "o200k": 45569,
+   "estimate": 49475,
+   "error": 0.0857
+  },
+  {
+   "doc": "report-fed-supervision-regulation-2023-05",
+   "kind": "content",
+   "o200k": 16637,
+   "estimate": 18053,
+   "error": 0.0851
+  },
+  {
+   "doc": "report-fed-supervision-regulation-2023-05",
+   "kind": "text",
+   "o200k": 16291,
+   "estimate": 17139,
+   "error": 0.0521
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761103746236",
+   "kind": "content",
+   "o200k": 30960,
+   "estimate": 28854,
+   "error": -0.068
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761103746236",
+   "kind": "text",
+   "o200k": 30768,
+   "estimate": 27345,
+   "error": -0.1113
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761103746327",
+   "kind": "content",
+   "o200k": 24053,
+   "estimate": 24560,
+   "error": 0.0211
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761103746327",
+   "kind": "text",
+   "o200k": 25864,
+   "estimate": 24633,
+   "error": -0.0476
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761103746509",
+   "kind": "content",
+   "o200k": 19827,
+   "estimate": 19920,
+   "error": 0.0047
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761103746509",
+   "kind": "text",
+   "o200k": 21170,
+   "estimate": 19725,
+   "error": -0.0683
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761103746590",
+   "kind": "content",
+   "o200k": 17547,
+   "estimate": 18088,
+   "error": 0.0308
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761103746590",
+   "kind": "text",
+   "o200k": 18857,
+   "estimate": 18156,
+   "error": -0.0372
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761103748216",
+   "kind": "content",
+   "o200k": 16356,
+   "estimate": 16989,
+   "error": 0.0387
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761103748216",
+   "kind": "text",
+   "o200k": 18095,
+   "estimate": 17228,
+   "error": -0.0479
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761103748315",
+   "kind": "content",
+   "o200k": 22478,
+   "estimate": 22611,
+   "error": 0.0059
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761103748315",
+   "kind": "text",
+   "o200k": 23210,
+   "estimate": 22206,
+   "error": -0.0433
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761108187261",
+   "kind": "content",
+   "o200k": 21190,
+   "estimate": 19171,
+   "error": -0.0953
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761108187261",
+   "kind": "text",
+   "o200k": 23249,
+   "estimate": 18942,
+   "error": -0.1853
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761108187477",
+   "kind": "content",
+   "o200k": 22677,
+   "estimate": 22534,
+   "error": -0.0063
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761108187477",
+   "kind": "text",
+   "o200k": 24024,
+   "estimate": 22546,
+   "error": -0.0615
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761108187808",
+   "kind": "content",
+   "o200k": 2912,
+   "estimate": 2781,
+   "error": -0.045
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761108187808",
+   "kind": "text",
+   "o200k": 3062,
+   "estimate": 2624,
+   "error": -0.143
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761112244959",
+   "kind": "content",
+   "o200k": 7027,
+   "estimate": 7097,
+   "error": 0.01
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761112244959",
+   "kind": "text",
+   "o200k": 7054,
+   "estimate": 6713,
+   "error": -0.0483
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761112245170",
+   "kind": "content",
+   "o200k": 4937,
+   "estimate": 5148,
+   "error": 0.0427
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761112245170",
+   "kind": "text",
+   "o200k": 5294,
+   "estimate": 5133,
+   "error": -0.0304
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761112245261",
+   "kind": "content",
+   "o200k": 4498,
+   "estimate": 4755,
+   "error": 0.0571
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761112245261",
+   "kind": "text",
+   "o200k": 4870,
+   "estimate": 4775,
+   "error": -0.0195
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761112245584",
+   "kind": "content",
+   "o200k": 342,
+   "estimate": 345,
+   "error": 0.0088
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761112245584",
+   "kind": "text",
+   "o200k": 341,
+   "estimate": 304,
+   "error": -0.1085
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761114120215",
+   "kind": "content",
+   "o200k": 23507,
+   "estimate": 24373,
+   "error": 0.0368
+  },
+  {
+   "doc": "scanned-ocr-uoft-31761114120215",
+   "kind": "text",
+   "o200k": 21421,
+   "estimate": 22686,
+   "error": 0.0591
+  },
+  {
+   "doc": "slides-dark-defcon31-aapo-oksman-certmitm-automatic",
+   "kind": "content",
+   "o200k": 5421,
+   "estimate": 5594,
+   "error": 0.0319
+  },
+  {
+   "doc": "slides-dark-defcon31-aapo-oksman-certmitm-automatic",
+   "kind": "text",
+   "o200k": 4884,
+   "estimate": 4863,
+   "error": -0.0043
+  },
+  {
+   "doc": "slides-dark-defcon31-adam-zabrocki-breaking-forgotten",
+   "kind": "content",
+   "o200k": 2955,
+   "estimate": 3548,
+   "error": 0.2007
+  },
+  {
+   "doc": "slides-dark-defcon31-adam-zabrocki-breaking-forgotten",
+   "kind": "text",
+   "o200k": 2726,
+   "estimate": 2966,
+   "error": 0.088
+  },
+  {
+   "doc": "slides-dark-defcon31-andrew-chi-assessing-security",
+   "kind": "content",
+   "o200k": 1331,
+   "estimate": 1484,
+   "error": 0.115
+  },
+  {
+   "doc": "slides-dark-defcon31-andrew-chi-assessing-security",
+   "kind": "text",
+   "o200k": 1318,
+   "estimate": 1291,
+   "error": -0.0205
+  },
+  {
+   "doc": "slides-dark-defcon31-anurag-bohra-getting-migraine",
+   "kind": "content",
+   "o200k": 3052,
+   "estimate": 3168,
+   "error": 0.038
+  },
+  {
+   "doc": "slides-dark-defcon31-anurag-bohra-getting-migraine",
+   "kind": "text",
+   "o200k": 2705,
+   "estimate": 2597,
+   "error": -0.0399
+  },
+  {
+   "doc": "slides-dark-defcon31-bill-budington-unconventional-cybercrime",
+   "kind": "content",
+   "o200k": 2522,
+   "estimate": 2608,
+   "error": 0.0341
+  },
+  {
+   "doc": "slides-dark-defcon31-bill-budington-unconventional-cybercrime",
+   "kind": "text",
+   "o200k": 2601,
+   "estimate": 2470,
+   "error": -0.0504
+  },
+  {
+   "doc": "slides-dark-defcon31-daniel-wegemer-unlocking-hidden",
+   "kind": "content",
+   "o200k": 4048,
+   "estimate": 4168,
+   "error": 0.0296
+  },
+  {
+   "doc": "slides-dark-defcon31-daniel-wegemer-unlocking-hidden",
+   "kind": "text",
+   "o200k": 3784,
+   "estimate": 3633,
+   "error": -0.0399
+  },
+  {
+   "doc": "slides-dark-defcon31-diane-akerman-private-until",
+   "kind": "content",
+   "o200k": 5496,
+   "estimate": 5688,
+   "error": 0.0349
+  },
+  {
+   "doc": "slides-dark-defcon31-diane-akerman-private-until",
+   "kind": "text",
+   "o200k": 5262,
+   "estimate": 5025,
+   "error": -0.045
+  },
+  {
+   "doc": "slides-dark-defcon31-donny-kim-your-clocks",
+   "kind": "content",
+   "o200k": 1513,
+   "estimate": 1560,
+   "error": 0.0311
+  },
+  {
+   "doc": "slides-dark-defcon31-donny-kim-your-clocks",
+   "kind": "text",
+   "o200k": 1390,
+   "estimate": 1315,
+   "error": -0.054
+  },
+  {
+   "doc": "slides-dark-defcon31-elfmaster-revolutionizing-binary",
+   "kind": "content",
+   "o200k": 3072,
+   "estimate": 3011,
+   "error": -0.0199
+  },
+  {
+   "doc": "slides-dark-defcon31-elfmaster-revolutionizing-binary",
+   "kind": "text",
+   "o200k": 2808,
+   "estimate": 2629,
+   "error": -0.0637
+  },
+  {
+   "doc": "slides-dark-defcon31-garc-a-spread-spectrum",
+   "kind": "content",
+   "o200k": 1601,
+   "estimate": 1721,
+   "error": 0.075
+  },
+  {
+   "doc": "slides-dark-defcon31-garc-a-spread-spectrum",
+   "kind": "text",
+   "o200k": 1351,
+   "estimate": 1204,
+   "error": -0.1088
+  },
+  {
+   "doc": "slides-dark-defcon31-ileana-barrionuevo-turning-virtual",
+   "kind": "content",
+   "o200k": 3172,
+   "estimate": 3448,
+   "error": 0.087
+  },
+  {
+   "doc": "slides-dark-defcon31-ileana-barrionuevo-turning-virtual",
+   "kind": "text",
+   "o200k": 3010,
+   "estimate": 2975,
+   "error": -0.0116
+  },
+  {
+   "doc": "slides-dark-defcon31-jake-hince-game-changing",
+   "kind": "content",
+   "o200k": 5490,
+   "estimate": 5662,
+   "error": 0.0313
+  },
+  {
+   "doc": "slides-dark-defcon31-jake-hince-game-changing",
+   "kind": "text",
+   "o200k": 5291,
+   "estimate": 4901,
+   "error": -0.0737
+  },
+  {
+   "doc": "slides-dark-defcon31-jonathan-birch-second-breakfast",
+   "kind": "content",
+   "o200k": 5057,
+   "estimate": 5458,
+   "error": 0.0793
+  },
+  {
+   "doc": "slides-dark-defcon31-jonathan-birch-second-breakfast",
+   "kind": "text",
+   "o200k": 4657,
+   "estimate": 4826,
+   "error": 0.0363
+  },
+  {
+   "doc": "slides-dark-defcon31-lorenzo-cococcia-cheat-time",
+   "kind": "content",
+   "o200k": 1865,
+   "estimate": 1949,
+   "error": 0.045
+  },
+  {
+   "doc": "slides-dark-defcon31-lorenzo-cococcia-cheat-time",
+   "kind": "text",
+   "o200k": 1673,
+   "estimate": 1593,
+   "error": -0.0478
+  },
+  {
+   "doc": "slides-dark-defcon31-simon-guiot-route-bugs",
+   "kind": "content",
+   "o200k": 3833,
+   "estimate": 4030,
+   "error": 0.0514
+  },
+  {
+   "doc": "slides-dark-defcon31-simon-guiot-route-bugs",
+   "kind": "text",
+   "o200k": 3632,
+   "estimate": 3586,
+   "error": -0.0127
+  }
+ ]
+}
