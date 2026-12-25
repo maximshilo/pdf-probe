@@ -11,6 +11,7 @@ a directory, an invalid policy or rules file) do raise.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import logging
 import time
@@ -20,9 +21,11 @@ from pathlib import Path
 from typing import Any
 
 from pdf_probe.content import removed_span_ids, render_content
+from pdf_probe.crops import Region
 from pdf_probe.detectors import PROFILES, DetectionContext, run_all
 from pdf_probe.errors import PdfProbeError
 from pdf_probe.model import (
+    BBox,
     ContentOptions,
     Document,
     ScanResult,
@@ -170,6 +173,40 @@ def inspect(
     return from_json(Document, outcome.value)
 
 
+def page_crops(
+    path: Path | str,
+    regions: Sequence[Region],
+    *,
+    password: str = "",
+    isolate: bool = True,
+    limits: Limits | None = None,
+) -> dict[str, bytes]:
+    """PNG crops of the page around each region (for the HTML report), by
+    region id. Rendered in the analysing child like a scan; a region that
+    can't be rendered, or a failure, gives no image rather than an error."""
+    file = _check_file(Path(path))
+    limits = limits or Limits()
+    wanted = [{"id": r.id, "page": r.page, "bbox": to_json(r.bbox)} for r in regions]
+    request = {"path": str(file.resolve()), "password": password, "regions": wanted}
+    if isolate:
+        outcome = run_isolated("crops", request, timeout=limits.timeout, memory=limits.memory)
+        if outcome.error is not None or not isinstance(outcome.value, dict):
+            return {}
+        encoded = outcome.value
+    else:
+        try:
+            encoded = crops_request(request)
+        except Exception:
+            return {}
+    images = {}
+    for key, value in encoded.items():
+        try:
+            images[str(key)] = base64.b64decode(str(value), validate=True)
+        except (ValueError, TypeError):
+            continue
+    return images
+
+
 def _check_file(path: Path) -> Path:
     if not path.exists():
         raise FileNotFoundError(f"PDF not found: {path}")
@@ -303,3 +340,16 @@ def _quiet_pypdf() -> None:
     would print those warnings on stderr. (In-process scans leave the host's
     logging alone.)"""
     logging.getLogger("pypdf").setLevel(logging.ERROR)
+
+
+def crops_request(request: dict[str, Any]) -> dict[str, Any]:
+    """`page_crops()`'s work in the analysing child."""
+    from pdf_probe.crops import Region as CropRegion
+    from pdf_probe.crops import render_crops
+
+    _quiet_pypdf()
+    regions = [
+        CropRegion(str(item["id"]), int(item["page"]), from_json(BBox, item["bbox"]))
+        for item in request["regions"]
+    ]
+    return render_crops(Path(request["path"]), regions, request["password"])

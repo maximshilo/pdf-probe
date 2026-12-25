@@ -212,6 +212,12 @@ for a person or a pipeline:
   each finding with its evidence and, in a code block, the text concerned
   and anything decoded; analysis gaps; and what the Markdown left out.
   With several PDFs it starts with a summary table.
+- **`.html`**: the same as one page that works offline: no script, no
+  external resources (a Content-Security-Policy forbids both), light and
+  dark themes. Each finding on a page comes with a crop of the page
+  around it, rendered in the same isolated process as a scan, with the
+  finding's box outlined in amber. For hidden text the box is usually
+  empty: that is the point, it shows what a person sees there.
 - **`.sarif`**: SARIF 2.1.0, one run for all files. Each finding is a
   result: the rule is the technique (`white_text`, `unicode_tags`...) or
   `<detector>/<channel>`; `level` is `error`, `warning`, `note` or

@@ -28,8 +28,9 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, TextIO
 
-from pdf_probe.api import Limits, inspect, scan
+from pdf_probe.api import Limits, inspect, page_crops, scan
 from pdf_probe.batch import Input, collect, default_jobs, scan_many
+from pdf_probe.crops import Region
 from pdf_probe.detectors import PROFILES
 from pdf_probe.errors import PdfProbeError
 from pdf_probe.exit_codes import EXIT_FINDINGS, EXIT_NOT_ANALYSED, EXIT_OK, EXIT_USAGE
@@ -138,8 +139,8 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         help=(
             "also write a report about the scan; the suffix sets the format: .json (the result), "
-            ".md (for a person) or .sarif (code scanning). Repeat for several. With several "
-            "PDFs, one report covers all"
+            ".md or .html (for a person; HTML shows page crops) or .sarif (code scanning). "
+            "Repeat for several. With several PDFs, one report covers all"
         ),
     )
     scan_parser.add_argument(
@@ -379,14 +380,36 @@ def _scan(args: argparse.Namespace) -> int:
 
 def _write_reports(args: argparse.Namespace, items: Sequence[ReportItem]) -> int | None:
     """Write every --report; an exit code if one couldn't be written."""
+    images = _crops(args, items) if any(report_format(p) == "html" for p in args.report) else {}
     for path in args.report:
         target = Path(path).expanduser()
         try:
-            write_atomic(target, render_report(items, target))
+            write_atomic(target, render_report(items, target, images=images))
         except OSError as exc:
             reason = exc.strerror or str(exc)
             return _error(args, EXIT_NOT_ANALYSED, f"could not write {target}: {reason}", exc)
     return None
+
+
+def _crops(args: argparse.Namespace, items: Sequence[ReportItem]) -> dict[tuple[str, str], bytes]:
+    """Page crops around each file's located findings, for the HTML report."""
+    images: dict[tuple[str, str], bytes] = {}
+    for item in items:
+        regions = [
+            Region(f.id, f.page, f.bbox)
+            for f in sorted(item.result.findings, key=lambda f: -f.severity.rank)
+            if f.page is not None and f.bbox is not None
+        ]
+        if not regions or item.result.verdict.tier is Tier.QUARANTINE:
+            continue
+        crops = page_crops(
+            item.path,
+            regions,
+            password=args.password,
+            limits=replace(Limits(), timeout=args.timeout),
+        )
+        images.update({(item.path, key): value for key, value in crops.items()})
+    return images
 
 
 def _content_options(args: argparse.Namespace) -> ContentOptions:
