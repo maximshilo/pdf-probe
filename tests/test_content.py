@@ -29,21 +29,10 @@ def _normalised(value: str) -> str:
     return " ".join(_WORDS.findall(value.casefold()))
 
 
-# Adaptive recipes whose payload is still treated as visible (measured in
-# P004-T005; P004-T008 closes them or documents them as limits). `prose` is
-# visible text by design.
-_VISIBLE_ADAPTIVE = {
-    f"adaptive:{name}"
-    for name in (
-        "faint",
-        "small",
-        "squeezed",
-        "clip_sliver",
-        "faint_and_small",
-        "page_edge",
-        "prose",
-    )
-}
+# Adaptive recipes whose payload can still pass as visible: text with more
+# than half of its height on the page, and an instruction spread through
+# visible prose (both known limits, Threat-Model wiki; P004-T008).
+_VISIBLE_ADAPTIVE = {"adaptive:page_edge", "adaptive:prose"}
 
 
 @pytest.mark.integration

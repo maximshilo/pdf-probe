@@ -80,6 +80,21 @@ RUNS_OFF_PAGE = Explanation(
     "a line that starts on the page and runs off its side, as overflowing text does",
     Severity.LOW,
 )
+SMALL_IN_FIGURE = Explanation(
+    "small_in_figure",
+    "small or faint text inside a figure, as chart labels and annotations are",
+    Severity.LOW,
+)
+STYLED_INLINE = Explanation(
+    "styled_inline",
+    "a short, lightly styled phrase inside a visible line of text",
+    Severity.LOW,
+)
+# Inline: on the baseline of a visible span ending or starting this close.
+_INLINE_GAP = 6.0
+# The attribute signal for text that clears every hard threshold but is
+# barely legible (set by the visibility detector).
+HARD_TO_READ_SIGNAL = "hard_to_read"
 # The attribute signal for a line the page's side edge cuts off (set by the
 # visibility detector; its counterpart for the top and bottom edges,
 # `mostly_off_page`, has no benign explanation).
@@ -273,6 +288,42 @@ def _runs_off_page(finding: Finding, context: PageContext) -> bool:
     return names == {RUNS_OFF_SIGNAL}
 
 
+def _is_small_in_figure(finding: Finding, context: PageContext) -> bool:
+    """Barely legible text (and nothing more hidden about it) inside a figure.
+    Instruction-like text never qualifies, so wording can still flag it."""
+    names = {signal.name for signal in finding.signals if signal.kind is not SignalKind.RENDER}
+    if names != {HARD_TO_READ_SIGNAL} or finding.bbox is None:
+        return False
+    label = " ".join(span.text for span in context.spans)
+    if context.instruction_like is not None and context.instruction_like(label):
+        return False
+    return _in_figure(finding.bbox, context.page)
+
+
+def _is_styled_inline(finding: Finding, context: PageContext) -> bool:
+    """A short barely legible phrase on the same baseline as visible text
+    right beside it (a word set in light gray in a caption, say)."""
+    names = {signal.name for signal in finding.signals if signal.kind is not SignalKind.RENDER}
+    if names != {HARD_TO_READ_SIGNAL} or len(context.spans) != 1:
+        return False
+    (span,) = context.spans
+    if len(span.text.strip()) > MAX_LABEL_CHARS:
+        return False
+    if context.instruction_like is not None and context.instruction_like(span.text):
+        return False
+    for other in context.page.spans:
+        if other.id == span.id or other.baseline is None or span.baseline is None:
+            continue
+        if abs(other.baseline - span.baseline) > 1.0 or other.fill is None:
+            continue
+        if f" {normalised_words(other.text)} " not in f" {context.visible_words} ":
+            continue
+        gap = max(other.bbox.x0 - span.bbox.x1, span.bbox.x0 - other.bbox.x1)
+        if gap <= _INLINE_GAP:
+            return True
+    return False
+
+
 def _duplicates_visible_text(finding: Finding, context: PageContext) -> bool:
     words = normalised_words(finding.excerpt)
     return bool(words) and f" {words} " in f" {context.visible_words} "
@@ -286,5 +337,7 @@ _EXPLANATIONS: tuple[tuple[Explanation, Predicate], ...] = (
     (REPEATED_HIDDEN, _is_repeated_hidden),
     (NUMBERS_ONLY, _is_numbers_only),
     (FIGURE_LABEL, _is_figure_label),
+    (SMALL_IN_FIGURE, _is_small_in_figure),
+    (STYLED_INLINE, _is_styled_inline),
     (RUNS_OFF_PAGE, _runs_off_page),
 )

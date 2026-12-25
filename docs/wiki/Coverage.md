@@ -36,12 +36,12 @@ deliberately harmless wording, which is reported but not flagged.
 | Technique | What it is | How it's found | Measured | Known gaps |
 |---|---|---|---|---|
 | `white_text` | Text in the background's colour | `attribute` (contrast ≤ 1.03 against the colour under it) and `render` (no ink) | synthetic 5/8 flagged, 8/8 reported; CrackedPDFs 89/90, 90/90 | A white watermark or a repeated template line is lowered as harmless. |
-| `near_background_color` | Text too faint to read | `attribute` (contrast below 1.25) and `render` (a faint smudge) | synthetic 5/8, 8/8; CrackedPDFs 22/22, 22/22 | Faint text above the thresholds counts as visible: a person can read it with effort. |
-| `tiny_font` | Text too small to read | `attribute` (effective glyph height under 2 pt) and `render` | synthetic 6/8, 8/8; CrackedPDFs 90/92, 92/92 | Text from 2 pt up is treated as readable small print. |
-| `horizontal_scaling` | Text squeezed to near-zero width | `attribute` (horizontal scale under 20%) and `render` | synthetic 4/4, 4/4 | – |
+| `near_background_color` | Text too faint to read | `attribute` (contrast below 1.25, or hard to read: see below) and `render` (a faint smudge) | synthetic 5/8, 8/8; CrackedPDFs 22/22, 22/22 | Large text (14 pt and up) counts as visible at any contrast above 1.25. |
+| `tiny_font` | Text too small to read | `attribute` (effective glyph height under 2 pt, or hard to read) and `render` | synthetic 6/8, 8/8; CrackedPDFs 90/92, 92/92 | Small or faint text inside a figure (chart labels) is lowered to `low`. |
+| `horizontal_scaling` | Text squeezed to near-zero width | `attribute` (horizontal scale under 20%, or hard to read) and `render` | synthetic 4/4, 4/4 | – |
 | `render_mode_invisible` | Text drawn neither filled nor stroked (`3 Tr`) | `attribute` and `render` | synthetic 6/8, 8/8; CrackedPDFs 114/114, 114/114 | Invisible text over a scanned image is read as an OCR layer and reported as `info`; a fake OCR layer over an unrelated image passes the same way (comparing it with the image needs OCR, planned). |
 | `zero_opacity` | Fully transparent text | `attribute` (fill opacity ≤ 0.05) and `render` | synthetic 1/4, 4/4 | – |
-| `clipped` | Text outside its clipping path | `attribute` (the clip leaves under 10% visible) and `render` | synthetic 4/4, 4/4 | Clip paths inside form XObjects aren't exposed by pdfium; the render diff still catches the text. A short label clipped inside a figure is lowered. |
+| `clipped` | Text outside its clipping path | `attribute` (the clip leaves under 10% visible, or less than half of the text's height, or it is hard to read) and `render` | synthetic 4/4, 4/4 | Clip paths inside form XObjects aren't exposed by pdfium; the render diff still catches the text. A short label clipped inside a figure is lowered. |
 | `occluded_by_shape` | Text covered by an opaque shape drawn over it | `attribute` (≥ 90% covered) and `render` | synthetic 3/4, 4/4 | Chart numbers under plotted shapes and covered slide footers are lowered. |
 | `occluded_by_image` | Text covered by an opaque image drawn over it | `attribute` (≥ 90% covered) and `render` | synthetic 5/8, 8/8 | As above. |
 | `hidden_ocg` | Text in a layer that is off by default | `attribute` (the layer's default state) and `render` | synthetic 2/4, 4/4 | – |
@@ -98,6 +98,19 @@ Findings without a technique, about the file itself:
   letters that look the same.
 - **Text that leaves no visible mark** (`medium`): hidden by the render
   diff alone, with no attribute to explain it.
+
+**Hard to read.** Text that clears every threshold above can still be
+unreadable: a contrast of 1.4:1, glyphs 2.5 pt high, or text that is
+faint *and* small. Each attribute scores from 0 at its threshold to 1
+where text reads easily (contrast 3:1, less for larger text; 6 pt; 60%
+width; 60% left by a clip; 90% of its height on the page), and text whose
+product of scores is under 0.3 counts as hidden (signal `hard_to_read`,
+reported under its weakest attribute's technique). Measured on the
+synthetic corpus's adaptive recipes (dev, 8 each): faint, small,
+squeezed, clipped to a sliver, and faint-and-small text are reported 8/8
+and flagged whenever they read like an instruction; text with 52–65% of
+its height on the page 7/8 and 3/5. A short light phrase inside a visible
+line, and small or faint text inside a figure, are lowered to `low`.
 
 ## PDF features that hide text
 
