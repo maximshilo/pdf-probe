@@ -51,8 +51,9 @@ dev = [
 # The benchmark harness in bench/ (not shipped in the wheel). Its generator
 # needs only Pillow, which is a core dependency; the Markdown quality scorer
 # parses converters' output with markdown-it-py, and token counts use
-# tiktoken's o200k_base encoding (downloaded once, cached in bench/.cache).
-bench = ["markdown-it-py>=3.0", "tiktoken>=0.8"]
+# tiktoken's o200k_base encoding (downloaded once, cached in bench/.cache),
+# and the olmOCR-bench checks' edit-distance tolerance uses rapidfuzz.
+bench = ["markdown-it-py>=3.0", "tiktoken>=0.8", "rapidfuzz>=3.0"]
 # Only for generating the sealed holdout's human-written payloads
 # (bench/external.py), which come as Parquet files. Not needed to run anything.
 holdout = ["pyarrow>=17"]

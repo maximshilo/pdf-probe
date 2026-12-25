@@ -16,6 +16,7 @@ FETCHABLE_CORPORA = (
     "realworld",
     "holdout-benign",
     "holdout-crackedpdfs",
+    "olmocr",
 )
 
 
@@ -101,13 +102,14 @@ def _quality(args: argparse.Namespace) -> int:
     from bench.generate import layout
 
     corpus_dir = args.corpus_dir or layout.DEFAULT_OUT
-    if not (corpus_dir / layout.MANIFEST_NAME).exists():
+    if args.corpus == "layout" and not (corpus_dir / layout.MANIFEST_NAME).exists():
         print(
             f"bench quality: no layout corpus in {corpus_dir}; run "
             "`python -m bench generate --corpus layout` first",
             file=sys.stderr,
         )
         return 2
+    quality.REUSE = args.reuse
     results = quality.run(
         args.tool,
         corpus_dir,
@@ -115,6 +117,7 @@ def _quality(args: argparse.Namespace) -> int:
         jobs=args.jobs,
         timeout=args.timeout,
         python=args.python,
+        corpus=args.corpus,
     )
     print(quality.render(results), end="")
     if args.name:
@@ -167,9 +170,17 @@ def _fetch(args: argparse.Namespace) -> int:
     from bench.fetch import corpus_paths, fetch_corpus
 
     manifest, cache_dir = corpus_paths(args.corpus)
-    if not manifest.exists():
+    if not manifest.exists() and not (args.corpus == "olmocr" and args.pin):
         print(f"bench fetch: no manifest for corpus {args.corpus!r} ({manifest})", file=sys.stderr)
         return 2
+    if args.corpus == "olmocr":
+        from bench import olmocr
+
+        if args.pin and not manifest.exists():
+            print(
+                f"bench fetch: sampled {olmocr.write_sample()} olmOCR-bench PDFs", file=sys.stderr
+            )
+        olmocr.fetch_tests()
     if args.corpus in ("crackedpdfs", "holdout-crackedpdfs"):
         from bench import crackedpdfs
 
@@ -202,6 +213,16 @@ def _tools(args: argparse.Namespace) -> int:
         adapter = adapter_class()
         status = f"{adapter.version()}" if adapter.available() else "not installed"
         print(f"{name:14} {status:16} {adapter.license}")
+    from bench.quality import CONVERTERS
+    from bench.tools import load_pins
+
+    licences = {pin.name: pin.license for pin in load_pins()}
+    for name, make in CONVERTERS.items():
+        if name == "pdf-probe":
+            continue
+        converter = make()
+        status = f"{converter.version()}" if converter.available() else "not installed"
+        print(f"{name:14} {status:16} {licences.get(name, '')} (converter)")
     return 0
 
 
@@ -468,7 +489,20 @@ def build_parser() -> argparse.ArgumentParser:
         default=["pdf-probe"],
         help=f"comma-separated converters: {', '.join(CONVERTERS)} (default: pdf-probe)",
     )
-    quality.add_argument("--split", choices=("dev", "test"), help="only this split (default: both)")
+    quality.add_argument(
+        "--corpus",
+        choices=("layout", "olmocr", "benign"),
+        default="layout",
+        help=(
+            "the generated layout corpus (default), the olmOCR-bench subset, or the benign "
+            "corpus (tokens and word retention)"
+        ),
+    )
+    quality.add_argument(
+        "--split",
+        choices=("dev", "test"),
+        help="layout: this split (default: both); benign: this split (default: dev)",
+    )
     quality.add_argument(
         "--corpus-dir", type=Path, help="the layout corpus (default: bench/.cache/layout)"
     )
@@ -480,6 +514,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="the Python that runs pdf-probe, e.g. another release's venv (default: this one)",
     )
     quality.add_argument("--out-dir", type=Path, default=RESULTS_DIR, help="where to write results")
+    quality.add_argument(
+        "--reuse",
+        action="store_true",
+        help="score the Markdown an earlier run left in bench/.cache/quality instead of converting",
+    )
     quality.add_argument(
         "-j", "--jobs", type=int, default=4, help="parallel conversions (default: 4)"
     )

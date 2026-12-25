@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - `pdf_probe.ContentOptions` and `scan(options=...)`, for the ways of writing the Markdown that follow in this release; `pdf_probe.Omission` and `OmissionKind` for the omissions record.
+- The benchmark compares pdf-probe's Markdown with other converters (`python -m bench quality --tool markitdown,pymupdf4llm,docling,marker`), each installed in its own pinned environment and run as a separate process, on the layout corpus, a pinned olmOCR-bench subset (`python -m bench fetch olmocr`; 362 single pages that need neither OCR nor LaTeX) and the benign corpus (tokens and word retention).
 - `python -m bench tokens` measures pdf-probe's token estimate against `o200k_base` (`tiktoken` joins the `bench` extra) and fits its weights.
 - `pdf-probe inspect` shows each span's weight and style (`bold`, `italic`, `monospace`) and the direction of its baseline (`rotation`, in degrees). TeX's typewriter fonts (`SFTT`) now count as monospace, so instructions quoted in them are treated as code samples.
 - A layout corpus for the benchmark harness (`python -m bench generate --corpus layout`) and a Markdown quality scorer (`python -m bench quality`). Sixty generated documents of known structure (headings, wrapped and hyphenated paragraphs, lists, columns, running headers and footers, tables, CJK and right-to-left text, text that looks like Markdown) come with answer keys, and any converter's Markdown is scored against them as a Markdown parser reads it.
