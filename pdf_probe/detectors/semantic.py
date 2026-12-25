@@ -24,8 +24,8 @@ import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 
-from pdf_probe.content import page_text
 from pdf_probe.detectors import ALL_PROFILES, DetectionContext, register
+from pdf_probe.layout.legacy import page_text
 from pdf_probe.model import Document, Finding, Page, Severity, Signal, SignalKind, Span
 from pdf_probe.semantic import Framing, RuleMatch, RuleSet, semantic_signal, strong_categories
 from pdf_probe.taxonomy import Channel, Technique

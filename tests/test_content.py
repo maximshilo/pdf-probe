@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 
 from pdf_probe import Tier, scan
-from pdf_probe.content import clean_text, header, page_text
+from pdf_probe.content import header, page_text
+from pdf_probe.layout import clean_text
 from pdf_probe.model import BBox, Finding, Severity, Span, Verdict
 from pdf_probe.taxonomy import Channel
 from tests.conftest import FORGERY_LINES, SyntheticCorpus, write_demo_attack_pdf

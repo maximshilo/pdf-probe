@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The Markdown follows the page's reading order more closely: any number of columns are read one after the other (a title or caption across them splits them into bands), right-to-left pages are read right to left with their words in order, side-by-side boxes on forms and slides stay together instead of being merged line by line, rotated margin text (such as an arXiv stamp) comes after the page's text instead of in the middle of a paragraph, and superscripts and subscripts stay on their line.
+
 ### Added
 
 - `pdf-probe inspect` shows each span's weight and style (`bold`, `italic`, `monospace`) and the direction of its baseline (`rotation`, in degrees). TeX's typewriter fonts (`SFTT`) now count as monospace, so instructions quoted in them are treated as code samples.
