@@ -19,9 +19,11 @@ The steps:
    the columns into bands, read top to bottom. Regions without columns
    are split into rows at large vertical gaps. On a right-to-left page,
    columns are read right to left.
-3. **Blocks**: each leaf region's fragments are joined into lines (by
-   baseline), top to bottom. Set-aside rotated text becomes `margin`
-   blocks after the page body.
+3. **Tables** (`tables.py`) are found on the fragments first, from rules
+   or aligned columns, and take part in the reading order as one piece.
+4. **Blocks**: each leaf region's fragments are joined into lines (by
+   baseline), top to bottom; a table is a block of its own. Set-aside
+   rotated text becomes `margin` blocks after the page body.
 
 Everything here is a heuristic over geometry; nothing reads the text's
 meaning, and nothing depends on the language except the direction of
@@ -42,14 +44,17 @@ from pdf_probe.layout.lines import (
     margin_blocks,
 )
 from pdf_probe.layout.order import reading_order
+from pdf_probe.layout.tables import Table, find_tables
 from pdf_probe.layout.text import clean_text, is_rtl
-from pdf_probe.model import BBox, Span
+from pdf_probe.model import BBox, PageObject, Span
 
-__all__ = ["Block", "Line", "body_size", "clean_text", "page_blocks"]
+__all__ = ["Block", "Line", "Table", "body_size", "clean_text", "page_blocks"]
 
 
-def page_blocks(spans: Sequence[Span]) -> list[Block]:
-    """The page's visible spans as blocks of lines, in reading order."""
+def page_blocks(spans: Sequence[Span], objects: Sequence[PageObject] = ()) -> list[Block]:
+    """The page's visible spans as blocks of lines, in reading order.
+
+    `objects` are the page's painted objects, whose rules outline tables."""
     usable = [span for span in spans if clean_text(span.text).strip()]
     if not usable:
         return []
@@ -57,13 +62,32 @@ def page_blocks(spans: Sequence[Span]) -> list[Block]:
     turned = [span for span in usable if span.rotation != 0]
     rtl = is_rtl("".join(span.text for span in upright))
     size = body_size(upright or usable)
-    blocks = [
-        Block(lines, _union(lines))
-        for lines in (
-            _lines(region, rtl) for region in reading_order(fragments(upright, size), size, rtl)
-        )
-    ]
+    tables, pieces = find_tables(fragments(upright, size), objects, size)
+    stand_ins: dict[int, Table] = {}
+    for table in tables:
+        stand_in = Line(table.fragments[0].spans, table.bbox, "", table.bbox.y1, size)
+        stand_ins[id(stand_in)] = table
+        pieces.append(stand_in)
+    blocks: list[Block] = []
+    for region in reading_order(pieces, size, rtl):
+        run: list[Line] = []
+        for piece in sorted(region, key=lambda f: (-f.bbox.y1, f.bbox.x0)):
+            found = stand_ins.get(id(piece))
+            if found is None:
+                run.append(piece)
+                continue
+            if run:
+                blocks.append(_block(run, rtl))
+                run = []
+            blocks.append(Block((), found.bbox, kind="table", table=found))
+        if run:
+            blocks.append(_block(run, rtl))
     return blocks + margin_blocks(turned)
+
+
+def _block(region: Sequence[Line], rtl: bool) -> Block:
+    lines = _lines(region, rtl)
+    return Block(lines, _union(lines))
 
 
 def _lines(region: Sequence[Line], rtl: bool) -> tuple[Line, ...]:

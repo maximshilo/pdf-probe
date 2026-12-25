@@ -99,13 +99,14 @@ def test_a_table_isnt_read_as_columns() -> None:
     for row in range(5):
         y = 700 - row * 14
         spans += [_span(f"Name {row}", 72, y), _span(f"{row}", 250, y), _span("Fair", 400, y)]
-    lines = [line for block in _texts(spans) for line in block]
-    assert lines == [f"Name {row} {row} Fair" for row in range(5)]
+    [block] = page_blocks(spans)
+    assert block.kind == "table" and block.table is not None
+    assert block.table.rows == tuple((f"Name {row}", f"{row}", "Fair") for row in range(5))
 
 
 def test_right_to_left_pages_read_right_column_first_and_words_right_to_left() -> None:
     def word(text: str, x1: float, y: float) -> Span:
-        return _span(text, x1 - len(text) * 5, y)
+        return _span(text, x1 - 27, y, 27)
 
     spans = []
     for row in range(4):

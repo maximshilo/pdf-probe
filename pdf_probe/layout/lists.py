@@ -21,7 +21,7 @@ from dataclasses import dataclass
 
 from pdf_probe.layout.lines import Line
 
-BULLETS = "•◦▪‣·–—-*○●■□►▶✓✔➢➤"
+BULLETS = "•◦▪‣·–—-*○●■□►▶✓✔➢➤→➔⇒◆◇❖"
 _BULLET = re.compile(f"^([{re.escape(BULLETS)}])\\s+(?=\\S)")
 _ROMAN = r"(?:x{0,2}(?:ix|iv|v?i{0,3}))"
 _ENUMERATOR = re.compile(
