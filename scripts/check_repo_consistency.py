@@ -296,6 +296,21 @@ def check_workflows(repo: Repo) -> list[str]:
     return problems
 
 
+# Extras for development and the benchmark, not for users.
+_INTERNAL_EXTRAS = {"dev", "bench", "holdout"}
+
+
+@check("extras", "every user-facing extra is documented in the README and the wiki")
+def check_extras(repo: Repo) -> list[str]:
+    extras = set(repo.toml("pyproject.toml")["project"].get("optional-dependencies", {}))
+    problems = []
+    for extra in sorted(extras - _INTERNAL_EXTRAS):
+        for relative in ("README.md", "docs/wiki/Installation.md"):
+            if f"pdf-probe[{extra}]" not in repo.text(relative):
+                problems.append(f"{relative} doesn't mention the extra pdf-probe[{extra}]")
+    return problems
+
+
 @check("readme-badges", "README workflow badges point at existing workflows")
 def check_readme_badges(repo: Repo) -> list[str]:
     referenced = set(

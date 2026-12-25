@@ -52,13 +52,16 @@ All of it runs locally, with permissively licensed dependencies only.
 
 ## Quick start
 
-pdf-probe needs Python 3.11+. It isn't on PyPI yet, so install it from
-GitHub:
+pdf-probe needs Python 3.11+. Install it from PyPI (from 0.6.0):
 
 ```bash
-pip install "git+https://github.com/maximshilo/pdf-probe.git"
-# or, from a clone: pip install .
+pipx install pdf-probe              # the command, in its own environment
+uvx pdf-probe report.pdf            # or run it without installing
+pip install pdf-probe               # or into the current environment
+pip install "pdf-probe[mcp]"        # with the MCP server for agents
 ```
+
+`pdf-probe doctor` checks what your installation can do.
 
 Then point it at a PDF:
 

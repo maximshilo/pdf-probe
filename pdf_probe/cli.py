@@ -54,7 +54,7 @@ from pdf_probe.report import render as render_report
 from pdf_probe.semantic import RulesError, RuleSet
 from pdf_probe.text import escape_format_characters, for_terminal, for_terminal_lines
 
-COMMANDS = ("scan", "inspect", "mcp", "hook")
+COMMANDS = ("scan", "inspect", "mcp", "hook", "doctor")
 MAX_SUMMARY_LINES = 5
 _COLOURS = {
     Tier.CLEAN: "32",
@@ -302,6 +302,16 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     hook_parser.add_argument("agent", choices=("claude-code",), help="the agent's hook format")
+    doctor_parser = commands.add_parser(
+        "doctor",
+        help="check what this installation can do",
+        description=(
+            "Report pdf-probe's and Python's versions, the PDF libraries, whether a scan works "
+            "end to end (a tiny PDF, scanned in its own process), what the isolation enforces "
+            "here, and which optional parts are installed. Exits 3 if the core doesn't work."
+        ),
+    )
+    doctor_parser.add_argument("--json", action="store_true", help="print the report as JSON")
     hook_parser.add_argument(
         "--deny-on",
         choices=("review", "flagged"),
@@ -373,6 +383,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _mcp(args)
         if args.command == "hook":
             return _hook(args)
+        if args.command == "doctor":
+            return _doctor(args)
         return _scan(args)
     except UsageError as exc:
         return _error(args, EXIT_USAGE, str(exc))
@@ -682,6 +694,20 @@ def _mcp(args: argparse.Namespace) -> int:
     )
     mcp_server.serve(config)
     return EXIT_OK
+
+
+# --------------------------------------------------------------- doctor
+
+
+def _doctor(args: argparse.Namespace) -> int:
+    from pdf_probe import doctor
+
+    results = doctor.checks()
+    if args.json:
+        sys.stdout.write(safe_json(doctor.as_json(results)) + "\n")
+    else:
+        sys.stdout.write(for_terminal_lines(doctor.as_text(results)))
+    return EXIT_OK if doctor.healthy(results) else EXIT_NOT_ANALYSED
 
 
 # ----------------------------------------------------------------- hook

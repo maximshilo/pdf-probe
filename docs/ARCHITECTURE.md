@@ -25,6 +25,7 @@ pdf_probe/
 ├── cli.py                       # argparse, stdout/stderr presentation, exit codes. No detection logic
 ├── mcp_server.py                # `pdf-probe mcp`: read_pdf/scan_pdf over MCP, allow-dirs, fail closed
 ├── hooks.py                     # `pdf-probe hook claude-code`: PDF reads rewritten to sanitised Markdown
+├── doctor.py                    # `pdf-probe doctor`: versions, self-test, limits, optional parts
 ├── taxonomy.py                  # Technique and Channel: what a document hides, and where
 ├── model.py                     # Document model (spans, pages, channels, ...) and ScanResult, with JSON
 ├── extract/
