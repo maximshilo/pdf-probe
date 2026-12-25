@@ -47,6 +47,31 @@ def test_the_document_decides_ambiguous_hyphens() -> None:
     assert join_lines("the well\x02", "documented case", standalone) == "the well-documented case"
 
 
+@pytest.mark.parametrize(
+    ("first", "second", "joined"),
+    [
+        ("the long\x02", "term approach", "the long-term approach"),
+        ("a cost\x02", "effective plan", "a cost-effective plan"),
+        ("a data\x02", "driven review", "a data-driven review"),
+        ("the state-of-the\x02", "art method", "the state-of-the-art method"),
+        ("during excavat\x02", "ion work", "during excavation work"),
+        ("responsib\x02", "ilities for each", "responsibilities for each"),
+        ("the transp\x02", "ort department", "the transport department"),
+        ("accelerates corro\x02", "sion considerably", "accelerates corrosion considerably"),
+        ("the high\x02", "way was closed", "the highway was closed"),
+    ],
+)
+def test_common_compounds_keep_their_hyphen_and_word_breaks_dont(
+    first: str, second: str, joined: str
+) -> None:
+    assert join_lines(first, second, EMPTY) == joined
+
+
+def test_the_joined_spelling_in_the_document_still_wins() -> None:
+    joined = _vocabulary("a longterm view", "they took the longterm route")
+    assert join_lines("the long\x02", "term plan", joined) == "the longterm plan"
+
+
 def test_broken_halves_dont_count_as_words() -> None:
     vocabulary = Vocabulary([["the volu\x02", "nteers came", "and volu"]])
     assert "nteers" not in vocabulary.words

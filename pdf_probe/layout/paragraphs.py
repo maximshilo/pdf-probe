@@ -18,10 +18,13 @@ doesn't cost an agent tokens or meaning:
   hyphen after a letter and the next starts with a lowercase letter:
   the hyphen stays if the continuation is itself hyphenated
   ("English-" / "to-German"), or the document spells the word with a
-  hyphen elsewhere, or both halves are words the document uses on their
-  own ("well-" / "documented"); it goes if the document spells the
-  joined word elsewhere, and otherwise too (most line-end hyphens are
-  the typesetter's).
+  hyphen elsewhere, or the line ends inside a hyphenated word
+  ("state-of-the-" / "art"), or both halves are words the document uses
+  on their own ("well-" / "documented"), or the second half is a common
+  second half of English compounds and the first a word or a common
+  first half (`compounds.py`: "long-" / "term"); it goes if the document
+  spells the joined word elsewhere, and otherwise too (most line-end
+  hyphens are the typesetter's).
 
 pdfium reports a hyphen that ends a line as U+0002; lines keep it until
 here, and any that isn't joined away becomes a plain hyphen.
@@ -34,6 +37,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Iterable, Sequence
 
+from pdf_probe.layout.compounds import COMPOUND_HEADS, COMPOUND_TAILS
 from pdf_probe.layout.lines import Line
 from pdf_probe.layout.text import PDFIUM_HYPHEN, is_rtl
 
@@ -55,6 +59,8 @@ STYLE_CHANGE = 1.15
 _HYPHENS = ("-", "‐", PDFIUM_HYPHEN)
 _SENTENCE_END = ".!?:。！？"
 _WORD = re.compile(r"\w+(?:[-‐]\w+)*")
+# A line ending inside a hyphenated word ("state-of-the-") is a compound.
+_HYPHENATED_END = re.compile(r"\w[-\u2010\x02]\w+$")
 # Scripts written without spaces between words.
 _UNSPACED = (
     (0x2E80, 0x2FDF),  # CJK radicals
@@ -217,7 +223,7 @@ def join_lines(text: str, following: str, vocabulary: Vocabulary) -> str:
         if unicodedata.category(first) == "Ll":
             head = _last_word(text[:-1])
             tail = following.split(maxsplit=1)[0]
-            if _keep_hyphen(head, tail, vocabulary):
+            if _HYPHENATED_END.search(text[:-1]) or _keep_hyphen(head, tail, vocabulary):
                 return text[:-1] + "-" + following
             return text[:-1] + following
         return text[:-1] + "-" + following if text.endswith(PDFIUM_HYPHEN) else text + following
@@ -238,11 +244,12 @@ def _keep_hyphen(head: str, tail: str, vocabulary: Vocabulary) -> bool:
         return False
     if f"{head}-{continuation}" in vocabulary.hyphenated:
         return True
-    return (
-        len(head) >= 3
-        and vocabulary.words[head] >= 1
-        and vocabulary.words[continuation] >= 1
-        and len(continuation) >= 3
+    if len(head) < 3 or len(continuation) < 3:
+        return False
+    if vocabulary.words[head] >= 1 and vocabulary.words[continuation] >= 1:
+        return True
+    return continuation in COMPOUND_TAILS and (
+        vocabulary.words[head] >= 1 or head in COMPOUND_HEADS
     )
 
 

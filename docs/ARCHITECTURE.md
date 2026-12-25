@@ -64,6 +64,7 @@ pdf_probe/
 │   ├── lines.py                 # Line fragments, joining (RTL-aware), rotated margin text
 │   ├── order.py                 # Recursive XY-cut: columns at gutters, then rows
 │   ├── paragraphs.py            # Paragraph breaks, reflow, script-aware joining, dehyphenation
+│   ├── compounds.py             # Common halves of English compounds (keeps "long-term" whole)
 │   ├── headings.py              # Heading levels from font statistics (size, weight, numbering)
 │   ├── lists.py                 # Bullet and numbered list items from line markers
 │   ├── tables.py                # Ruled tables (from thin path objects) and aligned whitespace tables
