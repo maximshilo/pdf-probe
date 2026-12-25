@@ -26,7 +26,9 @@ Amount due: 1,200 USD
 - **The page's visible text in reading order**, one paragraph per line
   and a blank line between paragraphs:
   - columns are read one after the other, whatever their number; a title
-    or caption across them splits them into bands, read top to bottom;
+    or caption across them splits them into bands, read top to bottom, and
+    so does a short caption that reaches into the gap between columns with
+    nothing beside it;
     right-to-left pages are read right to left;
   - lines are reflowed, so a paragraph is one line however the PDF
     wrapped it. Chinese, Japanese, Thai and similar scripts are joined

@@ -562,9 +562,10 @@ headers, footers and page numbers; ruled and unruled tables next to a form
 that is aligned like one but isn't; a rotated margin stamp; slides;
 Chinese/Japanese and Hebrew/Arabic smoke pages (drawn with a box font whose
 ToUnicode map gives the real characters); and visible text that looks like
-Markdown or like pdf-probe's own markers. Ten recipes, six seeded variants
-each; two variants per recipe are the **test** split, never used for
-tuning.
+Markdown or like pdf-probe's own markers; and (since 0.7) columns under a
+figure whose short caption ends in the gutter, with a second caption inside
+one column. Eleven recipes, six seeded variants each; two variants per
+recipe are the **test** split, never used for tuning.
 
 Next to each PDF, `<id>.json` lists checks, scored on the Markdown as a
 CommonMark + GFM parser reads it (`bench/quality.py`):
