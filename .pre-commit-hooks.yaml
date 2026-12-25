@@ -1,0 +1,9 @@
+# pre-commit hook: scan staged PDFs and fail the commit when a verdict
+# reaches `flagged` (pass `args: [--fail-on, review]` to be stricter).
+- id: pdf-probe
+  name: pdf-probe
+  description: Find hidden and injected content in PDFs.
+  entry: pdf-probe scan --no-output
+  language: python
+  types: [pdf]
+  require_serial: false

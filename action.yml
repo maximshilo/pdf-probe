@@ -1,0 +1,104 @@
+name: pdf-probe
+description: Find hidden and injected content in PDFs, and report it to code scanning as SARIF.
+author: Maxim Shilo
+branding:
+  icon: shield
+  color: orange
+
+inputs:
+  paths:
+    description: PDFs or directories to scan (directories are searched for *.pdf), separated by whitespace.
+    required: false
+    default: .
+  fail-on:
+    description: Fail the step when a verdict reaches this tier (review, flagged or never).
+    required: false
+    default: flagged
+  profile:
+    description: Scan profile (fast, standard or thorough).
+    required: false
+    default: standard
+  sarif-file:
+    description: Where to write the SARIF report.
+    required: false
+    default: pdf-probe.sarif
+  upload-sarif:
+    description: Upload the SARIF report to code scanning (needs `security-events write`).
+    required: false
+    default: 'true'
+  python-version:
+    description: Python version to run pdf-probe with.
+    required: false
+    default: '3.12'
+  version:
+    description: The pdf-probe version to install from PyPI. Empty installs the action's own copy.
+    required: false
+    default: ''
+
+outputs:
+  verdict:
+    description: The worst verdict among the scanned files (clean, review, flagged or quarantine).
+    value: ${{ steps.scan.outputs.verdict }}
+  sarif-file:
+    description: The SARIF report's path.
+    value: ${{ inputs.sarif-file }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install pdf-probe
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        PDF_PROBE_VERSION: ${{ inputs.version }}
+      run: |
+        if [ -n "$PDF_PROBE_VERSION" ]; then
+          python -m pip install --quiet "pdf-probe==$PDF_PROBE_VERSION"
+        else
+          python -m pip install --quiet "$ACTION_PATH"
+        fi
+
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        PDF_PROBE_PATHS: ${{ inputs.paths }}
+        PDF_PROBE_FAIL_ON: ${{ inputs.fail-on }}
+        PDF_PROBE_PROFILE: ${{ inputs.profile }}
+        PDF_PROBE_SARIF: ${{ inputs.sarif-file }}
+      run: |
+        read -r -a paths <<< "$PDF_PROBE_PATHS"
+        set +e
+        pdf-probe scan --no-output --json --fail-on "$PDF_PROBE_FAIL_ON" \
+          --profile "$PDF_PROBE_PROFILE" --report "$PDF_PROBE_SARIF" -- "${paths[@]}" \
+          > "$RUNNER_TEMP/pdf-probe.jsonl"
+        code=$?
+        set -e
+        verdict=$(python - "$RUNNER_TEMP/pdf-probe.jsonl" <<'PY'
+        import json, sys
+        order = ["clean", "review", "flagged", "quarantine"]
+        tiers = [json.loads(line)["verdict"]["tier"] for line in open(sys.argv[1], encoding="utf-8") if line.strip()]
+        print(max(tiers, key=order.index) if tiers else "quarantine")
+        PY
+        )
+        echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+        echo "code=$code" >> "$GITHUB_OUTPUT"
+        echo "pdf-probe: worst verdict $verdict (exit code $code)"
+
+    - name: Upload SARIF
+      if: ${{ always() && inputs.upload-sarif == 'true' && hashFiles(inputs.sarif-file) != '' }}
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        sarif_file: ${{ inputs.sarif-file }}
+        category: pdf-probe
+
+    - name: Result
+      shell: bash
+      env:
+        CODE: ${{ steps.scan.outputs.code }}
+      run: exit "${CODE:-3}"

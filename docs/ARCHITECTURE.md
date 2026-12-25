@@ -140,6 +140,9 @@ See [`bench/README.md`](../bench/README.md) for commands and safety rules.
 
 Outside the `pdf_probe` package, the repository carries tooling that keeps
 it healthy and its public face accurate. None of it ships in the wheel.
+At its root, `action.yml` (a composite GitHub Action) and
+`.pre-commit-hooks.yaml` (a pre-commit hook) let other repositories run
+pdf-probe in CI.
 
 ```
 scripts/
@@ -152,8 +155,9 @@ scripts/
 
 .github/
 ├── repository.toml             # GitHub settings as code: About, topics, labels, rulesets, security
-├── workflows/                  # tests+lint, CodeQL, Scorecard, links, release, wiki-sync
+├── workflows/                  # tests+lint, CodeQL, Scorecard, links, release, wiki-sync, action test
 ├── scripts/sync_wiki.sh        # mirrors docs/wiki/ into the GitHub wiki
+├── scripts/make_action_test_pdfs.py  # PDFs for the action's self-test (action-test.yml)
 ├── ISSUE_TEMPLATE/             # issue forms (bug, detection gap, false positive, ...)
 └── dependabot.yml
 

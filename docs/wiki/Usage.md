@@ -35,6 +35,7 @@ path, the JSON result, or the Markdown itself.
 | `--output-dir DIR` | With several PDFs: write the Markdown files under `DIR`, mirroring the input layout. |
 | `-j`, `--jobs N` | With several PDFs: how many to scan at once (default: up to 4). |
 | `-o`, `--output PATH` | Where to write the Markdown. Defaults to `<pdf>.md` next to the PDF. `-` writes it to stdout. |
+| `--no-output` | Write no Markdown: only the verdict on stderr, the exit code and any `--report`. For CI and pre-commit. |
 | `--report PATH` | Also write a report about the scan. The suffix picks the format: `.json` (the full result, indented), `.md` (a report for a person: verdict, findings with their evidence, the text concerned in code blocks, analysis gaps, what the Markdown leaves out), `.html` (the same as one self-contained page, with a crop of the page around each finding) or `.sarif` (SARIF 2.1.0 for code scanning, such as GitHub's Security tab). Repeat for several. With several PDFs, one report covers them all. A suffix pdf-probe doesn't know is a usage error, before anything is scanned. |
 | `--json` | Print the scan result as JSON on stdout (one line) instead of the output path. No Markdown is written unless `-o` is also given. See [[Output format\|Output-Format]]. |
 | `--fail-on {review,flagged,never}` | Exit with `1` when the verdict is at or above this. Default: `flagged` (or the policy's `fail_on`). See [[Exit codes\|Exit-Codes]]. |

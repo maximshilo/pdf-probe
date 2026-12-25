@@ -117,6 +117,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="with several PDFs: write the Markdown files here, mirroring the input layout",
     )
     scan_parser.add_argument(
+        "--no-output",
+        action="store_true",
+        help="write no Markdown: only the verdict, the exit code and any --report (for CI)",
+    )
+    scan_parser.add_argument(
         "-j",
         "--jobs",
         type=_positive_int,
@@ -401,6 +406,8 @@ def _scan(args: argparse.Namespace) -> int:
             raise UsageError(f"PDF not found: {path}")
     if args.json and args.output == "-":
         raise UsageError("--json and -o - would both print to stdout; choose one")
+    if args.no_output and (args.output or args.output_dir):
+        raise UsageError("--no-output writes no Markdown; drop -o/--output-dir or --no-output")
     for path in args.report:
         if path == "-":
             raise UsageError("--report needs a file name; stdout is for the Markdown or --json")
@@ -520,7 +527,7 @@ def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> 
     if not collected.inputs:
         raise UsageError(f"no PDFs found in {', '.join(str(p) for p in paths)}")
     output_dir = Path(args.output_dir).expanduser() if args.output_dir else None
-    write_content = output_dir is not None or not args.json
+    write_content = not args.no_output and (output_dir is not None or not args.json)
     if write_content:
         _check_targets(collected.inputs, output_dir)
     total = len(collected.inputs)
@@ -635,6 +642,8 @@ def _check_targets(inputs: Sequence[Input], output_dir: Path | None) -> None:
 
 
 def _output_path(pdf: Path, args: argparse.Namespace) -> str | None:
+    if args.no_output:
+        return None
     if args.output:
         return str(args.output) if args.output == "-" else str(Path(args.output).expanduser())
     if args.json:

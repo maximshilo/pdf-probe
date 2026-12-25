@@ -90,6 +90,8 @@ often time out), so macOS is tested on every release and on manual runs:
 gh workflow run tests.yml   # full matrix, including macOS
 ```
 
+The repository's own GitHub Action (`action.yml`) is tested by `.github/workflows/action-test.yml`, which runs it on two generated PDFs (`.github/scripts/make_action_test_pdfs.py`) whenever the action or the package changes. The pre-commit hook it offers to other repositories is defined in `.pre-commit-hooks.yaml`; try it locally with `pre-commit try-repo . pdf-probe --all-files` in a scratch repository.
+
 CI also checks Markdown links weekly and on pull requests that touch docs (`lychee`; see `.github/workflows/links.yml`). If a link is intentionally unverifiable (e.g. it needs sign-in), add it to [`.lycheeignore`](.lycheeignore).
 
 ## Running a subset of tests

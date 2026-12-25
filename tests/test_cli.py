@@ -343,3 +343,27 @@ def test_quiet_help_says_errors_still_print(capsys: pytest.CaptureFixture[str]) 
     with pytest.raises(SystemExit):
         main(["scan", "--help"])
     assert "print nothing on stderr except errors" in " ".join(capsys.readouterr().out.split())
+
+
+def test_no_output_writes_nothing_but_still_gates(run, tmp_path: Path) -> None:
+    pdf = _flagged(tmp_path)
+    code, out, err = run("scan", "--no-output", str(pdf))
+    assert code == 1 and out == "" and err.startswith("flagged.pdf: flagged")
+    assert not pdf.with_suffix(".md").exists()
+    code, _, err = run("scan", "--no-output", "-o", str(tmp_path / "x.md"), str(pdf))
+    assert code == 2 and "--no-output" in err
+
+
+def test_the_action_and_pre_commit_hook_are_wired_to_the_cli() -> None:
+    import yaml
+
+    root = Path(__file__).resolve().parents[1]
+    action = yaml.safe_load((root / "action.yml").read_text(encoding="utf-8"))
+    assert action["runs"]["using"] == "composite"
+    steps = action["runs"]["steps"]
+    scan = next(step for step in steps if step.get("id") == "scan")
+    assert "pdf-probe scan --no-output" in scan["run"] and "${{" not in scan["run"]
+    assert set(action["inputs"]) >= {"paths", "fail-on", "sarif-file", "upload-sarif"}
+    (hook,) = yaml.safe_load((root / ".pre-commit-hooks.yaml").read_text(encoding="utf-8"))
+    assert hook["id"] == "pdf-probe" and hook["types"] == ["pdf"]
+    assert hook["entry"].startswith("pdf-probe scan --no-output")
