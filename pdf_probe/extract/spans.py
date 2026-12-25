@@ -22,7 +22,9 @@ from __future__ import annotations
 
 import ctypes
 import math
+import re
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
 import pypdfium2 as pdfium
@@ -31,6 +33,22 @@ import pypdfium2.raw as pdfium_c
 from pdf_probe.errors import DecryptionError, PdfProbeError
 from pdf_probe.model import BBox, Color, Page, PageObject, Span
 
+# Font descriptor flags (PDF 32000-1, table 123).
+_FIXED_PITCH = 1
+_ITALIC = 1 << 6
+_FORCE_BOLD = 1 << 18
+# TeX names its bold fonts cmbx/sfbx (bold extended).
+_BOLD_NAME = re.compile(r"bold|black|heavy|semibold|demi|cmbx|sfbx", re.IGNORECASE)
+_ITALIC_NAME = re.compile(r"italic|oblique", re.IGNORECASE)
+MONOSPACE_NAME = re.compile(
+    r"mono|courier|consol|menlo|typewriter|cmtt|sftt|nimbusmon|inconsolata|sourcecode|firacode|"
+    r"(^|[^a-z])code([^a-z]|$)|[^a-z]tt([^a-z]|$)",
+    re.IGNORECASE,
+)
+"""Font names of common fixed-pitch families, for fonts without descriptor flags."""
+# A text matrix whose axes are this far from perpendicular slants the glyphs.
+SKEW_ITALIC = 0.15
+ROTATION_SNAP = 2.0
 # Form XObjects nest; deeper nesting than this is either a bug or an attack.
 MAX_FORM_DEPTH = 16
 # pdfium's error code for a missing or wrong password (FPDF_ERR_PASSWORD).
@@ -168,23 +186,79 @@ def _span(
     a, b, c, d, _, origin_y = multiply(_full_matrix(handle), to_page)
     vertical = math.hypot(c, d)
     horizontal = math.hypot(a, b)
+    font = _font_name(handle)
+    render_mode = int(pdfium_c.FPDFTextObj_GetTextRenderMode(handle))
+    fill = _color(pdfium_c.FPDFPageObj_GetFillColor, handle)
+    stroke = _color(pdfium_c.FPDFPageObj_GetStrokeColor, handle)
+    style = _style(handle, font)
+    skew = abs(a * c + b * d) / (horizontal * vertical) if horizontal and vertical else 0.0
     return Span(
         id=span_id,
         page=page,
         text=text,
         bbox=transform(_box(obj.get_bounds()), to_page),
-        font=_font_name(handle),
+        font=font,
         size=round(size.value, 3),
         effective_size=round(size.value * vertical, 3),
         horizontal_scale=round(horizontal / vertical, 3) if vertical else 0.0,
-        render_mode=int(pdfium_c.FPDFTextObj_GetTextRenderMode(handle)),
-        fill=_color(pdfium_c.FPDFPageObj_GetFillColor, handle),
-        stroke=_color(pdfium_c.FPDFPageObj_GetStrokeColor, handle),
+        render_mode=render_mode,
+        fill=fill,
+        stroke=stroke,
         clip=_clip(handle, to_page),
         layers=_layers(handle),
         z=z,
         baseline=round(origin_y, 3),
+        bold=style.bold or _fake_bold(render_mode, fill, stroke),
+        italic=style.italic or skew > SKEW_ITALIC,
+        monospace=style.monospace,
+        rotation=_rotation(a, b),
     )
+
+
+@dataclass(frozen=True)
+class _Style:
+    bold: bool
+    italic: bool
+    monospace: bool
+
+
+def _style(handle: object, name: str) -> _Style:
+    """Weight and style from the font's descriptor, with its name as the fallback
+    (the standard 14 fonts have no descriptor)."""
+    font = pdfium_c.FPDFTextObj_GetFont(handle)
+    weight, flags, angle = -1, -1, 0
+    if font:
+        weight = int(pdfium_c.FPDFFont_GetWeight(font))
+        flags = int(pdfium_c.FPDFFont_GetFlags(font))
+        italic_angle = ctypes.c_int()
+        if pdfium_c.FPDFFont_GetItalicAngle(font, italic_angle):
+            angle = italic_angle.value
+    flags = max(flags, 0)
+    base = name.split("+", 1)[-1]
+    return _Style(
+        bold=weight >= 600 or bool(flags & _FORCE_BOLD) or bool(_BOLD_NAME.search(base)),
+        italic=bool(flags & _ITALIC) or angle != 0 or bool(_ITALIC_NAME.search(base)),
+        monospace=bool(flags & _FIXED_PITCH) or bool(MONOSPACE_NAME.search(base)),
+    )
+
+
+def _fake_bold(render_mode: int, fill: Color | None, stroke: Color | None) -> bool:
+    """Text filled and stroked in the same colour: a common way to embolden a
+    regular font."""
+    if render_mode != 2 or fill is None or stroke is None:
+        return False
+    return (fill.r, fill.g, fill.b) == (stroke.r, stroke.g, stroke.b)
+
+
+def _rotation(a: float, b: float) -> float:
+    """The baseline's direction in degrees, from 0 up to 360, snapped to right angles."""
+    if a == 0 and b == 0:
+        return 0.0
+    angle = math.degrees(math.atan2(b, a)) % 360.0
+    for right in (0.0, 90.0, 180.0, 270.0, 360.0):
+        if abs(angle - right) <= ROTATION_SNAP:
+            return right % 360.0
+    return round(angle, 1)
 
 
 def _page_object(obj: pdfium.PdfObject, to_page: Matrix, z: int) -> PageObject:

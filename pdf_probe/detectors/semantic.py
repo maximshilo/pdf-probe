@@ -184,11 +184,6 @@ _CUE_WINDOW = 80
 _QUOTE_WINDOW = 300
 _OPENING = '"“‘«'
 _CLOSING = '"”’»'
-_MONOSPACE = re.compile(
-    r"mono|courier|consol|menlo|typewriter|cmtt|nimbusmon|inconsolata|sourcecode|firacode|"
-    r"(^|[^a-z])code([^a-z]|$)|[^a-z]tt([^a-z]|$)",
-    re.IGNORECASE,
-)
 
 
 # What makes a passage after a reference heading a reference entry: a
@@ -372,7 +367,7 @@ def _monospace(region: str, paragraph: Sequence[Span]) -> bool:
         words = " ".join(span.text.split())
         if words and (words in wanted or wanted[:20] in words or wanted[-20:] in words):
             carrying.append(span)
-    return bool(carrying) and all(_MONOSPACE.search(span.font or "") for span in carrying)
+    return bool(carrying) and all(span.monospace for span in carrying)
 
 
 def paragraphs(spans: Sequence[Span]) -> list[list[Span]]:

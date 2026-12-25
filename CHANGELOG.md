@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `pdf-probe inspect` shows each span's weight and style (`bold`, `italic`, `monospace`) and the direction of its baseline (`rotation`, in degrees). TeX's typewriter fonts (`SFTT`) now count as monospace, so instructions quoted in them are treated as code samples.
 - A layout corpus for the benchmark harness (`python -m bench generate --corpus layout`) and a Markdown quality scorer (`python -m bench quality`). Sixty generated documents of known structure (headings, wrapped and hyphenated paragraphs, lists, columns, running headers and footers, tables, CJK and right-to-left text, text that looks like Markdown) come with answer keys, and any converter's Markdown is scored against them as a Markdown parser reads it.
 
 ## [0.5.1] - 2026-12-25

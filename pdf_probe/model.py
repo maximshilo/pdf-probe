@@ -224,6 +224,16 @@ class Span:
     channel: Channel = Channel.BODY
     baseline: float | None = None
     """The y of the text's origin (its baseline, for upright text)."""
+    bold: bool = False
+    """Set in a bold weight (font weight, descriptor flags, name, or stroked fake bold)."""
+    italic: bool = False
+    """Set in an italic or oblique style, or slanted by the text matrix."""
+    monospace: bool = False
+    """Set in a fixed-pitch font."""
+    rotation: float = 0.0
+    """Direction of the baseline in page space, in degrees counter-clockwise:
+    0 for ordinary text, 90 for text running upwards. Within 2 degrees of a
+    right angle it is snapped to it."""
 
 
 @dataclass(frozen=True, slots=True)
