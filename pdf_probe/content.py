@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from pdf_probe.layout import Block, Line, body_size, clean_text, page_blocks
+from pdf_probe.layout import Block, Line, Table, body_size, clean_text, page_blocks
 from pdf_probe.layout.headings import LARGER, Headings
 from pdf_probe.layout.lists import Item, split_lists
 from pdf_probe.layout.paragraphs import (
@@ -50,7 +50,10 @@ def render_content(
     document: Document, findings: Sequence[Finding], verdict: Verdict, version: str
 ) -> str:
     removed = removed_span_ids(findings)
-    pages = [(page.number, page_blocks(visible_spans(page, removed))) for page in document.pages]
+    pages = [
+        (page.number, page_blocks(visible_spans(page, removed), page.objects))
+        for page in document.pages
+    ]
     out = [header(findings, verdict, version)]
     for number, units in _structure(pages):
         out.append(page_marker(number))
@@ -87,6 +90,9 @@ def _structure(pages: Sequence[tuple[int, Sequence[Block]]]) -> list[tuple[int, 
             if kind == "list":
                 out.append(_list(value, vocabulary))  # type: ignore[arg-type]
                 continue
+            if kind == "table":
+                out.append(_table(value))  # type: ignore[arg-type]
+                continue
             group: list[Line] = value  # type: ignore[assignment]
             text = paragraph_text(group, vocabulary)
             if not text.strip():
@@ -100,6 +106,8 @@ def _structure(pages: Sequence[tuple[int, Sequence[Block]]]) -> list[tuple[int, 
 def _units(block: Block, body: float) -> list[Unit]:
     if block.kind == "margin":
         return [("margin", list(block.lines))]
+    if block.table is not None:
+        return [("table", block.table)]
     units: list[Unit] = []
     for kind, value in split_lists(block.lines, LARGER * body):
         if kind == "list":
@@ -107,6 +115,19 @@ def _units(block: Block, body: float) -> list[Unit]:
         else:
             units += [("lines", group) for group in paragraph_groups(value)]  # type: ignore[arg-type]
     return units
+
+
+def _table(table: Table) -> str:
+    """A GFM table; every cell escaped, the first row as the header."""
+    width = max(len(row) for row in table.rows)
+
+    def row(cells: Sequence[str]) -> str:
+        padded = list(cells) + [""] * (width - len(cells))
+        return "| " + " | ".join(escape_inline(cell) or " " for cell in padded) + " |"
+
+    lines = [row(table.rows[0]), "|" + "---|" * width]
+    lines += [row(cells) for cells in table.rows[1:]]
+    return "\n".join(lines)
 
 
 def _list(items: Sequence[Item], vocabulary: Vocabulary) -> str:

@@ -5,9 +5,13 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from pdf_probe.layout.text import clean_text, is_rtl
 from pdf_probe.model import BBox, Span
+
+if TYPE_CHECKING:
+    from pdf_probe.layout.tables import Table
 
 _SPACES = re.compile(r"[ \t\u00a0]+")
 # Spans on one baseline are one line when their middles are within this
@@ -43,7 +47,8 @@ class Block:
     lines: tuple[Line, ...]
     bbox: BBox
     kind: str = "text"
-    """`text`, or `margin` for text set aside from the page body."""
+    """`text`, `table`, or `margin` for text set aside from the page body."""
+    table: Table | None = None
 
 
 def height(span: Span) -> float:
@@ -71,11 +76,12 @@ def body_size(spans: Sequence[Span]) -> float:
     return max(weights, key=lambda size: (weights[size], -size))
 
 
-def fragments(spans: Sequence[Span], size: float) -> list[Line]:
+def fragments(spans: Sequence[Span], size: float, gap: float = FRAGMENT_GAP) -> list[Line]:
     """Spans grouped into pieces of lines that never cross a wide gap.
 
     Within a fragment the text is joined in the line's direction. `size` is
-    the body text size, the floor for the gap that ends a fragment.
+    the body text size, the floor for the gap that ends a fragment; `gap`
+    is that gap in text sizes.
     """
     rows: list[list[Span]] = []
     for span in sorted(spans, key=lambda s: (-middle(s), s.bbox.x0, s.id)):
@@ -93,7 +99,7 @@ def fragments(spans: Sequence[Span], size: float) -> list[Line]:
         piece: list[Span] = [row[0]]
         reach = row[0].bbox.x1
         for span in row[1:]:
-            limit = FRAGMENT_GAP * max(size, height(span), height(piece[-1]))
+            limit = gap * max(size, height(span), height(piece[-1]))
             if span.bbox.x0 - reach > limit:
                 result.append(join_line(piece, rtl))
                 piece = []

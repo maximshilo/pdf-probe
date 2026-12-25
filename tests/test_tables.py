@@ -1,0 +1,144 @@
+"""Tables: ruled grids and aligned columns, and what isn't a table (D-028)."""
+
+from __future__ import annotations
+
+from itertools import count
+from pathlib import Path
+
+import pytest
+
+from pdf_probe import scan
+from pdf_probe.layout.lines import Line
+from pdf_probe.layout.tables import find_tables
+from pdf_probe.model import BBox, PageObject, Span
+from tests.markdown_structure import parse, plain_text
+from tests.pdfs import write_pdf
+
+_ids = count()
+
+
+def _fragment(text: str, x0: float, y: float, size: float = 10) -> Line:
+    index = next(_ids)
+    box = BBox(x0, y - 2, x0 + len(text) * size * 0.5, y + 8)
+    span = Span(
+        f"p1-s{index:05d}",
+        1,
+        text,
+        box,
+        "F",
+        size,
+        size,
+        1,
+        0,
+        None,
+        None,
+        None,
+        (),
+        index,
+        baseline=y,
+    )
+    return Line((span,), box, text, y, size)
+
+
+def _rule(x0: float, y0: float, x1: float, y1: float) -> PageObject:
+    return PageObject("path", BBox(x0, y0, x1, y1), 0, None, False)
+
+
+def _grid_rows(rows: list[list[str]], xs: list[float], top: float, step: float = 20) -> list[Line]:
+    return [
+        _fragment(cell, x, top - (r + 0.6) * step)
+        for r, row in enumerate(rows)
+        for cell, x in zip(row, xs, strict=True)
+    ]
+
+
+ROWS = [
+    ["Structure", "Span", "Priority"],
+    ["Eastern viaduct", "Long", "High"],
+    ["Mill bridge", "Short", "Low"],
+]
+
+
+@pytest.mark.unit
+def test_a_full_grid_is_a_ruled_table() -> None:
+    xs = [76.0, 236.0, 336.0]
+    fragments = _grid_rows(ROWS, xs, 700)
+    rules = [_rule(72, 700 - i * 20 - 0.5, 420, 700 - i * 20 + 0.5) for i in range(4)]
+    rules += [_rule(x - 0.5, 640, x + 0.5, 700) for x in (72, 232, 332, 420)]
+    tables, rest = find_tables(fragments, rules, 10)
+    assert [t.kind for t in tables] == ["ruled"] and rest == []
+    assert tables[0].rows == tuple(tuple(row) for row in ROWS)
+
+
+@pytest.mark.unit
+def test_three_rules_and_text_gaps_make_a_paper_table() -> None:
+    xs = [76.0, 236.0, 336.0]
+    fragments = _grid_rows(ROWS, xs, 700)
+    rules = [_rule(72, y - 0.4, 420, y + 0.4) for y in (700, 680, 640)]
+    [table], _ = find_tables(fragments, rules, 10)
+    assert table.rows[1] == ("Eastern viaduct", "Long", "High")
+
+
+@pytest.mark.unit
+def test_aligned_numbers_are_a_whitespace_table() -> None:
+    rows = [
+        ["Structure", "Inspected", "Cost"],
+        ["Viaduct", "23", "607,000"],
+        ["Underpass", "15", "104,000"],
+        ["Arch", "17", "710,000"],
+    ]
+    [table], rest = find_tables(_grid_rows(rows, [76, 236, 336], 700, 16), [], 10)
+    assert table.kind == "whitespace" and rest == []
+    assert table.rows[3] == ("Arch", "17", "710,000")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "rows",
+    [
+        # a form: labels ending in a colon
+        [["Applicant:", "Alex Morgan"], ["Department:", "Transport"], ["Status:", "Under review"]],
+        # two columns of text without numbers
+        [["Alpha item", "Beta item"], ["Gamma item", "Delta item"], ["Epsilon item", "Zeta item"]],
+        # prose in three columns: lines continue sentences
+        [
+            ["The survey", "and the report", "were published"],
+            ["after a long", "consultation with", "residents and"],
+            ["the council", "agreed to", "review it"],
+        ],
+        # side-by-side lists
+        [["→", "First point"], ["→", "Second point"], ["→", "Third point"]],
+    ],
+)
+def test_aligned_text_that_isnt_a_table(rows: list[list[str]]) -> None:
+    xs = [76.0, 236.0, 336.0][: len(rows[0])]
+    tables, rest = find_tables(_grid_rows(rows, xs, 700, 16), [], 10)
+    assert tables == [] and len(rest) == sum(len(row) for row in rows)
+
+
+@pytest.mark.e2e
+def test_tables_render_with_escaped_cells(tmp_path: Path) -> None:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        cells = [
+            ["Name", "Value", "Note"],
+            ["a | b", "12", "---"],
+            ["<b>x</b>", "13", "# y"],
+            ["c", "14", "z"],
+        ]
+        for r, row in enumerate(cells):
+            for c, cell in enumerate(row):
+                page.add(f"BT /F1 10 Tf {76 + c * 120} {686 - r * 20} Td ({cell}) Tj ET")
+        for i in range(5):
+            page.add(f"0.6 w 72 {700 - i * 20} m 432 {700 - i * 20} l S")
+        for x in (72, 192, 312, 432):
+            page.add(f"0.6 w {x} 620 m {x} 700 l S")
+
+    result = scan(write_pdf(tmp_path / "t.pdf", draw), content=True, isolate=False)
+    assert result.content is not None
+    tokens = parse(result.content)
+    cells = [
+        plain_text(tokens[i + 1]) for i, t in enumerate(tokens) if t.type in ("th_open", "td_open")
+    ]
+    assert cells[3:9] == ["a | b", "12", "---", "<b>x</b>", "13", "# y"]
+    children = {child.type for t in tokens for child in t.children or []}
+    assert not children & {"html_inline", "link_open", "image"}

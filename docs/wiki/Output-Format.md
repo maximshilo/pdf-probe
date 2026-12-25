@@ -47,6 +47,12 @@ Amount due: 1,200 USD
     markers are kept as text in a bulleted list, since Markdown numbers
     lists with digits only. One line that merely starts with "1." or "-"
     stays a paragraph;
+  - **tables** become GFM tables (the first row as the header): ruled
+    tables from their lines, and unruled ones when at least three rows of
+    short cells line up in columns. Label/value forms, text in columns
+    and side-by-side lists stay text. Cells that the PDF draws as one
+    piece of text (TeX often draws a whole row that way) stay together in
+    one cell;
   - superscripts and subscripts stay on their line (`x1`, `10−9`);
   - rotated text in the margin (an arXiv stamp, say) comes after the
     page's text.
