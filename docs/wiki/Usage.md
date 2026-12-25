@@ -99,6 +99,17 @@ files that need attention. The exit code is the worst outcome: `3` if any
 file couldn't be analysed, otherwise `1` if any reached `--fail-on`,
 otherwise `0`.
 
+### `doctor`
+
+```bash
+pdf-probe doctor           # what this installation can do
+pdf-probe doctor --json
+```
+
+Checks versions, the PDF libraries, a self-test scan in the isolated
+process, the platform's limits and the optional parts (see
+[[Installation]]). Exits `3` if the core doesn't work.
+
 ### `inspect`
 
 ```bash
