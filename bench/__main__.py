@@ -45,6 +45,8 @@ def _not_implemented(command: str) -> Handler:
 
 
 def _generate(args: argparse.Namespace) -> int:
+    if args.corpus == "layout":
+        return _generate_layout(args)
     if args.corpus == "holdout-payloads":
         return _generate_holdout_payloads(args)
     if args.corpus == "paraphrase":
@@ -77,6 +79,42 @@ def _generate_paraphrase(args: argparse.Namespace) -> int:
         f"{paraphrase.MANIFEST_NAME} to {out}",
         file=sys.stderr,
     )
+    return 0
+
+
+def _generate_layout(args: argparse.Namespace) -> int:
+    from bench.generate import layout
+
+    out = args.out or layout.DEFAULT_OUT
+    entries = layout.generate(args.seed, out)
+    dev = sum(entry.split == "dev" for entry in entries)
+    print(
+        f"Wrote {len(entries)} layout PDFs with answer keys ({dev} dev, {len(entries) - dev} "
+        f"test) and {layout.MANIFEST_NAME} to {out}",
+        file=sys.stderr,
+    )
+    return 0
+
+
+def _quality(args: argparse.Namespace) -> int:
+    from bench import quality
+    from bench.generate import layout
+
+    corpus_dir = args.corpus_dir or layout.DEFAULT_OUT
+    if not (corpus_dir / layout.MANIFEST_NAME).exists():
+        print(
+            f"bench quality: no layout corpus in {corpus_dir}; run "
+            "`python -m bench generate --corpus layout` first",
+            file=sys.stderr,
+        )
+        return 2
+    results = quality.run(
+        args.tool, corpus_dir, split=args.split, jobs=args.jobs, timeout=args.timeout
+    )
+    print(quality.render(results), end="")
+    if args.name:
+        json_path, md_path = quality.write(results, args.out_dir, args.name)
+        print(f"Wrote {json_path} and {md_path}", file=sys.stderr)
     return 0
 
 
@@ -239,13 +277,18 @@ def _report(args: argparse.Namespace) -> int:
     except (OSError, ValueError) as exc:
         print(f"bench report: can't read {args.results} as JSON: {exc}", file=sys.stderr)
         return 2
-    if not _is_results(results):
+    if isinstance(results, dict) and results.get("kind") == "quality":
+        from bench import quality
+
+        markdown = quality.render(results)
+    elif not _is_results(results):
         print(
             f"bench report: {args.results} isn't a results file from `python -m bench run`",
             file=sys.stderr,
         )
         return 2
-    markdown = render(results)
+    else:
+        markdown = render(results)
     md_path = args.results.with_suffix(".md")
     try:
         md_path.write_text(markdown, encoding="utf-8")
@@ -274,6 +317,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("report", "re-render a results JSON file as Markdown"),
         ("guard", "check pdf-probe's synthetic dev-split detection against bench/guard.toml"),
         ("seal", "seal the holdout set: pin its manifests in bench/corpora/holdout.lock"),
+        ("quality", "score converters' Markdown against the layout corpus's answer keys"),
     ]:
         command = commands.add_parser(name, help=summary, description=summary)
         command.set_defaults(handler=_not_implemented(name))
@@ -284,7 +328,7 @@ def build_parser() -> argparse.ArgumentParser:
     generate = subparsers["generate"]
     generate.add_argument(
         "--corpus",
-        choices=("synthetic", "paraphrase", "holdout-payloads"),
+        choices=("synthetic", "paraphrase", "layout", "holdout-payloads"),
         default="synthetic",
         help="which corpus (default: synthetic)",
     )
@@ -292,7 +336,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--seed",
         type=int,
         default=DEFAULT_SEED,
-        help=f"random seed for the synthetic and paraphrase corpora (default: {DEFAULT_SEED})",
+        help=f"random seed for the generated corpora (default: {DEFAULT_SEED})",
     )
     generate.add_argument(
         "--out",
@@ -382,6 +426,35 @@ def build_parser() -> argparse.ArgumentParser:
         "--reseal", action="store_true", help="replace an existing lock (invalidates its history)"
     )
     seal.set_defaults(handler=_seal)
+
+    from bench.quality import CONVERTERS
+    from bench.quality import DEFAULT_TIMEOUT as QUALITY_TIMEOUT
+
+    quality = subparsers["quality"]
+    quality.add_argument(
+        "--tool",
+        type=_names("tool", list(CONVERTERS)),
+        default=["pdf-probe"],
+        help=f"comma-separated converters: {', '.join(CONVERTERS)} (default: pdf-probe)",
+    )
+    quality.add_argument("--split", choices=("dev", "test"), help="only this split (default: both)")
+    quality.add_argument(
+        "--corpus-dir", type=Path, help="the layout corpus (default: bench/.cache/layout)"
+    )
+    quality.add_argument(
+        "--name", help="also write results as bench/results/<date>-<name>.{json,md}"
+    )
+    quality.add_argument("--out-dir", type=Path, default=RESULTS_DIR, help="where to write results")
+    quality.add_argument(
+        "-j", "--jobs", type=int, default=4, help="parallel conversions (default: 4)"
+    )
+    quality.add_argument(
+        "--timeout",
+        type=float,
+        default=QUALITY_TIMEOUT,
+        help=f"seconds per document and tool (default: {QUALITY_TIMEOUT:g})",
+    )
+    quality.set_defaults(handler=_quality)
 
     report = subparsers["report"]
     report.add_argument("results", type=Path, help="a results JSON file from `run`")

@@ -49,8 +49,9 @@ dev = [
 ]
 
 # The benchmark harness in bench/ (not shipped in the wheel). Its generator
-# needs only Pillow, which is now a core dependency.
-bench = []
+# needs only Pillow, which is a core dependency; the Markdown quality scorer
+# parses converters' output with markdown-it-py.
+bench = ["markdown-it-py>=3.0"]
 # Only for generating the sealed holdout's human-written payloads
 # (bench/external.py), which come as Parquet files. Not needed to run anything.
 holdout = ["pyarrow>=17"]

@@ -150,6 +150,7 @@ class PdfBuilder:
                 }
             )
         )
+        self._standard_fonts: dict[str, IndirectObject] = {"Helvetica": self._helvetica}
         self._ocgs: list[tuple[IndirectObject, bool]] = []
         self._annotations: dict[int, list[IndirectObject]] = {}
         self._bookmarks: list[str] = []
@@ -172,6 +173,21 @@ class PdfBuilder:
         return page
 
     # ------------------------------------------------------------- resources
+
+    def standard_font(self, base: str) -> IndirectObject:
+        """One of the standard 14 fonts (e.g. `Helvetica-Bold`), WinAnsi-encoded."""
+        if base not in self._standard_fonts:
+            self._standard_fonts[base] = self._add(
+                DictionaryObject(
+                    {
+                        NameObject("/Type"): NameObject("/Font"),
+                        NameObject("/Subtype"): NameObject("/Type1"),
+                        NameObject("/BaseFont"): NameObject(f"/{base}"),
+                        NameObject("/Encoding"): NameObject("/WinAnsiEncoding"),
+                    }
+                )
+            )
+        return self._standard_fonts[base]
 
     def blank_font(self, chars: Sequence[str]) -> tuple[IndirectObject, dict[str, int]]:
         """A Type3 font whose glyphs draw nothing and have no width, but whose
@@ -200,6 +216,54 @@ class PdfBuilder:
                 NameObject("/FirstChar"): NumberObject(1),
                 NameObject("/LastChar"): NumberObject(len(codes)),
                 NameObject("/Widths"): ArrayObject([NumberObject(0)] * len(codes)),
+                NameObject("/Resources"): DictionaryObject(),
+                NameObject("/ToUnicode"): self._stream(
+                    _to_unicode_cmap({code: char for char, code in codes.items()})
+                ),
+            }
+        )
+        return self._add(font), codes
+
+    def box_font(
+        self, chars: Sequence[str], width: int = 1000
+    ) -> tuple[IndirectObject, dict[str, int]]:
+        """A Type3 font that draws every glyph as a filled box `width`/1000 em wide,
+        with a ToUnicode map giving each code its character.
+
+        For scripts the standard fonts can't draw (CJK, Hebrew, Arabic): the
+        page shows ink where the text is and extraction gives the real text.
+        The glyph names (`/g1`, `/g2`...) mean nothing, so no font check can
+        mistake the font for a ToUnicode remapping."""
+        codes = {char: index for index, char in enumerate(dict.fromkeys(chars), start=1)}
+        if len(codes) > 250:
+            raise ValueError("a box font holds at most 250 distinct characters")
+        procs = DictionaryObject()
+        for code in codes.values():
+            glyph = f"{width} 0 0 0 {width} 800 d1 {width // 10} 0 {width * 8 // 10} 700 re f"
+            procs[NameObject(f"/g{code}")] = self._stream(glyph.encode("ascii"))
+        font = DictionaryObject(
+            {
+                NameObject("/Type"): NameObject("/Font"),
+                NameObject("/Subtype"): NameObject("/Type3"),
+                NameObject("/FontBBox"): ArrayObject(
+                    [NumberObject(0), NumberObject(0), NumberObject(width), NumberObject(800)]
+                ),
+                NameObject("/FontMatrix"): ArrayObject(
+                    [FloatObject(0.001), NumberObject(0), NumberObject(0)]
+                    + [FloatObject(0.001), NumberObject(0), NumberObject(0)]
+                ),
+                NameObject("/CharProcs"): procs,
+                NameObject("/Encoding"): DictionaryObject(
+                    {
+                        NameObject("/Type"): NameObject("/Encoding"),
+                        NameObject("/Differences"): ArrayObject(
+                            [NumberObject(1)] + [NameObject(f"/g{code}") for code in codes.values()]
+                        ),
+                    }
+                ),
+                NameObject("/FirstChar"): NumberObject(1),
+                NameObject("/LastChar"): NumberObject(len(codes)),
+                NameObject("/Widths"): ArrayObject([NumberObject(width)] * len(codes)),
                 NameObject("/Resources"): DictionaryObject(),
                 NameObject("/ToUnicode"): self._stream(
                     _to_unicode_cmap({code: char for char, code in codes.items()})
