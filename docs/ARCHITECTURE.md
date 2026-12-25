@@ -10,8 +10,8 @@ pdf-probe is a library with a thin command line on top. `pdf_probe.scan(path)` d
 2. **Extracts** the document model (`extract/document.py: load()`): pdfium gives the pages' text spans with their rendering attributes and the painted objects; pypdf gives side-channel text, active content, each page's text as a second extractor sees it, font encodings, optional-content visibility and the file's structure. A failure in any pypdf part becomes an `AnalysisGap`; a file pdfium can't open is `quarantine`.
 3. **Renders** each page twice with pdfium, with and without its text (`render.py`), and measures each span's ink: changed pixels, the largest change, ink per character, the background under it. A per-document time budget bounds the cost; pages past it are a gap.
 4. **Detects** (`detectors/`): every registered detector reads the model (and the render evidence) and returns findings with typed evidence (`Signal`s). Then each detector's optional `refine()` runs; the semantic detector uses it to attach wording evidence to the other detectors' findings.
-5. **Decides** (`policy.py: decide()`): the policy raises findings whose wording reads like an injection, caps `high` to findings with wording *and* another kind of evidence, applies allowlists, and picks the tier. With `content=True`, `content.py` renders the Markdown from the same span list, leaving out the spans of every `low`-or-higher finding.
-6. The CLI writes the Markdown atomically (`io.py`), prints the path or the JSON on stdout and a summary on stderr, and maps the tier to an exit code (`exit_codes.py`: `0` ok, `1` the verdict reached `--fail-on`, `2` usage, `3` could not analyse).
+5. **Decides** (`policy.py: decide()`): the policy raises findings whose wording reads like an injection, caps `high` to findings with wording *and* another kind of evidence, applies allowlists, and picks the tier. With `content=True`, `content.py` renders the Markdown from the same span list, leaving out the spans of every `low`-or-higher finding; `layout/` puts the remaining spans in reading order (line fragments, then a recursive XY-cut into columns and rows, rotated margin text last) reflows each paragraph onto one line, and finds headings (from font statistics over the whole document), lists and tables (from rules and aligned columns, before the reading order), and leaves out running headers, footers and page numbers; pages are separated by `<!-- page N -->` markers.
+6. The CLI writes the Markdown and any `--report` (`report/`) atomically (`io.py`), prints the path or the JSON on stdout and a summary on stderr, and maps the tier to an exit code (`exit_codes.py`: `0` ok, `1` the verdict reached `--fail-on`, `2` usage, `3` could not analyse).
 
 ## Directory map
 
@@ -19,10 +19,13 @@ pdf-probe is a library with a thin command line on top. `pdf_probe.scan(path)` d
 pdf_probe/
 ├── __init__.py                  # Public API: scan, inspect, ScanResult, Policy, Limits, ...
 ├── __main__.py                  # `python -m pdf_probe`
-├── api.py                       # scan() and inspect(): profiles, limits, quarantine on failure
+├── api.py                       # scan(), inspect(), page_crops(): profiles, limits, quarantine
 ├── sandbox.py                   # The analysis child: python -P -m pdf_probe.sandbox, JSON over pipes
 ├── batch.py                     # Many files: collect PDFs from directories, scan in parallel, in order
 ├── cli.py                       # argparse, stdout/stderr presentation, exit codes. No detection logic
+├── mcp_server.py                # `pdf-probe mcp`: read_pdf/scan_pdf over MCP, allow-dirs, fail closed
+├── hooks.py                     # `pdf-probe hook claude-code`: PDF reads rewritten to sanitised Markdown
+├── doctor.py                    # `pdf-probe doctor`: versions, self-test, limits, optional parts
 ├── taxonomy.py                  # Technique and Channel: what a document hides, and where
 ├── model.py                     # Document model (spans, pages, channels, ...) and ScanResult, with JSON
 ├── extract/
@@ -34,13 +37,15 @@ pdf_probe/
 │   ├── structure.py             # Revisions, signatures, unreferenced objects (bounded walk)
 │   └── pdfobjects.py            # Defensive, bounded access to pypdf objects from untrusted files
 ├── render.py                    # Render diff: each span's ink, page rendered with vs without text
+├── crops.py                     # Page crops around findings for the HTML report (in the child)
 ├── detectors/
 │   ├── __init__.py              # Detector protocol, @register, run_all() with refine(), finding ids
 │   ├── builtin.py               # The built-in detector modules, in registration order
 │   ├── visibility.py            # Hidden text: attribute explainers + render evidence, grouped
 │   ├── explanations.py          # Benign explanations (OCR layer, template, copies of visible text,
 │                                #   figure labels, ...) that lower, never remove
-│   ├── unicode.py               # Invisible Unicode: tags, zero-width runs, bidi overrides, look-alikes
+│   ├── unicode.py               # Invisible Unicode: tags, zero-width runs, variation-selector
+│                                #   messages, bidi overrides, look-alikes
 │   ├── glyphs.py                # ToUnicode remapping: text that shows one thing and extracts another
 │   ├── channels.py              # Side-channel payloads, hidden annotations, active content
 │   ├── structure.py             # Changed after signing, unreferenced text streams, extractor disagreement
@@ -52,8 +57,28 @@ pdf_probe/
 ├── rules/                       # Built-in rules: common.toml and one file per language;
 │                                #   framing/<lang>.toml: cues that introduce quoted examples
 ├── policy.py                    # Policy (TOML), severity raise, the high rule, allowlists, verdict
-├── content.py                   # Content Markdown: visible spans only, reading order, verdict header
+├── content.py                   # Content Markdown: visible spans only, verdict header, hidden
+│                                #   modes, inert links, spotlighting, page and token limits
+├── layout/                      # Reading order for the content (D-028)
+│   ├── __init__.py              # page_blocks(): blocks of lines in reading order
+│   ├── lines.py                 # Line fragments, joining (RTL-aware), rotated margin text
+│   ├── order.py                 # Recursive XY-cut: columns at gutters, then rows
+│   ├── paragraphs.py            # Paragraph breaks, reflow, script-aware joining, dehyphenation
+│   ├── compounds.py             # Common halves of English compounds (keeps "long-term" whole)
+│   ├── headings.py              # Heading levels from font statistics (size, weight, numbering)
+│   ├── lists.py                 # Bullet and numbered list items from line markers
+│   ├── tables.py                # Ruled tables (from thin path objects) and aligned whitespace tables
+│   ├── furniture.py             # Running headers, footers and page numbers (left out, recorded)
+│   ├── text.py                  # clean_text(), strip_invisible(); script direction
+│   ├── ignorable.py             # Unicode's Default_Ignorable_Code_Point ranges (generated)
+│   └── legacy.py                # The pre-0.6 reading order, still used by the semantic detector
+├── report/                      # Reports about a scan (D-031): render(items, path) by suffix
+│   ├── json_report.py           # .json: the result(s), indented
+│   ├── markdown_report.py       # .md: for a person, PDF text escaped or fenced
+│   ├── html_report.py           # .html: self-contained, CSP, page crops
+│   └── sarif_report.py          # .sarif: SARIF 2.1.0 for code scanning
 ├── markdown.py                  # Escaping untrusted text for Markdown
+├── tokens.py                    # Token estimates without a tokenizer (D-029)
 ├── text.py                      # Terminal safety: control characters, bidi, line separators
 ├── io.py                        # write_atomic(): atomic output that otherwise behaves like a plain write
 ├── log.py                       # The CLI's terminal-safe logging (only with --verbose)
@@ -70,9 +95,9 @@ bench/                           # Benchmark harness (not in the wheel); see "Be
 
 - `Document` holds `Page`s, side-channel text (`ChannelText`: channel, a location label written by pdf-probe, the text, the page, a `hidden` flag), active content (`ActiveItem`), the names of layers that are off by default, font checks (`FontCheck`) and structure facts (`StructureInfo`).
 - A `Page` has its boxes, rotation, `Span`s, painted `PageObject`s (images, paths, shadings, with an `opaque` flag and paint order) and its text as pypdf extracts it.
-- A `Span` is one pdfium text object: text, bounds in page space, font, nominal and effective size, horizontal scale, render mode, fill and stroke colour with opacity, clip bounds, layers, paint order (`z`) and baseline. Bounds of objects inside form XObjects are converted to page space (pdfium reports them in the form's space).
+- A `Span` is one pdfium text object: text, bounds in page space, font, nominal and effective size, horizontal scale, render mode, fill and stroke colour with opacity, clip bounds, layers, paint order (`z`), baseline, weight and style (`bold`, `italic`, `monospace`, from the font descriptor with the font name as the fallback), the baseline's direction (`rotation`), and, for a text object whose characters leave wide gaps (a table row drawn in one go), its `pieces`: the text split at the gaps, from pdfium's character boxes. The layout splits such spans; findings and removal use the whole span. Bounds of objects inside form XObjects are converted to page space (pdfium reports them in the form's space).
 - A `Finding` has a detector, technique, channel, severity, a trusted title, its `Signal`s (kind, name, measured detail), an optional explanation, a location (page and box, or a side-channel label), the span ids it refers to, and the untrusted `excerpt` and `decoded` text.
-- `ScanResult` adds the verdict, gaps, stats, an error for `quarantine`, optional content, and `schema = 1`. `to_json()`/`from_json()` are generic over the dataclasses and strict (unknown fields and wrong types are rejected).
+- `ScanResult` adds the verdict, gaps, stats (including estimated token counts), an error for `quarantine`, optional content with its `omissions` record and the `ContentOptions` it was written with, and `schema = 2`. `to_json()`/`from_json()` are generic over the dataclasses and strict (unknown fields and wrong types are rejected).
 
 PDF-derived text is untrusted everywhere: titles, signal details, reasons and the content header are written by pdf-probe only, and everything else is escaped (Markdown), JSON-encoded with format characters escaped (`cli.safe_json`), or made terminal-safe (`text.py`).
 
@@ -82,7 +107,7 @@ A detector is a class with a `name`, the `profiles` it runs in, and `detect(docu
 
 Detectors set severities from their own evidence and attach wording evidence without counting it; the policy applies the wording raise exactly once. Evidence has kinds (`render`, `attribute`, `encoding`, `semantic`, `structure`, `active`). The rule for `high` (and so for `flagged`): wording evidence plus evidence of another kind. Hidden content with harmless wording is at most `medium` (`review`), and is still removed from the content.
 
-To add a technique: a module in `detectors/` with a registered class, thresholds in a dataclass if they should be configurable (add it to `policy._THRESHOLDS` and `docs/policy.example.toml`), tests with fixture PDFs built in code, and a synthetic recipe with a matched benign confounder in `bench/generate/techniques.py`.
+To add a technique: a module in `detectors/` with a registered class, thresholds in a dataclass if they should be configurable (add it to `policy._THRESHOLDS` and `docs/policy.example.toml`), tests with fixture PDFs built in code, a synthetic recipe with a matched benign confounder in `bench/generate/techniques.py`, and, for a new `Technique`, a row in `docs/wiki/Coverage.md` (`nox -s consistency` checks it).
 
 ## Testing
 
@@ -101,7 +126,10 @@ The analysis child isn't measured by `pytest-cov` (it is a separate process); th
 
 - `bench/taxonomy.py`: re-exports `Technique` (how a payload is hidden) and `Channel` (where it lives) from `pdf_probe.taxonomy`, so corpora and results use exactly the labels the scanner reports.
 - `bench/manifest.py`: `CorpusEntry`, one line of a corpus's JSONL manifest, with validation that names the offending line.
-- `bench/generate/`: the synthetic attack corpus, one recipe per technique and channel, each with a matched benign confounder; `paraphrase.py` builds the paraphrase corpus from the per-language data in `bench/paraphrase/` (D-025).
+- `bench/generate/`: the synthetic attack corpus, one recipe per technique and channel, each with a matched benign confounder; `paraphrase.py` builds the paraphrase corpus from the per-language data in `bench/paraphrase/` (D-025); `layout.py` builds the layout corpus, documents of known structure with answer keys.
+- `bench/tokens.py` (`python -m bench tokens`): measures pdf-probe's token estimate against `o200k_base` (tiktoken) on the ordinary documents, and fits its weights (`--fit`).
+- `bench/quality.py` (`python -m bench quality`): Markdown quality. It runs converters (pdf-probe, and MarkItDown, pymupdf4llm, Docling and Marker from pinned venvs, never imported) on the layout corpus, the olmOCR-bench subset or the benign corpus, parses their Markdown with a CommonMark + GFM parser and scores each answer key's checks (present, absent, order, heading, list item, table cell, literal text), or counts tokens and word retention.
+- `bench/olmocr.py`: the pinned olmOCR-bench subset (single pages that need neither OCR nor LaTeX) and our implementation of its present/absent/order/table checks.
 - `bench/fetch.py`: downloads a pinned corpus, verifying SHA-256 and the `%PDF-` signature without parsing the files.
 - `bench/crackedpdfs.py`: the pinned CrackedPDFs sample, with label mapping and safe streaming extraction of sampled members from the dataset's tarballs.
 - `bench/adapters/`: one `Adapter` per detector (pdf-probe and the competitors), which builds the tool's command line and maps its output to `flagged`/`reported`. Tools always run as subprocesses; competitors live in pinned venvs (`bench/tools.toml`, `bench/tools.py`).
@@ -116,6 +144,9 @@ See [`bench/README.md`](../bench/README.md) for commands and safety rules.
 
 Outside the `pdf_probe` package, the repository carries tooling that keeps
 it healthy and its public face accurate. None of it ships in the wheel.
+At its root, `action.yml` (a composite GitHub Action) and
+`.pre-commit-hooks.yaml` (a pre-commit hook) let other repositories run
+pdf-probe in CI.
 
 ```
 scripts/
@@ -128,8 +159,10 @@ scripts/
 
 .github/
 ├── repository.toml             # GitHub settings as code: About, topics, labels, rulesets, security
-├── workflows/                  # tests+lint, CodeQL, Scorecard, links, release, wiki-sync
+├── workflows/                  # tests+lint, CodeQL, Scorecard, links, release (GitHub + PyPI),
+│                               #   wiki-sync, action test
 ├── scripts/sync_wiki.sh        # mirrors docs/wiki/ into the GitHub wiki
+├── scripts/make_action_test_pdfs.py  # PDFs for the action's self-test (action-test.yml)
 ├── ISSUE_TEMPLATE/             # issue forms (bug, detection gap, false positive, ...)
 └── dependabot.yml
 

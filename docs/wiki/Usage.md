@@ -35,8 +35,16 @@ path, the JSON result, or the Markdown itself.
 | `--output-dir DIR` | With several PDFs: write the Markdown files under `DIR`, mirroring the input layout. |
 | `-j`, `--jobs N` | With several PDFs: how many to scan at once (default: up to 4). |
 | `-o`, `--output PATH` | Where to write the Markdown. Defaults to `<pdf>.md` next to the PDF. `-` writes it to stdout. |
+| `--no-output` | Write no Markdown: only the verdict on stderr, the exit code and any `--report`. For CI and pre-commit. |
+| `--report PATH` | Also write a report about the scan. The suffix picks the format: `.json` (the full result, indented), `.md` (a report for a person: verdict, findings with their evidence, the text concerned in code blocks, analysis gaps, what the Markdown leaves out), `.html` (the same as one self-contained page, with a crop of the page around each finding) or `.sarif` (SARIF 2.1.0 for code scanning, such as GitHub's Security tab). Repeat for several. With several PDFs, one report covers them all. A suffix pdf-probe doesn't know is a usage error, before anything is scanned. |
 | `--json` | Print the scan result as JSON on stdout (one line) instead of the output path. No Markdown is written unless `-o` is also given. See [[Output format\|Output-Format]]. |
 | `--fail-on {review,flagged,never}` | Exit with `1` when the verdict is at or above this. Default: `flagged` (or the policy's `fail_on`). See [[Exit codes\|Exit-Codes]]. |
+| `--hidden {exclude,mark,include}` | What the Markdown does with hidden text. `exclude` (default) leaves it out. `mark` keeps it where it is on the page, inside `<hidden reason="...">` tags pdf-probe writes, so a person or agent can see what was hidden in context. `include` keeps it unmarked, as a naive extractor would: for forensics only, never for an agent. The header says which. |
+| `--links {inert,live}` | URLs in the Markdown: `inert` (default) puts each in a code span, which no renderer links or loads; `live` leaves them as plain text. |
+| `--spotlight {off,delimit,datamark}` | Mark the document's text as untrusted data for the model: `delimit` wraps it in `<untrusted-content id="…">` tags with an id only this file gets; `datamark` also replaces its spaces with `ˆ` (about 50–80% more tokens). Default `off`. See [[Output format\|Output-Format]]. |
+| `--pages RANGE` | Only these pages in the Markdown: `3`, `3-5`, `1,4-6`, `7-`. The verdict and findings still cover the whole document. Where pages are left out, a `> pdf-probe: …` line says so. |
+| `--max-tokens N` | Stop the Markdown at a block boundary before about `N` tokens (estimated), with a last line saying what is left and which pages to ask for next. The header and that line always come through, so a tiny budget can be exceeded. |
+| `--nfkc` | Apply Unicode NFKC normalisation to the Markdown (ligatures such as "ﬁ" become "fi", full-width letters become ordinary ones). Off by default, because it can change meaning (superscripts, some symbols). |
 | `--profile {fast,standard,thorough}` | `fast`: no rendering, attributes only. `standard` (default): renders each page to check what is visible, within a 20-second budget. `thorough`: higher resolution and every page. |
 | `--policy FILE` | A policy file: fail-on threshold, profile, detection thresholds, allowlists. Every key is listed in [policy.example.toml](https://github.com/maximshilo/pdf-probe/blob/main/docs/policy.example.toml). |
 | `--rules FILE` | Extra wording rules (TOML), on top of the built-in ones. Repeat for several files. A rule with a built-in id replaces it; `enabled = false` turns it off. Acrostics and glyph-per-line text are matched only with rules that need at least 8 specific letters. |
@@ -52,7 +60,12 @@ pdf-probe report.pdf -o out/report.md          # choose the output path
 pdf-probe report.pdf -o - | your-agent          # Markdown on stdout
 pdf-probe scan --json report.pdf | jq .verdict  # the verdict for a pipeline
 pdf-probe report.pdf --fail-on review           # exit 1 on anything to review
+pdf-probe inbox/ --report review.md             # one report for a folder
+pdf-probe report.pdf --report report.html       # open in a browser: findings with page crops
+pdf-probe docs/ --report pdf-probe.sarif --fail-on never   # for code scanning
 pdf-probe locked.pdf --password 's3cret'        # encrypted PDF
+pdf-probe report.pdf --hidden mark -o -         # see the hidden text in place, tagged
+pdf-probe big.pdf --pages 3-5 --max-tokens 4000 -o -   # a part, within a budget
 ```
 
 When stderr is a terminal and a scan takes more than a second, a one-line
@@ -86,6 +99,17 @@ files that need attention. The exit code is the worst outcome: `3` if any
 file couldn't be analysed, otherwise `1` if any reached `--fail-on`,
 otherwise `0`.
 
+### `doctor`
+
+```bash
+pdf-probe doctor           # what this installation can do
+pdf-probe doctor --json
+```
+
+Checks versions, the PDF libraries, a self-test scan in the isolated
+process, the platform's limits and the optional parts (see
+[[Installation]]). Exits `3` if the core doesn't work.
+
 ### `inspect`
 
 ```bash
@@ -94,7 +118,10 @@ pdf-probe inspect report.pdf --page 3   # one page only
 ```
 
 Prints everything pdf-probe extracted: each text span with its position,
-font size, colour and opacity, render mode, clip and layers; side-channel
+font, size, weight and style (bold, italic, monospace), direction
+(`rotation` in degrees), colour and opacity, render mode, clip and layers,
+and, for a span whose characters have wide gaps between them, its
+`pieces` (text and horizontal extent); side-channel
 text (metadata, annotations, form fields, bookmarks, attachments,
 alternate descriptions); and active content. Useful for understanding a
 finding, or for a [false-positive report](https://github.com/maximshilo/pdf-probe/issues/new?template=false_positive.yml).

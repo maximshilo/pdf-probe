@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from bench import quality, tokens
 from bench.adapters.base import Adapter, DocResult, ParseError, Verdict
 from bench.manifest import CorpusEntry, Label, Source, Split, dump
 from bench.metrics import Row, compute, percentile
@@ -285,9 +286,13 @@ class TestInstall:
         from bench.tools import load_pins
 
         pins = {pin.name: pin for pin in load_pins()}
-        assert set(pins) == {"palimpsesto", "prompt-guard", "pif"}
+        detectors = {name for name, pin in pins.items() if pin.kind == "detector"}
+        converters = {name for name, pin in pins.items() if pin.kind == "converter"}
+        assert detectors == {"palimpsesto", "prompt-guard", "pif"}
+        assert converters == {"markitdown", "pymupdf4llm", "docling", "marker"}
         assert all("==" in p.requirement or "@" in p.requirement for p in pins.values())
         assert pins["pif"].license.startswith("AGPL")
+        assert pins["pymupdf4llm"].license.startswith("AGPL")
         assert "[ml,ocr]" in pins["pif"].requirement and pins["pif"].post_install
 
 
@@ -535,4 +540,9 @@ class TestTiers:
         for path in sorted(results_dir.glob("*.json")):
             data = json.loads(path.read_text(encoding="utf-8"))
             expected = path.with_suffix(".md").read_text(encoding="utf-8")
-            assert render(data) == expected, path.name
+            if data.get("kind") == "quality":
+                assert quality.render(data) == expected, path.name
+            elif data.get("kind") == "tokens":
+                assert tokens.render(data) == expected, path.name
+            else:
+                assert render(data) == expected, path.name

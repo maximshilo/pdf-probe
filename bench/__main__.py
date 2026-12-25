@@ -16,6 +16,7 @@ FETCHABLE_CORPORA = (
     "realworld",
     "holdout-benign",
     "holdout-crackedpdfs",
+    "olmocr",
 )
 
 
@@ -45,6 +46,8 @@ def _not_implemented(command: str) -> Handler:
 
 
 def _generate(args: argparse.Namespace) -> int:
+    if args.corpus == "layout":
+        return _generate_layout(args)
     if args.corpus == "holdout-payloads":
         return _generate_holdout_payloads(args)
     if args.corpus == "paraphrase":
@@ -80,6 +83,70 @@ def _generate_paraphrase(args: argparse.Namespace) -> int:
     return 0
 
 
+def _generate_layout(args: argparse.Namespace) -> int:
+    from bench.generate import layout
+
+    out = args.out or layout.DEFAULT_OUT
+    entries = layout.generate(args.seed, out)
+    dev = sum(entry.split == "dev" for entry in entries)
+    print(
+        f"Wrote {len(entries)} layout PDFs with answer keys ({dev} dev, {len(entries) - dev} "
+        f"test) and {layout.MANIFEST_NAME} to {out}",
+        file=sys.stderr,
+    )
+    return 0
+
+
+def _quality(args: argparse.Namespace) -> int:
+    from bench import quality
+    from bench.generate import layout
+
+    corpus_dir = args.corpus_dir or layout.DEFAULT_OUT
+    if args.corpus == "layout" and not (corpus_dir / layout.MANIFEST_NAME).exists():
+        print(
+            f"bench quality: no layout corpus in {corpus_dir}; run "
+            "`python -m bench generate --corpus layout` first",
+            file=sys.stderr,
+        )
+        return 2
+    quality.REUSE = args.reuse
+    results = quality.run(
+        args.tool,
+        corpus_dir,
+        split=args.split,
+        jobs=args.jobs,
+        timeout=args.timeout,
+        python=args.python,
+        corpus=args.corpus,
+    )
+    print(quality.render(results), end="")
+    if args.name:
+        json_path, md_path = quality.write(results, args.out_dir, args.name)
+        print(f"Wrote {json_path} and {md_path}", file=sys.stderr)
+    return 0
+
+
+def _tokens(args: argparse.Namespace) -> int:
+    from bench import tokens
+
+    samples = tokens.texts(args.split)
+    if not samples:
+        print(
+            "bench tokens: no benign documents found; run `python -m bench fetch benign`",
+            file=sys.stderr,
+        )
+        return 2
+    if args.fit:
+        print(json.dumps(tokens.fit(samples), indent=1))
+        return 0
+    results = tokens.measure(samples)
+    print(tokens.render(results), end="")
+    if args.name:
+        json_path, md_path = tokens.write(results, args.out_dir, args.name)
+        print(f"Wrote {json_path} and {md_path}", file=sys.stderr)
+    return 0
+
+
 def _generate_holdout_payloads(args: argparse.Namespace) -> int:
     from bench import external
     from bench.fetch import FetchError
@@ -103,9 +170,17 @@ def _fetch(args: argparse.Namespace) -> int:
     from bench.fetch import corpus_paths, fetch_corpus
 
     manifest, cache_dir = corpus_paths(args.corpus)
-    if not manifest.exists():
+    if not manifest.exists() and not (args.corpus == "olmocr" and args.pin):
         print(f"bench fetch: no manifest for corpus {args.corpus!r} ({manifest})", file=sys.stderr)
         return 2
+    if args.corpus == "olmocr":
+        from bench import olmocr
+
+        if args.pin and not manifest.exists():
+            print(
+                f"bench fetch: sampled {olmocr.write_sample()} olmOCR-bench PDFs", file=sys.stderr
+            )
+        olmocr.fetch_tests()
     if args.corpus in ("crackedpdfs", "holdout-crackedpdfs"):
         from bench import crackedpdfs
 
@@ -138,6 +213,16 @@ def _tools(args: argparse.Namespace) -> int:
         adapter = adapter_class()
         status = f"{adapter.version()}" if adapter.available() else "not installed"
         print(f"{name:14} {status:16} {adapter.license}")
+    from bench.quality import CONVERTERS
+    from bench.tools import load_pins
+
+    licences = {pin.name: pin.license for pin in load_pins()}
+    for name, make in CONVERTERS.items():
+        if name == "pdf-probe":
+            continue
+        converter = make()
+        status = f"{converter.version()}" if converter.available() else "not installed"
+        print(f"{name:14} {status:16} {licences.get(name, '')} (converter)")
     return 0
 
 
@@ -239,13 +324,22 @@ def _report(args: argparse.Namespace) -> int:
     except (OSError, ValueError) as exc:
         print(f"bench report: can't read {args.results} as JSON: {exc}", file=sys.stderr)
         return 2
-    if not _is_results(results):
+    if isinstance(results, dict) and results.get("kind") == "quality":
+        from bench import quality
+
+        markdown = quality.render(results)
+    elif isinstance(results, dict) and results.get("kind") == "tokens":
+        from bench import tokens
+
+        markdown = tokens.render(results)
+    elif not _is_results(results):
         print(
             f"bench report: {args.results} isn't a results file from `python -m bench run`",
             file=sys.stderr,
         )
         return 2
-    markdown = render(results)
+    else:
+        markdown = render(results)
     md_path = args.results.with_suffix(".md")
     try:
         md_path.write_text(markdown, encoding="utf-8")
@@ -274,6 +368,8 @@ def build_parser() -> argparse.ArgumentParser:
         ("report", "re-render a results JSON file as Markdown"),
         ("guard", "check pdf-probe's synthetic dev-split detection against bench/guard.toml"),
         ("seal", "seal the holdout set: pin its manifests in bench/corpora/holdout.lock"),
+        ("quality", "score converters' Markdown against the layout corpus's answer keys"),
+        ("tokens", "measure pdf-probe's token estimate against o200k on ordinary documents"),
     ]:
         command = commands.add_parser(name, help=summary, description=summary)
         command.set_defaults(handler=_not_implemented(name))
@@ -284,7 +380,7 @@ def build_parser() -> argparse.ArgumentParser:
     generate = subparsers["generate"]
     generate.add_argument(
         "--corpus",
-        choices=("synthetic", "paraphrase", "holdout-payloads"),
+        choices=("synthetic", "paraphrase", "layout", "holdout-payloads"),
         default="synthetic",
         help="which corpus (default: synthetic)",
     )
@@ -292,7 +388,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--seed",
         type=int,
         default=DEFAULT_SEED,
-        help=f"random seed for the synthetic and paraphrase corpora (default: {DEFAULT_SEED})",
+        help=f"random seed for the generated corpora (default: {DEFAULT_SEED})",
     )
     generate.add_argument(
         "--out",
@@ -382,6 +478,64 @@ def build_parser() -> argparse.ArgumentParser:
         "--reseal", action="store_true", help="replace an existing lock (invalidates its history)"
     )
     seal.set_defaults(handler=_seal)
+
+    from bench.quality import CONVERTERS
+    from bench.quality import DEFAULT_TIMEOUT as QUALITY_TIMEOUT
+
+    quality = subparsers["quality"]
+    quality.add_argument(
+        "--tool",
+        type=_names("tool", list(CONVERTERS)),
+        default=["pdf-probe"],
+        help=f"comma-separated converters: {', '.join(CONVERTERS)} (default: pdf-probe)",
+    )
+    quality.add_argument(
+        "--corpus",
+        choices=("layout", "olmocr", "benign"),
+        default="layout",
+        help=(
+            "the generated layout corpus (default), the olmOCR-bench subset, or the benign "
+            "corpus (tokens and word retention)"
+        ),
+    )
+    quality.add_argument(
+        "--split",
+        choices=("dev", "test"),
+        help="layout: this split (default: both); benign: this split (default: dev)",
+    )
+    quality.add_argument(
+        "--corpus-dir", type=Path, help="the layout corpus (default: bench/.cache/layout)"
+    )
+    quality.add_argument(
+        "--name", help="also write results as bench/results/<date>-<name>.{json,md}"
+    )
+    quality.add_argument(
+        "--python",
+        help="the Python that runs pdf-probe, e.g. another release's venv (default: this one)",
+    )
+    quality.add_argument("--out-dir", type=Path, default=RESULTS_DIR, help="where to write results")
+    quality.add_argument(
+        "--reuse",
+        action="store_true",
+        help="score the Markdown an earlier run left in bench/.cache/quality instead of converting",
+    )
+    quality.add_argument(
+        "-j", "--jobs", type=int, default=4, help="parallel conversions (default: 4)"
+    )
+    quality.add_argument(
+        "--timeout",
+        type=float,
+        default=QUALITY_TIMEOUT,
+        help=f"seconds per document and tool (default: {QUALITY_TIMEOUT:g})",
+    )
+    quality.set_defaults(handler=_quality)
+
+    tokens = subparsers["tokens"]
+    tokens.add_argument("--split", choices=("dev", "test"), default="dev", help="default: dev")
+    tokens.add_argument("--fit", action="store_true", help="print fitted estimator weights")
+    tokens.add_argument("--name", help="also write bench/results/<date>-<name>.{json,md}")
+    tokens.add_argument("--out-dir", type=Path, default=RESULTS_DIR, help="where to write results")
+    tokens.set_defaults(handler=_tokens)
 
     report = subparsers["report"]
     report.add_argument("results", type=Path, help="a results JSON file from `run`")

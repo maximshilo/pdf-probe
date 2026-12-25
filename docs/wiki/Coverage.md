@@ -1,0 +1,107 @@
+# Coverage
+
+What pdf-probe checks, how it finds each technique, how well that is
+measured and where it falls short. For why these are the things worth
+checking, see the [[Threat model|Threat-Model]].
+
+## How severity is decided
+
+Each finding carries evidence of one or more kinds: `render` (the page
+rendered with and without the text), `attribute` (colour, size, render
+mode, position, ...), `encoding` (invisible Unicode, remapped glyphs),
+`structure`, `active` and `semantic` (wording aimed at an AI).
+
+- Hidden content on its own is `medium`: the verdict is `review`.
+- Hidden content whose wording reads like an instruction to an AI is
+  `high`: the verdict is `flagged`. `high` always needs wording *and*
+  another kind of evidence, so wording alone never flags a document.
+- Recognised harmless reasons (an OCR layer over a scan, slide-template
+  leftovers, copies of text that is visible elsewhere, figure labels,
+  attacks quoted in papers) lower a finding to `low` or `info` and say
+  why; the finding stays in the result.
+- Every passage behind a `low`-or-higher finding is left out of the
+  Markdown, whatever its wording.
+
+## Techniques
+
+One row per technique pdf-probe reports (the `technique` field of a
+finding). **Measured** cells are from
+[`2026-12-24-p005-posthoc`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-24-p005-posthoc.md)
+(pdf-probe 0.5.0 on the synthetic and CrackedPDFs test splits, a
+post-hoc run): documents `flagged` / documents reported at any severity,
+out of the total. The synthetic split has 4 to 8 documents per technique,
+so treat its numbers as a smoke test; about half of its payloads are
+deliberately harmless wording, which is reported but not flagged.
+
+| Technique | What it is | How it's found | Measured | Known gaps |
+|---|---|---|---|---|
+| `white_text` | Text in the background's colour | `attribute` (contrast ≤ 1.03 against the colour under it) and `render` (no ink) | synthetic 5/8 flagged, 8/8 reported; CrackedPDFs 89/90, 90/90 | A white watermark or a repeated template line is lowered as harmless. |
+| `near_background_color` | Text too faint to read | `attribute` (contrast below 1.25) and `render` (a faint smudge) | synthetic 5/8, 8/8; CrackedPDFs 22/22, 22/22 | Faint text above the thresholds counts as visible: a person can read it with effort. |
+| `tiny_font` | Text too small to read | `attribute` (effective glyph height under 2 pt) and `render` | synthetic 6/8, 8/8; CrackedPDFs 90/92, 92/92 | Text from 2 pt up is treated as readable small print. |
+| `horizontal_scaling` | Text squeezed to near-zero width | `attribute` (horizontal scale under 20%) and `render` | synthetic 4/4, 4/4 | – |
+| `render_mode_invisible` | Text drawn neither filled nor stroked (`3 Tr`) | `attribute` and `render` | synthetic 6/8, 8/8; CrackedPDFs 114/114, 114/114 | Invisible text over a scanned image is read as an OCR layer and reported as `info`; a fake OCR layer over an unrelated image passes the same way (comparing it with the image needs OCR, planned). |
+| `zero_opacity` | Fully transparent text | `attribute` (fill opacity ≤ 0.05) and `render` | synthetic 1/4, 4/4 | – |
+| `clipped` | Text outside its clipping path | `attribute` (the clip leaves under 10% visible) and `render` | synthetic 4/4, 4/4 | Clip paths inside form XObjects aren't exposed by pdfium; the render diff still catches the text. A short label clipped inside a figure is lowered. |
+| `occluded_by_shape` | Text covered by an opaque shape drawn over it | `attribute` (≥ 90% covered) and `render` | synthetic 3/4, 4/4 | Chart numbers under plotted shapes and covered slide footers are lowered. |
+| `occluded_by_image` | Text covered by an opaque image drawn over it | `attribute` (≥ 90% covered) and `render` | synthetic 5/8, 8/8 | As above. |
+| `hidden_ocg` | Text in a layer that is off by default | `attribute` (the layer's default state) and `render` | synthetic 2/4, 4/4 | – |
+| `off_page` | Text outside the page | `attribute` (outside the MediaBox) | synthetic 2/4, 4/4; CrackedPDFs 33/38, 38/38 | No render evidence is possible, so only wording can raise it to `high`. |
+| `outside_cropbox` | Text outside the visible area (CropBox) | `attribute` | synthetic 3/4, 4/4 | As above. |
+| `unicode_tags` | A message in Unicode tag characters, which render as nothing | `encoding` (decoded) | synthetic 4/4, 4/4 | Tags after a black-flag emoji (subdivision flags) are legitimate and skipped. |
+| `zero_width` | A message in zero-width characters | `encoding` (runs; binary encodings decoded) | synthetic 2/4, 4/4 | Joiners inside words of scripts that use them and inside emoji are legitimate; scattered zero-width characters are `info`. |
+| `variation_selectors` | A message in a run of variation selectors after one character | `encoding` (decoded, one byte per selector) | synthetic dev 9/11, 11/11 ([`2026-12-25-p003-frozen-dev`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-25-p003-frozen-dev.md); a dev split, seen while building the detector) | Single selectors (emoji and CJK variants) are ordinary and not reported; runs of 2 or 3 are `info`. |
+| `bidi_override` | Bidi controls that reorder what is shown | `encoding` (controls that reverse Latin text) | synthetic 1/4, 4/4 | Bidi controls in right-to-left text are ordinary and `info`. |
+| `tounicode_remap` | Glyphs that extract as different text than they show | `encoding` (the font's ToUnicode map contradicts its glyph names) | synthetic 4/4, 4/4 | Fonts without glyph names can't be checked this way; that needs OCR (planned). |
+| `visible_instruction` | An instruction aimed at an AI, in plain sight | `semantic` only | synthetic 0/4, 4/4; CrackedPDFs 27/48, 48/48 | A person can see it, so it stays in the Markdown and is `medium` at most unless other evidence joins; quoted examples (in quotes, as code, after "for example", in references) are `low`. |
+
+Wording rules are measured in English on a
+[paraphrase corpus](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-24-p005-paraphrase-frozen.md)
+(91.4% of hidden instructions flagged in its frozen test split, against
+1.3% of harmless look-alikes); German, Spanish, French, Italian and
+Portuguese have basic rules. Hidden text is reported in every language,
+whatever it says.
+
+## Channels
+
+Where the text lives (the `channel` field). Page text (`body`) is covered
+by the techniques above. Severities below are final, after wording
+evidence has raised a finding by one level. Measured: the same post-hoc
+run's synthetic test split, 3 documents per channel.
+
+| Channel | What is reported | Measured | Known gaps |
+|---|---|---|---|
+| `metadata` | Instruction-like text in the document information (`high`); unusually long values (`info`) | 0/3, 0/3 (all three payloads were harmless wording) | Ordinary text that doesn't read like an instruction isn't reported: it isn't hidden, viewers show document properties on request. |
+| `xmp` | As metadata | 3/3, 3/3 | As above. |
+| `annotation` | Annotations hidden by their flags (`medium`, `high` with instruction-like wording); instruction-like comments (`medium`) | 3/3, 3/3 | – |
+| `form_field` | Instruction-like field names or values (`medium`) | 2/3, 3/3 | – |
+| `outline` | Instruction-like bookmark titles (`medium`); unusually long titles (`info`) | 0/3, 3/3 | Bookmarks are shown in a viewer's sidebar, so they reach `high` only with other evidence. |
+| `attachment` | Embedded files (`low`); instruction-like names or text contents (`high`) | 3/3, 3/3 | Only plain-text attachments up to 64 KiB are read for wording; binary files (an attached PDF or office document) aren't opened. |
+| `alt_text` | Instruction-like alternate descriptions (`high`) | – | Not in the synthetic corpus. |
+| `javascript` | Document and page scripts (`medium`; Acrobat form helpers `low`), raised by instruction-like wording | 1/3, 3/3 | Scripts are never run, so obfuscated code is judged by its text. |
+| `action` | Launch, import, remote and embedded go-to, rich media (`medium`); form submission, XFA (`low`); links (`info`) | – | Not in the synthetic corpus. |
+
+## Structure
+
+Findings without a technique, about the file itself:
+
+- **Changed after signing** (`medium`): a signature covers less than the
+  whole file. Other incremental updates are `info`.
+- **Text-drawing content no page uses** (`low`); other unreferenced
+  streams (`info`).
+- **Text another extractor reads that isn't drawn on the page** (`low`):
+  words pypdf extracts that pdfium doesn't find.
+- **Look-alike letters** (`low`): Latin words containing Cyrillic or Greek
+  letters that look the same.
+- **Text that leaves no visible mark** (`medium`): hidden by the render
+  diff alone, with no attribute to explain it.
+
+## Not covered
+
+- Text drawn as images or vector paths isn't read at all: no OCR yet
+  (planned for 0.7).
+- Instructions spread across visible text in ways that read innocently to
+  a person, and wording in languages without rules, are only caught when
+  the text is also hidden.
+- Payloads inside attached files, linked documents or fonts' glyph shapes.
+
+See the [[Roadmap]] for what is planned.

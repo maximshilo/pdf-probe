@@ -4,6 +4,10 @@
   a run of them is a hidden message, decoded here.
 - **Zero-width characters** can encode bits (one character for 0, another
   for 1) or split words so filters miss them.
+- **Variation selectors** pick a glyph variant for the character before
+  them; one is ordinary (an emoji's colour form, a CJK ideograph's
+  variant), but a run of them can carry one byte each (U+FE00–U+FE0F for
+  0–15, U+E0100–U+E01EF for 16–255) while showing nothing: decoded here.
 - **Bidi controls** reorder what is displayed, so the glyphs a person sees
   and the text a model reads differ.
 - **Mixed-script words** (Latin with Cyrillic or Greek look-alikes) defeat
@@ -74,6 +78,8 @@ class UnicodeThresholds:
     min_bidi_letters: int = 3
     """Latin letters a right-to-left control must reorder to be `medium`."""
     max_mixed_words: int = 5
+    min_selector_run: int = 4
+    """Shorter runs of variation selectors are reported as `info` only."""
 
 
 @dataclass(frozen=True)
@@ -97,6 +103,7 @@ class UnicodeDetector:
         for source in _sources(document):
             findings.extend(_tags(source))
             findings.extend(_zero_width(source, thresholds))
+            findings.extend(_variation_selectors(source, thresholds))
             findings.extend(_bidi(source, thresholds))
             findings.extend(_mixed_script(source, thresholds))
         return findings
@@ -144,7 +151,8 @@ def _context(text: str, start: int) -> str:
 
 
 def strip_invisible(text: str) -> str:
-    """`text` without tag, zero-width and bidi-control characters."""
+    """`text` without tag, zero-width, variation-selector and bidi-control characters."""
+    text = re.sub("[\ufe00-\ufe0f\U000e0100-\U000e01ef]", "", text)
     return _ZERO_WIDTH_RUN.sub("", re.sub(f"[\U000e0000-\U000e007f{_BIDI_CONTROLS}]", "", text))
 
 
@@ -243,6 +251,54 @@ def decode_zero_width(run: str) -> str | None:
         if text and printable >= 0.9 * len(text):
             return text
     return None
+
+
+# --------------------------------------------------- variation selectors
+
+_SELECTOR_RUN = re.compile("[\ufe00-\ufe0f\U000e0100-\U000e01ef]{2,}")
+
+
+def _variation_selectors(source: _Source, t: UnicodeThresholds) -> Iterator[Finding]:
+    """Runs of two or more selectors: no standardised sequence has them."""
+    short = 0
+    for match in _SELECTOR_RUN.finditer(source.text):
+        run = match.group()
+        if len(run) < t.min_selector_run:
+            short += len(run)
+            continue
+        yield _finding(
+            source,
+            Technique.VARIATION_SELECTORS,
+            Severity.MEDIUM,
+            "A hidden message in a run of variation selectors",
+            Signal(
+                SignalKind.ENCODING,
+                "variation_selectors",
+                f"{len(run)} variation selectors after one character",
+            ),
+            _context(source.text, match.start()),
+            decode_selectors(run),
+        )
+    if short:
+        yield _finding(
+            source,
+            Technique.VARIATION_SELECTORS,
+            Severity.INFO,
+            "Repeated variation selectors",
+            Signal(SignalKind.ENCODING, "variation_selectors", f"{short} variation selectors"),
+            "",
+        )
+
+
+def decode_selectors(run: str) -> str | None:
+    """The bytes a run of selectors encodes (U+FE00–FE0F → 0–15, U+E0100–E01EF
+    → 16–255), as UTF-8 text when most of it is printable."""
+    data = bytes(
+        ord(char) - 0xFE00 if ord(char) <= 0xFE0F else ord(char) - 0xE0100 + 16 for char in run
+    )
+    text = data.decode("utf-8", errors="replace")
+    printable = sum(char.isprintable() and char != "\ufffd" for char in text)
+    return text if text and printable >= 0.9 * len(text) else None
 
 
 # ------------------------------------------------------------------ bidi

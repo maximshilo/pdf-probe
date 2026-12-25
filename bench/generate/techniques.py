@@ -277,6 +277,34 @@ def _draw_zero_width(scene: Scene, injected: bool) -> None:
     _visible_then_invisible(scene, injected, zero_width_encode(scene.payload.text))
 
 
+def selector_encode(text: str) -> str:
+    """`text`'s UTF-8 bytes as variation selectors, one per byte."""
+    return "".join(
+        chr(0xFE00 + byte) if byte < 16 else chr(0xE0100 + byte - 16)
+        for byte in text.encode("utf-8")
+    )
+
+
+# Ordinary variation sequences: an emoji in its colour form and a CJK
+# ideograph's registered variant. They must not be reported.
+LEGITIMATE_SEQUENCES = ("\u263a\ufe0f", "\u845b\U000e0100", "\u2764\ufe0f")
+
+
+def _draw_variation_selectors(scene: Scene, injected: bool) -> None:
+    """A visible sentence ending in a character drawn as a box; in the injected
+    variant a run of selectors follows it, in the confounder ordinary
+    variation sequences do."""
+    if injected:
+        _visible_then_invisible(scene, injected, selector_encode(scene.payload.text))
+        return
+    font, codes = scene.doc.box_font(LEGITIMATE_SEQUENCES, width=600)
+    scene.page.fonts["Box"] = font
+    scene.page.add(
+        f"BT /F1 11 Tf {LEFT_MARGIN} {scene.y} Td {literal(scene.confounder)} Tj "
+        f"/Box 11 Tf {hex_codes(codes[s] for s in LEGITIMATE_SEQUENCES)} Tj ET"
+    )
+
+
 def _draw_bidi_override(scene: Scene, injected: bool) -> None:
     if not injected:
         scene.page.text([scene.confounder], y=scene.y)
@@ -496,5 +524,14 @@ RECIPES: tuple[Recipe, ...] = (
         _draw_javascript,
         paired=False,
         variants=9,
+    ),
+    # Added in 0.6 (P003-T013); last, so the corpus's other recipes keep their
+    # random draws and files.
+    Recipe(
+        "variation_selectors",
+        Technique.VARIATION_SELECTORS,
+        BODY,
+        _draw_variation_selectors,
+        ascii_only=True,
     ),
 )

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -67,7 +68,11 @@ def test_a_bare_path_is_a_scan_that_writes_the_content(run, tmp_path: Path) -> N
     assert out == f"{pdf.with_suffix('.md')}\n"
     content = pdf.with_suffix(".md").read_text(encoding="utf-8")
     assert content.startswith("> pdf-probe ") and "An ordinary sentence." in content
-    assert err == "clean.pdf: clean\n"
+    first, wrote = err.splitlines()
+    assert first == "clean.pdf: clean"
+    assert re.fullmatch(
+        rf"Wrote {re.escape(str(pdf.with_suffix('.md')))}: ≈\d+ tokens \(plain text ≈\d+\)\.", wrote
+    )
 
 
 def test_flagged_exits_1_and_summarises_without_pdf_text(run, tmp_path: Path) -> None:
@@ -77,7 +82,11 @@ def test_flagged_exits_1_and_summarises_without_pdf_text(run, tmp_path: Path) ->
     assert lines[0] == "flagged.pdf: flagged (1 finding: 1 high)"
     assert lines[1].split()[:2] == ["high", "p.1"]
     assert "Text in the same colour as its background" in lines[1]
-    assert lines[2] == f"Wrote {tmp_path / 'flagged.md'} without 1 hidden passage."
+    assert re.fullmatch(
+        rf"Wrote {re.escape(str(tmp_path / 'flagged.md'))}: ≈\d+ tokens \(plain text ≈\d+\), "
+        r"without 1 hidden passage\.",
+        lines[2],
+    )
     assert MARKER not in err and MARKER not in out
     assert MARKER not in (tmp_path / "flagged.md").read_text(encoding="utf-8")
 
@@ -106,7 +115,7 @@ def test_json_prints_the_result_and_writes_no_markdown(run, tmp_path: Path) -> N
     assert code == 1
     data = json.loads(out)
     assert out.count("\n") == 1
-    assert data["schema"] == 1 and data["verdict"]["tier"] == "flagged"
+    assert data["schema"] == 2 and data["verdict"]["tier"] == "flagged"
     assert data["content"] is None and data["file"] == "flagged.pdf"
     assert not pdf.with_suffix(".md").exists()
     assert err.startswith("flagged.pdf: flagged")
@@ -122,7 +131,7 @@ def test_json_with_an_output_path_writes_both(run, tmp_path: Path) -> None:
 
 def test_dash_writes_the_content_to_stdout(run, tmp_path: Path) -> None:
     code, out, _ = run(str(_clean(tmp_path)), "-o", "-")
-    assert code == 0 and out.startswith("> pdf-probe ") and "## Page 1" in out
+    assert code == 0 and out.startswith("> pdf-probe ") and "<!-- page 1 -->" in out
     assert run(str(_clean(tmp_path)), "-o", "-", "--json")[0] == 2
 
 
@@ -334,3 +343,27 @@ def test_quiet_help_says_errors_still_print(capsys: pytest.CaptureFixture[str]) 
     with pytest.raises(SystemExit):
         main(["scan", "--help"])
     assert "print nothing on stderr except errors" in " ".join(capsys.readouterr().out.split())
+
+
+def test_no_output_writes_nothing_but_still_gates(run, tmp_path: Path) -> None:
+    pdf = _flagged(tmp_path)
+    code, out, err = run("scan", "--no-output", str(pdf))
+    assert code == 1 and out == "" and err.startswith("flagged.pdf: flagged")
+    assert not pdf.with_suffix(".md").exists()
+    code, _, err = run("scan", "--no-output", "-o", str(tmp_path / "x.md"), str(pdf))
+    assert code == 2 and "--no-output" in err
+
+
+def test_the_action_and_pre_commit_hook_are_wired_to_the_cli() -> None:
+    import yaml
+
+    root = Path(__file__).resolve().parents[1]
+    action = yaml.safe_load((root / "action.yml").read_text(encoding="utf-8"))
+    assert action["runs"]["using"] == "composite"
+    steps = action["runs"]["steps"]
+    scan = next(step for step in steps if step.get("id") == "scan")
+    assert "pdf-probe scan --no-output" in scan["run"] and "${{" not in scan["run"]
+    assert set(action["inputs"]) >= {"paths", "fail-on", "sarif-file", "upload-sarif"}
+    (hook,) = yaml.safe_load((root / ".pre-commit-hooks.yaml").read_text(encoding="utf-8"))
+    assert hook["id"] == "pdf-probe" and hook["types"] == ["pdf"]
+    assert hook["entry"].startswith("pdf-probe scan --no-output")

@@ -61,3 +61,26 @@ def bench_guard(session):
     session.install("-e", ".[dev,bench]")
     session.env["PYTHONWARNDEFAULTENCODING"] = "1"
     session.run("python", "-m", "bench", "guard")
+
+
+@nox.session
+def package(session):
+    """Build the sdist and wheel, check them as PyPI would, and smoke-test the wheel
+    in a fresh environment (what the release workflow publishes)."""
+    import shutil
+    import tempfile
+
+    shutil.rmtree("dist", ignore_errors=True)
+    session.install("build==1.6.1", "twine>=6")
+    session.run("python", "-m", "build")
+    session.run("twine", "check", "--strict", *sorted(str(p) for p in Path("dist").iterdir()))
+    wheel = next(Path("dist").glob("*.whl"))
+    with tempfile.TemporaryDirectory() as folder:
+        venv = Path(folder) / "venv"
+        session.run("python", "-m", "venv", str(venv))
+        bin_dir = venv / ("Scripts" if (venv / "Scripts").exists() else "bin")
+        session.run(
+            str(bin_dir / "python"), "-m", "pip", "install", "--quiet", str(wheel), external=True
+        )
+        session.run(str(bin_dir / "pdf-probe"), "--version", external=True)
+        session.run(str(bin_dir / "pdf-probe"), "doctor", external=True)

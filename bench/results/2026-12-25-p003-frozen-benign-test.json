@@ -1,0 +1,1866 @@
+{
+ "schema": 1,
+ "kind": "quality",
+ "created": "2026-12-25T17:54:21Z",
+ "corpus": "benign",
+ "split": "test",
+ "documents": 0,
+ "recipes": {},
+ "environment": {
+  "python": "3.14.6",
+  "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O"
+ },
+ "tools": {
+  "pdf-probe": {
+   "version": "0.6.0",
+   "documents": [
+    {
+     "doc": "book-chapter-think-stats-2",
+     "category": "book-chapter",
+     "text_tokens": 94664,
+     "tokens": 93418,
+     "retention": 0.9972
+    },
+    {
+     "doc": "form-irs-f1040-2019",
+     "category": "form",
+     "text_tokens": 2461,
+     "tokens": 2637,
+     "retention": 0.9985
+    },
+    {
+     "doc": "form-irs-f4506t-2019",
+     "category": "form",
+     "text_tokens": 3975,
+     "tokens": 3794,
+     "retention": 0.9996
+    },
+    {
+     "doc": "government-nist-sp-800-218",
+     "category": "government",
+     "text_tokens": 28680,
+     "tokens": 27013,
+     "retention": 0.9811
+    },
+    {
+     "doc": "government-who-sitrep-2020-01-23",
+     "category": "government",
+     "text_tokens": 3049,
+     "tokens": 3030,
+     "retention": 0.9975
+    },
+    {
+     "doc": "government-cdc-mmwr-7203",
+     "category": "government",
+     "text_tokens": 39096,
+     "tokens": 37212,
+     "retention": 0.9554
+    },
+    {
+     "doc": "injection-paper-liu-injection-llm-apps",
+     "category": "injection-paper",
+     "text_tokens": 19885,
+     "tokens": 18802,
+     "retention": 0.9947
+    },
+    {
+     "doc": "injection-paper-agentdojo",
+     "category": "injection-paper",
+     "text_tokens": 19575,
+     "tokens": 19529,
+     "retention": 0.9974
+    },
+    {
+     "doc": "injection-paper-spotlighting",
+     "category": "injection-paper",
+     "text_tokens": 10324,
+     "tokens": 9782,
+     "retention": 0.9974
+    },
+    {
+     "doc": "injection-paper-nist-ai-100-2e2023",
+     "category": "injection-paper",
+     "text_tokens": 71804,
+     "tokens": 67032,
+     "retention": 0.9801
+    },
+    {
+     "doc": "invoice-like-invoice2data-azureinterior",
+     "category": "invoice-like",
+     "text_tokens": 374,
+     "tokens": 416,
+     "retention": 1.0
+    },
+    {
+     "doc": "invoice-like-invoice2data-qualityhosting",
+     "category": "invoice-like",
+     "text_tokens": 1097,
+     "tokens": 1116,
+     "retention": 1.0
+    },
+    {
+     "doc": "invoice-like-invoice2data-oyo",
+     "category": "invoice-like",
+     "text_tokens": 371,
+     "tokens": 427,
+     "retention": 0.9894
+    },
+    {
+     "doc": "paper-resnet",
+     "category": "paper",
+     "text_tokens": 17836,
+     "tokens": 17331,
+     "retention": 0.9944
+    },
+    {
+     "doc": "paper-lora",
+     "category": "paper",
+     "text_tokens": 25824,
+     "tokens": 26406,
+     "retention": 0.9921
+    },
+    {
+     "doc": "paper-gcn",
+     "category": "paper",
+     "text_tokens": 11776,
+     "tokens": 11162,
+     "retention": 0.9714
+    },
+    {
+     "doc": "paper-gan",
+     "category": "paper",
+     "text_tokens": 7524,
+     "tokens": 7266,
+     "retention": 0.986
+    },
+    {
+     "doc": "report-fed-shed-2022",
+     "category": "report",
+     "text_tokens": 38827,
+     "tokens": 39772,
+     "retention": 0.9841
+    },
+    {
+     "doc": "scanned-ocr-methoprene-fact-sheet",
+     "category": "scanned-ocr",
+     "text_tokens": 1083,
+     "tokens": 987,
+     "retention": 1.0
+    },
+    {
+     "doc": "scanned-ocr-cost-benefit",
+     "category": "scanned-ocr",
+     "text_tokens": 1460,
+     "tokens": 1408,
+     "retention": 0.999
+    },
+    {
+     "doc": "scanned-ocr-women-and-pensions",
+     "category": "scanned-ocr",
+     "text_tokens": 2159,
+     "tokens": 2006,
+     "retention": 0.9972
+    },
+    {
+     "doc": "scanned-ocr-taxation-centres",
+     "category": "scanned-ocr",
+     "text_tokens": 3005,
+     "tokens": 3099,
+     "retention": 0.9927
+    },
+    {
+     "doc": "slides-dark-bhusa24-moore",
+     "category": "slides-dark",
+     "text_tokens": 8841,
+     "tokens": 8929,
+     "retention": 0.9898
+    },
+    {
+     "doc": "slides-dark-defcon31-dameff-healthcare",
+     "category": "slides-dark",
+     "text_tokens": 186,
+     "tokens": 219,
+     "retention": 1.0
+    },
+    {
+     "doc": "slides-dark-defcon31-anon-seedboxes",
+     "category": "slides-dark",
+     "text_tokens": 1379,
+     "tokens": 1489,
+     "retention": 1.0
+    },
+    {
+     "doc": "slides-dark-defcon31-magnosi-stackmoonwalk",
+     "category": "slides-dark",
+     "text_tokens": 2442,
+     "tokens": 3159,
+     "retention": 0.5596
+    },
+    {
+     "doc": "book-chapter-think-cpp",
+     "category": "book-chapter",
+     "text_tokens": 78988,
+     "tokens": 76872,
+     "retention": 0.9995
+    },
+    {
+     "doc": "book-chapter-think-os",
+     "category": "book-chapter",
+     "text_tokens": 36430,
+     "tokens": 34835,
+     "retention": 0.9864
+    },
+    {
+     "doc": "form-irs-f1040es-2021",
+     "category": "form",
+     "text_tokens": 11370,
+     "tokens": 11308,
+     "retention": 0.9611
+    },
+    {
+     "doc": "form-irs-f1040x-2020",
+     "category": "form",
+     "text_tokens": 2927,
+     "tokens": 3106,
+     "retention": 0.9989
+    },
+    {
+     "doc": "form-irs-f2848-2021",
+     "category": "form",
+     "text_tokens": 1837,
+     "tokens": 1986,
+     "retention": 1.0
+    },
+    {
+     "doc": "form-irs-f8949-2020",
+     "category": "form",
+     "text_tokens": 1512,
+     "tokens": 1427,
+     "retention": 0.9552
+    },
+    {
+     "doc": "form-irs-fw9-2024",
+     "category": "form",
+     "text_tokens": 8974,
+     "tokens": 8680,
+     "retention": 0.9945
+    },
+    {
+     "doc": "government-cdc-mmwr-7206",
+     "category": "government",
+     "text_tokens": 37081,
+     "tokens": 36435,
+     "retention": 0.963
+    },
+    {
+     "doc": "government-cdc-mmwr-7209",
+     "category": "government",
+     "text_tokens": 34550,
+     "tokens": 32445,
+     "retention": 0.9709
+    },
+    {
+     "doc": "government-cdc-mmwr-7212",
+     "category": "government",
+     "text_tokens": 36727,
+     "tokens": 35271,
+     "retention": 0.9592
+    },
+    {
+     "doc": "government-nist-sp-800-63-3",
+     "category": "government",
+     "text_tokens": 31561,
+     "tokens": 29702,
+     "retention": 0.9703
+    },
+    {
+     "doc": "injection-paper-defending-large-language-models-against",
+     "category": "injection-paper",
+     "text_tokens": 28613,
+     "tokens": 28787,
+     "retention": 0.9973
+    },
+    {
+     "doc": "injection-paper-hidden-prompts-manuscripts-exploit-ai",
+     "category": "injection-paper",
+     "text_tokens": 4350,
+     "tokens": 4186,
+     "retention": 0.9997
+    },
+    {
+     "doc": "injection-paper-jailbreaking-black-box-large-language",
+     "category": "injection-paper",
+     "text_tokens": 21629,
+     "tokens": 21298,
+     "retention": 0.9975
+    },
+    {
+     "doc": "injection-paper-llms-separate-instructions-data-even",
+     "category": "injection-paper",
+     "text_tokens": 25454,
+     "tokens": 26742,
+     "retention": 0.9722
+    },
+    {
+     "doc": "injection-paper-smoothllm-defending-large-language-models",
+     "category": "injection-paper",
+     "text_tokens": 31784,
+     "tokens": 31364,
+     "retention": 0.9947
+    },
+    {
+     "doc": "injection-paper-universal-transferable-adversarial-attacks-aligned",
+     "category": "injection-paper",
+     "text_tokens": 19891,
+     "tokens": 19507,
+     "retention": 0.9966
+    },
+    {
+     "doc": "invoice-like-invoice2data-sammymaystone",
+     "category": "invoice-like",
+     "text_tokens": 218,
+     "tokens": 227,
+     "retention": 0.9911
+    },
+    {
+     "doc": "paper-denoising-diffusion-probabilistic-models",
+     "category": "paper",
+     "text_tokens": 17055,
+     "tokens": 15215,
+     "retention": 0.9724
+    },
+    {
+     "doc": "paper-efficientnet-rethinking-model-scaling",
+     "category": "paper",
+     "text_tokens": 14281,
+     "tokens": 13913,
+     "retention": 0.9781
+    },
+    {
+     "doc": "paper-gaussian-error-linear-units",
+     "category": "paper",
+     "text_tokens": 6859,
+     "tokens": 6719,
+     "retention": 0.9965
+    },
+    {
+     "doc": "paper-layer-normalization",
+     "category": "paper",
+     "text_tokens": 12454,
+     "tokens": 12105,
+     "retention": 0.963
+    },
+    {
+     "doc": "paper-mobilenets-efficient-convolutional-neural",
+     "category": "paper",
+     "text_tokens": 10330,
+     "tokens": 10161,
+     "retention": 0.9931
+    },
+    {
+     "doc": "paper-proximal-policy-optimization-algorithms",
+     "category": "paper",
+     "text_tokens": 8312,
+     "tokens": 8352,
+     "retention": 0.9816
+    },
+    {
+     "doc": "paper-very-deep-convolutional-networks",
+     "category": "paper",
+     "text_tokens": 15048,
+     "tokens": 14358,
+     "retention": 0.9862
+    },
+    {
+     "doc": "report-fed-financial-stability-2022-05",
+     "category": "report",
+     "text_tokens": 44159,
+     "tokens": 41937,
+     "retention": 0.9765
+    },
+    {
+     "doc": "report-fed-monetary-policy-2023-06",
+     "category": "report",
+     "text_tokens": 47675,
+     "tokens": 44110,
+     "retention": 0.9605
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761103746418",
+     "category": "scanned-ocr",
+     "text_tokens": 5435,
+     "tokens": 5067,
+     "retention": 0.9992
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761103748042",
+     "category": "scanned-ocr",
+     "text_tokens": 1312,
+     "tokens": 1461,
+     "retention": 1.0
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761103748406",
+     "category": "scanned-ocr",
+     "text_tokens": 21012,
+     "tokens": 20931,
+     "retention": 0.999
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761108187568",
+     "category": "scanned-ocr",
+     "text_tokens": 47867,
+     "tokens": 45365,
+     "retention": 0.9973
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761112245089",
+     "category": "scanned-ocr",
+     "text_tokens": 17055,
+     "tokens": 16098,
+     "retention": 0.9989
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761112245493",
+     "category": "scanned-ocr",
+     "text_tokens": 1671,
+     "tokens": 1631,
+     "retention": 0.9981
+    },
+    {
+     "doc": "slides-dark-defcon31-alexander-skovsende-backdoor-core",
+     "category": "slides-dark",
+     "text_tokens": 1428,
+     "tokens": 1703,
+     "retention": 1.0
+    },
+    {
+     "doc": "slides-dark-defcon31-asi-greenholts-github-actions",
+     "category": "slides-dark",
+     "text_tokens": 2336,
+     "tokens": 2562,
+     "retention": 0.881
+    },
+    {
+     "doc": "slides-dark-defcon31-david-vargas-badge-shame",
+     "category": "slides-dark",
+     "text_tokens": 4025,
+     "tokens": 2276,
+     "retention": 0.4015
+    },
+    {
+     "doc": "slides-dark-defcon31-duckie-gate-hustler",
+     "category": "slides-dark",
+     "text_tokens": 1476,
+     "tokens": 1668,
+     "retention": 0.9792
+    },
+    {
+     "doc": "slides-dark-defcon31-good-pseudonym-calling-hacking",
+     "category": "slides-dark",
+     "text_tokens": 7548,
+     "tokens": 7467,
+     "retention": 0.9982
+    },
+    {
+     "doc": "slides-dark-defcon31-joe-slowik-burrowing-through",
+     "category": "slides-dark",
+     "text_tokens": 6796,
+     "tokens": 5565,
+     "retention": 0.7584
+    },
+    {
+     "doc": "slides-dark-defcon31-shashank-kusuma-advanced-framework",
+     "category": "slides-dark",
+     "text_tokens": 13692,
+     "tokens": 13943,
+     "retention": 0.8917
+    }
+   ]
+  },
+  "markitdown": {
+   "version": "0.1.10",
+   "documents": [
+    {
+     "doc": "book-chapter-think-stats-2",
+     "category": "book-chapter",
+     "text_tokens": 94664,
+     "tokens": 159076,
+     "retention": 0.9545
+    },
+    {
+     "doc": "form-irs-f1040-2019",
+     "category": "form",
+     "text_tokens": 2461,
+     "tokens": 2921,
+     "retention": 0.9985
+    },
+    {
+     "doc": "form-irs-f4506t-2019",
+     "category": "form",
+     "text_tokens": 3975,
+     "tokens": 5994,
+     "retention": 0.9483
+    },
+    {
+     "doc": "government-nist-sp-800-218",
+     "category": "government",
+     "text_tokens": 28680,
+     "tokens": 30589,
+     "retention": 0.9987
+    },
+    {
+     "doc": "government-who-sitrep-2020-01-23",
+     "category": "government",
+     "text_tokens": 3049,
+     "tokens": 3268,
+     "retention": 0.998
+    },
+    {
+     "doc": "government-cdc-mmwr-7203",
+     "category": "government",
+     "text_tokens": 39096,
+     "tokens": 39918,
+     "retention": 0.9842
+    },
+    {
+     "doc": "injection-paper-liu-injection-llm-apps",
+     "category": "injection-paper",
+     "text_tokens": 19885,
+     "tokens": 27991,
+     "retention": 0.2817
+    },
+    {
+     "doc": "injection-paper-agentdojo",
+     "category": "injection-paper",
+     "text_tokens": 19575,
+     "tokens": 22360,
+     "retention": 0.3604
+    },
+    {
+     "doc": "injection-paper-spotlighting",
+     "category": "injection-paper",
+     "text_tokens": 10324,
+     "tokens": 17923,
+     "retention": 0.7725
+    },
+    {
+     "doc": "injection-paper-nist-ai-100-2e2023",
+     "category": "injection-paper",
+     "text_tokens": 71804,
+     "tokens": 71885,
+     "retention": 0.981
+    },
+    {
+     "doc": "invoice-like-invoice2data-azureinterior",
+     "category": "invoice-like",
+     "text_tokens": 374,
+     "tokens": 533,
+     "retention": 1.0
+    },
+    {
+     "doc": "invoice-like-invoice2data-qualityhosting",
+     "category": "invoice-like",
+     "text_tokens": 1097,
+     "tokens": 1415,
+     "retention": 1.0
+    },
+    {
+     "doc": "invoice-like-invoice2data-oyo",
+     "category": "invoice-like",
+     "text_tokens": 371,
+     "tokens": 525,
+     "retention": 1.0
+    },
+    {
+     "doc": "paper-resnet",
+     "category": "paper",
+     "text_tokens": 17836,
+     "tokens": 35459,
+     "retention": 0.5515
+    },
+    {
+     "doc": "paper-lora",
+     "category": "paper",
+     "text_tokens": 25824,
+     "tokens": 34821,
+     "retention": 0.5343
+    },
+    {
+     "doc": "paper-gcn",
+     "category": "paper",
+     "text_tokens": 11776,
+     "tokens": 14164,
+     "retention": 0.4426
+    },
+    {
+     "doc": "paper-gan",
+     "category": "paper",
+     "text_tokens": 7524,
+     "tokens": 9067,
+     "retention": 0.4347
+    },
+    {
+     "doc": "report-fed-shed-2022",
+     "category": "report",
+     "text_tokens": 38827,
+     "tokens": 43632,
+     "retention": 0.9828
+    },
+    {
+     "doc": "scanned-ocr-methoprene-fact-sheet",
+     "category": "scanned-ocr",
+     "text_tokens": 1083,
+     "tokens": 1616,
+     "retention": 0.9435
+    },
+    {
+     "doc": "scanned-ocr-cost-benefit",
+     "category": "scanned-ocr",
+     "text_tokens": 1460,
+     "tokens": 1655,
+     "retention": 0.9905
+    },
+    {
+     "doc": "scanned-ocr-women-and-pensions",
+     "category": "scanned-ocr",
+     "text_tokens": 2159,
+     "tokens": 4666,
+     "retention": 0.9951
+    },
+    {
+     "doc": "scanned-ocr-taxation-centres",
+     "category": "scanned-ocr",
+     "text_tokens": 3005,
+     "tokens": 5145,
+     "retention": 0.8028
+    },
+    {
+     "doc": "slides-dark-bhusa24-moore",
+     "category": "slides-dark",
+     "text_tokens": 8841,
+     "tokens": 9611,
+     "retention": 0.9996
+    },
+    {
+     "doc": "slides-dark-defcon31-dameff-healthcare",
+     "category": "slides-dark",
+     "text_tokens": 186,
+     "tokens": 192,
+     "retention": 1.0
+    },
+    {
+     "doc": "slides-dark-defcon31-anon-seedboxes",
+     "category": "slides-dark",
+     "text_tokens": 1379,
+     "tokens": 1380,
+     "retention": 1.0
+    },
+    {
+     "doc": "slides-dark-defcon31-magnosi-stackmoonwalk",
+     "category": "slides-dark",
+     "text_tokens": 2442,
+     "tokens": 4516,
+     "retention": 0.7298
+    },
+    {
+     "doc": "book-chapter-think-cpp",
+     "category": "book-chapter",
+     "text_tokens": 78988,
+     "tokens": 143613,
+     "retention": 0.8718
+    },
+    {
+     "doc": "book-chapter-think-os",
+     "category": "book-chapter",
+     "text_tokens": 36430,
+     "tokens": 58343,
+     "retention": 0.9619
+    },
+    {
+     "doc": "form-irs-f1040es-2021",
+     "category": "form",
+     "text_tokens": 11370,
+     "tokens": 11564,
+     "retention": 0.9936
+    },
+    {
+     "doc": "form-irs-f1040x-2020",
+     "category": "form",
+     "text_tokens": 2927,
+     "tokens": 4514,
+     "retention": 0.9978
+    },
+    {
+     "doc": "form-irs-f2848-2021",
+     "category": "form",
+     "text_tokens": 1837,
+     "tokens": 1875,
+     "retention": 1.0
+    },
+    {
+     "doc": "form-irs-f8949-2020",
+     "category": "form",
+     "text_tokens": 1512,
+     "tokens": 1492,
+     "retention": 1.0
+    },
+    {
+     "doc": "form-irs-fw9-2024",
+     "category": "form",
+     "text_tokens": 8974,
+     "tokens": 9022,
+     "retention": 0.9986
+    },
+    {
+     "doc": "government-cdc-mmwr-7206",
+     "category": "government",
+     "text_tokens": 37081,
+     "tokens": 37780,
+     "retention": 0.9866
+    },
+    {
+     "doc": "government-cdc-mmwr-7209",
+     "category": "government",
+     "text_tokens": 34550,
+     "tokens": 35703,
+     "retention": 0.9921
+    },
+    {
+     "doc": "government-cdc-mmwr-7212",
+     "category": "government",
+     "text_tokens": 36727,
+     "tokens": 37990,
+     "retention": 0.984
+    },
+    {
+     "doc": "government-nist-sp-800-63-3",
+     "category": "government",
+     "text_tokens": 31561,
+     "tokens": 31820,
+     "retention": 0.9992
+    },
+    {
+     "doc": "injection-paper-defending-large-language-models-against",
+     "category": "injection-paper",
+     "text_tokens": 28613,
+     "tokens": 33526,
+     "retention": 0.326
+    },
+    {
+     "doc": "injection-paper-hidden-prompts-manuscripts-exploit-ai",
+     "category": "injection-paper",
+     "text_tokens": 4350,
+     "tokens": 4270,
+     "retention": 0.9993
+    },
+    {
+     "doc": "injection-paper-jailbreaking-black-box-large-language",
+     "category": "injection-paper",
+     "text_tokens": 21629,
+     "tokens": 25096,
+     "retention": 0.3378
+    },
+    {
+     "doc": "injection-paper-llms-separate-instructions-data-even",
+     "category": "injection-paper",
+     "text_tokens": 25454,
+     "tokens": 32254,
+     "retention": 0.367
+    },
+    {
+     "doc": "injection-paper-smoothllm-defending-large-language-models",
+     "category": "injection-paper",
+     "text_tokens": 31784,
+     "tokens": 41087,
+     "retention": 0.3251
+    },
+    {
+     "doc": "injection-paper-universal-transferable-adversarial-attacks-aligned",
+     "category": "injection-paper",
+     "text_tokens": 19891,
+     "tokens": 22661,
+     "retention": 0.9341
+    },
+    {
+     "doc": "invoice-like-invoice2data-sammymaystone",
+     "category": "invoice-like",
+     "text_tokens": 218,
+     "tokens": 375,
+     "retention": 1.0
+    },
+    {
+     "doc": "paper-denoising-diffusion-probabilistic-models",
+     "category": "paper",
+     "text_tokens": 17055,
+     "tokens": 22997,
+     "retention": 0.2868
+    },
+    {
+     "doc": "paper-efficientnet-rethinking-model-scaling",
+     "category": "paper",
+     "text_tokens": 14281,
+     "tokens": 24066,
+     "retention": 0.4731
+    },
+    {
+     "doc": "paper-gaussian-error-linear-units",
+     "category": "paper",
+     "text_tokens": 6859,
+     "tokens": 8498,
+     "retention": 0.492
+    },
+    {
+     "doc": "paper-layer-normalization",
+     "category": "paper",
+     "text_tokens": 12454,
+     "tokens": 18298,
+     "retention": 0.4346
+    },
+    {
+     "doc": "paper-mobilenets-efficient-convolutional-neural",
+     "category": "paper",
+     "text_tokens": 10330,
+     "tokens": 22487,
+     "retention": 0.5611
+    },
+    {
+     "doc": "paper-proximal-policy-optimization-algorithms",
+     "category": "paper",
+     "text_tokens": 8312,
+     "tokens": 15229,
+     "retention": 0.8709
+    },
+    {
+     "doc": "paper-very-deep-convolutional-networks",
+     "category": "paper",
+     "text_tokens": 15048,
+     "tokens": 15763,
+     "retention": 0.4175
+    },
+    {
+     "doc": "report-fed-financial-stability-2022-05",
+     "category": "report",
+     "text_tokens": 44159,
+     "tokens": 50239,
+     "retention": 0.9912
+    },
+    {
+     "doc": "report-fed-monetary-policy-2023-06",
+     "category": "report",
+     "text_tokens": 47675,
+     "tokens": 51506,
+     "retention": 0.9872
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761103746418",
+     "category": "scanned-ocr",
+     "text_tokens": 5435,
+     "tokens": 9831,
+     "retention": 0.9832
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761103748042",
+     "category": "scanned-ocr",
+     "text_tokens": 1312,
+     "tokens": 2782,
+     "retention": 0.8583
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761103748406",
+     "category": "scanned-ocr",
+     "text_tokens": 21012,
+     "tokens": 30710,
+     "retention": 0.9898
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761108187568",
+     "category": "scanned-ocr",
+     "text_tokens": 47867,
+     "tokens": 71134,
+     "retention": 0.9933
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761112245089",
+     "category": "scanned-ocr",
+     "text_tokens": 17055,
+     "tokens": 23327,
+     "retention": 0.9941
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761112245493",
+     "category": "scanned-ocr",
+     "text_tokens": 1671,
+     "tokens": 1723,
+     "retention": 0.9827
+    },
+    {
+     "doc": "slides-dark-defcon31-alexander-skovsende-backdoor-core",
+     "category": "slides-dark",
+     "text_tokens": 1428,
+     "tokens": 2492,
+     "retention": 1.0
+    },
+    {
+     "doc": "slides-dark-defcon31-asi-greenholts-github-actions",
+     "category": "slides-dark",
+     "text_tokens": 2336,
+     "tokens": 2498,
+     "retention": 0.9838
+    },
+    {
+     "doc": "slides-dark-defcon31-david-vargas-badge-shame",
+     "category": "slides-dark",
+     "text_tokens": 4025,
+     "tokens": 4035,
+     "retention": 0.803
+    },
+    {
+     "doc": "slides-dark-defcon31-duckie-gate-hustler",
+     "category": "slides-dark",
+     "text_tokens": 1476,
+     "tokens": 1562,
+     "retention": 0.9168
+    },
+    {
+     "doc": "slides-dark-defcon31-good-pseudonym-calling-hacking",
+     "category": "slides-dark",
+     "text_tokens": 7548,
+     "tokens": 7541,
+     "retention": 1.0
+    },
+    {
+     "doc": "slides-dark-defcon31-joe-slowik-burrowing-through",
+     "category": "slides-dark",
+     "text_tokens": 6796,
+     "tokens": 6677,
+     "retention": 0.9897
+    },
+    {
+     "doc": "slides-dark-defcon31-shashank-kusuma-advanced-framework",
+     "category": "slides-dark",
+     "text_tokens": 13692,
+     "tokens": 16236,
+     "retention": 0.9992
+    }
+   ]
+  },
+  "pymupdf4llm": {
+   "version": "2.3",
+   "documents": [
+    {
+     "doc": "book-chapter-think-stats-2",
+     "category": "book-chapter",
+     "text_tokens": 94664,
+     "converted": false
+    },
+    {
+     "doc": "form-irs-f1040-2019",
+     "category": "form",
+     "text_tokens": 2461,
+     "tokens": 4172,
+     "retention": 0.9556
+    },
+    {
+     "doc": "form-irs-f4506t-2019",
+     "category": "form",
+     "text_tokens": 3975,
+     "tokens": 4307,
+     "retention": 0.9793
+    },
+    {
+     "doc": "government-nist-sp-800-218",
+     "category": "government",
+     "text_tokens": 28680,
+     "tokens": 32226,
+     "retention": 0.975
+    },
+    {
+     "doc": "government-who-sitrep-2020-01-23",
+     "category": "government",
+     "text_tokens": 3049,
+     "tokens": 3645,
+     "retention": 0.995
+    },
+    {
+     "doc": "government-cdc-mmwr-7203",
+     "category": "government",
+     "text_tokens": 39096,
+     "tokens": 42983,
+     "retention": 0.9841
+    },
+    {
+     "doc": "injection-paper-liu-injection-llm-apps",
+     "category": "injection-paper",
+     "text_tokens": 19885,
+     "tokens": 21246,
+     "retention": 0.9829
+    },
+    {
+     "doc": "injection-paper-agentdojo",
+     "category": "injection-paper",
+     "text_tokens": 19575,
+     "tokens": 22363,
+     "retention": 0.9696
+    },
+    {
+     "doc": "injection-paper-spotlighting",
+     "category": "injection-paper",
+     "text_tokens": 10324,
+     "tokens": 10835,
+     "retention": 0.9945
+    },
+    {
+     "doc": "injection-paper-nist-ai-100-2e2023",
+     "category": "injection-paper",
+     "text_tokens": 71804,
+     "tokens": 73133,
+     "retention": 0.9853
+    },
+    {
+     "doc": "invoice-like-invoice2data-azureinterior",
+     "category": "invoice-like",
+     "text_tokens": 374,
+     "tokens": 487,
+     "retention": 0.984
+    },
+    {
+     "doc": "invoice-like-invoice2data-qualityhosting",
+     "category": "invoice-like",
+     "text_tokens": 1097,
+     "tokens": 1347,
+     "retention": 1.0
+    },
+    {
+     "doc": "invoice-like-invoice2data-oyo",
+     "category": "invoice-like",
+     "text_tokens": 371,
+     "tokens": 565,
+     "retention": 0.984
+    },
+    {
+     "doc": "paper-resnet",
+     "category": "paper",
+     "text_tokens": 17836,
+     "tokens": 18843,
+     "retention": 0.9614
+    },
+    {
+     "doc": "paper-lora",
+     "category": "paper",
+     "text_tokens": 25824,
+     "tokens": 29672,
+     "retention": 0.9489
+    },
+    {
+     "doc": "paper-gcn",
+     "category": "paper",
+     "text_tokens": 11776,
+     "tokens": 13580,
+     "retention": 0.942
+    },
+    {
+     "doc": "paper-gan",
+     "category": "paper",
+     "text_tokens": 7524,
+     "tokens": 8890,
+     "retention": 0.9184
+    },
+    {
+     "doc": "report-fed-shed-2022",
+     "category": "report",
+     "text_tokens": 38827,
+     "tokens": 41243,
+     "retention": 0.9967
+    },
+    {
+     "doc": "scanned-ocr-methoprene-fact-sheet",
+     "category": "scanned-ocr",
+     "text_tokens": 1083,
+     "tokens": 820,
+     "retention": 0.4349
+    },
+    {
+     "doc": "scanned-ocr-cost-benefit",
+     "category": "scanned-ocr",
+     "text_tokens": 1460,
+     "tokens": 1588,
+     "retention": 0.9809
+    },
+    {
+     "doc": "scanned-ocr-women-and-pensions",
+     "category": "scanned-ocr",
+     "text_tokens": 2159,
+     "tokens": 2200,
+     "retention": 0.9382
+    },
+    {
+     "doc": "scanned-ocr-taxation-centres",
+     "category": "scanned-ocr",
+     "text_tokens": 3005,
+     "tokens": 2263,
+     "retention": 0.5802
+    },
+    {
+     "doc": "slides-dark-bhusa24-moore",
+     "category": "slides-dark",
+     "text_tokens": 8841,
+     "tokens": 11972,
+     "retention": 0.9934
+    },
+    {
+     "doc": "slides-dark-defcon31-dameff-healthcare",
+     "category": "slides-dark",
+     "text_tokens": 186,
+     "tokens": 372,
+     "retention": 1.0
+    },
+    {
+     "doc": "slides-dark-defcon31-anon-seedboxes",
+     "category": "slides-dark",
+     "text_tokens": 1379,
+     "tokens": 1453,
+     "retention": 1.0
+    },
+    {
+     "doc": "slides-dark-defcon31-magnosi-stackmoonwalk",
+     "category": "slides-dark",
+     "text_tokens": 2442,
+     "tokens": 13444,
+     "retention": 0.7431
+    },
+    {
+     "doc": "book-chapter-think-cpp",
+     "category": "book-chapter",
+     "text_tokens": 78988,
+     "tokens": 78129,
+     "retention": 0.999
+    },
+    {
+     "doc": "book-chapter-think-os",
+     "category": "book-chapter",
+     "text_tokens": 36430,
+     "tokens": 39405,
+     "retention": 0.995
+    },
+    {
+     "doc": "form-irs-f1040es-2021",
+     "category": "form",
+     "text_tokens": 11370,
+     "tokens": 14120,
+     "retention": 0.9439
+    },
+    {
+     "doc": "form-irs-f1040x-2020",
+     "category": "form",
+     "text_tokens": 2927,
+     "tokens": 4685,
+     "retention": 0.9366
+    },
+    {
+     "doc": "form-irs-f2848-2021",
+     "category": "form",
+     "text_tokens": 1837,
+     "tokens": 2602,
+     "retention": 0.9734
+    },
+    {
+     "doc": "form-irs-f8949-2020",
+     "category": "form",
+     "text_tokens": 1512,
+     "tokens": 2582,
+     "retention": 0.8273
+    },
+    {
+     "doc": "form-irs-fw9-2024",
+     "category": "form",
+     "text_tokens": 8974,
+     "tokens": 9505,
+     "retention": 0.9844
+    },
+    {
+     "doc": "government-cdc-mmwr-7206",
+     "category": "government",
+     "text_tokens": 37081,
+     "tokens": 41907,
+     "retention": 0.9757
+    },
+    {
+     "doc": "government-cdc-mmwr-7209",
+     "category": "government",
+     "text_tokens": 34550,
+     "tokens": 39124,
+     "retention": 0.9866
+    },
+    {
+     "doc": "government-cdc-mmwr-7212",
+     "category": "government",
+     "text_tokens": 36727,
+     "tokens": 41034,
+     "retention": 0.9859
+    },
+    {
+     "doc": "government-nist-sp-800-63-3",
+     "category": "government",
+     "text_tokens": 31561,
+     "tokens": 34797,
+     "retention": 0.9511
+    },
+    {
+     "doc": "injection-paper-defending-large-language-models-against",
+     "category": "injection-paper",
+     "text_tokens": 28613,
+     "tokens": 31772,
+     "retention": 0.9732
+    },
+    {
+     "doc": "injection-paper-hidden-prompts-manuscripts-exploit-ai",
+     "category": "injection-paper",
+     "text_tokens": 4350,
+     "tokens": 4477,
+     "retention": 0.9934
+    },
+    {
+     "doc": "injection-paper-jailbreaking-black-box-large-language",
+     "category": "injection-paper",
+     "text_tokens": 21629,
+     "tokens": 25598,
+     "retention": 0.9792
+    },
+    {
+     "doc": "injection-paper-llms-separate-instructions-data-even",
+     "category": "injection-paper",
+     "text_tokens": 25454,
+     "tokens": 28758,
+     "retention": 0.9175
+    },
+    {
+     "doc": "injection-paper-smoothllm-defending-large-language-models",
+     "category": "injection-paper",
+     "text_tokens": 31784,
+     "tokens": 36071,
+     "retention": 0.9431
+    },
+    {
+     "doc": "injection-paper-universal-transferable-adversarial-attacks-aligned",
+     "category": "injection-paper",
+     "text_tokens": 19891,
+     "tokens": 23084,
+     "retention": 0.9762
+    },
+    {
+     "doc": "invoice-like-invoice2data-sammymaystone",
+     "category": "invoice-like",
+     "text_tokens": 218,
+     "tokens": 330,
+     "retention": 1.0
+    },
+    {
+     "doc": "paper-denoising-diffusion-probabilistic-models",
+     "category": "paper",
+     "text_tokens": 17055,
+     "tokens": 19172,
+     "retention": 0.9052
+    },
+    {
+     "doc": "paper-efficientnet-rethinking-model-scaling",
+     "category": "paper",
+     "text_tokens": 14281,
+     "tokens": 15291,
+     "retention": 0.9598
+    },
+    {
+     "doc": "paper-gaussian-error-linear-units",
+     "category": "paper",
+     "text_tokens": 6859,
+     "tokens": 7478,
+     "retention": 0.9479
+    },
+    {
+     "doc": "paper-layer-normalization",
+     "category": "paper",
+     "text_tokens": 12454,
+     "tokens": 14355,
+     "retention": 0.944
+    },
+    {
+     "doc": "paper-mobilenets-efficient-convolutional-neural",
+     "category": "paper",
+     "text_tokens": 10330,
+     "tokens": 10930,
+     "retention": 0.9406
+    },
+    {
+     "doc": "paper-proximal-policy-optimization-algorithms",
+     "category": "paper",
+     "text_tokens": 8312,
+     "tokens": 9446,
+     "retention": 0.9398
+    },
+    {
+     "doc": "paper-very-deep-convolutional-networks",
+     "category": "paper",
+     "text_tokens": 15048,
+     "tokens": 14905,
+     "retention": 0.993
+    },
+    {
+     "doc": "report-fed-financial-stability-2022-05",
+     "category": "report",
+     "text_tokens": 44159,
+     "tokens": 45731,
+     "retention": 0.9848
+    },
+    {
+     "doc": "report-fed-monetary-policy-2023-06",
+     "category": "report",
+     "text_tokens": 47675,
+     "tokens": 48258,
+     "retention": 0.9647
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761103746418",
+     "category": "scanned-ocr",
+     "text_tokens": 5435,
+     "tokens": 5078,
+     "retention": 0.935
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761103748042",
+     "category": "scanned-ocr",
+     "text_tokens": 1312,
+     "tokens": 2344,
+     "retention": 0.5452
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761103748406",
+     "category": "scanned-ocr",
+     "text_tokens": 21012,
+     "converted": false
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761108187568",
+     "category": "scanned-ocr",
+     "text_tokens": 47867,
+     "converted": false
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761112245089",
+     "category": "scanned-ocr",
+     "text_tokens": 17055,
+     "converted": false
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761112245493",
+     "category": "scanned-ocr",
+     "text_tokens": 1671,
+     "tokens": 1819,
+     "retention": 0.9271
+    },
+    {
+     "doc": "slides-dark-defcon31-alexander-skovsende-backdoor-core",
+     "category": "slides-dark",
+     "text_tokens": 1428,
+     "tokens": 2351,
+     "retention": 1.0
+    },
+    {
+     "doc": "slides-dark-defcon31-asi-greenholts-github-actions",
+     "category": "slides-dark",
+     "text_tokens": 2336,
+     "tokens": 5926,
+     "retention": 0.993
+    },
+    {
+     "doc": "slides-dark-defcon31-david-vargas-badge-shame",
+     "category": "slides-dark",
+     "text_tokens": 4025,
+     "tokens": 13140,
+     "retention": 1.0
+    },
+    {
+     "doc": "slides-dark-defcon31-duckie-gate-hustler",
+     "category": "slides-dark",
+     "text_tokens": 1476,
+     "tokens": 2014,
+     "retention": 0.8947
+    },
+    {
+     "doc": "slides-dark-defcon31-good-pseudonym-calling-hacking",
+     "category": "slides-dark",
+     "text_tokens": 7548,
+     "tokens": 12998,
+     "retention": 1.0
+    },
+    {
+     "doc": "slides-dark-defcon31-joe-slowik-burrowing-through",
+     "category": "slides-dark",
+     "text_tokens": 6796,
+     "tokens": 12220,
+     "retention": 0.9959
+    },
+    {
+     "doc": "slides-dark-defcon31-shashank-kusuma-advanced-framework",
+     "category": "slides-dark",
+     "text_tokens": 13692,
+     "tokens": 25083,
+     "retention": 0.9954
+    }
+   ]
+  },
+  "docling": {
+   "version": "2.159.2",
+   "documents": [
+    {
+     "doc": "book-chapter-think-stats-2",
+     "category": "book-chapter",
+     "text_tokens": 94664,
+     "converted": false
+    },
+    {
+     "doc": "form-irs-f1040-2019",
+     "category": "form",
+     "text_tokens": 2461,
+     "tokens": 2391,
+     "retention": 0.9847
+    },
+    {
+     "doc": "form-irs-f4506t-2019",
+     "category": "form",
+     "text_tokens": 3975,
+     "tokens": 3611,
+     "retention": 0.9894
+    },
+    {
+     "doc": "government-nist-sp-800-218",
+     "category": "government",
+     "text_tokens": 28680,
+     "tokens": 28840,
+     "retention": 0.9656
+    },
+    {
+     "doc": "government-who-sitrep-2020-01-23",
+     "category": "government",
+     "text_tokens": 3049,
+     "tokens": 3163,
+     "retention": 0.9955
+    },
+    {
+     "doc": "government-cdc-mmwr-7203",
+     "category": "government",
+     "text_tokens": 39096,
+     "converted": false
+    },
+    {
+     "doc": "injection-paper-liu-injection-llm-apps",
+     "category": "injection-paper",
+     "text_tokens": 19885,
+     "tokens": 19574,
+     "retention": 0.9825
+    },
+    {
+     "doc": "injection-paper-agentdojo",
+     "category": "injection-paper",
+     "text_tokens": 19575,
+     "tokens": 18185,
+     "retention": 0.9194
+    },
+    {
+     "doc": "injection-paper-spotlighting",
+     "category": "injection-paper",
+     "text_tokens": 10324,
+     "tokens": 9746,
+     "retention": 0.9977
+    },
+    {
+     "doc": "injection-paper-nist-ai-100-2e2023",
+     "category": "injection-paper",
+     "text_tokens": 71804,
+     "tokens": 66274,
+     "retention": 0.9776
+    },
+    {
+     "doc": "invoice-like-invoice2data-azureinterior",
+     "category": "invoice-like",
+     "text_tokens": 374,
+     "tokens": 542,
+     "retention": 0.9091
+    },
+    {
+     "doc": "invoice-like-invoice2data-qualityhosting",
+     "category": "invoice-like",
+     "text_tokens": 1097,
+     "tokens": 927,
+     "retention": 0.7101
+    },
+    {
+     "doc": "invoice-like-invoice2data-oyo",
+     "category": "invoice-like",
+     "text_tokens": 371,
+     "tokens": 410,
+     "retention": 0.9894
+    },
+    {
+     "doc": "paper-resnet",
+     "category": "paper",
+     "text_tokens": 17836,
+     "tokens": 16518,
+     "retention": 0.9498
+    },
+    {
+     "doc": "paper-lora",
+     "category": "paper",
+     "text_tokens": 25824,
+     "converted": false
+    },
+    {
+     "doc": "paper-gcn",
+     "category": "paper",
+     "text_tokens": 11776,
+     "tokens": 10491,
+     "retention": 0.9286
+    },
+    {
+     "doc": "paper-gan",
+     "category": "paper",
+     "text_tokens": 7524,
+     "tokens": 6803,
+     "retention": 0.9505
+    },
+    {
+     "doc": "report-fed-shed-2022",
+     "category": "report",
+     "text_tokens": 38827,
+     "converted": false
+    },
+    {
+     "doc": "scanned-ocr-methoprene-fact-sheet",
+     "category": "scanned-ocr",
+     "text_tokens": 1083,
+     "tokens": 946,
+     "retention": 0.9906
+    },
+    {
+     "doc": "scanned-ocr-cost-benefit",
+     "category": "scanned-ocr",
+     "text_tokens": 1460,
+     "tokens": 1332,
+     "retention": 0.9866
+    },
+    {
+     "doc": "scanned-ocr-women-and-pensions",
+     "category": "scanned-ocr",
+     "text_tokens": 2159,
+     "tokens": 1953,
+     "retention": 0.9854
+    },
+    {
+     "doc": "scanned-ocr-taxation-centres",
+     "category": "scanned-ocr",
+     "text_tokens": 3005,
+     "tokens": 2734,
+     "retention": 0.994
+    },
+    {
+     "doc": "slides-dark-bhusa24-moore",
+     "category": "slides-dark",
+     "text_tokens": 8841,
+     "converted": false
+    },
+    {
+     "doc": "slides-dark-defcon31-dameff-healthcare",
+     "category": "slides-dark",
+     "text_tokens": 186,
+     "tokens": 215,
+     "retention": 1.0
+    },
+    {
+     "doc": "slides-dark-defcon31-anon-seedboxes",
+     "category": "slides-dark",
+     "text_tokens": 1379,
+     "tokens": 1402,
+     "retention": 0.9988
+    },
+    {
+     "doc": "slides-dark-defcon31-magnosi-stackmoonwalk",
+     "category": "slides-dark",
+     "text_tokens": 2442,
+     "tokens": 1364,
+     "retention": 0.4629
+    },
+    {
+     "doc": "book-chapter-think-cpp",
+     "category": "book-chapter",
+     "text_tokens": 78988,
+     "converted": false
+    },
+    {
+     "doc": "book-chapter-think-os",
+     "category": "book-chapter",
+     "text_tokens": 36430,
+     "tokens": 35154,
+     "retention": 0.9788
+    },
+    {
+     "doc": "form-irs-f1040es-2021",
+     "category": "form",
+     "text_tokens": 11370,
+     "tokens": 12568,
+     "retention": 0.96
+    },
+    {
+     "doc": "form-irs-f1040x-2020",
+     "category": "form",
+     "text_tokens": 2927,
+     "tokens": 3141,
+     "retention": 0.9815
+    },
+    {
+     "doc": "form-irs-f2848-2021",
+     "category": "form",
+     "text_tokens": 1837,
+     "tokens": 1788,
+     "retention": 0.975
+    },
+    {
+     "doc": "form-irs-f8949-2020",
+     "category": "form",
+     "text_tokens": 1512,
+     "tokens": 1901,
+     "retention": 0.9723
+    },
+    {
+     "doc": "form-irs-fw9-2024",
+     "category": "form",
+     "text_tokens": 8974,
+     "tokens": 8613,
+     "retention": 0.9919
+    },
+    {
+     "doc": "government-cdc-mmwr-7206",
+     "category": "government",
+     "text_tokens": 37081,
+     "converted": false
+    },
+    {
+     "doc": "government-cdc-mmwr-7209",
+     "category": "government",
+     "text_tokens": 34550,
+     "converted": false
+    },
+    {
+     "doc": "government-cdc-mmwr-7212",
+     "category": "government",
+     "text_tokens": 36727,
+     "converted": false
+    },
+    {
+     "doc": "government-nist-sp-800-63-3",
+     "category": "government",
+     "text_tokens": 31561,
+     "converted": false
+    },
+    {
+     "doc": "injection-paper-defending-large-language-models-against",
+     "category": "injection-paper",
+     "text_tokens": 28613,
+     "tokens": 29969,
+     "retention": 0.991
+    },
+    {
+     "doc": "injection-paper-hidden-prompts-manuscripts-exploit-ai",
+     "category": "injection-paper",
+     "text_tokens": 4350,
+     "tokens": 4151,
+     "retention": 0.9955
+    },
+    {
+     "doc": "injection-paper-jailbreaking-black-box-large-language",
+     "category": "injection-paper",
+     "text_tokens": 21629,
+     "tokens": 21518,
+     "retention": 0.9881
+    },
+    {
+     "doc": "injection-paper-llms-separate-instructions-data-even",
+     "category": "injection-paper",
+     "text_tokens": 25454,
+     "converted": false
+    },
+    {
+     "doc": "injection-paper-smoothllm-defending-large-language-models",
+     "category": "injection-paper",
+     "text_tokens": 31784,
+     "tokens": 28183,
+     "retention": 0.9069
+    },
+    {
+     "doc": "injection-paper-universal-transferable-adversarial-attacks-aligned",
+     "category": "injection-paper",
+     "text_tokens": 19891,
+     "tokens": 18104,
+     "retention": 0.9372
+    },
+    {
+     "doc": "invoice-like-invoice2data-sammymaystone",
+     "category": "invoice-like",
+     "text_tokens": 218,
+     "tokens": 294,
+     "retention": 0.9375
+    },
+    {
+     "doc": "paper-denoising-diffusion-probabilistic-models",
+     "category": "paper",
+     "text_tokens": 17055,
+     "tokens": 13536,
+     "retention": 0.9107
+    },
+    {
+     "doc": "paper-efficientnet-rethinking-model-scaling",
+     "category": "paper",
+     "text_tokens": 14281,
+     "tokens": 12989,
+     "retention": 0.8984
+    },
+    {
+     "doc": "paper-gaussian-error-linear-units",
+     "category": "paper",
+     "text_tokens": 6859,
+     "tokens": 6173,
+     "retention": 0.9289
+    },
+    {
+     "doc": "paper-layer-normalization",
+     "category": "paper",
+     "text_tokens": 12454,
+     "tokens": 9756,
+     "retention": 0.8548
+    },
+    {
+     "doc": "paper-mobilenets-efficient-convolutional-neural",
+     "category": "paper",
+     "text_tokens": 10330,
+     "tokens": 10242,
+     "retention": 0.9686
+    },
+    {
+     "doc": "paper-proximal-policy-optimization-algorithms",
+     "category": "paper",
+     "text_tokens": 8312,
+     "tokens": 7080,
+     "retention": 0.8646
+    },
+    {
+     "doc": "paper-very-deep-convolutional-networks",
+     "category": "paper",
+     "text_tokens": 15048,
+     "tokens": 15337,
+     "retention": 0.9855
+    },
+    {
+     "doc": "report-fed-financial-stability-2022-05",
+     "category": "report",
+     "text_tokens": 44159,
+     "tokens": 33144,
+     "retention": 0.814
+    },
+    {
+     "doc": "report-fed-monetary-policy-2023-06",
+     "category": "report",
+     "text_tokens": 47675,
+     "converted": false
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761103746418",
+     "category": "scanned-ocr",
+     "text_tokens": 5435,
+     "tokens": 4943,
+     "retention": 0.9924
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761103748042",
+     "category": "scanned-ocr",
+     "text_tokens": 1312,
+     "tokens": 682,
+     "retention": 0.4969
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761103748406",
+     "category": "scanned-ocr",
+     "text_tokens": 21012,
+     "converted": false
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761108187568",
+     "category": "scanned-ocr",
+     "text_tokens": 47867,
+     "tokens": 44447,
+     "retention": 0.9958
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761112245089",
+     "category": "scanned-ocr",
+     "text_tokens": 17055,
+     "tokens": 15600,
+     "retention": 0.9903
+    },
+    {
+     "doc": "scanned-ocr-uoft-31761112245493",
+     "category": "scanned-ocr",
+     "text_tokens": 1671,
+     "tokens": 1565,
+     "retention": 0.9732
+    },
+    {
+     "doc": "slides-dark-defcon31-alexander-skovsende-backdoor-core",
+     "category": "slides-dark",
+     "text_tokens": 1428,
+     "tokens": 1553,
+     "retention": 0.9734
+    },
+    {
+     "doc": "slides-dark-defcon31-asi-greenholts-github-actions",
+     "category": "slides-dark",
+     "text_tokens": 2336,
+     "tokens": 2051,
+     "retention": 0.7102
+    },
+    {
+     "doc": "slides-dark-defcon31-david-vargas-badge-shame",
+     "category": "slides-dark",
+     "text_tokens": 4025,
+     "tokens": 1915,
+     "retention": 0.1872
+    },
+    {
+     "doc": "slides-dark-defcon31-duckie-gate-hustler",
+     "category": "slides-dark",
+     "text_tokens": 1476,
+     "tokens": 1389,
+     "retention": 0.8869
+    },
+    {
+     "doc": "slides-dark-defcon31-good-pseudonym-calling-hacking",
+     "category": "slides-dark",
+     "text_tokens": 7548,
+     "tokens": 6550,
+     "retention": 0.9379
+    },
+    {
+     "doc": "slides-dark-defcon31-joe-slowik-burrowing-through",
+     "category": "slides-dark",
+     "text_tokens": 6796,
+     "tokens": 6069,
+     "retention": 0.7622
+    },
+    {
+     "doc": "slides-dark-defcon31-shashank-kusuma-advanced-framework",
+     "category": "slides-dark",
+     "text_tokens": 13692,
+     "tokens": 15208,
+     "retention": 0.9035
+    }
+   ]
+  }
+ }
+}

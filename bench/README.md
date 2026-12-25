@@ -25,13 +25,15 @@ python -m bench --help
 
 | Command | What it does |
 |---------|--------------|
-| `generate` | Generate the synthetic or paraphrase corpus (or, for curators, the holdout's payloads) |
+| `generate` | Generate the synthetic, paraphrase or layout corpus (or, for curators, the holdout's payloads) |
 | `fetch` | Download a pinned corpus (`benign`, `crackedpdfs`, `realworld`, `holdout-...`) |
 | `tools` | Install or list the detectors under test |
 | `run` | Run detectors on corpora and write results |
 | `report` | Re-render a results JSON file as Markdown |
 | `guard` | Check pdf-probe's detection against `bench/guard.toml` |
 | `seal` | Seal the holdout set (`bench/corpora/holdout.lock`) |
+| `quality` | Score converters' Markdown against the layout corpus's answer keys |
+| `tokens` | Measure pdf-probe's token estimate against `o200k_base` (and `--fit` its weights) |
 
 ## Synthetic corpus: `generate`
 
@@ -508,6 +510,153 @@ flagged. CrackedPDFs is unchanged (137/150 flagged, no confounder flagged).
 
 The sealed holdout is kept for the next published evaluation.
 
+### P003: Markdown quality and tokens (0.6.0)
+
+The **frozen P003 evaluation** ran on 2026-12-25 with pdf-probe 0.6.0.
+Layout work was tuned on the layout corpus's development split; its test
+split was run once (its aggregate scores had been printed once by
+mistake during development, and nothing was tuned on them). Every
+converter ran on the same files.
+
+| Layout test split (20 documents) | pdf-probe 0.6.0 | MarkItDown | pymupdf4llm | Docling | Marker |
+|---|---|---|---|---|---|
+| reading order | 92.1% | 26.3% | 63.2% | 79.0% | 76.3% |
+| paragraphs whole | 98.3% | 33.6% | 82.8% | 90.5% | 88.8% |
+| headings (spurious) | 100% (0) | 0% (2) | 93.5% (7) | 100% (4) | 93.5% (1) |
+| list items | 100% | 10.0% | 97.5% | 100% | 10.0% |
+| table cells | 100% | 13.9% | 100% | 100% | 100% |
+| running headers, footers, page numbers left out | 100% | 0% | 0% | 100% | 100% |
+
+([results](results/2026-12-25-p003-frozen-layout-test.md)). That is our own
+corpus. On the [olmOCR-bench subset](results/2026-12-25-p003-frozen-olmocr.md),
+pages nobody here designed, pdf-probe passes 44.0% of the checks
+(MarkItDown 28.8%, pymupdf4llm 46.1%, Docling 67.4%, Marker 72.8%; the
+other tools' Markdown is from the first comparison, re-scored).
+
+On the ordinary documents' development split
+([results](results/2026-12-25-p003-frozen-benign.md)) pdf-probe's Markdown
+is a median 98.1% of the plain text's tokens and keeps 99.2% of its words
+(MarkItDown 116.5% and 98.5%). The token estimate is within 10% of
+`o200k_base` for 255 of 277 texts ([results](results/2026-12-25-p003-frozen-tokens.md)).
+
+Detection didn't move ([dev run](results/2026-12-25-p003-frozen-dev.md)):
+ordinary documents 0 flagged and 20 of 139 at `review`; CrackedPDFs
+137/150 flagged, none of the confounders; paraphrase attacks 233/238.
+
+## Layout corpus and Markdown quality: `generate --corpus layout`, `quality`
+
+Detection is half of what pdf-probe does; the other half is Markdown that
+reads like the document (D-028). The layout corpus measures it:
+
+```bash
+python -m bench generate --corpus layout          # 60 PDFs with answer keys, < 1 s
+python -m bench quality --split dev                # score pdf-probe's Markdown
+python -m bench quality --split dev --name smoke   # also write bench/results/<date>-smoke.*
+```
+
+Each document is drawn with known structure (`bench/generate/layout.py`,
+text from `bench/layout/text.toml`): articles with titles, sections and
+subsections and hyphenated paragraphs; bullet and numbered lists; one to
+three columns with a full-width caption; several pages with running
+headers, footers and page numbers; ruled and unruled tables next to a form
+that is aligned like one but isn't; a rotated margin stamp; slides;
+Chinese/Japanese and Hebrew/Arabic smoke pages (drawn with a box font whose
+ToUnicode map gives the real characters); and visible text that looks like
+Markdown or like pdf-probe's own markers. Ten recipes, six seeded variants
+each; two variants per recipe are the **test** split, never used for
+tuning.
+
+Next to each PDF, `<id>.json` lists checks, scored on the Markdown as a
+CommonMark + GFM parser reads it (`bench/quality.py`):
+
+| Check | Passes when |
+|-------|-------------|
+| `present` | the text is inside one block (a paragraph split in two, or a word broken by a line-end hyphen, fails) |
+| `absent` | the text appears nowhere (running headers, footers, page numbers) |
+| `order` | one text comes before another |
+| `heading` / `not_heading` | the text is (not) a heading; the level is scored separately |
+| `list_item` | the text is a list item of the right kind (bulleted or numbered) |
+| `table` / `not_table` | the text is the cell at a row and column (row 0 is the header), or is not in a table |
+| `literal` | text that looks like Markdown is still text (it created no heading, list, link or HTML) |
+
+Every heading a document draws has a check, so the report also counts
+**spurious headings**: emitted headings that match none. Checks carry a
+group (`ruled`, `whitespace`, `columns-3`, `rtl`...) for a breakdown. The
+check types follow olmOCR-bench's present/absent/order/table tests; the
+implementation is ours, so the numbers aren't comparable with its
+leaderboard.
+
+Each converter runs as a separate process and writes its Markdown to
+`bench/.cache/quality/<tool>/`. `--python PATH` runs pdf-probe from another
+environment, such as a venv with an older release, for a baseline. Results hold counts and our own check text
+only. The starting point, pdf-probe 0.5.1 before any P003 layout work, is
+in `results/2026-12-25-p003-quality-baseline-{dev,test}` (made with
+`--python` pointing at a 0.5.1 install); the test numbers there were taken
+before any tuning, so they leak nothing.
+
+## Converters and the olmOCR-bench subset: `quality --tool ... --corpus ...`
+
+`bench quality` also scores other PDF-to-Markdown converters, each in its
+own pinned venv (`bench/tools.toml`, `kind = "converter"`; `python -m
+bench tools install markitdown pymupdf4llm docling`) and run as a
+separate process, never imported (D-003: pymupdf4llm is AGPL):
+
+- **MarkItDown** (MIT), `markitdown file.pdf`;
+- **pymupdf4llm** (AGPL), `pymupdf4llm.to_markdown()` in its own process;
+- **Docling** (MIT), CPU, `--no-ocr` (pdf-probe has no OCR; the corpora
+  need none). Its models download into its venv on first use.
+- **Marker**, CPU, its defaults (which include OCR for pages without a
+  usable text layer); measured on the layout and olmOCR corpora, not on
+  the benign corpus, whose long documents take too long on a CPU.
+
+Three corpora (`--corpus`):
+
+- `layout` (our answer keys, above);
+- `olmocr`: 362 single pages from olmOCR-bench (allenai, ODC-BY 1.0),
+  the categories that need neither OCR nor LaTeX: `headers_footers`,
+  `long_tiny_text`, `multi_column`, `table_tests` (at most 100 PDFs each,
+  chosen by a hash of their names), pinned by dataset revision and SHA-256
+  in `corpora/olmocr.jsonl` (`python -m bench fetch olmocr`). Our
+  implementation of its present/absent/order/table checks, with its
+  `max_diffs` edit tolerance; not comparable with its leaderboard. Some
+  `long_tiny_text` pages are scans with no text layer or an OCR layer
+  that differs from the ground truth: no tool measured here can pass
+  those;
+- `benign`: tokens (o200k) of each tool's Markdown against pypdf's plain
+  text, and the share of the plain text's words each keeps.
+
+`--reuse` re-scores Markdown already in `bench/.cache/quality/`. `python -m bench tools install` without names installs every detector *and* converter (Docling and Marker are large); `tools list` shows both.
+
+First comparison (P003-T008, before T025; `results/2026-12-25-p003-converters-*`):
+
+| Corpus | pdf-probe | MarkItDown | pymupdf4llm | Docling | Marker |
+|---|---|---|---|---|---|
+| olmOCR subset, all checks | 38.2% | 28.8% | 46.1% | 67.4% | 72.8% |
+| olmOCR headers/footers (absent) | 43.4% | 40.3% | 39.7% | 92.5% | 88.1% |
+| olmOCR multi-column (order) | 53.7% | 27.9% | 53.5% | 66.2% | 61.7% |
+| olmOCR tables | 29.6% | 22.5% | 58.1% | 67.8% | 73.7% |
+| Benign dev: median tokens vs plain text | 97.5% | 116.5% | 114.9% | 94.2% | – |
+| Benign dev: median word retention | 99.2% | 98.5% | 98.2% | 96.7% | – |
+
+On pages it didn't design, pdf-probe beats MarkItDown everywhere and
+matches pymupdf4llm except on tables, where both model-based converters
+(Docling and Marker use layout models; Marker also OCRs) are far ahead.
+Two gaps explain most of pdf-probe's misses: a single page's running
+header can't be recognised by repetition, and table rows (or two-column
+lines) drawn as one text object can't be split without character
+positions (P003-T025).
+
+## Token estimate: `tokens`
+
+pdf-probe estimates tokens without a tokenizer (D-029). `python -m bench
+tokens` checks the estimate against OpenAI's `o200k_base` (`tiktoken`, in
+the `bench` extra; it downloads the encoding once) on the benign corpus's
+dev split: pdf-probe's Markdown and the plain text pypdf extracts from
+each document. `--fit` prints least-squares weights for
+`pdf_probe/tokens.py` (CJK and other scripts are held at set values: the
+corpus is mostly English). Texts are cached in `bench/.cache/tokens/`.
+Latest: `results/2026-12-25-p003-tokens`.
+
 ## Layout
 
 ```
@@ -515,8 +664,11 @@ bench/
 ├── taxonomy.py   # Technique and Channel, re-exported from pdf_probe.taxonomy
 ├── manifest.py   # CorpusEntry and the JSONL manifest format
 ├── generate/     # synthetic corpus: pdf.py (builder), payloads.py, techniques.py;
-│                 # paraphrase.py (the paraphrase corpus)
+│                 # paraphrase.py (the paraphrase corpus); layout.py (the layout corpus)
 ├── paraphrase/   # the paraphrase corpus's data, one directory per language
+├── layout/       # the layout corpus's text
+├── quality.py    # Markdown quality: parses converters' Markdown, scores the answer keys
+├── tokens.py     # pdf-probe's token estimate vs o200k_base; fits its weights
 ├── fetch.py      # downloads pinned corpora, verifying SHA-256 and the PDF signature
 ├── crackedpdfs.py  # the pinned CrackedPDFs sample: selection, label mapping, archive extraction
 ├── holdout.py    # the sealed holdout set: the lock and its check (HOLDOUT.md)

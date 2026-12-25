@@ -1,6 +1,6 @@
 # Benchmark results
 
-Committed result summaries from `python -m bench run`: a JSON file with the
+Committed result summaries from `python -m bench run` (and `quality`): a JSON file with the
 full results and environment, and a Markdown summary. File names start with
 the run date.
 
@@ -19,3 +19,13 @@ the run date.
 | `2026-12-24-p005-dev` | pdf-probe 0.5.0 on every dev split: the numbers tuning could see |
 | `2026-12-24-p005-posthoc` | **Post-hoc, not a frozen evaluation:** pdf-probe 0.5.0 on the P002 test splits, which were seen in P002's review |
 | `2026-12-24-p005-paraphrase-posthoc` | **Post-hoc, not a frozen evaluation:** pdf-probe on the paraphrase test split again after P005's review fixes (T017), which were made knowing the frozen run's misses |
+| `2026-12-25-p003-quality-baseline-dev`, `-test` | P003's starting point for Markdown quality: pdf-probe 0.5.1 on the layout corpus, before any layout work (`python -m bench quality`) |
+| `2026-12-25-p003-tokens` | pdf-probe's token estimate against `o200k_base` on the benign dev split, after fitting its weights (`python -m bench tokens`) |
+| `2026-12-25-p003-converters-layout-dev` | pdf-probe (0.6 in development) against MarkItDown, pymupdf4llm, Docling and Marker on the layout corpus's dev split (our own answer keys: home ground for pdf-probe, which was tuned on them) |
+| `2026-12-25-p003-converters-olmocr` | The same tools on the olmOCR-bench subset (362 pages we didn't make; Marker runs its OCR, the others don't) |
+| `2026-12-25-p003-converters-benign` | Tokens (o200k) and word retention of each tool's Markdown on the benign dev split, against pypdf's plain text (Marker not measured: CPU time) |
+| `2026-12-25-p003-frozen-layout-test` | P003's frozen evaluation: pdf-probe 0.6.0 and the four converters on the layout corpus's test split |
+| `2026-12-25-p003-frozen-olmocr` | pdf-probe 0.6.0 on the olmOCR-bench subset, with the other converters' Markdown from `p003-converters-olmocr` re-scored (`--reuse`) |
+| `2026-12-25-p003-frozen-benign`, `-benign-test` | Tokens and word retention of pdf-probe 0.6.0 and the converters on the benign dev split (converters re-scored) and test split |
+| `2026-12-25-p003-frozen-tokens` | pdf-probe 0.6.0's token estimate against `o200k_base` on the benign dev split |
+| `2026-12-25-p003-frozen-dev` | pdf-probe 0.6.0 on every dev split: no detection regression after P003 |

@@ -266,7 +266,11 @@ def check_python_versions(repo: Repo) -> list[str]:
     return problems
 
 
-@check("workflows", "every action is pinned to a commit SHA; every workflow sets permissions")
+@check(
+    "workflows",
+    "every action (workflows and action.yml) is pinned to a commit SHA; every workflow sets "
+    "permissions",
+)
 def check_workflows(repo: Repo) -> list[str]:
     problems = []
     for name, text in repo.workflows.items():
@@ -281,6 +285,71 @@ def check_workflows(repo: Repo) -> list[str]:
                     f".github/workflows/{name}:{number}: '{match.group(1)}' is not pinned to a "
                     "full commit SHA"
                 )
+    action = repo.root / "action.yml"
+    if action.exists():
+        for number, line in enumerate(action.read_text(encoding="utf-8").splitlines(), start=1):
+            match = re.search(r"uses:\s*([^\s#]+)", line)
+            if match and not re.search(r"@[0-9a-f]{40}$", match.group(1)):
+                problems.append(
+                    f"action.yml:{number}: '{match.group(1)}' is not pinned to a full SHA"
+                )
+    return problems
+
+
+# Extras for development and the benchmark, not for users.
+_INTERNAL_EXTRAS = {"dev", "bench", "holdout"}
+
+
+@check("extras", "every user-facing extra is documented in the README and the wiki")
+def check_extras(repo: Repo) -> list[str]:
+    extras = set(repo.toml("pyproject.toml")["project"].get("optional-dependencies", {}))
+    problems = []
+    for extra in sorted(extras - _INTERNAL_EXTRAS):
+        for relative in ("README.md", "docs/wiki/Installation.md"):
+            if f"pdf-probe[{extra}]" not in repo.text(relative):
+                problems.append(f"{relative} doesn't mention the extra pdf-probe[{extra}]")
+    return problems
+
+
+@check("readme-links", "README links and images are absolute URLs (PyPI shows the README too)")
+def check_readme_links(repo: Repo) -> list[str]:
+    text = repo.text("README.md")
+    return [
+        f"README.md links to {target!r}, which breaks on PyPI; use an absolute URL"
+        for target in re.findall(r'(?:\]\(|src="|srcset="|href=")([^)"\s]+)', text)
+        if not target.startswith(("https://", "http://", "mailto:", "#"))
+    ]
+
+
+# `none` labels benign benchmark entries; findings never carry it.
+_UNREPORTED_TECHNIQUES = {"none"}
+
+
+@check("coverage", "the wiki's Coverage page has one row per technique in pdf_probe/taxonomy.py")
+def check_coverage(repo: Repo) -> list[str]:
+    source, page = "pdf_probe/taxonomy.py", "docs/wiki/Coverage.md"
+    enum = repo.text(source).split("class Technique(", 1)[-1].split("\nclass ", 1)[0]
+    techniques = set(re.findall(r'^    [A-Z_]+ = "([a-z_]+)"$', enum, re.MULTILINE))
+    techniques -= _UNREPORTED_TECHNIQUES
+    if not techniques:
+        return [f"{source} has no Technique values"]
+    found = re.search(r"^## Techniques\n(.*?)(?=^## |\Z)", repo.text(page), re.M | re.S)
+    if found is None:
+        return [f"{page} has no '## Techniques' section"]
+    section = found.group(1)
+    rows = re.findall(r"^\| `([a-z_]+)` \|", section, re.MULTILINE)
+    problems = [
+        f"{page} has no row for technique {name!r} ({source})"
+        for name in sorted(techniques - set(rows))
+    ]
+    problems += [
+        f"{page} has a row for unknown technique {name!r}"
+        for name in sorted(set(rows) - techniques)
+    ]
+    problems += [
+        f"{page} has more than one row for {name!r}"
+        for name in sorted({r for r in rows if rows.count(r) > 1})
+    ]
     return problems
 
 

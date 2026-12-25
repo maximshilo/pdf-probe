@@ -2,12 +2,33 @@
 
 ### Can I rely on pdf-probe to make an untrusted PDF safe for my AI agent?
 
-**Use it as a strong filter, not a guarantee.** From 0.4, pdf-probe detects
-hidden and injected content and leaves every hidden passage it finds out of
-the Markdown it writes. Its verdict is a risk assessment: `clean` means
-none of its checks found anything, not that a document is safe. Known blind
-spots are listed in [[How it works|How-It-Works]]; benchmark results are in
-the [repository](https://github.com/maximshilo/pdf-probe/tree/main/bench/results).
+**Use it as a strong filter, not a guarantee.** pdf-probe detects hidden
+and injected content and leaves every hidden passage it finds out of the
+Markdown it writes. Its verdict is a risk assessment: `clean` means none
+of its checks found anything, not that a document is safe. What it
+protects and what it doesn't is in the [[Threat model|Threat-Model]];
+every technique and its known gaps are in [[Coverage]]; benchmark results
+are in the [repository](https://github.com/maximshilo/pdf-probe/tree/main/bench/results).
+
+### How do I use it with my agent?
+
+Give the agent pdf-probe's Markdown instead of the PDF. The
+[[MCP server|MCP-Server]] works with any MCP client (Claude Code, Claude
+Desktop, Cursor, Codex and others); in Claude Code, an
+[[agent hook|Agent-Hooks]] can also redirect every PDF the agent reads to
+its Markdown. In a pipeline, `pdf-probe report.pdf -o -` writes the
+Markdown to stdout.
+
+### How many tokens does it save?
+
+It depends on the document. On the benchmark's ordinary documents the
+Markdown is a median 98.1% of the plain text's tokens while keeping 99.2%
+of its words: headings, lists and tables cost a little, and leaving out
+running headers, footers, page numbers and hidden text saves more. The
+other converters measured produce 94–117% of the plain text
+([results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-25-p003-frozen-benign.md)).
+`pdf-probe` prints the estimate after each file (`≈9,700 tokens
+(plain text ≈10,000)`), and `--max-tokens` caps it.
 
 ### Why is my ordinary document `review`?
 
@@ -43,8 +64,8 @@ its standard input, never on a command line, and never appears in logs.
 
 pdf-probe reads the OCR text layer, and recognises it: invisible text over
 the page image is reported as `info`, not as hidden text, and kept in the
-Markdown. A scan with no OCR text layer yields little or no text. OCR
-support is planned (see [[Roadmap]]).
+Markdown. A scan with no OCR text layer yields little or no text, and so
+does text drawn as vector paths. OCR support is planned (see [[Roadmap]]).
 
 ### What licence is it under? Can I use it commercially?
 

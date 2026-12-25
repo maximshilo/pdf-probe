@@ -138,7 +138,39 @@ def repo(tmp_path: Path) -> Path:
     write(tmp_path, "docs/brand/assets.lock", f"# header\nlogo.png logo.svg {digest}\n")
     write(tmp_path, "docs/wiki/Home.md", "See [[Usage]].\n")
     write(tmp_path, "docs/wiki/Usage.md", "Back to [[Start|Home]].\n")
-    write(tmp_path, "docs/wiki/_Sidebar.md", "- [[Home]]\n- [[Usage]]\n- [[Exit-Codes]]\n")
+    write(
+        tmp_path,
+        "docs/wiki/_Sidebar.md",
+        "- [[Home]]\n- [[Usage]]\n- [[Exit-Codes]]\n- [[Coverage]]\n",
+    )
+    write(
+        tmp_path,
+        "pdf_probe/taxonomy.py",
+        """
+        class Technique(StrEnum):
+            WHITE_TEXT = "white_text"
+            NONE = "none"
+
+
+        class Channel(StrEnum):
+            BODY = "body"
+        """,
+    )
+    write(
+        tmp_path,
+        "docs/wiki/Coverage.md",
+        """
+        ## Techniques
+
+        | Technique | How |
+        |---|---|
+        | `white_text` | Rendering. |
+
+        ## Channels
+
+        | `body` | Page text. |
+        """,
+    )
     write(tmp_path, ".github/ISSUE_TEMPLATE/bug.yml", "name: Bug\nlabels: [bug]\nbody: []\n")
     write(tmp_path, ".github/ISSUE_TEMPLATE/config.yml", "blank_issues_enabled: false\n")
     write(tmp_path, ".github/dependabot.yml", "version: 2\nupdates:\n  - labels: [dependencies]\n")
@@ -173,6 +205,49 @@ def replace(root: Path, relative: str, old: str, new: str) -> None:
 
 def test_consistent_repository_passes(consistency, repo):
     assert failing(consistency, repo) == set()
+
+
+def _append(repo: Path, relative: str, text: str) -> None:
+    path = repo / relative
+    path.write_text(path.read_text(encoding="utf-8") + text, encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "mutate, expected",
+    [
+        (lambda r: _append(r, "README.md", "\nSee [the licence](LICENSE).\n"), "readme-links"),
+        (
+            lambda r: _append(r, "pyproject.toml", "\n[project.optional-dependencies]\nmcp = []\n"),
+            "extras",
+        ),
+        (
+            lambda r: write(
+                r, "action.yml", "runs:\n  steps:\n    - uses: actions/setup-python@v6\n"
+            ),
+            "workflows",
+        ),
+        (
+            lambda r: replace(
+                r, "pdf_probe/taxonomy.py", '    NONE = "none"', '    TINY_FONT = "tiny_font"'
+            ),
+            "coverage",
+        ),
+        (lambda r: replace(r, "docs/wiki/Coverage.md", "`white_text`", "`whit_text`"), "coverage"),
+        (lambda r: replace(r, "docs/wiki/Coverage.md", "## Techniques", "## Methods"), "coverage"),
+        (
+            lambda r: replace(
+                r,
+                "docs/wiki/Coverage.md",
+                "## Channels",
+                "| `white_text` | Again. |\n\n## Channels",
+            ),
+            "coverage",
+        ),
+    ],
+)
+def test_newer_checks_report_their_drift(consistency, repo, mutate, expected):
+    mutate(repo)
+    assert expected in failing(consistency, repo)
 
 
 @pytest.mark.parametrize(

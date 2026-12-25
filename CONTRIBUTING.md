@@ -72,7 +72,9 @@ copies disagree. It covers:
 - the exit codes in `pdf_probe/exit_codes.py`, the README and the
   wiki's Exit-Codes page
 - SHA-pinned actions and workflow permissions
-- README badges
+- README badges, and absolute README links (PyPI shows the README too)
+- user-facing extras documented in the README and the wiki
+- one row per detection technique on the wiki's Coverage page
 - brand PNGs versus their SVG sources
 - wiki navigation
 - issue labels
@@ -89,6 +91,8 @@ often time out), so macOS is tested on every release and on manual runs:
 ```bash
 gh workflow run tests.yml   # full matrix, including macOS
 ```
+
+The repository's own GitHub Action (`action.yml`) is tested by `.github/workflows/action-test.yml`, which runs it on two generated PDFs (`.github/scripts/make_action_test_pdfs.py`) whenever the action or the package changes. The pre-commit hook it offers to other repositories is defined in `.pre-commit-hooks.yaml`; try it locally with `pre-commit try-repo . pdf-probe --all-files` in a scratch repository.
 
 CI also checks Markdown links weekly and on pull requests that touch docs (`lychee`; see `.github/workflows/links.yml`). If a link is intentionally unverifiable (e.g. it needs sign-in), add it to [`.lycheeignore`](.lycheeignore).
 
@@ -215,6 +219,16 @@ Releases are cut from `main` and fully automated after the tag is pushed:
    - attests their build provenance
    - publishes a GitHub Release whose notes come from the changelog section
      (`scripts/changelog_section.py`)
+   - publishes the same files to PyPI by trusted publishing (job `pypi`,
+     environment `pypi`, no API token), with attestations
+
+`nox -s package` (also a CI job) builds the sdist and wheel, runs
+`twine check --strict` on them, installs the wheel in a fresh virtual
+environment and runs `pdf-probe --version` and `pdf-probe doctor`: run it
+before tagging. One-time setup for PyPI: a pending trusted publisher on
+pypi.org (project `pdf-probe`, owner `maximshilo`, repository `pdf-probe`,
+workflow `release.yml`, environment `pypi`) and a `pypi` environment in
+the repository's settings.
 
 To create a release for an older tag that has none, run
 `scripts/backfill_release.sh vX.Y.Z`. It prints what it would do; add

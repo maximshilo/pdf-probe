@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -13,8 +14,11 @@ from pdf_probe.model import (
     BBox,
     ChannelText,
     Color,
+    ContentOptions,
     Document,
     Finding,
+    Omission,
+    OmissionKind,
     Page,
     PageObject,
     ScanResult,
@@ -27,6 +31,7 @@ from pdf_probe.model import (
     Verdict,
     contrast_ratio,
     from_json,
+    page_ranges,
     to_json,
 )
 from pdf_probe.taxonomy import Channel, Technique
@@ -185,3 +190,49 @@ def test_unknown_fields_and_wrong_types_are_rejected() -> None:
 def test_non_finite_numbers_are_refused() -> None:
     with pytest.raises(ValueError, match="non-finite"):
         to_json(BBox(0, 0, float("inf"), 1))
+
+
+def test_schema_2_round_trips_omissions_options_and_tokens() -> None:
+    result = replace(
+        _result(),
+        content="> pdf-probe: clean.\n",
+        omissions=(
+            Omission(OmissionKind.HIDDEN, "White text", page=1, spans=2, chars=40, finding="F001"),
+            Omission(OmissionKind.FURNITURE, "page number", page=2, spans=1, chars=1, sample="2"),
+        ),
+        options=ContentOptions(hidden="mark", max_tokens=4000, pages="2-"),
+        stats=ScanStats(content_tokens=12, text_tokens=30),
+    )
+    data = json.loads(json.dumps(result.to_json()))
+    assert data["schema"] == 2
+    assert data["omissions"][0]["kind"] == "hidden" and data["options"]["pages"] == "2-"
+    assert data["stats"]["content_tokens"] == 12
+    assert ScanResult.from_json(data) == result
+
+
+def test_schema_1_results_are_rejected_with_the_version_that_wrote_them() -> None:
+    data = _result().to_json()
+    data["schema"] = 1
+    with pytest.raises(ValueError, match=r"schema 1 \(written by pdf-probe 0.4 or 0.5\)"):
+        ScanResult.from_json(data)
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        ({"hidden": "show"}, "hidden must be one of exclude, mark, include"),
+        ({"links": "on"}, "links must be one of inert, live"),
+        ({"spotlight": "yes"}, "spotlight must be one of off, delimit, datamark"),
+        ({"max_tokens": 0}, "max_tokens must be at least 1"),
+        ({"pages": "3-1"}, "ranges go up"),
+        ({"pages": "x"}, "invalid page range"),
+    ],
+)
+def test_content_options_are_validated(options: dict[str, object], message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        ContentOptions(**options)  # type: ignore[arg-type]
+
+
+def test_page_ranges() -> None:
+    assert page_ranges("3") == ((3, 3),)
+    assert page_ranges("1, 4-6,9-") == ((1, 1), (4, 6), (9, None))

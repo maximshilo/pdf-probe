@@ -20,5 +20,5 @@
  },
  "error": "the file is damaged or not a PDF (Failed to load document (PDFium: Data format error).)",
  "content": null,
- "schema": 1
+ "schema": 2
 }

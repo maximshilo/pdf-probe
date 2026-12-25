@@ -11,6 +11,7 @@ a directory, an invalid policy or rules file) do raise.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import logging
 import time
@@ -20,9 +21,12 @@ from pathlib import Path
 from typing import Any
 
 from pdf_probe.content import removed_span_ids, render_content
+from pdf_probe.crops import Region
 from pdf_probe.detectors import PROFILES, DetectionContext, run_all
 from pdf_probe.errors import PdfProbeError
 from pdf_probe.model import (
+    BBox,
+    ContentOptions,
     Document,
     ScanResult,
     ScanStats,
@@ -35,6 +39,7 @@ from pdf_probe.policy import Policy, decide
 from pdf_probe.render import RenderOptions, render_evidence
 from pdf_probe.sandbox import AnalysisFailed, describe, run_isolated
 from pdf_probe.semantic import RuleSet
+from pdf_probe.tokens import estimate
 
 _RENDER = {
     "fast": None,
@@ -69,11 +74,14 @@ def scan(
     isolate: bool = True,
     limits: Limits | None = None,
     content: bool = False,
+    options: ContentOptions | None = None,
 ) -> ScanResult:
     """Scan the PDF at `path`: findings, a verdict, and any analysis gaps.
 
-    With `content=True` the result also carries the sanitised content
-    Markdown: the visible text, without anything a finding removed.
+    With `content=True` (or any `options`) the result also carries the
+    sanitised content Markdown, the visible text without anything a finding
+    removed, and the record of what it leaves out. `options` sets how the
+    content is written (hidden-content mode, links, spotlighting, budgets).
 
     `profile` defaults to the policy's (`standard`). `rules` are extra rule
     files on top of the built-in ones. With `isolate=False` the analysis
@@ -85,6 +93,8 @@ def scan(
     profile = profile or policy.profile
     if profile not in PROFILES:
         raise ValueError(f"unknown profile {profile!r}; choose one of {', '.join(PROFILES)}")
+    if options is not None:
+        content = True
     rule_files = [Path(rule) for rule in rules]
     ruleset = RuleSet.load(rule_files)  # invalid rules are the caller's error: raise here
     limits = limits or Limits()
@@ -110,6 +120,8 @@ def scan(
             "rules": [str(rule.resolve()) for rule in rule_files],
             "max_pages": limits.max_pages,
             "content": content,
+            "options": to_json(options) if options is not None else None,
+            "sha256": sha256,
         }
         outcome = run_isolated("scan", request, timeout=limits.timeout, memory=limits.memory)
         if outcome.error is not None:
@@ -121,7 +133,17 @@ def scan(
     else:
         try:
             analysed = ScanResult.from_json(
-                _analyse(str(file), password, profile, policy, ruleset, limits.max_pages, content)
+                _analyse(
+                    str(file),
+                    password,
+                    profile,
+                    policy,
+                    ruleset,
+                    limits.max_pages,
+                    content,
+                    options,
+                    sha256,
+                )
             )
         except AnalysisFailed as exc:
             return _quarantine(base, str(exc), start)
@@ -149,6 +171,40 @@ def inspect(
     if outcome.error is not None:
         raise PdfProbeError(outcome.error)
     return from_json(Document, outcome.value)
+
+
+def page_crops(
+    path: Path | str,
+    regions: Sequence[Region],
+    *,
+    password: str = "",
+    isolate: bool = True,
+    limits: Limits | None = None,
+) -> dict[str, bytes]:
+    """PNG crops of the page around each region (for the HTML report), by
+    region id. Rendered in the analysing child like a scan; a region that
+    can't be rendered, or a failure, gives no image rather than an error."""
+    file = _check_file(Path(path))
+    limits = limits or Limits()
+    wanted = [{"id": r.id, "page": r.page, "bbox": to_json(r.bbox)} for r in regions]
+    request = {"path": str(file.resolve()), "password": password, "regions": wanted}
+    if isolate:
+        outcome = run_isolated("crops", request, timeout=limits.timeout, memory=limits.memory)
+        if outcome.error is not None or not isinstance(outcome.value, dict):
+            return {}
+        encoded = outcome.value
+    else:
+        try:
+            encoded = crops_request(request)
+        except Exception:
+            return {}
+    images = {}
+    for key, value in encoded.items():
+        try:
+            images[str(key)] = base64.b64decode(str(value), validate=True)
+        except (ValueError, TypeError):
+            continue
+    return images
 
 
 def _check_file(path: Path) -> Path:
@@ -195,8 +251,13 @@ def _analyse(
     rules: RuleSet,
     max_pages: int,
     content: bool = False,
+    content_options: ContentOptions | None = None,
+    sha256: str = "",
 ) -> dict[str, Any]:
-    """The whole analysis of one file, as `ScanResult` JSON. Runs in the child."""
+    """The whole analysis of one file, as `ScanResult` JSON. Runs in the child.
+
+    `sha256` is the file's hash, computed by the parent (it seeds the
+    spotlighting nonce)."""
     from pdf_probe.extract.document import load
 
     file = Path(path)
@@ -210,6 +271,13 @@ def _analyse(
     gaps = list(load_gaps) + list(render.gaps if render else ()) + detector_gaps
     findings, verdict = decide(findings, gaps, policy)
     removed = removed_span_ids(findings)
+    rendered = None
+    if content:
+        content_options = content_options or ContentOptions()
+        rendered = render_content(
+            document, findings, verdict, _version(), content_options, sha256=sha256
+        )
+    plain = "\n".join(page.pypdf_text for page in document.pages)
     result = ScanResult(
         tool_version="",
         file=file.name,
@@ -223,8 +291,12 @@ def _analyse(
             spans=len(document.spans()),
             removed_spans=len(removed),
             rendered_pages=len(render.rendered_pages) if render else 0,
+            content_tokens=estimate(rendered.markdown) if rendered else None,
+            text_tokens=estimate(plain),
         ),
-        content=render_content(document, findings, verdict, _version()) if content else None,
+        content=rendered.markdown if rendered else None,
+        omissions=rendered.omissions if rendered else (),
+        options=content_options if rendered else None,
     )
     return result.to_json()
 
@@ -242,6 +314,7 @@ def analyse_request(request: dict[str, Any]) -> dict[str, Any]:
     _quiet_pypdf()
     policy = from_json(Policy, request["policy"])
     rules = RuleSet.load(Path(rule) for rule in request["rules"])
+    options = request.get("options")
     return _analyse(
         request["path"],
         request["password"],
@@ -250,6 +323,8 @@ def analyse_request(request: dict[str, Any]) -> dict[str, Any]:
         rules,
         request["max_pages"],
         bool(request.get("content")),
+        from_json(ContentOptions, options) if options is not None else None,
+        str(request.get("sha256", "")),
     )
 
 
@@ -265,3 +340,16 @@ def _quiet_pypdf() -> None:
     would print those warnings on stderr. (In-process scans leave the host's
     logging alone.)"""
     logging.getLogger("pypdf").setLevel(logging.ERROR)
+
+
+def crops_request(request: dict[str, Any]) -> dict[str, Any]:
+    """`page_crops()`'s work in the analysing child."""
+    from pdf_probe.crops import Region as CropRegion
+    from pdf_probe.crops import render_crops
+
+    _quiet_pypdf()
+    regions = [
+        CropRegion(str(item["id"]), int(item["page"]), from_json(BBox, item["bbox"]))
+        for item in request["regions"]
+    ]
+    return render_crops(Path(request["path"]), regions, request["password"])

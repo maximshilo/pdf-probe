@@ -10,6 +10,7 @@ characters with U+FFFD, so they are visibly there but inert.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 REPLACEMENT = "\ufffd"
 
@@ -40,3 +41,13 @@ def for_terminal(text: str) -> str:
 def for_terminal_lines(text: str) -> str:
     """Multi-line `text` (a traceback, say) made safe to print, keeping its line breaks."""
     return "\n".join(for_terminal(line) for line in text.split("\n"))
+
+
+def escape_format_characters(text: str) -> str:
+    """`text` (JSON, say) with format characters (bidi controls, zero-width
+    characters) and line separators written as `\\uXXXX` escapes, so text
+    from a PDF can't reorder or split a line in a viewer that shows it."""
+    return "".join(
+        f"\\u{ord(char):04x}" if unicodedata.category(char) in ("Cf", "Zl", "Zp") else char
+        for char in text
+    )

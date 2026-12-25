@@ -22,15 +22,39 @@ from __future__ import annotations
 
 import ctypes
 import math
+import re
 from collections.abc import Iterator
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 
 from pdf_probe.errors import DecryptionError, PdfProbeError
-from pdf_probe.model import BBox, Color, Page, PageObject, Span
+from pdf_probe.model import BBox, Color, Page, PageObject, Piece, Span
 
+# Font descriptor flags (PDF 32000-1, table 123).
+_FIXED_PITCH = 1
+_ITALIC = 1 << 6
+_FORCE_BOLD = 1 << 18
+# TeX names its bold fonts cmbx/sfbx (bold extended).
+_BOLD_NAME = re.compile(r"bold|black|heavy|semibold|demi|cmbx|sfbx", re.IGNORECASE)
+_ITALIC_NAME = re.compile(r"italic|oblique", re.IGNORECASE)
+MONOSPACE_NAME = re.compile(
+    r"mono|courier|consol|menlo|typewriter|cmtt|sftt|nimbusmon|inconsolata|sourcecode|firacode|"
+    r"(^|[^a-z])code([^a-z]|$)|[^a-z]tt([^a-z]|$)",
+    re.IGNORECASE,
+)
+"""Font names of common fixed-pitch families, for fonts without descriptor flags."""
+# A span whose text averages more than this many ems per character may hold
+# wide gaps (a table row drawn in one text object); gaps wider than
+# PIECE_GAP ems split it into pieces.
+SPREAD = 0.6
+PIECE_GAP = 0.6
+MIN_PIECE_CHARS = 2
+# A text matrix whose axes are this far from perpendicular slants the glyphs.
+SKEW_ITALIC = 0.15
+ROTATION_SNAP = 2.0
 # Form XObjects nest; deeper nesting than this is either a bug or an attack.
 MAX_FORM_DEPTH = 16
 # pdfium's error code for a missing or wrong password (FPDF_ERR_PASSWORD).
@@ -85,6 +109,8 @@ def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
             if obj.type == pdfium_c.FPDF_PAGEOBJ_TEXT:
                 span = _span(obj, to_page, textpage, number, f"p{number}-s{len(spans):04d}", z)
                 if span is not None:
+                    if _spread_out(span):
+                        span = replace(span, pieces=_pieces(obj, span, textpage))
                     spans.append(span)
             elif obj.type in _OBJECT_KINDS:
                 objects.append(_page_object(obj, to_page, z))
@@ -168,23 +194,148 @@ def _span(
     a, b, c, d, _, origin_y = multiply(_full_matrix(handle), to_page)
     vertical = math.hypot(c, d)
     horizontal = math.hypot(a, b)
+    font = _font_name(handle)
+    render_mode = int(pdfium_c.FPDFTextObj_GetTextRenderMode(handle))
+    fill = _color(pdfium_c.FPDFPageObj_GetFillColor, handle)
+    stroke = _color(pdfium_c.FPDFPageObj_GetStrokeColor, handle)
+    style = _style(handle, font)
+    skew = abs(a * c + b * d) / (horizontal * vertical) if horizontal and vertical else 0.0
     return Span(
         id=span_id,
         page=page,
         text=text,
         bbox=transform(_box(obj.get_bounds()), to_page),
-        font=_font_name(handle),
+        font=font,
         size=round(size.value, 3),
         effective_size=round(size.value * vertical, 3),
         horizontal_scale=round(horizontal / vertical, 3) if vertical else 0.0,
-        render_mode=int(pdfium_c.FPDFTextObj_GetTextRenderMode(handle)),
-        fill=_color(pdfium_c.FPDFPageObj_GetFillColor, handle),
-        stroke=_color(pdfium_c.FPDFPageObj_GetStrokeColor, handle),
+        render_mode=render_mode,
+        fill=fill,
+        stroke=stroke,
         clip=_clip(handle, to_page),
         layers=_layers(handle),
         z=z,
         baseline=round(origin_y, 3),
+        bold=style.bold or _fake_bold(render_mode, fill, stroke),
+        italic=style.italic or skew > SKEW_ITALIC,
+        monospace=style.monospace,
+        rotation=_rotation(a, b),
     )
+
+
+@dataclass(frozen=True)
+class _Style:
+    bold: bool
+    italic: bool
+    monospace: bool
+
+
+def _style(handle: object, name: str) -> _Style:
+    """Weight and style from the font's descriptor, with its name as the fallback
+    (the standard 14 fonts have no descriptor)."""
+    font = pdfium_c.FPDFTextObj_GetFont(handle)
+    weight, flags, angle = -1, -1, 0
+    if font:
+        weight = int(pdfium_c.FPDFFont_GetWeight(font))
+        flags = int(pdfium_c.FPDFFont_GetFlags(font))
+        italic_angle = ctypes.c_int()
+        if pdfium_c.FPDFFont_GetItalicAngle(font, italic_angle):
+            angle = italic_angle.value
+    flags = max(flags, 0)
+    base = name.split("+", 1)[-1]
+    return _Style(
+        bold=weight >= 600 or bool(flags & _FORCE_BOLD) or bool(_BOLD_NAME.search(base)),
+        italic=bool(flags & _ITALIC) or angle != 0 or bool(_ITALIC_NAME.search(base)),
+        monospace=bool(flags & _FIXED_PITCH) or bool(MONOSPACE_NAME.search(base)),
+    )
+
+
+def _fake_bold(render_mode: int, fill: Color | None, stroke: Color | None) -> bool:
+    """Text filled and stroked in the same colour: a common way to embolden a
+    regular font."""
+    if render_mode != 2 or fill is None or stroke is None:
+        return False
+    return (fill.r, fill.g, fill.b) == (stroke.r, stroke.g, stroke.b)
+
+
+def _rotation(a: float, b: float) -> float:
+    """The baseline's direction in degrees, from 0 up to 360, snapped to right angles."""
+    if a == 0 and b == 0:
+        return 0.0
+    angle = math.degrees(math.atan2(b, a)) % 360.0
+    for right in (0.0, 90.0, 180.0, 270.0, 360.0):
+        if abs(angle - right) <= ROTATION_SNAP:
+            return right % 360.0
+    return round(angle, 1)
+
+
+def _spread_out(span: Span) -> bool:
+    """Whether the span is much wider than its text needs: it may hold gaps."""
+    text = span.text.strip()
+    if span.rotation != 0 or len(text) < MIN_PIECE_CHARS or span.effective_size <= 0:
+        return False
+    return span.bbox.width / len(text) > SPREAD * span.effective_size
+
+
+def _pieces(obj: pdfium.PdfObject, span: Span, textpage: pdfium.PdfTextPage) -> tuple[Piece, ...]:
+    """The span's text split where its characters leave a wide gap.
+
+    The text page knows each character's box and text object; the span's
+    characters are found from a point inside it, then walked in both
+    directions while they belong to the same object. Spans whose
+    characters can't be found (objects inside forms, say) get no pieces.
+    """
+    raw = textpage.raw
+    target = ctypes.cast(obj.raw, ctypes.c_void_p).value
+    middle = (span.bbox.y0 + span.bbox.y1) / 2
+    index = -1
+    for fraction in (0.02, 0.1, 0.3, 0.5):
+        x = span.bbox.x0 + fraction * span.bbox.width
+        index = pdfium_c.FPDFText_GetCharIndexAtPos(raw, x, middle, 2.0, span.effective_size)
+        if index >= 0 and _object_of(raw, index) == target:
+            break
+        index = -1
+    if index < 0:
+        return ()
+    count = pdfium_c.FPDFText_CountChars(raw)
+    first = index
+    while first > 0 and _object_of(raw, first - 1) in (target, None):
+        first -= 1
+    last = index
+    while last + 1 < count and _object_of(raw, last + 1) in (target, None):
+        last += 1
+    gap = PIECE_GAP * span.effective_size
+    left, right, bottom, top = (ctypes.c_double() for _ in range(4))
+    pieces: list[tuple[list[str], float, float]] = []
+    previous: float | None = None
+    for char in range(first, last + 1):
+        code = pdfium_c.FPDFText_GetUnicode(raw, char)
+        text = chr(code) if 0 < code < 0x110000 else ""
+        if pdfium_c.FPDFText_IsGenerated(raw, char) or not text.strip():
+            if pieces:
+                pieces[-1][0].append(" ")
+            continue
+        if not pdfium_c.FPDFText_GetCharBox(raw, char, left, right, bottom, top):
+            continue
+        if previous is None or left.value - previous > gap:
+            pieces.append(([text], left.value, right.value))
+        else:
+            chars, x0, x1 = pieces[-1]
+            chars.append(text)
+            pieces[-1] = (chars, x0, max(x1, right.value))
+        previous = right.value
+    if len(pieces) < 2:
+        return ()
+    return tuple(
+        Piece("".join(chars).strip(), round(x0, 3), round(x1, 3)) for chars, x0, x1 in pieces
+    )
+
+
+def _object_of(textpage: object, index: int) -> int | None:
+    """The address of the text object character `index` belongs to (None for
+    characters pdfium generated, such as spaces)."""
+    obj = pdfium_c.FPDFText_GetTextObject(textpage, index)
+    return ctypes.cast(obj, ctypes.c_void_p).value if obj else None
 
 
 def _page_object(obj: pdfium.PdfObject, to_page: Matrix, z: int) -> PageObject:

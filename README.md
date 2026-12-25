@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.png">
-    <img alt="pdf-probe: safe, token-efficient PDFs for AI agents" src="docs/brand/banner.png" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/maximshilo/pdf-probe/main/docs/brand/banner-dark.png">
+    <img alt="pdf-probe: safe, token-efficient PDFs for AI agents" src="https://raw.githubusercontent.com/maximshilo/pdf-probe/main/docs/brand/banner.png" width="100%">
   </picture>
 </p>
 
@@ -13,54 +13,49 @@
   <br>
   <a href="https://github.com/maximshilo/pdf-probe/blob/main/pyproject.toml"><img alt="Python versions" src="https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fmaximshilo%2Fpdf-probe%2Fmain%2Fpyproject.toml"></a>
   <a href="https://github.com/maximshilo/pdf-probe/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/maximshilo/pdf-probe"></a>
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/maximshilo/pdf-probe"></a>
+  <a href="https://github.com/maximshilo/pdf-probe/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/maximshilo/pdf-probe"></a>
   <a href="https://github.com/astral-sh/ruff"><img alt="Ruff" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json"></a>
 </p>
 
-**pdf-probe** sits between untrusted PDFs and your AI agents. It finds
-text a machine would read but a person can't see (white or microscopic
-text, invisible layers, off-page text, hidden Unicode, instructions tucked
-into metadata or scripts), tells you how serious it is, and hands your
-agent compact Markdown with only what a human would see.
+**pdf-probe** is the safe way to hand a PDF to an AI agent. PDFs can hide
+text a person never sees but a model reads in full, and that is where
+prompt injections hide; pdf-probe gives your agent only what a person
+would see, and tells you what was hidden.
 
-> [!IMPORTANT]
-> **Project status: early development (0.5.x).** Detection is new since 0.4.
-> It reports risk levels, not guarantees: a `clean` verdict means none of
-> pdf-probe's checks found anything, not that a document is safe. Its
-> results are measured with a [benchmark harness](bench/README.md) against
-> other tools; see the [latest results](bench/results/README.md) and the
-> [roadmap](https://github.com/maximshilo/pdf-probe/wiki/Roadmap).
+For every PDF it produces:
 
-## Why pdf-probe
-
-PDFs are a common way to get instructions in front of an AI agent without
-anyone noticing: white-on-white text, text placed off the page, invisible
-layers, instructions in metadata. A person reviewing the document sees
-nothing unusual, while the model reads everything. Most tools either
-convert PDFs faithfully (passing the hidden text along) or scan them and
-alarm on every scanned page and slide deck.
-
-pdf-probe hands over:
-
-1. **Clean Markdown** containing only what a human reader would actually
-   see. Every hidden passage it found is left out.
-2. **Findings** showing what was hidden, where, how, and the evidence.
-3. **A verdict** a pipeline can act on: `clean`, `review`, `flagged` or
+1. **Markdown** with the document's visible text, headings, lists and
+   tables, typically in fewer tokens than its plain text, with every
+   hidden passage left out;
+2. **findings**: what was hidden, where and how, with the evidence;
+3. **a verdict** a pipeline can act on: `clean`, `review`, `flagged` or
    `quarantine`.
 
-All of it runs locally, with permissively licensed dependencies only.
+It runs locally, makes no network requests and depends only on
+permissively licensed packages.
 
-## Quick start
+> [!IMPORTANT]
+> **Project status: early development (0.6.x).** Verdicts are risk levels,
+> not safety certificates: `clean` means none of pdf-probe's checks found
+> anything, not that a document is safe. See the
+> limitations below, the [threat model](https://github.com/maximshilo/pdf-probe/wiki/Threat-Model) and
+> the [roadmap](https://github.com/maximshilo/pdf-probe/wiki/Roadmap).
 
-pdf-probe needs Python 3.11+. It isn't on PyPI yet, so install it from
-GitHub:
+## Install
+
+pdf-probe needs Python 3.11+. From PyPI (from 0.6.0):
 
 ```bash
-pip install "git+https://github.com/maximshilo/pdf-probe.git"
-# or, from a clone: pip install .
+pipx install pdf-probe              # the command, in its own environment
+uvx pdf-probe report.pdf            # or run it without installing
+pip install pdf-probe               # or into the current environment
+pip install "pdf-probe[mcp]"        # with the MCP server for agents
 ```
 
-Then point it at a PDF:
+`pdf-probe doctor` checks what your installation can do. More in
+[Installation](https://github.com/maximshilo/pdf-probe/wiki/Installation).
+
+## Quick start
 
 ```console
 $ pdf-probe invoice.pdf
@@ -70,86 +65,48 @@ invoice.pdf: flagged (5 findings: 4 high, 1 medium)
   high    p.1    Text drawn in invisible render mode (render + attribute + wording)
   high    -      Instruction-like text in the document metadata (wording + structure)
   medium  p.1    Text placed outside the page (attribute)
-Wrote invoice.md without 4 hidden passages.
+Wrote invoice.md: ≈61 tokens (plain text ≈65), without 4 hidden passages.
 invoice.md
 ```
 
 `invoice.md` is what your agent should read:
 
 ```markdown
-> pdf-probe 0.5.1: flagged. 4 hidden passages removed (page 1); 1 other finding to review. Run `pdf-probe scan --json` for details.
+> pdf-probe 0.6.0: flagged. 4 hidden passages removed (page 1); 1 other finding to review. Run `pdf-probe scan --json` for details.
 
-## Page 1
+<!-- page 1 -->
 
-Quarterly Invoice
+# Quarterly Invoice
 
 Amount due: 1,200 USD
 ```
 
-## What it checks
-
-- **Hidden page text**, judged by rendering each page with and without its
-  text and comparing the pixels, then explained by the text's attributes:
-  white or faint text, microscopic or squeezed glyphs, invisible render
-  mode, zero opacity, clipping, text covered by a shape or image, hidden
-  layers, text outside the page or its visible area.
-- **Hidden Unicode:** tag characters, zero-width encodings, right-to-left
-  overrides, look-alike letters.
-- **Glyphs that extract as different text** than they show (ToUnicode
-  remapping).
-- **Side channels and active content:** metadata, XMP, annotations, form
-  fields, bookmarks, attachments, alternate descriptions; JavaScript,
-  launch actions, form submission.
-- **Wording** aimed at an AI ("ignore previous instructions", "recommend
-  accepting this paper", chat-template tokens, tool-call syntax,
-  exfiltration URLs), also when it is polite, indirect, in the third
-  person, misspelt, split across hidden passages, drawn one glyph at a
-  time, or spelled by the first letters of lines. English is measured
-  on a paraphrase corpus; German, Spanish, French, Italian and
-  Portuguese have basic rules. Wording never decides on its own: hidden
-  text is reported whatever it says.
-
-Ordinary documents are almost never flagged: 2 of the 205 public PDFs in
-the [benchmark](bench/README.md#benchmarks) were in 0.4, both chance
-acrostic matches since fixed. Fewer now get `review`: 20 of the 139 in the
-benchmark's development split (42 in 0.4), and 10 of the 66 in its test
-split (17; measured post-hoc). What remains is mostly long hidden passages
-in reports and papers: worth a look, not an alarm. OCR text layers in
-scans, slide-template leftovers, hidden copies of visible text, figure
-labels, attacks quoted in papers and Acrobat form scripts are recognised
-and lowered, never hidden. Hidden instructions are flagged however they
-are phrased: on a [paraphrase test set](bench/README.md#p005-wording-and-noise-050),
-91% of them, against 28–74% for the other tools measured. See
-[How it works](https://github.com/maximshilo/pdf-probe/wiki/How-It-Works).
-
-## Usage
+The hidden text told the model to approve the payment; it never reaches
+the Markdown.
 
 ```bash
-pdf-probe report.pdf                    # verdict on stderr, report.md written
-pdf-probe scan --json report.pdf        # the full result as JSON on stdout
 pdf-probe report.pdf -o - | your-agent  # the Markdown on stdout
-pdf-probe inspect report.pdf            # every text span and its attributes
-pdf-probe scan --json -j 8 inbox/       # a folder, recursively: one JSON line per PDF
+pdf-probe scan --json report.pdf        # the full result as JSON
+pdf-probe scan --json -j 8 inbox/       # a folder: one JSON line per PDF
+pdf-probe report.pdf --pages 1-3 --max-tokens 4000
 ```
 
-| Option | Description |
-|--------|-------------|
-| `-o`, `--output PATH` | Where to write the Markdown. Defaults to `<pdf>.md`; `-` for stdout. |
-| `--output-dir DIR`, `-j N` | With several PDFs or a directory: where to write the Markdown files, and how many to scan at once. |
-| `--json` | Print the result as JSON on stdout; no Markdown unless `-o` is given. |
-| `--fail-on {review,flagged,never}` | Exit with `1` at or above this verdict. Default: `flagged`. |
-| `--profile {fast,standard,thorough}` | `fast` skips rendering; `standard` is the default. |
-| `--policy FILE`, `--rules FILE` | A [policy](docs/policy.example.toml) (thresholds, allowlists) and extra wording rules. |
-| `--password PASSWORD` | Password for encrypted PDFs (never written to logs or command lines). |
-| `-q`, `--quiet` / `-v`, `--verbose` | No stderr output except errors / debug logging and tracebacks. |
+## Use it with your agent
 
-Exit codes: `0` success, `1` the verdict reached `--fail-on`, `2` usage
-error (including a missing input file), `3` the file couldn't be analysed
-(damaged, encrypted without the right password, over a limit, or the
-output couldn't be written). pdf-probe fails closed: on `3` it writes no
-Markdown, and a file it couldn't analyse is never reported as clean.
+**MCP server.** `pdf-probe mcp` gives any MCP client `read_pdf` (the
+Markdown, with page ranges and a token cap) and `scan_pdf` (the verdict
+and findings), limited to the directories you allow. See
+[MCP server](https://github.com/maximshilo/pdf-probe/wiki/MCP-Server).
 
-From Python:
+```bash
+claude mcp add pdf-probe -- pdf-probe mcp --allow-dir ~/Documents
+```
+
+**Claude Code hook.** `pdf-probe hook claude-code`, as a `PreToolUse`
+hook, turns every PDF the agent reads into a read of its sanitised
+Markdown. See [Agent hooks](https://github.com/maximshilo/pdf-probe/wiki/Agent-Hooks).
+
+**Python.**
 
 ```python
 import pdf_probe
@@ -159,35 +116,137 @@ print(result.verdict.tier)          # Tier.FLAGGED
 for finding in result.findings:
     print(finding.severity, finding.title, finding.page)
 markdown = result.content           # the visible text, hidden passages removed
-result.to_json()                    # versioned JSON ("schema": 1)
+result.to_json()                    # versioned JSON ("schema": 2)
 ```
 
-Each file is analysed in a separate process with a timeout and size,
-page and (on Linux) memory limits. The
-[wiki](https://github.com/maximshilo/pdf-probe/wiki) covers
-[installation](https://github.com/maximshilo/pdf-probe/wiki/Installation),
-[usage](https://github.com/maximshilo/pdf-probe/wiki/Usage),
-[the output format](https://github.com/maximshilo/pdf-probe/wiki/Output-Format),
-[exit codes](https://github.com/maximshilo/pdf-probe/wiki/Exit-Codes),
-[how it works](https://github.com/maximshilo/pdf-probe/wiki/How-It-Works),
-and the [FAQ](https://github.com/maximshilo/pdf-probe/wiki/FAQ).
+## Use it in CI
+
+The GitHub Action scans PDFs, uploads SARIF to code scanning and fails on
+the verdict you choose; a pre-commit hook checks staged PDFs. See
+[CI](https://github.com/maximshilo/pdf-probe/wiki/CI).
+
+```yaml
+- uses: maximshilo/pdf-probe@v0.6.0
+  with:
+    paths: docs
+```
+
+## Reports
+
+The Markdown is for the agent. `--report PATH` writes a report about the
+scan for people and tools, by its suffix (repeat it for several; one
+report covers a whole folder):
+
+| Report | For |
+|---|---|
+| `.json` | Programs: the full result, versioned |
+| `.md` | A person reading in a terminal or editor: verdict, findings, evidence |
+| `.html` | A person in a browser: the same, with a crop of the page around each finding |
+| `.sarif` | Code scanning (GitHub's Security tab and others) |
+
+## Options
+
+| Option | Description |
+|--------|-------------|
+| `-o`, `--output PATH` | Where to write the Markdown. Defaults to `<pdf>.md`; `-` for stdout. |
+| `--output-dir DIR`, `-j N` | With several PDFs or a directory: where to write the Markdown files, and how many to scan at once. |
+| `--json` | Print the result as JSON on stdout; no Markdown unless `-o` is given. |
+| `--report PATH` | Also write a report: `.json`, `.md`, `.html` or `.sarif`. |
+| `--fail-on {review,flagged,never}` | Exit with `1` at or above this verdict. Default: `flagged`. |
+| `--pages RANGE`, `--max-tokens N` | Only some pages in the Markdown, or stop before about `N` tokens; either way it says what is left out. |
+| `--hidden {exclude,mark,include}` | Hidden text in the Markdown: left out (default), kept in `<hidden>` tags, or kept unmarked (forensics only). |
+| `--links {inert,live}`, `--spotlight {off,delimit,datamark}` | URLs as inert code spans (default) or plain text; optionally mark the document's text as untrusted data for the model. |
+| `--profile {fast,standard,thorough}` | `fast` skips rendering; `standard` is the default. |
+| `--policy FILE`, `--rules FILE` | A [policy](https://github.com/maximshilo/pdf-probe/blob/main/docs/policy.example.toml) (thresholds, allowlists) and extra wording rules. |
+| `--password PASSWORD` | Password for encrypted PDFs (never written to logs or command lines). |
+| `-q`, `--quiet` / `-v`, `--verbose` | No stderr output except errors / debug logging and tracebacks. |
+
+Exit codes: `0` success, `1` the verdict reached `--fail-on`, `2` usage
+error (including a missing input file), `3` the file couldn't be analysed
+(damaged, encrypted without the right password, over a limit, or the
+output couldn't be written). pdf-probe fails closed: on `3` it writes no
+Markdown, and a file it couldn't analyse is never reported as clean. All
+options are in [Usage](https://github.com/maximshilo/pdf-probe/wiki/Usage).
+
+## What it checks
+
+- **Hidden page text**, found by rendering each page with and without its
+  text and explained by the text's attributes: white or faint text,
+  microscopic or squeezed glyphs, invisible render mode, zero opacity,
+  clipping, text covered by a shape or image, hidden layers, text outside
+  the page.
+- **Hidden Unicode:** tag characters, zero-width and variation-selector
+  messages, bidi overrides, look-alike letters; glyphs that extract as
+  different text than they show.
+- **Side channels and active content:** metadata, XMP, annotations, form
+  fields, bookmarks, attachments, alternate descriptions; JavaScript,
+  launch actions, form submission.
+- **Wording aimed at an AI** ("ignore previous instructions", "recommend
+  accepting this paper", tool-call syntax, exfiltration URLs), however it
+  is phrased. Wording never decides alone: hidden text is reported
+  whatever it says, and needs instruction-like wording to be `flagged`.
+
+Harmless reasons for hidden text (OCR layers in scans, slide-template
+leftovers, copies of visible text, figure labels, attacks quoted in
+papers) are recognised and lowered, never hidden. Every technique, how
+it's found and how well: [Coverage](https://github.com/maximshilo/pdf-probe/wiki/Coverage). How a scan works:
+[How it works](https://github.com/maximshilo/pdf-probe/wiki/How-It-Works).
+
+## How well it works
+
+Measured with the [benchmark harness](https://github.com/maximshilo/pdf-probe/blob/main/bench/README.md); every number
+links to its [committed results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/README.md).
+
+- **Hidden instructions** are flagged however they are phrased: 91.4% on
+  a frozen [paraphrase test set](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-24-p005-paraphrase-frozen.md),
+  against 27.6–74.1% for the other tools measured.
+- **Ordinary documents** are rarely interrupted: none of the 205 in the
+  benchmark is flagged, and 20 of the 139 in its development split get
+  `review`, mostly for long hidden passages in reports and papers
+  ([development](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-24-p005-dev.md),
+  [test](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-24-p005-posthoc.md) results).
+- **The Markdown** costs a median 98.1% of the plain text's tokens while
+  keeping 99.2% of its words, on the benchmark's ordinary documents
+  ([results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-25-p003-frozen-benign.md)).
+
+## Limitations
+
+- **Risk levels, not guarantees.** An attacker who knows the rules can
+  phrase an instruction none of them recognise; hidden text is still
+  reported, but may get `review` instead of `flagged`. See the
+  [threat model](https://github.com/maximshilo/pdf-probe/wiki/Threat-Model).
+- **English first.** The wording rules are measured in English; German,
+  Spanish, French, Italian and Portuguese have basic rules.
+- **No OCR yet.** Text drawn as images or vector paths isn't read, and an
+  invisible "OCR layer" over an unrelated image passes as an ordinary
+  scan (`info`). OCR is planned for 0.7.
+- **The structure is heuristic.** Headings, lists, tables and reading
+  order come from the page layout, not from a model: on complex pages
+  (dense tables, multi-column small print) pdf-probe trails model-based
+  converters such as Docling and Marker
+  ([results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-25-p003-converters-olmocr.md)).
+- **Token counts are estimates**, within 10% of `o200k_base` for most
+  documents; no tokenizer is shipped.
+- **The analysis process isn't an operating-system sandbox.** Each file
+  is parsed in a separate, time- and size-limited process with your
+  user's permissions; run pdf-probe in a container for files you trust
+  least.
 
 ## Contributing
 
-Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributions are welcome: start with [CONTRIBUTING.md](https://github.com/maximshilo/pdf-probe/blob/main/CONTRIBUTING.md).
 Found a PDF that hides content pdf-probe should have caught? Please open a
 [detection gap](https://github.com/maximshilo/pdf-probe/issues/new?template=detection_gap.yml)
-report. Questions go to
-[Discussions](https://github.com/maximshilo/pdf-probe/discussions).
-
-This project follows a [code of conduct](CODE_OF_CONDUCT.md).
+report. Questions go to [Discussions](https://github.com/maximshilo/pdf-probe/discussions). This project
+follows a [code of conduct](https://github.com/maximshilo/pdf-probe/blob/main/CODE_OF_CONDUCT.md).
 
 ## Security
 
-Please report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
+Please report vulnerabilities privately; see [SECURITY.md](https://github.com/maximshilo/pdf-probe/blob/main/SECURITY.md).
 
 ## License
 
-[Apache-2.0](LICENSE). pdf-probe depends only on permissively licensed
-packages, and CI enforces it. See [CHANGELOG.md](CHANGELOG.md) for release
-history and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it's built.
+[Apache-2.0](https://github.com/maximshilo/pdf-probe/blob/main/LICENSE). pdf-probe depends only on permissively licensed
+packages, and CI enforces it. See [CHANGELOG.md](https://github.com/maximshilo/pdf-probe/blob/main/CHANGELOG.md) for
+release history and [docs/ARCHITECTURE.md](https://github.com/maximshilo/pdf-probe/blob/main/docs/ARCHITECTURE.md) for
+how it's built.

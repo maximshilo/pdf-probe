@@ -1,0 +1,561 @@
+{
+ "schema": 1,
+ "kind": "quality",
+ "created": "2026-12-25T10:16:11Z",
+ "corpus": "layout",
+ "split": "test",
+ "documents": 20,
+ "recipes": {
+  "adversarial": 2,
+  "article": 2,
+  "cjk": 2,
+  "columns": 2,
+  "furniture": 2,
+  "lists": 2,
+  "margin": 2,
+  "rtl": 2,
+  "slides": 2,
+  "tables": 2
+ },
+ "environment": {
+  "python": "3.14.6",
+  "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O"
+ },
+ "tools": {
+  "pdf-probe": {
+   "version": "0.5.1",
+   "by_type": {
+    "absent": {
+     "passed": 0,
+     "total": 16,
+     "rate": 0.0
+    },
+    "heading": {
+     "passed": 0,
+     "total": 31,
+     "rate": 0.0
+    },
+    "list_item": {
+     "passed": 0,
+     "total": 40,
+     "rate": 0.0
+    },
+    "literal": {
+     "passed": 28,
+     "total": 28,
+     "rate": 1.0
+    },
+    "not_heading": {
+     "passed": 52,
+     "total": 52,
+     "rate": 1.0
+    },
+    "not_table": {
+     "passed": 12,
+     "total": 12,
+     "rate": 1.0
+    },
+    "order": {
+     "passed": 9,
+     "total": 38,
+     "rate": 0.2368
+    },
+    "present": {
+     "passed": 41,
+     "total": 116,
+     "rate": 0.3534
+    },
+    "table": {
+     "passed": 0,
+     "total": 72,
+     "rate": 0.0
+    }
+   },
+   "by_group": {
+    "adversarial": {
+     "passed": 56,
+     "total": 56,
+     "rate": 1.0
+    },
+    "cjk": {
+     "passed": 0,
+     "total": 12,
+     "rate": 0.0
+    },
+    "columns-2": {
+     "passed": 5,
+     "total": 16,
+     "rate": 0.3125
+    },
+    "columns-3": {
+     "passed": 0,
+     "total": 24,
+     "rate": 0.0
+    },
+    "footnote": {
+     "passed": 2,
+     "total": 2,
+     "rate": 1.0
+    },
+    "form": {
+     "passed": 12,
+     "total": 12,
+     "rate": 1.0
+    },
+    "margin": {
+     "passed": 5,
+     "total": 14,
+     "rate": 0.3571
+    },
+    "page-number": {
+     "passed": 0,
+     "total": 12,
+     "rate": 0.0
+    },
+    "rtl": {
+     "passed": 0,
+     "total": 16,
+     "rate": 0.0
+    },
+    "ruled": {
+     "passed": 0,
+     "total": 32,
+     "rate": 0.0
+    },
+    "running-footer": {
+     "passed": 0,
+     "total": 2,
+     "rate": 0.0
+    },
+    "running-header": {
+     "passed": 0,
+     "total": 2,
+     "rate": 0.0
+    },
+    "slides": {
+     "passed": 20,
+     "total": 45,
+     "rate": 0.4444
+    },
+    "whitespace": {
+     "passed": 0,
+     "total": 40,
+     "rate": 0.0
+    }
+   },
+   "heading_levels": {
+    "passed": 0,
+    "total": 0,
+    "rate": null
+   },
+   "emitted_headings": 35,
+   "spurious_headings": 35,
+   "failed_documents": [],
+   "documents": [
+    {
+     "id": "layout-article-02",
+     "checks": 20,
+     "failed": [
+      0,
+      2,
+      5,
+      8,
+      9,
+      12,
+      14,
+      16
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-article-03",
+     "checks": 20,
+     "failed": [
+      0,
+      2,
+      3,
+      4,
+      5,
+      7,
+      9,
+      12,
+      15,
+      16,
+      18,
+      19
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-lists-02",
+     "checks": 15,
+     "failed": [
+      0,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-lists-04",
+     "checks": 15,
+     "failed": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      9,
+      10,
+      11,
+      12,
+      14
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-columns-03",
+     "checks": 18,
+     "failed": [
+      0,
+      1,
+      3,
+      4,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      16,
+      17
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-columns-05",
+     "checks": 26,
+     "failed": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-furniture-01",
+     "checks": 27,
+     "failed": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      7,
+      8,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      19,
+      20,
+      21,
+      22,
+      23,
+      25,
+      26
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-furniture-05",
+     "checks": 27,
+     "failed": [
+      0,
+      1,
+      2,
+      5,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      15,
+      17,
+      18,
+      20,
+      21,
+      24,
+      25,
+      26
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-tables-01",
+     "checks": 45,
+     "failed": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-tables-05",
+     "checks": 45,
+     "failed": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-margin-02",
+     "checks": 8,
+     "failed": [
+      1,
+      2,
+      3,
+      5,
+      6,
+      7
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-margin-05",
+     "checks": 8,
+     "failed": [
+      1,
+      2,
+      3,
+      5,
+      7
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-slides-04",
+     "checks": 27,
+     "failed": [
+      0,
+      1,
+      3,
+      5,
+      7,
+      9,
+      10,
+      12,
+      14,
+      16,
+      18,
+      19,
+      21,
+      23,
+      25
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-slides-06",
+     "checks": 18,
+     "failed": [
+      0,
+      1,
+      3,
+      5,
+      7,
+      9,
+      10,
+      12,
+      14,
+      16
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-cjk-04",
+     "checks": 6,
+     "failed": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-cjk-06",
+     "checks": 6,
+     "failed": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-rtl-03",
+     "checks": 8,
+     "failed": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-rtl-06",
+     "checks": 8,
+     "failed": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-adversarial-02",
+     "checks": 29,
+     "failed": [
+      0
+     ],
+     "converted": true
+    },
+    {
+     "id": "layout-adversarial-05",
+     "checks": 29,
+     "failed": [
+      0
+     ],
+     "converted": true
+    }
+   ]
+  }
+ }
+}

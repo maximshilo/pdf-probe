@@ -213,3 +213,85 @@ def test_pdf_version_and_unencrypted(tmp_path: Path) -> None:
         assert pdf_version(pdf) is not None and not is_encrypted(pdf)
     finally:
         pdf.close()
+
+
+def _styled(tmp_path: Path, base: str, operators: str = "") -> Span:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.fonts["F9"] = builder.standard_font(base)
+        page.add(f"BT /F9 11 Tf {operators} 72 700 Td (Styled text) Tj ET")
+
+    return _only_span(write_pdf(tmp_path / "styled.pdf", draw), "Styled")
+
+
+@pytest.mark.parametrize(
+    ("base", "bold", "italic", "monospace"),
+    [
+        ("Helvetica", False, False, False),
+        ("Helvetica-Bold", True, False, False),
+        ("Times-Italic", False, True, False),
+        ("Times-BoldItalic", True, True, False),
+        ("Courier", False, False, True),
+        ("Courier-Bold", True, False, True),
+    ],
+)
+def test_font_weight_and_style_are_extracted(
+    tmp_path: Path, base: str, bold: bool, italic: bool, monospace: bool
+) -> None:
+    span = _styled(tmp_path, base)
+    assert (span.bold, span.italic, span.monospace) == (bold, italic, monospace)
+
+
+def test_a_subset_prefix_doesnt_hide_the_style(tmp_path: Path) -> None:
+    from pdf_probe.extract.spans import _BOLD_NAME, MONOSPACE_NAME
+
+    assert _BOLD_NAME.search("ABCDEF+SourceSans-Semibold".split("+", 1)[-1])
+    assert MONOSPACE_NAME.search("QWERTY+CMTT10") and MONOSPACE_NAME.search("SFTT1000")
+    assert _BOLD_NAME.search("CMBX10")
+    assert not MONOSPACE_NAME.search("Helvetica")
+
+
+def test_text_stroked_in_its_fill_colour_is_fake_bold(tmp_path: Path) -> None:
+    span = _styled(tmp_path, "Helvetica", "2 Tr 0 0 0 rg 0 0 0 RG")
+    assert span.bold
+    outlined = _styled(tmp_path, "Helvetica", "2 Tr 1 1 1 rg 0 0 0 RG")
+    assert not outlined.bold
+
+
+def test_a_slanting_matrix_is_italic(tmp_path: Path) -> None:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.add("BT /F1 11 Tf 1 0 0.3 1 72 700 Tm (Slanted text) Tj ET")
+
+    span = _only_span(write_pdf(tmp_path / "slant.pdf", draw), "Slanted")
+    assert span.italic and span.rotation == 0
+
+
+@pytest.mark.parametrize(
+    ("matrix", "rotation"),
+    [
+        ("1 0 0 1", 0.0),
+        ("0 1 -1 0", 90.0),
+        ("-1 0 0 -1", 180.0),
+        ("0 -1 1 0", 270.0),
+        ("0.866 0.5 -0.5 0.866", 30.0),
+        ("0.99966 0.02618 -0.02618 0.99966", 0.0),
+    ],
+)
+def test_the_baseline_direction_is_extracted(tmp_path: Path, matrix: str, rotation: float) -> None:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.add(f"BT /F1 11 Tf {matrix} 300 400 Tm (Turned text) Tj ET")
+
+    span = _only_span(write_pdf(tmp_path / "turned.pdf", draw), "Turned")
+    assert span.rotation == pytest.approx(rotation, abs=0.2)
+
+
+def test_a_row_drawn_as_one_text_object_is_split_into_pieces(tmp_path: Path) -> None:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        page.add("BT /F1 10 Tf 72 700 Td [(Eastern viaduct) -9000 (23) -9000 (High)] TJ ET")
+        page.add("BT /F1 10 Tf 72 680 Td (An ordinary line of running text, nothing more.) Tj ET")
+
+    pages = _pages(write_pdf(tmp_path / "row.pdf", draw))
+    row, line = pages[0].spans
+    assert [piece.text for piece in row.pieces] == ["Eastern viaduct", "23", "High"]
+    assert row.pieces[0].x1 < row.pieces[1].x0 < row.pieces[1].x1 < row.pieces[2].x0
+    assert row.bbox.x0 <= row.pieces[0].x0 and row.pieces[2].x1 <= row.bbox.x1 + 1
+    assert line.pieces == ()

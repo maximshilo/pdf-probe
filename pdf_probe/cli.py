@@ -22,26 +22,39 @@ import os
 import sys
 import threading
 import traceback
-import unicodedata
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
-from typing import TextIO
+from typing import Any, TextIO
 
-from pdf_probe.api import Limits, inspect, scan
+from pdf_probe.api import Limits, inspect, page_crops, scan
 from pdf_probe.batch import Input, collect, default_jobs, scan_many
+from pdf_probe.crops import Region
 from pdf_probe.detectors import PROFILES
 from pdf_probe.errors import PdfProbeError
 from pdf_probe.exit_codes import EXIT_FINDINGS, EXIT_NOT_ANALYSED, EXIT_OK, EXIT_USAGE
 from pdf_probe.io import write_atomic
 from pdf_probe.log import configure as configure_logging
-from pdf_probe.model import Finding, ScanResult, Severity, Tier
+from pdf_probe.model import (
+    HIDDEN_MODES,
+    LINK_MODES,
+    SPOTLIGHT_MODES,
+    ContentOptions,
+    Finding,
+    ScanResult,
+    Severity,
+    Tier,
+    page_ranges,
+)
 from pdf_probe.policy import FAIL_ON_CHOICES, Policy, PolicyError, describe
+from pdf_probe.report import ReportItem
+from pdf_probe.report import format_for as report_format
+from pdf_probe.report import render as render_report
 from pdf_probe.semantic import RulesError, RuleSet
-from pdf_probe.text import for_terminal, for_terminal_lines
+from pdf_probe.text import escape_format_characters, for_terminal, for_terminal_lines
 
-COMMANDS = ("scan", "inspect")
+COMMANDS = ("scan", "inspect", "mcp", "hook", "doctor")
 MAX_SUMMARY_LINES = 5
 _COLOURS = {
     Tier.CLEAN: "32",
@@ -104,6 +117,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="with several PDFs: write the Markdown files here, mirroring the input layout",
     )
     scan_parser.add_argument(
+        "--no-output",
+        action="store_true",
+        help="write no Markdown: only the verdict, the exit code and any --report (for CI)",
+    )
+    scan_parser.add_argument(
         "-j",
         "--jobs",
         type=_positive_int,
@@ -120,6 +138,17 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     scan_parser.add_argument(
+        "--report",
+        metavar="PATH",
+        action="append",
+        default=[],
+        help=(
+            "also write a report about the scan; the suffix sets the format: .json (the result), "
+            ".md or .html (for a person; HTML shows page crops) or .sarif (code scanning). "
+            "Repeat for several. With several PDFs, one report covers all"
+        ),
+    )
+    scan_parser.add_argument(
         "--fail-on",
         choices=FAIL_ON_CHOICES,
         help="exit with code 1 when the verdict is at or above this (default: flagged)",
@@ -131,6 +160,51 @@ def build_parser() -> argparse.ArgumentParser:
             "fast: no rendering; standard: render pages to check what is visible (default); "
             "thorough: higher resolution, every page"
         ),
+    )
+    scan_parser.add_argument(
+        "--hidden",
+        choices=HIDDEN_MODES,
+        default="exclude",
+        help=(
+            "what to do with hidden text in the Markdown: exclude it (default), mark it in "
+            "place with <hidden> tags, or include it unmarked (for forensics, never for an agent)"
+        ),
+    )
+    scan_parser.add_argument(
+        "--links",
+        choices=LINK_MODES,
+        default="inert",
+        help=(
+            "URLs in the Markdown: inert (default), in code spans that no renderer links or "
+            "loads; live, as plain text that renderers may turn into links"
+        ),
+    )
+    scan_parser.add_argument(
+        "--spotlight",
+        choices=SPOTLIGHT_MODES,
+        default="off",
+        help=(
+            "mark the document's text as untrusted data: delimit puts it between "
+            "<untrusted-content> tags with an id only this file gets; datamark also replaces "
+            "its spaces with ˆ (costs tokens)"
+        ),
+    )
+    scan_parser.add_argument(
+        "--pages",
+        metavar="RANGE",
+        type=_page_range,
+        help="only these pages in the Markdown, e.g. 3, 3-5, 1,4-6 or 7- (the verdict covers all)",
+    )
+    scan_parser.add_argument(
+        "--max-tokens",
+        type=_positive_int,
+        metavar="N",
+        help="stop the Markdown at a block boundary before about N tokens, saying what is left",
+    )
+    scan_parser.add_argument(
+        "--nfkc",
+        action="store_true",
+        help="NFKC-normalise the Markdown (ligatures, full-width forms; can change meaning)",
     )
     scan_parser.add_argument("--policy", metavar="FILE", help="a policy file (TOML)")
     scan_parser.add_argument(
@@ -165,6 +239,91 @@ def build_parser() -> argparse.ArgumentParser:
         "--page", type=int, metavar="N", help="only this page's spans (1-based)"
     )
     _verbosity(inspect_parser)
+
+    mcp_parser = commands.add_parser(
+        "mcp",
+        help="serve read_pdf and scan_pdf to AI agents over MCP (stdio)",
+        description=(
+            "Run a Model Context Protocol server on stdin/stdout with two tools: read_pdf (the "
+            "visible text as Markdown, hidden content removed, with the verdict) and scan_pdf "
+            "(the verdict and findings). It only opens files inside --allow-dir. Needs the "
+            'mcp extra: pip install "pdf-probe[mcp]".'
+        ),
+        epilog=(
+            "Claude Code: claude mcp add pdf-probe -- pdf-probe mcp --allow-dir ~/Documents. "
+            'Other clients: {"mcpServers": {"pdf-probe": {"command": "pdf-probe", '
+            '"args": ["mcp", "--allow-dir", "/path/to/pdfs"]}}}'
+        ),
+    )
+    mcp_parser.add_argument(
+        "--allow-dir",
+        metavar="DIR",
+        action="append",
+        default=[],
+        help="a directory the tools may read PDFs from; repeat for several "
+        "(default: the current directory)",
+    )
+    mcp_parser.add_argument(
+        "--refuse-on",
+        choices=("review", "flagged"),
+        help="withhold the content at or above this verdict (default: only files that "
+        "couldn't be analysed)",
+    )
+    mcp_parser.add_argument(
+        "--max-tokens",
+        type=_positive_int,
+        default=20_000,
+        metavar="N",
+        help="the most a read_pdf answer may be, in estimated tokens (default: 20000)",
+    )
+    mcp_parser.add_argument(
+        "--profile", choices=PROFILES, help="the scan profile (default: standard)"
+    )
+    mcp_parser.add_argument(
+        "--timeout",
+        type=_positive_float,
+        default=Limits().timeout,
+        metavar="SECONDS",
+        help=f"give up on a file after this long (default: {Limits().timeout:g})",
+    )
+    _verbosity(mcp_parser)
+
+    hook_parser = commands.add_parser(
+        "hook",
+        help="an agent hook that hands the model sanitised Markdown instead of a PDF",
+        description=(
+            "Run as a Claude Code PreToolUse hook: reads the hook's JSON on stdin and, for a "
+            "Read of a PDF, scans it and rewrites the read to the sanitised Markdown (or denies "
+            "it if the PDF can't be analysed or reaches --deny-on). Other calls pass untouched."
+        ),
+        epilog=(
+            'In .claude/settings.json: {"hooks": {"PreToolUse": [{"matcher": "Read", "hooks": '
+            '[{"type": "command", "command": "pdf-probe hook claude-code", "timeout": 180}]}]}}'
+        ),
+    )
+    hook_parser.add_argument("agent", choices=("claude-code",), help="the agent's hook format")
+    doctor_parser = commands.add_parser(
+        "doctor",
+        help="check what this installation can do",
+        description=(
+            "Report pdf-probe's and Python's versions, the PDF libraries, whether a scan works "
+            "end to end (a tiny PDF, scanned in its own process), what the isolation enforces "
+            "here, and which optional parts are installed. Exits 3 if the core doesn't work."
+        ),
+    )
+    doctor_parser.add_argument("--json", action="store_true", help="print the report as JSON")
+    hook_parser.add_argument(
+        "--deny-on",
+        choices=("review", "flagged"),
+        help="deny the read at or above this verdict instead of handing over the Markdown",
+    )
+    hook_parser.add_argument(
+        "--timeout",
+        type=_positive_float,
+        default=Limits().timeout,
+        metavar="SECONDS",
+        help=f"give up on a PDF after this long, and deny the read (default: {Limits().timeout:g})",
+    )
     return parser
 
 
@@ -187,6 +346,14 @@ def _positive_int(value: str) -> int:
     return number
 
 
+def _page_range(value: str) -> str:
+    try:
+        page_ranges(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from None
+    return value
+
+
 def _positive_float(value: str) -> float:
     try:
         number = float(value)
@@ -207,11 +374,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command is None:
         parser.print_help(sys.stderr)
         return EXIT_USAGE
-    if args.verbose:
+    if getattr(args, "verbose", False):
         configure_logging()
     try:
         if args.command == "inspect":
             return _inspect(args)
+        if args.command == "mcp":
+            return _mcp(args)
+        if args.command == "hook":
+            return _hook(args)
+        if args.command == "doctor":
+            return _doctor(args)
         return _scan(args)
     except UsageError as exc:
         return _error(args, EXIT_USAGE, str(exc))
@@ -245,6 +418,15 @@ def _scan(args: argparse.Namespace) -> int:
             raise UsageError(f"PDF not found: {path}")
     if args.json and args.output == "-":
         raise UsageError("--json and -o - would both print to stdout; choose one")
+    if args.no_output and (args.output or args.output_dir):
+        raise UsageError("--no-output writes no Markdown; drop -o/--output-dir or --no-output")
+    for path in args.report:
+        if path == "-":
+            raise UsageError("--report needs a file name; stdout is for the Markdown or --json")
+        try:
+            report_format(path)
+        except ValueError as exc:
+            raise UsageError(f"--report: {exc}") from None
     try:
         policy = Policy.load(Path(args.policy)) if args.policy else Policy.default()
         RuleSet.load(Path(rule) for rule in args.rules)
@@ -260,12 +442,17 @@ def _scan(args: argparse.Namespace) -> int:
     output = _output_path(pdf, args)
     with _spinner(pdf, quiet=args.quiet or args.verbose):
         try:
-            result = scan(pdf, content=output is not None, **_options(args, policy))  # type: ignore[arg-type]
+            result = scan(
+                pdf,
+                options=_content_options(args) if output is not None else None,
+                **_options(args, policy),
+            )
         except RulesError as exc:
             raise UsageError(str(exc)) from exc
     if result.verdict.tier is Tier.QUARANTINE:
         if args.json:
             _print_json(result)
+        _write_reports(args, [ReportItem(str(pdf), result)])
         return _error(args, EXIT_NOT_ANALYSED, f"could not analyse {pdf.name}: {result.error}")
     if output is not None:
         assert result.content is not None
@@ -283,10 +470,58 @@ def _scan(args: argparse.Namespace) -> int:
         print(for_terminal(str(output)) if sys.stdout.isatty() else output)
     if not args.quiet:
         _summary(result, pdf, output, sys.stderr)
+    failed = _write_reports(args, [ReportItem(str(pdf), result)])
+    if failed is not None:
+        return failed
     return EXIT_FINDINGS if policy.fails(result.verdict.tier) else EXIT_OK
 
 
-def _options(args: argparse.Namespace, policy: Policy) -> dict[str, object]:
+def _write_reports(args: argparse.Namespace, items: Sequence[ReportItem]) -> int | None:
+    """Write every --report; an exit code if one couldn't be written."""
+    images = _crops(args, items) if any(report_format(p) == "html" for p in args.report) else {}
+    for path in args.report:
+        target = Path(path).expanduser()
+        try:
+            write_atomic(target, render_report(items, target, images=images))
+        except OSError as exc:
+            reason = exc.strerror or str(exc)
+            return _error(args, EXIT_NOT_ANALYSED, f"could not write {target}: {reason}", exc)
+    return None
+
+
+def _crops(args: argparse.Namespace, items: Sequence[ReportItem]) -> dict[tuple[str, str], bytes]:
+    """Page crops around each file's located findings, for the HTML report."""
+    images: dict[tuple[str, str], bytes] = {}
+    for item in items:
+        regions = [
+            Region(f.id, f.page, f.bbox)
+            for f in sorted(item.result.findings, key=lambda f: -f.severity.rank)
+            if f.page is not None and f.bbox is not None
+        ]
+        if not regions or item.result.verdict.tier is Tier.QUARANTINE:
+            continue
+        crops = page_crops(
+            item.path,
+            regions,
+            password=args.password,
+            limits=replace(Limits(), timeout=args.timeout),
+        )
+        images.update({(item.path, key): value for key, value in crops.items()})
+    return images
+
+
+def _content_options(args: argparse.Namespace) -> ContentOptions:
+    return ContentOptions(
+        hidden=args.hidden,
+        links=args.links,
+        spotlight=args.spotlight,
+        nfkc=args.nfkc,
+        max_tokens=args.max_tokens,
+        pages=args.pages,
+    )
+
+
+def _options(args: argparse.Namespace, policy: Policy) -> dict[str, Any]:
     return {
         "policy": policy,
         "profile": args.profile,
@@ -304,7 +539,7 @@ def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> 
     if not collected.inputs:
         raise UsageError(f"no PDFs found in {', '.join(str(p) for p in paths)}")
     output_dir = Path(args.output_dir).expanduser() if args.output_dir else None
-    write_content = output_dir is not None or not args.json
+    write_content = not args.no_output and (output_dir is not None or not args.json)
     if write_content:
         _check_targets(collected.inputs, output_dir)
     total = len(collected.inputs)
@@ -321,11 +556,12 @@ def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> 
 
     code = EXIT_OK
     tiers: dict[Tier, list[str]] = {tier: [] for tier in Tier}
+    reported: list[ReportItem] = []
     results = scan_many(
         collected.inputs,
         jobs=args.jobs,
         on_start=started,
-        content=write_content,
+        options=_content_options(args) if write_content else None,
         **_options(args, policy),
     )
     for item, result in results:
@@ -355,6 +591,8 @@ def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> 
                     f"pdf-probe: error: could not write {for_terminal(str(target))}: {reason}",
                     file=sys.stderr,
                 )
+        if args.report:
+            reported.append(ReportItem(str(item.path), replace(result, content=None)))
         if args.json:
             data = {"path": str(item.path), **replace(result, content=None).to_json()}
             sys.stdout.write(safe_json(data) + "\n")
@@ -363,7 +601,8 @@ def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> 
         sys.stdout.flush()
     if not args.quiet:
         _batch_summary(tiers, collected.skipped_symlinks, sys.stderr)
-    return code
+    failed = _write_reports(args, reported)
+    return failed if failed is not None else code
 
 
 def _batch_summary(tiers: dict[Tier, list[str]], skipped: int, stream: TextIO) -> None:
@@ -415,6 +654,8 @@ def _check_targets(inputs: Sequence[Input], output_dir: Path | None) -> None:
 
 
 def _output_path(pdf: Path, args: argparse.Namespace) -> str | None:
+    if args.no_output:
+        return None
     if args.output:
         return str(args.output) if args.output == "-" else str(Path(args.output).expanduser())
     if args.json:
@@ -430,11 +671,65 @@ def safe_json(data: object) -> str:
     """Compact JSON on one line, with format characters (bidi controls,
     zero-width characters) and line separators escaped, so text from a PDF
     can't reorder or split a line in a terminal that displays it."""
-    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    return "".join(
-        f"\\u{ord(char):04x}" if unicodedata.category(char) in ("Cf", "Zl", "Zp") else char
-        for char in text
+    return escape_format_characters(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+
+
+# ------------------------------------------------------------------ mcp
+
+
+def _mcp(args: argparse.Namespace) -> int:
+    from pdf_probe import mcp_server
+
+    if not mcp_server.available():
+        raise UsageError(mcp_server.MISSING_EXTRA)
+    for directory in args.allow_dir:
+        if not Path(directory).expanduser().is_dir():
+            raise UsageError(f"--allow-dir {directory}: not a directory")
+    config = mcp_server.config_from(
+        args.allow_dir,
+        args.refuse_on,
+        profile=args.profile,
+        timeout=args.timeout,
+        max_tokens=args.max_tokens,
     )
+    mcp_server.serve(config)
+    return EXIT_OK
+
+
+# --------------------------------------------------------------- doctor
+
+
+def _doctor(args: argparse.Namespace) -> int:
+    from pdf_probe import doctor
+
+    results = doctor.checks()
+    if args.json:
+        sys.stdout.write(safe_json(doctor.as_json(results)) + "\n")
+    else:
+        sys.stdout.write(for_terminal_lines(doctor.as_text(results)))
+    return EXIT_OK if doctor.healthy(results) else EXIT_NOT_ANALYSED
+
+
+# ----------------------------------------------------------------- hook
+
+
+def _hook(args: argparse.Namespace) -> int:
+    """Hook output is parsed by the agent: stdout carries only its JSON."""
+    from pdf_probe.hooks import run_claude_code
+
+    try:
+        code, out, err = run_claude_code(
+            sys.stdin.read(),
+            deny_on=Tier(args.deny_on) if args.deny_on else None,
+            timeout=args.timeout,
+        )
+    except Exception as exc:  # exit 2 blocks the tool call: fail closed
+        code, out, err = 2, "", f"pdf-probe hook failed ({type(exc).__name__}: {exc}); blocking"
+    if out:
+        sys.stdout.write(out + "\n")
+    if err:
+        print(for_terminal(err), file=sys.stderr)
+    return code
 
 
 # -------------------------------------------------------------- inspect
@@ -492,11 +787,29 @@ def _summary(result: ScanResult, pdf: Path, output: str | None, stream: TextIO) 
         noun = "analysis gap" if len(result.gaps) == 1 else "analysis gaps"
         lines.append(f"  Note: {len(result.gaps)} {noun}: {result.gaps[0].reason}")
     if output not in (None, "-"):
-        passages = sum(1 for f in result.findings if f.severity >= Severity.LOW and f.span_ids)
-        if passages:
-            noun = "passage" if passages == 1 else "passages"
-            lines.append(f"Wrote {for_terminal(str(output))} without {passages} hidden {noun}.")
+        lines.append(_wrote(result, str(output)))
     stream.write("\n".join(lines) + "\n")
+
+
+def _wrote(result: ScanResult, output: str) -> str:
+    """`Wrote x.md: ≈1,234 tokens (plain text ≈1,890), without 4 hidden passages.`"""
+    line = f"Wrote {for_terminal(output)}"
+    stats = result.stats
+    if stats.content_tokens is not None:
+        line += f": ≈{stats.content_tokens:,} tokens"
+        if stats.text_tokens:
+            line += f" (plain text ≈{stats.text_tokens:,})"
+    passages = sum(1 for f in result.findings if f.severity >= Severity.LOW and f.span_ids)
+    if passages:
+        noun = f"{passages} hidden passage{'s' if passages != 1 else ''}"
+        mode = result.options.hidden if result.options else "exclude"
+        if mode == "mark":
+            line += f", with {noun} marked"
+        elif mode == "include":
+            line += f", with {noun} INCLUDED"
+        else:
+            line += f", without {noun}"
+    return line + "."
 
 
 def _where(finding: Finding) -> str:
