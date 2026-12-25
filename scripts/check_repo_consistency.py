@@ -311,6 +311,16 @@ def check_extras(repo: Repo) -> list[str]:
     return problems
 
 
+@check("readme-links", "README links and images are absolute URLs (PyPI shows the README too)")
+def check_readme_links(repo: Repo) -> list[str]:
+    text = repo.text("README.md")
+    return [
+        f"README.md links to {target!r}, which breaks on PyPI; use an absolute URL"
+        for target in re.findall(r'(?:\]\(|src="|srcset="|href=")([^)"\s]+)', text)
+        if not target.startswith(("https://", "http://", "mailto:", "#"))
+    ]
+
+
 @check("readme-badges", "README workflow badges point at existing workflows")
 def check_readme_badges(repo: Repo) -> list[str]:
     referenced = set(

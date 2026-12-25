@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Releases are published to PyPI (from 0.6.0) by trusted publishing, with the same files and attestations as the GitHub Release; `nox -s package` (and a CI job) checks the built package before a release. README links are absolute, so it reads the same on PyPI.
 - `pdf-probe doctor` reports what the installation can do: versions, the PDF libraries, a self-test scan in the isolated process, what the isolation enforces on this platform, and which optional parts are installed (`--json` too). The installation docs cover pipx, uvx and pip, and the `mcp` extra.
 - A GitHub Action (`uses: maximshilo/pdf-probe@v0.6.0`) that scans PDFs, uploads SARIF to code scanning and fails on a chosen verdict, and a pre-commit hook (`id: pdf-probe`) for staged PDFs. `--no-output` scans without writing Markdown.
 - `pdf-probe hook claude-code`: a Claude Code `PreToolUse` hook that turns every `Read` of a PDF into a read of its sanitised Markdown, with the verdict and a note that the text is data added to Claude's context. PDFs outside the working directory still ask for permission; a PDF that can't be analysed, or reaches `--deny-on`, isn't read; a failing hook blocks the read.

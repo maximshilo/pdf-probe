@@ -14,6 +14,13 @@ fixes.
 | 0.5.x   | ✅        |
 | < 0.5   | ❌        |
 
+## Verifying a release
+
+Every release's sdist and wheel are built once by the release workflow,
+which attests their build provenance on GitHub; the same files are
+published to PyPI by trusted publishing, with attestations. Check a
+download with `gh attestation verify <file> --repo maximshilo/pdf-probe`.
+
 ## Reporting a vulnerability
 
 **Please don't report security vulnerabilities in public issues,

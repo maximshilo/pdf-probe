@@ -69,6 +69,8 @@ pdf-probe = "pdf_probe.__main__:main"
 Homepage = "https://github.com/maximshilo/pdf-probe"
 Repository = "https://github.com/maximshilo/pdf-probe"
 Issues = "https://github.com/maximshilo/pdf-probe/issues"
+Documentation = "https://github.com/maximshilo/pdf-probe/wiki"
+Changelog = "https://github.com/maximshilo/pdf-probe/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 include = ["pdf_probe*"]
