@@ -142,3 +142,21 @@ def test_tables_render_with_escaped_cells(tmp_path: Path) -> None:
     assert cells[3:9] == ["a | b", "12", "---", "<b>x</b>", "13", "# y"]
     children = {child.type for t in tokens for child in t.children or []}
     assert not children & {"html_inline", "link_open", "image"}
+
+
+@pytest.mark.e2e
+def test_rows_drawn_as_one_text_object_become_table_rows(tmp_path: Path) -> None:
+    rows = [("Structure", "Inspected", "Cost"), ("Viaduct", "23", "607,000")]
+    rows += [("Underpass", "15", "104,000"), ("Arch", "17", "710,000")]
+
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        for index, (a, b, c) in enumerate(rows):
+            y = 700 - index * 16
+            gap_a = -(150 - len(a) * 5.5) * 100
+            gap_b = -(110 - len(b) * 5.5) * 100
+            page.add(f"BT /F1 10 Tf 72 {y} Td [({a}) {gap_a:.0f} ({b}) {gap_b:.0f} ({c})] TJ ET")
+
+    result = scan(write_pdf(tmp_path / "rows.pdf", draw), content=True, isolate=False)
+    assert result.content is not None
+    assert "| Structure | Inspected | Cost |" in result.content
+    assert "| Arch | 17 | 710,000 |" in result.content

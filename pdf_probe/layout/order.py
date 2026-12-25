@@ -22,8 +22,11 @@ from collections.abc import Sequence
 
 from pdf_probe.layout.lines import Line
 
-# A gutter is at least this many times the body size wide (and 6 pt).
+# A gutter is at least this many times the body size wide, and at least
+# MIN_GUTTER_POINTS (small print, such as an encyclopedia's 6 pt columns,
+# has gutters of 5 or 6 pt).
 MIN_GUTTER = 0.8
+MIN_GUTTER_POINTS = 3.0
 # At a gutter, at most this share of the region's peak coverage may cross.
 CROSSING_SHARE = 0.35
 # Gutters lie at least this fraction of the region's width from its edges.
@@ -116,7 +119,7 @@ def _candidates(fragments: Sequence[Line], size: float) -> list[Gutter]:
     if not steps:
         return []
     allowance = int(CROSSING_SHARE * max(c for _, _, c in steps))
-    minimum = max(6.0, MIN_GUTTER * size)
+    minimum = max(MIN_GUTTER_POINTS, MIN_GUTTER * size)
     gutters: list[Gutter] = []
     start: float | None = None
     end = 0.0

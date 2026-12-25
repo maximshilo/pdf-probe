@@ -50,9 +50,9 @@ Amount due: 1,200 USD
   - **tables** become GFM tables (the first row as the header): ruled
     tables from their lines, and unruled ones when at least three rows of
     short cells line up in columns. Label/value forms, text in columns
-    and side-by-side lists stay text. Cells that the PDF draws as one
-    piece of text (TeX often draws a whole row that way) stay together in
-    one cell;
+    and side-by-side lists stay text. A row the PDF draws as one piece
+    of text (TeX and report generators often do) is split at the wide
+    gaps between its characters, so its cells come apart too;
   - superscripts and subscripts stay on their line (`x1`, `10−9`);
   - rotated text in the margin (an arXiv stamp, say) comes after the
     page's text;

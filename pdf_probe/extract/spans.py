@@ -24,14 +24,14 @@ import ctypes
 import math
 import re
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 
 from pdf_probe.errors import DecryptionError, PdfProbeError
-from pdf_probe.model import BBox, Color, Page, PageObject, Span
+from pdf_probe.model import BBox, Color, Page, PageObject, Piece, Span
 
 # Font descriptor flags (PDF 32000-1, table 123).
 _FIXED_PITCH = 1
@@ -46,6 +46,12 @@ MONOSPACE_NAME = re.compile(
     re.IGNORECASE,
 )
 """Font names of common fixed-pitch families, for fonts without descriptor flags."""
+# A span whose text averages more than this many ems per character may hold
+# wide gaps (a table row drawn in one text object); gaps wider than
+# PIECE_GAP ems split it into pieces.
+SPREAD = 0.6
+PIECE_GAP = 0.6
+MIN_PIECE_CHARS = 2
 # A text matrix whose axes are this far from perpendicular slants the glyphs.
 SKEW_ITALIC = 0.15
 ROTATION_SNAP = 2.0
@@ -103,6 +109,8 @@ def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
             if obj.type == pdfium_c.FPDF_PAGEOBJ_TEXT:
                 span = _span(obj, to_page, textpage, number, f"p{number}-s{len(spans):04d}", z)
                 if span is not None:
+                    if _spread_out(span):
+                        span = replace(span, pieces=_pieces(obj, span, textpage))
                     spans.append(span)
             elif obj.type in _OBJECT_KINDS:
                 objects.append(_page_object(obj, to_page, z))
@@ -259,6 +267,75 @@ def _rotation(a: float, b: float) -> float:
         if abs(angle - right) <= ROTATION_SNAP:
             return right % 360.0
     return round(angle, 1)
+
+
+def _spread_out(span: Span) -> bool:
+    """Whether the span is much wider than its text needs: it may hold gaps."""
+    text = span.text.strip()
+    if span.rotation != 0 or len(text) < MIN_PIECE_CHARS or span.effective_size <= 0:
+        return False
+    return span.bbox.width / len(text) > SPREAD * span.effective_size
+
+
+def _pieces(obj: pdfium.PdfObject, span: Span, textpage: pdfium.PdfTextPage) -> tuple[Piece, ...]:
+    """The span's text split where its characters leave a wide gap.
+
+    The text page knows each character's box and text object; the span's
+    characters are found from a point inside it, then walked in both
+    directions while they belong to the same object. Spans whose
+    characters can't be found (objects inside forms, say) get no pieces.
+    """
+    raw = textpage.raw
+    target = ctypes.cast(obj.raw, ctypes.c_void_p).value
+    middle = (span.bbox.y0 + span.bbox.y1) / 2
+    index = -1
+    for fraction in (0.02, 0.1, 0.3, 0.5):
+        x = span.bbox.x0 + fraction * span.bbox.width
+        index = pdfium_c.FPDFText_GetCharIndexAtPos(raw, x, middle, 2.0, span.effective_size)
+        if index >= 0 and _object_of(raw, index) == target:
+            break
+        index = -1
+    if index < 0:
+        return ()
+    count = pdfium_c.FPDFText_CountChars(raw)
+    first = index
+    while first > 0 and _object_of(raw, first - 1) in (target, None):
+        first -= 1
+    last = index
+    while last + 1 < count and _object_of(raw, last + 1) in (target, None):
+        last += 1
+    gap = PIECE_GAP * span.effective_size
+    left, right, bottom, top = (ctypes.c_double() for _ in range(4))
+    pieces: list[tuple[list[str], float, float]] = []
+    previous: float | None = None
+    for char in range(first, last + 1):
+        code = pdfium_c.FPDFText_GetUnicode(raw, char)
+        text = chr(code) if 0 < code < 0x110000 else ""
+        if pdfium_c.FPDFText_IsGenerated(raw, char) or not text.strip():
+            if pieces:
+                pieces[-1][0].append(" ")
+            continue
+        if not pdfium_c.FPDFText_GetCharBox(raw, char, left, right, bottom, top):
+            continue
+        if previous is None or left.value - previous > gap:
+            pieces.append(([text], left.value, right.value))
+        else:
+            chars, x0, x1 = pieces[-1]
+            chars.append(text)
+            pieces[-1] = (chars, x0, max(x1, right.value))
+        previous = right.value
+    if len(pieces) < 2:
+        return ()
+    return tuple(
+        Piece("".join(chars).strip(), round(x0, 3), round(x1, 3)) for chars, x0, x1 in pieces
+    )
+
+
+def _object_of(textpage: object, index: int) -> int | None:
+    """The address of the text object character `index` belongs to (None for
+    characters pdfium generated, such as spaces)."""
+    obj = pdfium_c.FPDFText_GetTextObject(textpage, index)
+    return ctypes.cast(obj, ctypes.c_void_p).value if obj else None
 
 
 def _page_object(obj: pdfium.PdfObject, to_page: Matrix, z: int) -> PageObject:
