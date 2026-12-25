@@ -111,6 +111,7 @@ class Page:
     xobjects: dict[str, IndirectObject] = field(default_factory=dict)
     ext_gstates: dict[str, IndirectObject] = field(default_factory=dict)
     properties: dict[str, IndirectObject] = field(default_factory=dict)
+    color_spaces: dict[str, PdfObject] = field(default_factory=dict)
     crop_box: tuple[float, float, float, float] | None = None
 
     def add(self, *operators: str) -> None:
@@ -189,17 +190,24 @@ class PdfBuilder:
             )
         return self._standard_fonts[base]
 
-    def blank_font(self, chars: Sequence[str]) -> tuple[IndirectObject, dict[str, int]]:
-        """A Type3 font whose glyphs draw nothing and have no width, but whose
-        ToUnicode map gives each code a real character. Text drawn with it is
-        invisible on the page yet extracted as `chars`."""
+    def blank_font(
+        self, chars: Sequence[str], width: int = 0
+    ) -> tuple[IndirectObject, dict[str, int]]:
+        """A Type3 font whose glyphs draw nothing and are `width`/1000 em wide
+        (none by default), but whose ToUnicode map gives each code a real
+        character. Text drawn with it is invisible on the page yet extracted
+        as `chars`."""
         codes = {char: index for index, char in enumerate(dict.fromkeys(chars), start=1)}
-        blank_glyph = self._stream(b"0 0 d0")
+        blank_glyph = self._stream(f"{width} 0 d0".encode("ascii"))
         font = DictionaryObject(
             {
                 NameObject("/Type"): NameObject("/Font"),
                 NameObject("/Subtype"): NameObject("/Type3"),
-                NameObject("/FontBBox"): ArrayObject([NumberObject(0)] * 4),
+                NameObject("/FontBBox"): ArrayObject(
+                    [NumberObject(0)] * 4
+                    if not width
+                    else [NumberObject(v) for v in (0, -200, width, 800)]
+                ),
                 NameObject("/FontMatrix"): ArrayObject(
                     [FloatObject(0.001), NumberObject(0), NumberObject(0)]
                     + [FloatObject(0.001), NumberObject(0), NumberObject(0)]
@@ -215,7 +223,7 @@ class PdfBuilder:
                 ),
                 NameObject("/FirstChar"): NumberObject(1),
                 NameObject("/LastChar"): NumberObject(len(codes)),
-                NameObject("/Widths"): ArrayObject([NumberObject(0)] * len(codes)),
+                NameObject("/Widths"): ArrayObject([NumberObject(width)] * len(codes)),
                 NameObject("/Resources"): DictionaryObject(),
                 NameObject("/ToUnicode"): self._stream(
                     _to_unicode_cmap({code: char for char, code in codes.items()})
@@ -331,6 +339,89 @@ class PdfBuilder:
                 "/BitsPerComponent": NumberObject(8),
             },
         )
+
+    def image_mask(self, width: int, height: int, bits: bytes) -> IndirectObject:
+        """A 1-bit stencil mask: painted in the current fill colour where a bit is 0."""
+        return self._stream(
+            bits,
+            {
+                "/Type": NameObject("/XObject"),
+                "/Subtype": NameObject("/Image"),
+                "/Width": NumberObject(width),
+                "/Height": NumberObject(height),
+                "/ImageMask": BooleanObject(True),
+                "/BitsPerComponent": NumberObject(1),
+            },
+        )
+
+    def gray_image_with_alpha(
+        self, width: int, height: int, pixels: bytes, alpha: int
+    ) -> IndirectObject:
+        """A DeviceGray image with a soft mask of constant `alpha` (0-255)."""
+        image = self.gray_image(width, height, pixels)
+        mask = self._stream(
+            bytes([alpha]) * width * height,
+            {
+                "/Type": NameObject("/XObject"),
+                "/Subtype": NameObject("/Image"),
+                "/Width": NumberObject(width),
+                "/Height": NumberObject(height),
+                "/ColorSpace": NameObject("/DeviceGray"),
+                "/BitsPerComponent": NumberObject(8),
+            },
+        )
+        stream = image.get_object()
+        assert isinstance(stream, DecodedStreamObject)
+        stream[NameObject("/SMask")] = mask
+        return image
+
+    def gstate(self, entries: dict[str, PdfObject]) -> IndirectObject:
+        """An ExtGState with `entries` (e.g. `/BM`, `/SMask`)."""
+        state = DictionaryObject({NameObject("/Type"): NameObject("/ExtGState")})
+        for key, value in entries.items():
+            state[NameObject(key)] = value
+        return self._add(state)
+
+    def luminosity_mask(self, gray: float) -> DictionaryObject:
+        """A luminosity soft mask that is `gray` (0: fully transparent, 1: opaque) everywhere."""
+        group = self._stream(
+            f"{gray} g -1000 -1000 3000 3000 re f".encode("ascii"),
+            {
+                "/Type": NameObject("/XObject"),
+                "/Subtype": NameObject("/Form"),
+                "/BBox": _rect(-1000, -1000, 2000, 2000),
+                "/Group": DictionaryObject(
+                    {
+                        NameObject("/S"): NameObject("/Transparency"),
+                        NameObject("/CS"): NameObject("/DeviceGray"),
+                    }
+                ),
+            },
+        )
+        return DictionaryObject(
+            {
+                NameObject("/Type"): NameObject("/Mask"),
+                NameObject("/S"): NameObject("/Luminosity"),
+                NameObject("/G"): group,
+            }
+        )
+
+    def lab_space(self) -> ArrayObject:
+        return ArrayObject(
+            [
+                NameObject("/Lab"),
+                DictionaryObject(
+                    {
+                        NameObject("/WhitePoint"): _rect(0.9505, 1.0, 1.089),
+                        NameObject("/Range"): _rect(-100, 100, -100, 100),
+                    }
+                ),
+            ]
+        )
+
+    def icc_space(self, profile: bytes, components: int = 3) -> ArrayObject:
+        stream = self._stream(profile, {"/N": NumberObject(components)})
+        return ArrayObject([NameObject("/ICCBased"), stream])
 
     def opacity(self, fill_alpha: float) -> IndirectObject:
         return self._add(
@@ -468,6 +559,7 @@ class PdfBuilder:
             ("/XObject", page.xobjects),
             ("/ExtGState", page.ext_gstates),
             ("/Properties", page.properties),
+            ("/ColorSpace", page.color_spaces),
         ):
             if entries:
                 resources[NameObject(key)] = DictionaryObject(
