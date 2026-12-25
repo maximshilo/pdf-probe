@@ -7,9 +7,10 @@ functions escape exactly the characters that can start structure, and
 replace control characters with U+FFFD, while leaving ordinary text
 (citations like `[10]`, `snake_case`, `C#`) as compact as it was.
 
-Bare URLs are left as text: CommonMark doesn't link them, but GitHub-flavoured
-renderers autolink them. Neutralising URLs is planned with the structured
-Markdown (D-012).
+Bare URLs are a special case. CommonMark doesn't link them, but
+GitHub-flavoured renderers autolink them, and an agent's own renderer may
+fetch them. `escape_inline_links` puts each one in a code span, which no
+renderer links or loads (D-012), and escapes the rest as usual.
 """
 
 from __future__ import annotations
@@ -64,6 +65,39 @@ def escape_line_start(text: str) -> str:
         return "\\" + text
     text = _TASK_LIST_MARKER.sub(r"\\[", text)
     return _ORDERED_LIST_MARKER.sub(r"\1\\\2", text)
+
+
+# A URL, `mailto:`/`javascript:`/`data:` reference or `www.` host, without
+# the punctuation that usually ends a sentence after it. Linear: no nested
+# quantifiers. Pipes and backticks end it (they would break a table or the
+# code span).
+_URL = re.compile(
+    r"(?:(?:https?|ftp|file)://|mailto:|javascript:|data:|www\.)"
+    r"[^\s<>\"'`|]*[^\s<>\"'`|.,;:!?)\]}]",
+    re.IGNORECASE,
+)
+
+
+def escape_inline_links(text: str) -> str:
+    """`escape_inline`, with every URL in a code span instead (inert: no
+    renderer links, previews or loads it)."""
+    text = " ".join(text.split())
+    out: list[str] = []
+    position = 0
+    for match in _URL.finditer(text):
+        if match.start() < position:
+            continue
+        end = match.end()
+        url = match.group()
+        # A closing parenthesis that balances one inside the URL is part of it.
+        while end < len(text) and text[end] == ")" and url.count("(") > url.count(")"):
+            url += ")"
+            end += 1
+        out.append(_escape_line(text[position : match.start()]))
+        out.append(f"`{url}`")
+        position = end
+    out.append(_escape_line(text[position:]))
+    return "".join(out)
 
 
 def escape_inline(text: str) -> str:

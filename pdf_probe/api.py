@@ -237,7 +237,9 @@ def _analyse(
     rendered = None
     if content:
         content_options = content_options or ContentOptions()
-        rendered = render_content(document, findings, verdict, _version(), content_options)
+        rendered = render_content(
+            document, findings, verdict, _version(), content_options, sha256=sha256
+        )
     plain = "\n".join(page.pypdf_text for page in document.pages)
     result = ScanResult(
         tool_version="",

@@ -36,7 +36,16 @@ from pdf_probe.errors import PdfProbeError
 from pdf_probe.exit_codes import EXIT_FINDINGS, EXIT_NOT_ANALYSED, EXIT_OK, EXIT_USAGE
 from pdf_probe.io import write_atomic
 from pdf_probe.log import configure as configure_logging
-from pdf_probe.model import HIDDEN_MODES, ContentOptions, Finding, ScanResult, Severity, Tier
+from pdf_probe.model import (
+    HIDDEN_MODES,
+    LINK_MODES,
+    SPOTLIGHT_MODES,
+    ContentOptions,
+    Finding,
+    ScanResult,
+    Severity,
+    Tier,
+)
 from pdf_probe.policy import FAIL_ON_CHOICES, Policy, PolicyError, describe
 from pdf_probe.semantic import RulesError, RuleSet
 from pdf_probe.text import for_terminal, for_terminal_lines
@@ -139,6 +148,25 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "what to do with hidden text in the Markdown: exclude it (default), mark it in "
             "place with <hidden> tags, or include it unmarked (for forensics, never for an agent)"
+        ),
+    )
+    scan_parser.add_argument(
+        "--links",
+        choices=LINK_MODES,
+        default="inert",
+        help=(
+            "URLs in the Markdown: inert (default), in code spans that no renderer links or "
+            "loads; live, as plain text that renderers may turn into links"
+        ),
+    )
+    scan_parser.add_argument(
+        "--spotlight",
+        choices=SPOTLIGHT_MODES,
+        default="off",
+        help=(
+            "mark the document's text as untrusted data: delimit puts it between "
+            "<untrusted-content> tags with an id only this file gets; datamark also replaces "
+            "its spaces with ˆ (costs tokens)"
         ),
     )
     scan_parser.add_argument(
@@ -305,7 +333,9 @@ def _scan(args: argparse.Namespace) -> int:
 
 
 def _content_options(args: argparse.Namespace) -> ContentOptions:
-    return ContentOptions(hidden=args.hidden, nfkc=args.nfkc)
+    return ContentOptions(
+        hidden=args.hidden, links=args.links, spotlight=args.spotlight, nfkc=args.nfkc
+    )
 
 
 def _options(args: argparse.Namespace, policy: Policy) -> dict[str, Any]:
