@@ -105,6 +105,26 @@ def width_of(text: str, size: float, font: str = "regular") -> float:
     return len(text) * size * _EM.get(font, _DEFAULT_EM)
 
 
+# Helvetica's advance widths (Adobe's core-font metrics, per 1000 em) for the
+# characters captions use; anything else counts as a wide letter.
+_HELVETICA = dict(
+    zip(
+        " ,-.:()0123456789" "ABCDEFGHIJKLMNOPQRSTUVWXYZ" "abcdefghijklmnopqrstuvwxyz",
+        [278, 278, 333, 278, 278, 333, 333]
+        + [556] * 10
+        + [667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833]
+        + [722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611]
+        + [556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833]
+        + [556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500],
+        strict=True,
+    )
+)
+
+
+def helvetica_width(text: str, size: float) -> float:
+    return sum(_HELVETICA.get(char, 722) for char in text) * size / 1000
+
+
 def chars_for(width: float, size: float, font: str = "regular") -> int:
     return max(8, int(width / (size * _EM.get(font, _DEFAULT_EM))))
 
@@ -377,6 +397,67 @@ def columns(draft: Draft, rng: random.Random, text: Text) -> None:
         draft.check("order", first, other=second, group=f"columns-{count}")
 
 
+def captions(draft: Draft, rng: random.Random, text: Text) -> None:
+    """Two or three columns over a full-width figure whose short caption ends
+    inside the gutter: nothing stands beside it, so a reader takes it as a
+    band across the columns, although it doesn't cross the gutter. Below,
+    one column has its own figure and a caption inside the column, which
+    stays in that column."""
+    sheet = Sheet(draft.builder)
+    count = rng.choice([2, 2, 3])
+    body = 9.5 if count == 3 else 10.0
+    gutter = 18.0 if count == 3 else 24.0
+    col_width = (WIDTH - gutter * (count - 1)) / count
+    paragraphs = iter(_paragraphs(rng, text, 5 * count, 2))
+    order: list[str] = []
+    # Different captions, so neither answer-key text is found inside the other.
+    band_caption, column_caption = rng.sample(text["captions"], 2)
+
+    def run(figure_column: int | None) -> None:
+        top = sheet.y
+        lowest = top
+        for column in range(count):
+            sheet.y = top
+            x = MARGIN + column * (col_width + gutter)
+            for index in range(2):
+                paragraph = next(paragraphs)
+                sheet.paragraph(paragraph, x=x, width=col_width, size=body)
+                draft.check("present", paragraph, group="captions")
+                order.append(paragraph)
+                if column == figure_column and index == 0:
+                    sheet.y -= 60
+                    sheet.page.add(f"0.85 g {x:.2f} {sheet.y:.2f} {col_width:.2f} 56 re f 0 g")
+                    sheet.paragraph(
+                        column_caption, x=x, width=col_width, size=body - 1.5, font="italic"
+                    )
+                    draft.check("present", column_caption, group="captions")
+                    order.append(column_caption)
+            lowest = min(lowest, sheet.y)
+        sheet.y = lowest - 6
+
+    run(None)
+    sheet.y -= 90
+    sheet.page.add(f"0.85 g {MARGIN:.2f} {sheet.y:.2f} {WIDTH:.2f} 84 re f 0 g")
+    # Ends inside the first gutter, short of the next column: words are
+    # added until the caption is long enough, then its size is set so that
+    # it ends exactly there (Helvetica's metrics are exact).
+    reach = col_width + gutter * rng.uniform(0.3, 0.7)
+    words = band_caption.split()
+    pool = " ".join(text["sentences"]).split()
+    while helvetica_width(" ".join(words), body - 0.5) < reach:
+        words.append(pool[len(words) % len(pool)])
+    caption = " ".join(words)
+    size = reach / helvetica_width(caption, 1.0)
+    sheet.y -= size * 1.25
+    sheet.line(caption, MARGIN, sheet.y, size)
+    sheet.y -= 14
+    draft.check("present", caption, group="captions")
+    order.append(caption)
+    run(rng.randrange(count))
+    for first, second in zip(order, order[1:], strict=False):
+        draft.check("order", first, other=second, group="captions")
+
+
 def furniture(draft: Draft, rng: random.Random, text: Text) -> None:
     """Several pages with a running header, footer and page numbers, and a
     footnote that must stay."""
@@ -611,6 +692,8 @@ RECIPES: dict[str, Recipe] = {
     "cjk": cjk,
     "rtl": rtl,
     "adversarial": adversarial,
+    # Added in 0.7 (P004-T003); last, so the other recipes keep their files.
+    "captions": captions,
 }
 
 

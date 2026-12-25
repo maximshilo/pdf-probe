@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- A short caption under a figure that spans the columns is read between the columns above and below it, as a reader takes it, when it reaches into the gap between columns with nothing beside it; before, it was read as part of the first column. A caption inside one column stays in that column.
 - Text that the page's edge cuts through is treated as off the page when it can't be read: less than half of its height on the page, or what is on the page under 2 pt high (sideways: under 10% of its width). It is reported as `off_page` (or `outside_cropbox`) and left out of the Markdown, so a line drawn across the bottom edge no longer reaches the agent. A line that starts on the page and runs off its side, as overflowing slide text does, is lowered to `low` and also left out.
 
 ### Security
