@@ -371,3 +371,41 @@ def test_a_token_budget_stops_at_a_block_and_says_how_to_read_on(tmp_path: Path)
     tiny = scan(path, options=ContentOptions(max_tokens=1), isolate=False)
     assert tiny.content is not None and tiny.content.startswith("> pdf-probe ")
     assert "stopped at about 1 token: " in tiny.content
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Executive Summary ........................ 1", "Executive Summary … 1"),
+        ("Taxable interest . . . . . 2b", "Taxable interest … 2b"),
+        ("Name: ____________", "Name: …"),
+        ("………… Notes", "… Notes"),
+        ("Wait... what?", "Wait... what?"),
+        ("Version 1.2.3.4 of", "Version 1.2.3.4 of"),
+        ("Total ···· 12", "Total … 12"),
+    ],
+)
+def test_leaders_collapse_to_one_ellipsis(text: str, expected: str) -> None:
+    from pdf_probe.layout.text import collapse_leaders
+
+    assert collapse_leaders(text) == expected
+
+
+@pytest.mark.integration
+def test_spaced_out_list_items_make_a_tight_list_and_leaders_collapse(tmp_path: Path) -> None:
+    # Each bullet is drawn apart from its text, and the items stand far apart,
+    # so the layout finds three one-item lists.
+    items = [f"Item number {n} of a list whose items stand apart" for n in range(1, 4)]
+    path = write_pdf(
+        tmp_path / "list.pdf",
+        lambda b, p: p.add(
+            text("Contents ........................................ 5", y=740),
+            *(text("*", x=72, y=680 - index * 40) for index in range(3)),
+            *(text(item, x=86, y=680 - index * 40) for index, item in enumerate(items)),
+        ),
+    )
+    content = _content(path)
+    assert "Contents … 5" in content
+    listed = "\n".join(f"- Item number {n} of a list whose items stand apart" for n in range(1, 4))
+    assert listed in content

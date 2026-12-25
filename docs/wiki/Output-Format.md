@@ -49,7 +49,11 @@ Amount due: 1,200 USD
     wrapped lines joined and one level of nesting. Letter and roman
     markers are kept as text in a bulleted list, since Markdown numbers
     lists with digits only. One line that merely starts with "1." or "-"
-    stays a paragraph;
+    stays a paragraph. Lists are tight (one line per item, no blank lines
+    between items), however far apart the items stand on the page;
+  - **leaders**: dot leaders and fill-in blanks (four or more `.`, `·`,
+    `…` or `_`, as in "Contents ........ 5" or "Name: ______") become
+    one `…` ("Contents … 5");
   - **tables** become GFM tables (the first row as the header): ruled
     tables from their lines, and unruled ones when at least three rows of
     short cells line up in columns. Label/value forms, text in columns

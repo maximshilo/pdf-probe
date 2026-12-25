@@ -38,7 +38,7 @@ from pdf_probe.layout.paragraphs import (
     paragraph_text,
     paragraphs,
 )
-from pdf_probe.layout.text import strip_invisible
+from pdf_probe.layout.text import collapse_leaders, strip_invisible
 from pdf_probe.markdown import escape_inline, escape_inline_links, escape_line_start
 from pdf_probe.model import (
     ContentOptions,
@@ -448,6 +448,7 @@ class _Writer:
         self.datamark = options.spotlight == "datamark"
 
     def text(self, text: str) -> str:
+        text = collapse_leaders(text)
         escaped = escape_inline(text) if self.links == "live" else escape_inline_links(text)
         return escaped.replace(" ", DATAMARK) if self.datamark else escaped
 
@@ -471,10 +472,19 @@ def _structure(
     rendered = []
     for number, units in split:
         out: list[str] = []
+        previous = ""
         for kind, value in units:
             if kind == "list":
-                out.append(_list(value, vocabulary, writer))  # type: ignore[arg-type]
+                items = _list(value, vocabulary, writer)  # type: ignore[arg-type]
+                if previous == "list":
+                    # Items the layout found in separate blocks (spaced out on
+                    # the page) continue the list: a tight list, one line each.
+                    out[-1] += "\n" + items
+                else:
+                    out.append(items)
+                previous = kind
                 continue
+            previous = kind
             if kind == "table":
                 out.append(_table(value, writer))  # type: ignore[arg-type]
                 continue
