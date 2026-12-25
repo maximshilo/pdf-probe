@@ -30,6 +30,7 @@ from pdf_probe.model import (
     Document,
     ScanResult,
     ScanStats,
+    Severity,
     Tier,
     Verdict,
     from_json,
@@ -130,6 +131,11 @@ def scan(
             analysed = ScanResult.from_json(outcome.value)
         except (ValueError, TypeError, KeyError):
             return _quarantine(base, "the analysis sent back a malformed result", start)
+        problem = inconsistency(analysed, profile=profile, content=content)
+        if problem is not None:
+            return _quarantine(
+                base, f"the analysis sent back an inconsistent result ({problem})", start
+            )
     else:
         try:
             analysed = ScanResult.from_json(
@@ -205,6 +211,47 @@ def page_crops(
         except (ValueError, TypeError):
             continue
     return images
+
+
+def inconsistency(result: ScanResult, *, profile: str, content: bool) -> str | None:
+    """Why the child's answer contradicts itself or the request, or None.
+
+    Cheap checks the parent can make without parsing the PDF itself: they
+    catch a child that is broken or tampered with clumsily. A child taken
+    over by a hostile file could still send a self-consistent false
+    result; only an operating-system sandbox around pdf-probe (the
+    container image) limits what such a child can reach."""
+    if result.verdict.tier is Tier.QUARANTINE or result.error is not None:
+        return "a quarantine verdict without the parent deciding it"
+    if result.profile != profile:
+        return "a different profile"
+    if (result.content is not None) != content:
+        return "content that wasn't asked for" if result.content is not None else "no content"
+    expected = Tier.CLEAN
+    if any(f.severity is Severity.HIGH for f in result.findings):
+        expected = Tier.FLAGGED
+    elif any(f.severity is Severity.MEDIUM for f in result.findings):
+        expected = Tier.REVIEW
+    if result.verdict.tier is not expected:
+        return "a verdict that doesn't follow from its findings"
+    if result.stats.removed_spans > result.stats.spans:
+        return "more spans removed than found"
+    for finding in result.findings:
+        if finding.page is not None and not 1 <= finding.page <= result.pages:
+            return "a finding on a page the document doesn't have"
+        for span_id in finding.span_ids:
+            page = _span_page(span_id)
+            if page is None or not 1 <= page <= result.pages:
+                return "a finding that refers to a span the document doesn't have"
+    return None
+
+
+def _span_page(span_id: str) -> int | None:
+    """The page number in a span id (`p<page>-s<index>`), or None."""
+    head, _, index = span_id.partition("-s")
+    if not head.startswith("p") or not head[1:].isdigit() or not index.isdigit():
+        return None
+    return int(head[1:])
 
 
 def _check_file(path: Path) -> Path:
