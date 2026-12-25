@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.6.0] - 2026-12-25
 
-The first release on PyPI (`pipx install pdf-probe`), and the first built for agents end to end. The Markdown now keeps the document's structure (headings, lists, tables, reading order) and leaves out running headers, footers and page numbers, at a median 97.5% of the plain text's tokens with 99.2% of its words kept on the benchmark's ordinary documents. Agents can read PDFs through an MCP server or a Claude Code hook, CI can scan them with a GitHub Action or a pre-commit hook, and every scan can also produce a JSON, Markdown, HTML or SARIF report. Two changes need attention when upgrading: the Markdown's page markers and the JSON result's schema (see Changed).
+The first release on PyPI (`pipx install pdf-probe`), and the first built for agents end to end. The Markdown now keeps the document's structure (headings, lists, tables, reading order) and leaves out running headers, footers and page numbers, at a median 98.1% of the plain text's tokens with 99.2% of its words kept on the benchmark's ordinary documents. Agents can read PDFs through an MCP server or a Claude Code hook, CI can scan them with a GitHub Action or a pre-commit hook, and every scan can also produce a JSON, Markdown, HTML or SARIF report. Two changes need attention when upgrading: the Markdown's page markers and the JSON result's schema (see Changed).
 
 ### Changed
 

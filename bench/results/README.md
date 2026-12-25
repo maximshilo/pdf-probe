@@ -24,3 +24,8 @@ the run date.
 | `2026-12-25-p003-converters-layout-dev` | pdf-probe (0.6 in development) against MarkItDown, pymupdf4llm, Docling and Marker on the layout corpus's dev split (our own answer keys: home ground for pdf-probe, which was tuned on them) |
 | `2026-12-25-p003-converters-olmocr` | The same tools on the olmOCR-bench subset (362 pages we didn't make; Marker runs its OCR, the others don't) |
 | `2026-12-25-p003-converters-benign` | Tokens (o200k) and word retention of each tool's Markdown on the benign dev split, against pypdf's plain text (Marker not measured: CPU time) |
+| `2026-12-25-p003-frozen-layout-test` | P003's frozen evaluation: pdf-probe 0.6.0 and the four converters on the layout corpus's test split |
+| `2026-12-25-p003-frozen-olmocr` | pdf-probe 0.6.0 on the olmOCR-bench subset, with the other converters' Markdown from `p003-converters-olmocr` re-scored (`--reuse`) |
+| `2026-12-25-p003-frozen-benign`, `-benign-test` | Tokens and word retention of pdf-probe 0.6.0 and the converters on the benign dev split (converters re-scored) and test split |
+| `2026-12-25-p003-frozen-tokens` | pdf-probe 0.6.0's token estimate against `o200k_base` on the benign dev split |
+| `2026-12-25-p003-frozen-dev` | pdf-probe 0.6.0 on every dev split: no detection regression after P003 |
