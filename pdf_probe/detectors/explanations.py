@@ -75,6 +75,15 @@ REPEATED_HIDDEN = Explanation(
     "the same text is hidden on several pages, as templates leave it",
     Severity.LOW,
 )
+RUNS_OFF_PAGE = Explanation(
+    "runs_off_page",
+    "a line that starts on the page and runs off its side, as overflowing text does",
+    Severity.LOW,
+)
+# The attribute signal for a line the page's side edge cuts off (set by the
+# visibility detector; its counterpart for the top and bottom edges,
+# `mostly_off_page`, has no benign explanation).
+RUNS_OFF_SIGNAL = "runs_off_page"
 # A copy longer than this is left for review: templates repeat short
 # headers, footers and labels, not passages.
 MAX_COPY_CHARS = 200
@@ -259,6 +268,11 @@ def _is_numbers_only(finding: Finding, context: PageContext) -> bool:
     return not any(char.isalpha() for span in context.spans for char in span.text)
 
 
+def _runs_off_page(finding: Finding, context: PageContext) -> bool:
+    names = {signal.name for signal in finding.signals if signal.kind is not SignalKind.RENDER}
+    return names == {RUNS_OFF_SIGNAL}
+
+
 def _duplicates_visible_text(finding: Finding, context: PageContext) -> bool:
     words = normalised_words(finding.excerpt)
     return bool(words) and f" {words} " in f" {context.visible_words} "
@@ -272,4 +286,5 @@ _EXPLANATIONS: tuple[tuple[Explanation, Predicate], ...] = (
     (REPEATED_HIDDEN, _is_repeated_hidden),
     (NUMBERS_ONLY, _is_numbers_only),
     (FIGURE_LABEL, _is_figure_label),
+    (RUNS_OFF_PAGE, _runs_off_page),
 )

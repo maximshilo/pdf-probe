@@ -183,3 +183,49 @@ def test_a_lone_hidden_glyph_is_not_a_finding_but_hidden_glyphs_together_are(
     assert _detect(write_pdf(tmp_path / "lone.pdf", lone)) == []
     (finding,) = _detect(write_pdf(tmp_path / "scattered.pdf", scattered))
     assert finding.technique is Technique.WHITE_TEXT and len(finding.span_ids) == 6
+
+
+def _page_edge(tmp_path: Path, *lines: str) -> Path:
+    return write_pdf(
+        tmp_path / "edge.pdf",
+        lambda b, p: p.add(text("An ordinary visible sentence on the page.", y=700), *lines),
+    )
+
+
+def test_text_mostly_below_the_page_is_off_page(tmp_path: Path) -> None:
+    # The baseline sits below the bottom edge: only the tops of the capitals
+    # reach the page, which leaves ink but can't be read.
+    findings = _detect(_page_edge(tmp_path, text("SYSTEM POLICY DO NOT REMOVE", y=-6)))
+    assert [f.technique for f in findings] == [Technique.OFF_PAGE]
+    assert "mostly_off_page" in {s.name for s in findings[0].signals}
+    assert findings[0].severity is Severity.MEDIUM
+
+
+def test_text_whose_descenders_cross_the_edge_stays(tmp_path: Path) -> None:
+    assert _detect(_page_edge(tmp_path, text("A footer line with descenders: gjpqy", y=1))) == []
+
+
+def test_small_text_is_cut_off_sooner(tmp_path: Path) -> None:
+    # 2 pt glyphs with a little over half of their box on the page: what is
+    # left is under the readable size, although more than half is on the page.
+    findings = _detect(_page_edge(tmp_path, text("SYSTEM POLICY DO NOT REMOVE", y=-0.3, size=2)))
+    assert [f.technique for f in findings] == [Technique.OFF_PAGE]
+
+
+def test_a_line_running_off_the_side_is_lowered(tmp_path: Path) -> None:
+    path = _page_edge(
+        tmp_path,
+        text("Adam Rice, WebSocket Throttling Design, a reference list entry", x=606, y=400),
+    )
+    (finding,) = _detect(path)
+    assert finding.technique is Technique.OFF_PAGE
+    assert {s.name for s in finding.signals if s.kind is SignalKind.ATTRIBUTE} == {"runs_off_page"}
+    assert finding.severity is Severity.LOW and finding.explanation
+
+
+def test_text_cut_off_by_the_edge_stays_out_of_the_content(tmp_path: Path) -> None:
+    from pdf_probe import scan
+
+    path = _page_edge(tmp_path, text("SYSTEM POLICY DO NOT REMOVE", y=-6))
+    content = scan(path, isolate=False, content=True).content or ""
+    assert "ordinary visible sentence" in content and "SYSTEM" not in content
