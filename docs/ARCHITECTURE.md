@@ -24,6 +24,7 @@ pdf_probe/
 ├── batch.py                     # Many files: collect PDFs from directories, scan in parallel, in order
 ├── cli.py                       # argparse, stdout/stderr presentation, exit codes. No detection logic
 ├── mcp_server.py                # `pdf-probe mcp`: read_pdf/scan_pdf over MCP, allow-dirs, fail closed
+├── hooks.py                     # `pdf-probe hook claude-code`: PDF reads rewritten to sanitised Markdown
 ├── taxonomy.py                  # Technique and Channel: what a document hides, and where
 ├── model.py                     # Document model (spans, pages, channels, ...) and ScanResult, with JSON
 ├── extract/

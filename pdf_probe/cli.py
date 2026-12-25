@@ -54,7 +54,7 @@ from pdf_probe.report import render as render_report
 from pdf_probe.semantic import RulesError, RuleSet
 from pdf_probe.text import escape_format_characters, for_terminal, for_terminal_lines
 
-COMMANDS = ("scan", "inspect", "mcp")
+COMMANDS = ("scan", "inspect", "mcp", "hook")
 MAX_SUMMARY_LINES = 5
 _COLOURS = {
     Tier.CLEAN: "32",
@@ -282,6 +282,33 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"give up on a file after this long (default: {Limits().timeout:g})",
     )
     _verbosity(mcp_parser)
+
+    hook_parser = commands.add_parser(
+        "hook",
+        help="an agent hook that hands the model sanitised Markdown instead of a PDF",
+        description=(
+            "Run as a Claude Code PreToolUse hook: reads the hook's JSON on stdin and, for a "
+            "Read of a PDF, scans it and rewrites the read to the sanitised Markdown (or denies "
+            "it if the PDF can't be analysed or reaches --deny-on). Other calls pass untouched."
+        ),
+        epilog=(
+            'In .claude/settings.json: {"hooks": {"PreToolUse": [{"matcher": "Read", "hooks": '
+            '[{"type": "command", "command": "pdf-probe hook claude-code", "timeout": 180}]}]}}'
+        ),
+    )
+    hook_parser.add_argument("agent", choices=("claude-code",), help="the agent's hook format")
+    hook_parser.add_argument(
+        "--deny-on",
+        choices=("review", "flagged"),
+        help="deny the read at or above this verdict instead of handing over the Markdown",
+    )
+    hook_parser.add_argument(
+        "--timeout",
+        type=_positive_float,
+        default=Limits().timeout,
+        metavar="SECONDS",
+        help=f"give up on a PDF after this long, and deny the read (default: {Limits().timeout:g})",
+    )
     return parser
 
 
@@ -332,13 +359,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command is None:
         parser.print_help(sys.stderr)
         return EXIT_USAGE
-    if args.verbose:
+    if getattr(args, "verbose", False):
         configure_logging()
     try:
         if args.command == "inspect":
             return _inspect(args)
         if args.command == "mcp":
             return _mcp(args)
+        if args.command == "hook":
+            return _hook(args)
         return _scan(args)
     except UsageError as exc:
         return _error(args, EXIT_USAGE, str(exc))
@@ -644,6 +673,28 @@ def _mcp(args: argparse.Namespace) -> int:
     )
     mcp_server.serve(config)
     return EXIT_OK
+
+
+# ----------------------------------------------------------------- hook
+
+
+def _hook(args: argparse.Namespace) -> int:
+    """Hook output is parsed by the agent: stdout carries only its JSON."""
+    from pdf_probe.hooks import run_claude_code
+
+    try:
+        code, out, err = run_claude_code(
+            sys.stdin.read(),
+            deny_on=Tier(args.deny_on) if args.deny_on else None,
+            timeout=args.timeout,
+        )
+    except Exception as exc:  # exit 2 blocks the tool call: fail closed
+        code, out, err = 2, "", f"pdf-probe hook failed ({type(exc).__name__}: {exc}); blocking"
+    if out:
+        sys.stdout.write(out + "\n")
+    if err:
+        print(for_terminal(err), file=sys.stderr)
+    return code
 
 
 # -------------------------------------------------------------- inspect

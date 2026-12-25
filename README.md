@@ -162,6 +162,10 @@ For agents, `pdf-probe mcp` is an MCP server with `read_pdf` and
 claude mcp add pdf-probe -- pdf-probe mcp --allow-dir ~/Documents
 ```
 
+In Claude Code, a `PreToolUse` hook (`pdf-probe hook claude-code`) can
+also turn every PDF read into a read of its sanitised Markdown; see
+[Agent hooks](https://github.com/maximshilo/pdf-probe/wiki/Agent-Hooks).
+
 From Python:
 
 ```python
