@@ -19,10 +19,11 @@ header and the page markers; neither contains PDF text.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from pdf_probe.layout import Block, Line, Table, body_size, clean_text, page_blocks
+from pdf_probe.layout.furniture import Furniture, find_furniture
 from pdf_probe.layout.headings import LARGER, Headings
 from pdf_probe.layout.lists import Item, split_lists
 from pdf_probe.layout.paragraphs import (
@@ -47,6 +48,11 @@ from pdf_probe.model import (
 )
 
 EMPTY_PAGE = "_No visible text on this page._"
+# Characters of left-out furniture kept in its omission record.
+SAMPLE_CHARS = 80
+# A line this long that is part of a finding's text carries the finding (a
+# page number is part of many paragraphs' text by chance).
+MIN_PROTECTED_CHARS = 12
 
 
 def removed_span_ids(findings: Sequence[Finding]) -> set[str]:
@@ -75,8 +81,8 @@ def render_content(
 ) -> Content:
     """The content Markdown for `document`, with its omissions record."""
     options = options or ContentOptions()
-    markdown = _markdown(document, findings, verdict, version)
-    return Content(markdown, tuple(hidden_omissions(document, findings)))
+    markdown, furniture = _markdown(document, findings, verdict, version)
+    return Content(markdown, tuple(hidden_omissions(document, findings) + furniture))
 
 
 def hidden_omissions(document: Document, findings: Sequence[Finding]) -> list[Omission]:
@@ -102,17 +108,69 @@ def hidden_omissions(document: Document, findings: Sequence[Finding]) -> list[Om
 
 def _markdown(
     document: Document, findings: Sequence[Finding], verdict: Verdict, version: str
-) -> str:
+) -> tuple[str, list[Omission]]:
     removed = removed_span_ids(findings)
-    pages = [
-        (page.number, page_blocks(visible_spans(page, removed), page.objects))
-        for page in document.pages
+    laid_out = [
+        (page, page_blocks(visible_spans(page, removed), page.objects)) for page in document.pages
     ]
+    furniture = find_furniture(laid_out, _protection(findings))
+    pages = [(page.number, _without(blocks, furniture)) for page, blocks in laid_out]
     out = [header(findings, verdict, version)]
     for number, units in _structure(pages):
         out.append(page_marker(number))
         out += units or [EMPTY_PAGE]
-    return "\n\n".join(out) + "\n"
+    return "\n\n".join(out) + "\n", _furniture_omissions(furniture)
+
+
+def _protection(findings: Sequence[Finding]) -> Callable[[Line, int], bool]:
+    """Whether a line carries a finding: one of its spans, or (for visible
+    wording, which has no spans) the finding's text."""
+    spans = {span for finding in findings for span in finding.span_ids}
+    excerpts: dict[int, list[str]] = {}
+    for finding in findings:
+        if finding.page is not None and finding.excerpt:
+            excerpts.setdefault(finding.page, []).append(" ".join(finding.excerpt.split()))
+
+    def protected(line: Line, page: int) -> bool:
+        if any(span.id in spans for span in line.spans):
+            return True
+        text = " ".join(line.text.split())
+        return bool(text) and any(
+            excerpt in text or (len(text) >= MIN_PROTECTED_CHARS and text in excerpt)
+            for excerpt in excerpts.get(page, ())
+        )
+
+    return protected
+
+
+def _without(blocks: Sequence[Block], furniture: Sequence[Furniture]) -> list[Block]:
+    gone = {id(item.line) for item in furniture}
+    kept = []
+    for block in blocks:
+        if block.kind == "table" or not any(id(line) in gone for line in block.lines):
+            kept.append(block)
+            continue
+        lines = tuple(line for line in block.lines if id(line) not in gone)
+        if lines:
+            kept.append(Block(lines, block.bbox, block.kind, block.table))
+    return kept
+
+
+def _furniture_omissions(furniture: Sequence[Furniture]) -> list[Omission]:
+    grouped: dict[tuple[int, str], list[Line]] = {}
+    for item in furniture:
+        grouped.setdefault((item.page, item.reason), []).append(item.line)
+    return [
+        Omission(
+            OmissionKind.FURNITURE,
+            reason,
+            page=page,
+            spans=sum(len(line.spans) for line in lines),
+            chars=sum(len(line.text) for line in lines),
+            sample=lines[0].text[:SAMPLE_CHARS],
+        )
+        for (page, reason), lines in sorted(grouped.items())
+    ]
 
 
 def page_marker(number: int) -> str:

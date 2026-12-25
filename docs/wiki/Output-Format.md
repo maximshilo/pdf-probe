@@ -55,7 +55,13 @@ Amount due: 1,200 USD
     one cell;
   - superscripts and subscripts stay on their line (`x1`, `10−9`);
   - rotated text in the margin (an arXiv stamp, say) comes after the
-    page's text.
+    page's text;
+  - **running headers, footers and page numbers are left out**: lines in
+    the top or bottom tenth of the page that repeat across pages (digits
+    aside), that are a page number ("7", "Page 7 of 20", "vii"), or that
+    carry their page's number like a book's running header. A line that
+    carries a finding is never left out. Each removal is listed in the
+    result's `omissions` (kind `furniture`).
 
   A page with nothing visible says `_No visible text on this page._`.
 - **Hidden text is removed.** Every passage a finding of severity `low` or
