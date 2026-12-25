@@ -166,6 +166,16 @@ In Claude Code, a `PreToolUse` hook (`pdf-probe hook claude-code`) can
 also turn every PDF read into a read of its sanitised Markdown; see
 [Agent hooks](https://github.com/maximshilo/pdf-probe/wiki/Agent-Hooks).
 
+In CI, the GitHub Action scans PDFs and uploads SARIF to code scanning,
+and a pre-commit hook checks staged PDFs (see
+[CI](https://github.com/maximshilo/pdf-probe/wiki/CI)):
+
+```yaml
+- uses: maximshilo/pdf-probe@v0.6.0
+  with:
+    paths: docs
+```
+
 From Python:
 
 ```python

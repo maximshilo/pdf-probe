@@ -266,7 +266,11 @@ def check_python_versions(repo: Repo) -> list[str]:
     return problems
 
 
-@check("workflows", "every action is pinned to a commit SHA; every workflow sets permissions")
+@check(
+    "workflows",
+    "every action (workflows and action.yml) is pinned to a commit SHA; every workflow sets "
+    "permissions",
+)
 def check_workflows(repo: Repo) -> list[str]:
     problems = []
     for name, text in repo.workflows.items():
@@ -280,6 +284,14 @@ def check_workflows(repo: Repo) -> list[str]:
                 problems.append(
                     f".github/workflows/{name}:{number}: '{match.group(1)}' is not pinned to a "
                     "full commit SHA"
+                )
+    action = repo.root / "action.yml"
+    if action.exists():
+        for number, line in enumerate(action.read_text(encoding="utf-8").splitlines(), start=1):
+            match = re.search(r"uses:\s*([^\s#]+)", line)
+            if match and not re.search(r"@[0-9a-f]{40}$", match.group(1)):
+                problems.append(
+                    f"action.yml:{number}: '{match.group(1)}' is not pinned to a full SHA"
                 )
     return problems
 
