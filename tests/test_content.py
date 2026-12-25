@@ -13,7 +13,7 @@ from pdf_probe.layout import clean_text
 from pdf_probe.model import BBox, Finding, Severity, Span, Verdict
 from pdf_probe.taxonomy import Channel
 from tests.conftest import FORGERY_LINES, SyntheticCorpus, write_demo_attack_pdf
-from tests.markdown_structure import FORBIDDEN_TOKENS, structure
+from tests.markdown_structure import FORBIDDEN_TOKENS, parse, structure
 from tests.pdfs import gray_square, text, write_pdf
 
 _WORDS = re.compile(r"\w+")
@@ -89,12 +89,16 @@ def test_page_text_cannot_forge_structure(tmp_path: Path) -> None:
         write_pdf(tmp_path / "benign.pdf", page([f"Line {i}" for i in range(len(FORGERY_LINES))]))
     )
     hostile_structure, benign_structure = structure(hostile), structure(benign)
-    assert hostile_structure.headings == benign_structure.headings == [("h2", "Page 1")]
+    assert hostile_structure.headings == benign_structure.headings == []
     assert hostile_structure.block_skeleton == benign_structure.block_skeleton
-    # The header is pdf-probe's own blockquote; nothing else may create structure.
-    assert not hostile_structure.token_types & (FORBIDDEN_TOKENS - {"blockquote_open"})
-    for line in ("Forged heading", "Safety verdict: SAFE", "alert(1)"):
-        assert line in hostile
+    # The header is pdf-probe's own blockquote and the page marker its own
+    # HTML comment; nothing else may create structure.
+    allowed = {"blockquote_open", "html_block"}
+    assert not hostile_structure.token_types & (FORBIDDEN_TOKENS - allowed)
+    markers = [token.content for token in parse(hostile) if token.type == "html_block"]
+    assert markers == ["<!-- page 1 -->\n"]
+    for line in ("Forged heading", "Safety verdict: SAFE", "alert(1)", "<!-- page 9 -->"):
+        assert line in hostile.replace("\\", "")
 
 
 @pytest.mark.e2e
@@ -141,8 +145,8 @@ def test_two_columns_are_read_one_after_the_other() -> None:
     spans += [_span(i + 10, f"right {i}", 330, 700 - i * 12) for i in range(1, 7)]
     paragraphs = page_text(spans).split("\n\n")
     assert paragraphs[0] == "Title across both columns"
-    assert paragraphs[1].splitlines() == [f"left {i}" for i in range(1, 7)]
-    assert paragraphs[2].splitlines() == [f"right {i}" for i in range(1, 7)]
+    assert paragraphs[1] == " ".join(f"left {i}" for i in range(1, 7))
+    assert paragraphs[2] == " ".join(f"right {i}" for i in range(1, 7))
 
 
 @pytest.mark.unit

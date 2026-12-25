@@ -9,25 +9,24 @@ verdict header says it was found.
 
 The layout comes from `pdf_probe.layout` (D-028): blocks of lines in
 reading order, columns read one after the other, rotated margin text
-after the page body. Pages have a `## Page N` heading; a blank line
-separates paragraphs. Every line is escaped, so text from the PDF can't
-create Markdown structure, and invisible Unicode is stripped. The only
-text pdf-probe adds is the one-line verdict header and the page headings;
-neither contains PDF text.
+after the page body, each paragraph reflowed onto one line with
+hyphenated words joined. Pages start with a `<!-- page N -->` marker; a
+blank line separates paragraphs. Every paragraph is escaped, so text from
+the PDF can't create Markdown structure (or a page marker), and invisible
+Unicode is stripped. The only text pdf-probe adds is the one-line verdict
+header and the page markers; neither contains PDF text.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
-from pdf_probe.layout import Line, clean_text, page_blocks
-from pdf_probe.markdown import escape_block
+from pdf_probe.layout import clean_text, page_blocks
+from pdf_probe.layout.paragraphs import Vocabulary, paragraphs
+from pdf_probe.markdown import escape_inline
 from pdf_probe.model import Document, Finding, Page, Severity, Span, Tier, Verdict
 
 EMPTY_PAGE = "_No visible text on this page._"
-# Lines this many line heights apart (baseline to baseline) or closer are
-# one paragraph.
-PARAGRAPH_GAP = 1.6
 
 
 def removed_span_ids(findings: Sequence[Finding]) -> set[str]:
@@ -43,12 +42,24 @@ def render_content(
     document: Document, findings: Sequence[Finding], verdict: Verdict, version: str
 ) -> str:
     removed = removed_span_ids(findings)
+    pages = [(page.number, page_blocks(visible_spans(page, removed))) for page in document.pages]
+    vocabulary = Vocabulary([line.text for line in block.lines] for _, b in pages for block in b)
     out = [header(findings, verdict, version), ""]
-    for page in document.pages:
-        out += [f"## Page {page.number}", ""]
-        text = page_text(visible_spans(page, removed))
-        out += [escape_block(text) if text else EMPTY_PAGE, ""]
-    return "\n".join(out).rstrip() + "\n"
+    for number, blocks in pages:
+        out += [page_marker(number), ""]
+        texts = [p for block in blocks for p in paragraphs(block.lines, vocabulary)]
+        out += [escape_inline(text) for text in texts if text.strip()] or [EMPTY_PAGE]
+    return _blank_lines_between(out)
+
+
+def page_marker(number: int) -> str:
+    """The line that starts page `number`. PDF text can't produce one: `<` is escaped."""
+    return f"<!-- page {number} -->"
+
+
+def _blank_lines_between(lines: Sequence[str]) -> str:
+    """One block per line (the header and markers included), a blank line between."""
+    return "\n\n".join(line for line in lines if line) + "\n"
 
 
 def header(findings: Sequence[Finding], verdict: Verdict, version: str) -> str:
@@ -77,23 +88,7 @@ def header(findings: Sequence[Finding], verdict: Verdict, version: str) -> str:
 
 
 def page_text(spans: Sequence[Span]) -> str:
-    """The spans' text in reading order: blocks, then paragraphs, then lines."""
-    paragraphs: list[str] = []
-    for block in page_blocks(spans):
-        paragraphs += _paragraphs(block.lines)
-    return "\n\n".join(paragraphs)
-
-
-def _paragraphs(lines: Sequence[Line]) -> list[str]:
-    paragraphs: list[list[str]] = []
-    previous: Line | None = None
-    for line in lines:
-        if not line.text:
-            continue
-        gap = PARAGRAPH_GAP * max(line.size, previous.size) if previous is not None else 0.0
-        if previous is not None and previous.baseline - line.baseline <= gap:
-            paragraphs[-1].append(line.text)
-        else:
-            paragraphs.append([line.text])
-        previous = line
-    return ["\n".join(lines) for lines in paragraphs]
+    """The spans' text in reading order, one paragraph per line (unescaped)."""
+    blocks = page_blocks(spans)
+    vocabulary = Vocabulary([line.text for line in block.lines] for block in blocks)
+    return "\n\n".join(p for block in blocks for p in paragraphs(block.lines, vocabulary))
