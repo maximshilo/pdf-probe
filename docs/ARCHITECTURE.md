@@ -11,7 +11,7 @@ pdf-probe is a library with a thin command line on top. `pdf_probe.scan(path)` d
 3. **Renders** each page twice with pdfium, with and without its text (`render.py`), and measures each span's ink: changed pixels, the largest change, ink per character, the background under it. A per-document time budget bounds the cost; pages past it are a gap.
 4. **Detects** (`detectors/`): every registered detector reads the model (and the render evidence) and returns findings with typed evidence (`Signal`s). Then each detector's optional `refine()` runs; the semantic detector uses it to attach wording evidence to the other detectors' findings.
 5. **Decides** (`policy.py: decide()`): the policy raises findings whose wording reads like an injection, caps `high` to findings with wording *and* another kind of evidence, applies allowlists, and picks the tier. With `content=True`, `content.py` renders the Markdown from the same span list, leaving out the spans of every `low`-or-higher finding; `layout/` puts the remaining spans in reading order (line fragments, then a recursive XY-cut into columns and rows, rotated margin text last) reflows each paragraph onto one line, and finds headings (from font statistics over the whole document), lists and tables (from rules and aligned columns, before the reading order), and leaves out running headers, footers and page numbers; pages are separated by `<!-- page N -->` markers.
-6. The CLI writes the Markdown atomically (`io.py`), prints the path or the JSON on stdout and a summary on stderr, and maps the tier to an exit code (`exit_codes.py`: `0` ok, `1` the verdict reached `--fail-on`, `2` usage, `3` could not analyse).
+6. The CLI writes the Markdown and any `--report` (`report/`) atomically (`io.py`), prints the path or the JSON on stdout and a summary on stderr, and maps the tier to an exit code (`exit_codes.py`: `0` ok, `1` the verdict reached `--fail-on`, `2` usage, `3` could not analyse).
 
 ## Directory map
 
@@ -65,6 +65,9 @@ pdf_probe/
 │   ├── text.py                  # clean_text(), strip_invisible(); script direction
 │   ├── ignorable.py             # Unicode's Default_Ignorable_Code_Point ranges (generated)
 │   └── legacy.py                # The pre-0.6 reading order, still used by the semantic detector
+├── report/                      # Reports about a scan (D-031): render(items, path) by suffix
+│   ├── json_report.py           # .json: the result(s), indented
+│   └── markdown_report.py       # .md: for a person, PDF text escaped or fenced
 ├── markdown.py                  # Escaping untrusted text for Markdown
 ├── tokens.py                    # Token estimates without a tokenizer (D-029)
 ├── text.py                      # Terminal safety: control characters, bidi, line separators
