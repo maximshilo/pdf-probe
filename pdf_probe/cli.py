@@ -137,8 +137,9 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=[],
         help=(
-            "also write a report about the scan; the suffix sets the format: .json (the result) "
-            "or .md (for a person). Repeat for several. With several PDFs, one report covers all"
+            "also write a report about the scan; the suffix sets the format: .json (the result), "
+            ".md (for a person) or .sarif (code scanning). Repeat for several. With several "
+            "PDFs, one report covers all"
         ),
     )
     scan_parser.add_argument(

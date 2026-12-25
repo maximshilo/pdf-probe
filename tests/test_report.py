@@ -133,3 +133,64 @@ def test_the_cli_writes_reports_and_checks_suffixes_first(tmp_path: Path) -> Non
     assert (tmp_path / "r.md").read_text(encoding="utf-8").startswith("# pdf-probe report")
     missing = tmp_path / "no" / "such" / "dir" / "r.md"
     assert main([str(pdf), "--report", str(missing), "-q"]) == 3
+
+
+def _sarif(items: list[ReportItem]) -> dict[str, object]:
+    return json.loads(render(items, "r.sarif"))
+
+
+def test_sarif_has_what_code_scanning_requires() -> None:
+    log = _sarif([ReportItem("docs/doc.pdf", _result())])
+    assert log["version"] == "2.1.0" and str(log["$schema"]).endswith("sarif-2.1.0.json")
+    (run,) = log["runs"]  # type: ignore[misc]
+    driver = run["tool"]["driver"]
+    assert driver["name"] == "pdf-probe" and driver["semanticVersion"]
+    (rule,) = driver["rules"]
+    assert rule["id"] == "white_text" and rule["properties"]["security-severity"] == "8.0"
+    (result,) = run["results"]
+    assert result["ruleId"] == "white_text" and result["level"] == "error"
+    location = result["locations"][0]["physicalLocation"]
+    assert location["artifactLocation"]["uri"] == "docs/doc.pdf"
+    assert location["region"]["startLine"] == 1
+    assert len(result["partialFingerprints"]["pdfProbe/v1"]) == 64
+    assert result["properties"]["page"] == 1 and result["properties"]["excerpt"] == HOSTILE
+    notifications = run["invocations"][0]["toolExecutionNotifications"]
+    assert notifications[0]["message"]["text"] == "render: # budget | exhausted"
+
+
+def test_sarif_messages_hold_no_pdf_text_and_fingerprints_are_stable() -> None:
+    first = _sarif([ReportItem("doc.pdf", _result())])
+    second = _sarif([ReportItem("doc.pdf", _result(excerpt="different text"))])
+    message = first["runs"][0]["results"][0]["message"]["text"]  # type: ignore[index]
+    assert "Fake heading" not in message and "Text in the same colour" in message
+    fingerprint = lambda log: log["runs"][0]["results"][0]["partialFingerprints"]  # noqa: E731
+    assert fingerprint(first) == fingerprint(second)
+
+
+@pytest.mark.parametrize(
+    ("severity", "level"),
+    [
+        (Severity.HIGH, "error"),
+        (Severity.MEDIUM, "warning"),
+        (Severity.LOW, "note"),
+        (Severity.INFO, "none"),
+    ],
+)
+def test_sarif_levels(severity: Severity, level: str) -> None:
+    from dataclasses import replace
+
+    result = _result()
+    result = replace(result, findings=(replace(result.findings[0], severity=severity),))
+    log = _sarif([ReportItem("doc.pdf", result)])
+    assert log["runs"][0]["results"][0]["level"] == level  # type: ignore[index]
+
+
+def test_a_quarantined_file_is_an_error_result_and_an_unsuccessful_run() -> None:
+    quarantined = ScanResult(
+        "0.6.0", "bad.pdf", "b" * 64, 0, "standard", Verdict(Tier.QUARANTINE), error="damaged"
+    )
+    log = _sarif([ReportItem("bad.pdf", quarantined), ReportItem("doc.pdf", _result())])
+    run = log["runs"][0]  # type: ignore[index]
+    assert run["invocations"][0]["executionSuccessful"] is False
+    assert run["results"][0]["ruleId"] == "analysis-failed"
+    assert [a["location"]["uri"] for a in run["artifacts"]] == ["bad.pdf", "doc.pdf"]

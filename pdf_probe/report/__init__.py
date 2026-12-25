@@ -8,6 +8,7 @@ leaves out. Formats come from the output file's suffix:
 |--------|--------|
 | `.json` | the scan result(s), indented |
 | `.md` | a report for a person to read |
+| `.sarif` | SARIF 2.1.0, for code scanning (GitHub's Security tab) |
 
 Every renderer is pure: it formats `ScanResult`s and never opens a PDF.
 Text from the PDF (excerpts, decoded payloads, file names) is untrusted
@@ -36,11 +37,12 @@ Renderer = Callable[[Sequence[ReportItem]], str]
 
 
 def _renderers() -> dict[str, tuple[str, Renderer]]:
-    from pdf_probe.report import json_report, markdown_report
+    from pdf_probe.report import json_report, markdown_report, sarif_report
 
     return {
         ".json": ("json", json_report.render),
         ".md": ("markdown", markdown_report.render),
+        ".sarif": ("sarif", sarif_report.render),
     }
 
 

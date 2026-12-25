@@ -67,7 +67,8 @@ pdf_probe/
 │   └── legacy.py                # The pre-0.6 reading order, still used by the semantic detector
 ├── report/                      # Reports about a scan (D-031): render(items, path) by suffix
 │   ├── json_report.py           # .json: the result(s), indented
-│   └── markdown_report.py       # .md: for a person, PDF text escaped or fenced
+│   ├── markdown_report.py       # .md: for a person, PDF text escaped or fenced
+│   └── sarif_report.py          # .sarif: SARIF 2.1.0 for code scanning
 ├── markdown.py                  # Escaping untrusted text for Markdown
 ├── tokens.py                    # Token estimates without a tokenizer (D-029)
 ├── text.py                      # Terminal safety: control characters, bidi, line separators
