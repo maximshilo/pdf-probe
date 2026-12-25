@@ -13,6 +13,8 @@
 allowed = [
     "Apache-2.0",
     "MIT",
+    # MIT without the attribution clause (cffi, via the mcp extra's cryptography).
+    "MIT-0",
     "MIT-CMU",
     "BSD-2-Clause",
     "BSD-3-Clause",
