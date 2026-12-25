@@ -138,7 +138,39 @@ def repo(tmp_path: Path) -> Path:
     write(tmp_path, "docs/brand/assets.lock", f"# header\nlogo.png logo.svg {digest}\n")
     write(tmp_path, "docs/wiki/Home.md", "See [[Usage]].\n")
     write(tmp_path, "docs/wiki/Usage.md", "Back to [[Start|Home]].\n")
-    write(tmp_path, "docs/wiki/_Sidebar.md", "- [[Home]]\n- [[Usage]]\n- [[Exit-Codes]]\n")
+    write(
+        tmp_path,
+        "docs/wiki/_Sidebar.md",
+        "- [[Home]]\n- [[Usage]]\n- [[Exit-Codes]]\n- [[Coverage]]\n",
+    )
+    write(
+        tmp_path,
+        "pdf_probe/taxonomy.py",
+        """
+        class Technique(StrEnum):
+            WHITE_TEXT = "white_text"
+            NONE = "none"
+
+
+        class Channel(StrEnum):
+            BODY = "body"
+        """,
+    )
+    write(
+        tmp_path,
+        "docs/wiki/Coverage.md",
+        """
+        ## Techniques
+
+        | Technique | How |
+        |---|---|
+        | `white_text` | Rendering. |
+
+        ## Channels
+
+        | `body` | Page text. |
+        """,
+    )
     write(tmp_path, ".github/ISSUE_TEMPLATE/bug.yml", "name: Bug\nlabels: [bug]\nbody: []\n")
     write(tmp_path, ".github/ISSUE_TEMPLATE/config.yml", "blank_issues_enabled: false\n")
     write(tmp_path, ".github/dependabot.yml", "version: 2\nupdates:\n  - labels: [dependencies]\n")
@@ -193,6 +225,23 @@ def _append(repo: Path, relative: str, text: str) -> None:
                 r, "action.yml", "runs:\n  steps:\n    - uses: actions/setup-python@v6\n"
             ),
             "workflows",
+        ),
+        (
+            lambda r: replace(
+                r, "pdf_probe/taxonomy.py", '    NONE = "none"', '    TINY_FONT = "tiny_font"'
+            ),
+            "coverage",
+        ),
+        (lambda r: replace(r, "docs/wiki/Coverage.md", "`white_text`", "`whit_text`"), "coverage"),
+        (lambda r: replace(r, "docs/wiki/Coverage.md", "## Techniques", "## Methods"), "coverage"),
+        (
+            lambda r: replace(
+                r,
+                "docs/wiki/Coverage.md",
+                "## Channels",
+                "| `white_text` | Again. |\n\n## Channels",
+            ),
+            "coverage",
         ),
     ],
 )

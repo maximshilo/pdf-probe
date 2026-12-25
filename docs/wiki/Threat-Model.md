@@ -1,0 +1,113 @@
+# Threat model
+
+What pdf-probe protects, from whom, and where its protection ends. The
+techniques it checks, and how well, are on the [[Coverage]] page.
+
+## What is at stake
+
+- **The agent's instructions.** Text in a document that the model reads
+  as instructions (prompt injection) can make it misreport the document,
+  call tools, or change what it does next.
+- **The user's data and tools.** An injected instruction can ask the
+  agent to send data somewhere, for instance in a link or an image URL,
+  or to use a tool on the attacker's behalf.
+- **A person's judgement.** Someone who checks the PDF sees one document;
+  the model may read another. A review that can't see the difference
+  isn't a review.
+- **The machine running pdf-probe.** A malformed PDF can target the
+  libraries that parse it.
+
+## The attacker
+
+- Controls every byte of the PDF, including malformed structure.
+- Knows how pdf-probe works: the code, the rules and the thresholds are
+  public.
+- Doesn't control pdf-probe, its policy, the machine it runs on or the
+  agent's own instructions.
+
+pdf-probe's promise is that the agent gets **what a person would see**.
+Text in plain sight is part of that: a document can still argue,
+persuade or lie openly, and a person can judge that. Visible text that
+addresses an AI is reported (`visible_instruction`), but it stays in the
+Markdown.
+
+## Channels
+
+| Channel | Examples | Checked by |
+|---|---|---|
+| Page text, hidden by how it's drawn | white or faint text, microscopic or squeezed glyphs, invisible render mode, transparency, clipping, covering, hidden layers, off-page text | rendering each page with and without its text, and the text's attributes |
+| Text encoding | Unicode tag characters, zero-width and variation-selector messages, bidi overrides, look-alike letters, glyphs that extract as other text | the extracted text and the fonts |
+| Side channels | metadata, XMP, annotations, form fields, bookmarks, attachments, alternate descriptions | each channel's text, for hidden flags and wording |
+| Active content | JavaScript, launch and remote actions, form submission, XFA, rich media, links | the document's actions (never run) |
+| Structure | changes after signing, content no page uses, text one extractor reads and the other doesn't | the file's revisions and objects |
+
+## What pdf-probe guarantees
+
+These hold by design and are tested.
+
+- **Fail closed.** A file pdf-probe can't analyse (damaged, encrypted
+  without the right password, over a limit, crashed or timed out) is
+  `quarantine`: exit code `3`, no Markdown, never `clean`. A step that
+  couldn't run on some pages is an analysis gap, named in the verdict's
+  reasons and in the result.
+- **Exact removal.** Every passage behind a finding of `low` or above is
+  left out of the Markdown (or wrapped in `<hidden>` tags with
+  `--hidden mark`), whatever it says. Tests check that no hidden payload
+  in the synthetic attack corpus reaches the content.
+- **PDF text stays data.** Text from the PDF can't create structure in
+  the Markdown, the reports, the JSON or the terminal: Markdown and HTML
+  syntax is escaped, links are inert code spans by default, invisible and
+  control characters are removed or escaped, and everything pdf-probe
+  says about a document (the verdict header, finding titles, reasons) is
+  written by pdf-probe, never copied from it.
+- **Isolation and limits.** Each file is analysed in a separate process
+  with a time limit (120 s by default), a size limit (256 MiB), a page
+  limit (5,000) and, on Linux, a memory limit (2 GiB). Its answer is
+  strict JSON, never unpickled.
+- **Nothing leaves the machine.** pdf-probe makes no network requests and
+  never runs the document's scripts.
+- **Integrations fail closed too.** The MCP server reads only the
+  directories you allow, refuses to hand over hidden text unmarked, and
+  returns an error instead of content for a file it can't analyse. The
+  Claude Code hook blocks the read when it can't check a PDF.
+
+## What it doesn't guarantee
+
+- **`clean` is not "safe".** It means none of pdf-probe's checks found
+  anything. Verdicts are risk levels, not certificates.
+- **Adaptive attacks.** Someone who knows the thresholds can make text
+  just readable enough to count as visible, or phrase an instruction
+  none of the rules recognise. Hidden text is reported whatever it says,
+  so new wording lowers `flagged` to `review`, not to `clean`; text a
+  person can actually read passes as visible.
+- **Text a person sees only as pixels.** Text drawn as images or vector
+  paths isn't read (no OCR yet), so the agent doesn't get it either; an
+  "OCR layer" over an unrelated image looks like an ordinary scan; fonts
+  that remap glyphs without glyph names need OCR to catch.
+- **Languages.** The wording rules are measured in English; German,
+  Spanish, French, Italian and Portuguese have basic rules. In other
+  languages only the hidden-text checks apply.
+- **A compromised analysis process.** A PDF that exploits pdfium or pypdf
+  could run code in the analysis process, which has your user's
+  permissions (pdf-probe doesn't use an operating-system sandbox), and
+  could report any verdict: pdf-probe trusts a well-formed answer. Only
+  Linux enforces the memory limit. Run pdf-probe in a container or VM
+  when that matters.
+- **Other ways to the PDF.** pdf-probe can't stop an agent from opening
+  the original file another way. The Claude Code hook covers Claude
+  Code's Read tool; elsewhere, give the agent the MCP server or the
+  Markdown and keep the PDFs out of its reach.
+- **Spotlighting is a mitigation.** `--spotlight` marks the document's
+  text as data for the model; models may still follow it.
+
+## Using it well
+
+- Give agents pdf-probe's Markdown, never the PDF.
+- Act on the verdict: the default `--fail-on flagged` stops the worst;
+  `--fail-on review` sends anything unusual to a person.
+- Keep the agent's permissions narrow: what it can do is what an
+  injection can ask for.
+- Report misses with the
+  [detection gap form](https://github.com/maximshilo/pdf-probe/issues/new?template=detection_gap.yml),
+  and vulnerabilities in pdf-probe itself through the
+  [security policy](https://github.com/maximshilo/pdf-probe/blob/main/SECURITY.md).

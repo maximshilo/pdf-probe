@@ -9,6 +9,8 @@
 - [[Output format|Output-Format]]
 - [[Exit codes|Exit-Codes]]
 - [[How it works|How-It-Works]]
+- [[Coverage]]
+- [[Threat model|Threat-Model]]
 - [[FAQ]]
 - [[Roadmap]]
 - [[Contributing]]
