@@ -43,6 +43,8 @@ class ToolPin:
     constraints: tuple[str, ...] = ()
     post_install: tuple[tuple[str, ...], ...] = ()
     env: dict[str, str] = field(default_factory=dict)
+    kind: str = "detector"
+    """`detector` (scanned by `run`) or `converter` (PDF to Markdown, for `quality`)."""
 
 
 def load_pins(path: Path = TOOLS_TOML) -> list[ToolPin]:

@@ -561,6 +561,58 @@ in `results/2026-12-25-p003-quality-baseline-{dev,test}` (made with
 `--python` pointing at a 0.5.1 install); the test numbers there were taken
 before any tuning, so they leak nothing.
 
+## Converters and the olmOCR-bench subset: `quality --tool ... --corpus ...`
+
+`bench quality` also scores other PDF-to-Markdown converters, each in its
+own pinned venv (`bench/tools.toml`, `kind = "converter"`; `python -m
+bench tools install markitdown pymupdf4llm docling`) and run as a
+separate process, never imported (D-003: pymupdf4llm is AGPL):
+
+- **MarkItDown** (MIT), `markitdown file.pdf`;
+- **pymupdf4llm** (AGPL), `pymupdf4llm.to_markdown()` in its own process;
+- **Docling** (MIT), CPU, `--no-ocr` (pdf-probe has no OCR; the corpora
+  need none). Its models download into its venv on first use.
+- **Marker**, CPU, its defaults (which include OCR for pages without a
+  usable text layer); measured on the layout and olmOCR corpora, not on
+  the benign corpus, whose long documents take too long on a CPU.
+
+Three corpora (`--corpus`):
+
+- `layout` (our answer keys, above);
+- `olmocr`: 362 single pages from olmOCR-bench (allenai, ODC-BY 1.0),
+  the categories that need neither OCR nor LaTeX: `headers_footers`,
+  `long_tiny_text`, `multi_column`, `table_tests` (at most 100 PDFs each,
+  chosen by a hash of their names), pinned by dataset revision and SHA-256
+  in `corpora/olmocr.jsonl` (`python -m bench fetch olmocr`). Our
+  implementation of its present/absent/order/table checks, with its
+  `max_diffs` edit tolerance; not comparable with its leaderboard. Some
+  `long_tiny_text` pages are scans with no text layer or an OCR layer
+  that differs from the ground truth: no tool measured here can pass
+  those;
+- `benign`: tokens (o200k) of each tool's Markdown against pypdf's plain
+  text, and the share of the plain text's words each keeps.
+
+`--reuse` re-scores Markdown already in `bench/.cache/quality/`. `python -m bench tools install` without names installs every detector *and* converter (Docling and Marker are large); `tools list` shows both.
+
+First comparison (P003-T008, before T025; `results/2026-12-25-p003-converters-*`):
+
+| Corpus | pdf-probe | MarkItDown | pymupdf4llm | Docling | Marker |
+|---|---|---|---|---|---|
+| olmOCR subset, all checks | 38.2% | 28.8% | 46.1% | 67.4% | 72.8% |
+| olmOCR headers/footers (absent) | 43.4% | 40.3% | 39.7% | 92.5% | 88.1% |
+| olmOCR multi-column (order) | 53.7% | 27.9% | 53.5% | 66.2% | 61.7% |
+| olmOCR tables | 29.6% | 22.5% | 58.1% | 67.8% | 73.7% |
+| Benign dev: median tokens vs plain text | 97.5% | 116.5% | 114.9% | 94.2% | – |
+| Benign dev: median word retention | 99.2% | 98.5% | 98.2% | 96.7% | – |
+
+On pages it didn't design, pdf-probe beats MarkItDown everywhere and
+matches pymupdf4llm except on tables, where both model-based converters
+(Docling and Marker use layout models; Marker also OCRs) are far ahead.
+Two gaps explain most of pdf-probe's misses: a single page's running
+header can't be recognised by repetition, and table rows (or two-column
+lines) drawn as one text object can't be split without character
+positions (P003-T025).
+
 ## Token estimate: `tokens`
 
 pdf-probe estimates tokens without a tokenizer (D-029). `python -m bench

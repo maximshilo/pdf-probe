@@ -195,3 +195,41 @@ def test_the_token_fit_solves_least_squares() -> None:
     from bench.tokens import _solve
 
     assert [round(x, 6) for x in _solve([[2.0, 1.0], [1.0, 3.0]], [3.0, 5.0])] == [0.8, 1.4]
+
+
+def test_olmocr_checks() -> None:
+    from bench import olmocr
+
+    text = "Alpha beta gamma. Delta epsilon zeta. Running Header"
+    assert olmocr.evaluate({"type": "present", "text": "beta gamma", "max_diffs": 0}, text, [])
+    assert olmocr.evaluate({"type": "present", "text": "beta gamna", "max_diffs": 1}, text, [])
+    assert not olmocr.evaluate({"type": "present", "text": "beta gamna", "max_diffs": 0}, text, [])
+    absent = {"type": "absent", "text": "running header", "max_diffs": 0, "case_sensitive": False}
+    assert not olmocr.evaluate(absent, text, [])
+    assert olmocr.evaluate({**absent, "first_n": 10}, text, [])
+    order = {"type": "order", "before": "Alpha", "after": "Delta", "max_diffs": 0}
+    assert olmocr.evaluate(order, text, [])
+    assert not olmocr.evaluate({**order, "before": "Delta", "after": "Alpha"}, text, [])
+    table = [[("Name", "Value"), ("Jagger", "23.0"), ("TAM 107", "13.5")]]
+    cell = {
+        "type": "table",
+        "cell": "23.0",
+        "max_diffs": 0,
+        "left": "Jagger",
+        "top_heading": "Value",
+    }
+    assert olmocr.evaluate(cell, "", table)
+    assert not olmocr.evaluate({**cell, "left": "TAM 107"}, "", table)
+
+
+def test_retention_counts_words_and_joins_line_end_hyphens() -> None:
+    assert quality.retention("infor-\nmation about it", "information about it") == 1.0
+    assert quality.retention("a b c d", "a b") == 0.5
+    assert quality.retention("", "anything") == 1.0
+
+
+def test_converter_commands_run_in_their_own_venv_isolated(tmp_path: Path) -> None:
+    for name in ("markitdown", "pymupdf4llm", "docling"):
+        converter = quality.CONVERTERS[name]()
+        command = converter.command(tmp_path / "x.pdf", tmp_path / "x.md")
+        assert command[0].startswith(str(quality.TOOLS_DIR / name)) and command[1] == "-I"

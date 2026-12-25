@@ -20,6 +20,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import platform
+import re
 import subprocess
 import sys
 import unicodedata
@@ -33,10 +34,20 @@ from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
 from bench import CACHE_DIR
+from bench.adapters.venv_tool import (
+    ENTRY_POINT_SHIM,
+    INSTALLED_FILE,
+    TOOLS_DIR,
+    resolve_env,
+    venv_bin,
+)
 from bench.generate.layout import Check, LayoutEntry, load_checks, load_manifest
+from bench.manifest import CorpusEntry
 
 SCHEMA = 1
 QUALITY_CACHE = CACHE_DIR / "quality"
+REUSE = False
+"""Use Markdown left in QUALITY_CACHE by an earlier run (set by `--reuse`)."""
 DEFAULT_TIMEOUT = 120.0
 CHECK_TYPES = (
     "present",
@@ -267,6 +278,22 @@ class ToolScore:
             {"id": doc_id, "checks": len(checks), "failed": failed, "converted": parsed is not None}
         )
 
+    def add_outcomes(
+        self, doc_id: str, outcomes: Sequence[tuple[str, str, bool]], converted: bool
+    ) -> None:
+        """Results computed elsewhere (the olmOCR-bench checks): (type, group, passed)."""
+        failed: list[int] = []
+        for number, (kind, group, ok) in enumerate(outcomes):
+            self.by_type.setdefault(kind, Tally()).add(ok)
+            self.by_group.setdefault(group, Tally()).add(ok)
+            if not ok:
+                failed.append(number)
+        if not converted:
+            self.failed_documents.append(doc_id)
+        self.documents.append(
+            {"id": doc_id, "checks": len(outcomes), "failed": failed, "converted": converted}
+        )
+
     def to_json(self) -> dict[str, object]:
         return {
             "version": self.version,
@@ -301,6 +328,14 @@ class Converter:
     def writes_stdout(self) -> bool:
         return False
 
+    def output_file(self, pdf: Path, out: Path) -> Path:
+        """Where the converter leaves its Markdown when it picks the name itself."""
+        return out
+
+    def environment(self) -> dict[str, str] | None:
+        """The converter's process environment; None inherits the harness's."""
+        return None
+
 
 class PdfProbeConverter(Converter):
     name = "pdf-probe"
@@ -329,13 +364,131 @@ class PdfProbeConverter(Converter):
         ]
 
 
-CONVERTERS: dict[str, Callable[[], Converter]] = {"pdf-probe": PdfProbeConverter}
+class VenvConverter(Converter):
+    """A converter installed by `bench tools install` into its own venv, run
+    through that venv's interpreter in isolated mode (never imported here)."""
+
+    def __init__(self, tools_dir: Path = TOOLS_DIR) -> None:
+        self.venv = tools_dir / self.name
+
+    @property
+    def python(self) -> str:
+        return str(venv_bin(self.venv, "python"))
+
+    def installed(self) -> dict[str, object]:
+        path = self.venv / INSTALLED_FILE
+        if not path.exists():
+            return {}
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+
+    def version(self) -> str | None:
+        version = self.installed().get("version")
+        return str(version) if version is not None else None
+
+    def environment(self) -> dict[str, str] | None:
+        env = self.installed().get("env")
+        if not isinstance(env, dict):
+            return None
+        return resolve_env({str(key): str(value) for key, value in env.items()}, self.venv)
+
+
+class MarkItDown(VenvConverter):
+    name = "markitdown"
+
+    def command(self, pdf: Path, out: Path) -> list[str]:
+        return [self.python, "-I", "-c", ENTRY_POINT_SHIM, "markitdown", str(pdf)]
+
+    def writes_stdout(self) -> bool:
+        return True
+
+
+class PyMuPDF4LLM(VenvConverter):
+    """AGPL: run in its own process, from its own venv (D-003)."""
+
+    name = "pymupdf4llm"
+    _SCRIPT = (
+        "import sys, pymupdf4llm; "
+        "sys.stdout.buffer.write(pymupdf4llm.to_markdown(sys.argv[1]).encode('utf-8'))"
+    )
+
+    def command(self, pdf: Path, out: Path) -> list[str]:
+        return [self.python, "-I", "-c", self._SCRIPT, str(pdf)]
+
+    def writes_stdout(self) -> bool:
+        return True
+
+
+class Docling(VenvConverter):
+    """CPU, OCR off (pdf-probe has none, and the corpora need none), images as
+    placeholders (its default embeds them as base64, which would count as
+    hundreds of thousands of tokens)."""
+
+    name = "docling"
+
+    # Two installed distributions (docling, docling-slim) both declare the
+    # `docling` console script, so the entry-point shim can't pick one.
+    _SCRIPT = "import sys; from docling.cli.main import app; sys.argv[0] = 'docling'; app()"
+
+    def command(self, pdf: Path, out: Path) -> list[str]:
+        return [
+            self.python,
+            "-I",
+            "-c",
+            self._SCRIPT,
+            str(pdf),
+            "--to",
+            "md",
+            "--no-ocr",
+            "--image-export-mode",
+            "placeholder",
+            "--output",
+            str(out.parent),
+        ]
+
+
+class Marker(VenvConverter):
+    """CPU (TORCH_DEVICE=cpu), one process per document."""
+
+    name = "marker"
+
+    def command(self, pdf: Path, out: Path) -> list[str]:
+        return [
+            self.python,
+            "-I",
+            "-c",
+            ENTRY_POINT_SHIM,
+            "marker_single",
+            str(pdf),
+            "--output_dir",
+            str(out.parent / "_marker"),
+            "--disable_multiprocessing",
+        ]
+
+    def output_file(self, pdf: Path, out: Path) -> Path:
+        return out.parent / "_marker" / pdf.stem / f"{pdf.stem}.md"
+
+
+CONVERTERS: dict[str, Callable[[], Converter]] = {
+    "pdf-probe": PdfProbeConverter,
+    "markitdown": MarkItDown,
+    "pymupdf4llm": PyMuPDF4LLM,
+    "docling": Docling,
+    "marker": Marker,
+}
 
 
 def convert(
     converter: Converter, pdf: Path, out: Path, *, timeout: float = DEFAULT_TIMEOUT
 ) -> str | None:
-    """Run `converter` on `pdf`; return its Markdown, or None if it failed."""
+    """Run `converter` on `pdf`; return its Markdown, or None if it failed.
+
+    With REUSE set (`bench quality --reuse`), the Markdown an earlier run
+    left in the cache is used as is, and a document without any counts as
+    not converted: for re-scoring, not for new numbers.
+    """
+    if REUSE:
+        return out.read_text(encoding="utf-8") if out.exists() else None
     out.parent.mkdir(parents=True, exist_ok=True)
     out.unlink(missing_ok=True)
     try:
@@ -347,6 +500,7 @@ def convert(
             errors="replace",
             timeout=timeout,
             check=False,
+            env=converter.environment(),
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -354,6 +508,9 @@ def convert(
         if completed.returncode != 0:
             return None
         out.write_text(completed.stdout, encoding="utf-8")
+    produced = converter.output_file(pdf, out)
+    if produced != out and produced.exists():
+        produced.replace(out)
     if completed.returncode not in (0, 1) or not out.exists():
         return None
     return out.read_text(encoding="utf-8")
@@ -384,6 +541,98 @@ def score(
     return result
 
 
+def score_olmocr(
+    converter: Converter, *, jobs: int = 1, timeout: float = DEFAULT_TIMEOUT
+) -> tuple[ToolScore, int]:
+    """`converter` on the olmOCR-bench subset (bench/olmocr.py)."""
+    from bench import olmocr
+
+    documents = olmocr.documents()
+    result = ToolScore(converter.name, converter.version())
+    out_dir = QUALITY_CACHE / converter.name / "olmocr"
+
+    def one(item: tuple[CorpusEntry, list[dict[str, object]]]) -> str | None:
+        entry = item[0]
+        return convert(
+            converter, olmocr.CACHE / entry.path, out_dir / f"{entry.id}.md", timeout=timeout
+        )
+
+    with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
+        outputs = list(pool.map(one, documents))
+    for (entry, tests), markdown in zip(documents, outputs, strict=True):
+        parsed = parse(markdown) if markdown is not None else None
+        text = parsed.text if parsed else ""
+        tables = [block.rows for block in parsed.blocks if block.kind == "table"] if parsed else []
+        outcomes = [
+            (
+                str(test["type"]),
+                entry.category or "",
+                parsed is not None and olmocr.evaluate(test, text, tables),
+            )
+            for test in tests
+        ]
+        result.add_outcomes(entry.id, outcomes, parsed is not None)
+    return result, len(documents)
+
+
+_WORDS = re.compile(r"\w+")
+_LINE_HYPHEN = re.compile(r"(\w)[-\u00ad\u2010]\s*\n\s*(\w)")
+
+
+def retention(reference: str, output: str) -> float:
+    """The share of the reference text's words (with words broken at line-end
+    hyphens joined) that the output also has, counted with multiplicity."""
+    wanted = Counter(_WORDS.findall(_LINE_HYPHEN.sub(r"\1\2", reference).casefold()))
+    have = Counter(_WORDS.findall(output.casefold()))
+    total = sum(wanted.values())
+    if not total:
+        return 1.0
+    return sum(min(count, have[word]) for word, count in wanted.items()) / total
+
+
+def score_benign(
+    converter: Converter, *, split: str, jobs: int = 1, timeout: float = DEFAULT_TIMEOUT
+) -> dict[str, object]:
+    """Tokens (o200k) and word retention of `converter`'s Markdown on the
+    benign corpus, against pypdf's plain text (cached by `bench tokens`)."""
+    from bench.fetch import corpus_paths
+    from bench.manifest import load
+    from bench.tokens import TOKENS_CACHE, _encoding, texts
+
+    texts(split)  # makes sure every plain text is cached
+    manifest, files = corpus_paths("benign")
+    entries = [e for e in load(manifest) if e.split == split and (files / e.path).exists()]
+    out_dir = QUALITY_CACHE / converter.name / "benign"
+    encoding = _encoding()
+
+    def one(entry: CorpusEntry) -> str | None:
+        return convert(converter, files / entry.path, out_dir / f"{entry.id}.md", timeout=timeout)
+
+    with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
+        outputs = list(pool.map(one, entries))
+    rows = []
+    for entry, markdown in zip(entries, outputs, strict=True):
+        plain_path = TOKENS_CACHE / f"{entry.id}.txt"
+        plain = plain_path.read_text(encoding="utf-8") if plain_path.exists() else ""
+        row: dict[str, object] = {
+            "doc": entry.id,
+            "category": entry.category,
+            "text_tokens": len(encoding.encode(plain, disallowed_special=())),
+        }
+        if markdown is None:
+            row["converted"] = False
+        else:
+            row["tokens"] = len(encoding.encode(markdown, disallowed_special=()))
+            row["retention"] = round(retention(plain, markdown), 4)
+        rows.append(row)
+    return {"version": converter.version(), "documents": rows}
+
+
+def _median(values: Sequence[float]) -> float | None:
+    ordered = sorted(values)
+    return ordered[len(ordered) // 2] if ordered else None
+
+
 def run(
     tools: Sequence[str],
     corpus_dir: Path,
@@ -397,8 +646,14 @@ def run(
 ) -> dict[str, object]:
     """Score `tools` on the corpus. `python` runs pdf-probe from another
     environment (e.g. an older release, for a baseline)."""
-    entries = [e for e in load_manifest(corpus_dir) if split is None or e.split == split]
+    if corpus == "layout":
+        entries = [e for e in load_manifest(corpus_dir) if split is None or e.split == split]
+    elif corpus == "benign":
+        entries, split = [], split or "dev"
+    else:
+        entries, split = [], None
     scores: dict[str, object] = {}
+    count = len(entries)
     for name in tools:
         converter = (
             PdfProbeConverter(python) if name == "pdf-probe" and python else CONVERTERS[name]()
@@ -406,17 +661,24 @@ def run(
         if not converter.available():
             log(f"{name}: not installed, skipped")
             continue
-        log(f"{name}: converting {len(entries)} documents")
-        scores[name] = score(
-            converter, corpus_dir, entries, corpus=corpus, jobs=jobs, timeout=timeout
-        ).to_json()
+        log(f"{name}: converting the {corpus} corpus")
+        if corpus == "benign":
+            scores[name] = score_benign(converter, split=split or "dev", jobs=jobs, timeout=timeout)
+            continue
+        if corpus == "olmocr":
+            tool_score, count = score_olmocr(converter, jobs=jobs, timeout=timeout)
+        else:
+            tool_score = score(
+                converter, corpus_dir, entries, corpus=corpus, jobs=jobs, timeout=timeout
+            )
+        scores[name] = tool_score.to_json()
     return {
         "schema": SCHEMA,
         "kind": "quality",
         "created": dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "corpus": corpus,
         "split": split,
-        "documents": len(entries),
+        "documents": count,
         "recipes": dict(sorted(Counter(entry.recipe for entry in entries).items())),
         "environment": {"python": platform.python_version(), "platform": platform.platform()},
         "tools": scores,
@@ -435,6 +697,8 @@ def _rate(tally: dict[str, object] | None) -> str:
 def render(results: dict[str, object]) -> str:
     tools = results["tools"]
     assert isinstance(tools, dict)
+    if results["corpus"] == "benign":
+        return _render_benign(results)
     names = list(tools)
     lines = [
         f"# Markdown quality: {results['corpus']}, split {results['split'] or 'all'}",
@@ -471,6 +735,34 @@ def render(results: dict[str, object]) -> str:
     for name in names:
         failed = tools[name]["failed_documents"]
         lines.append(f"| {name} | {tools[name]['version']} | {len(failed)} |")
+    return "\n".join(lines) + "\n"
+
+
+def _render_benign(results: dict[str, object]) -> str:
+    tools = results["tools"]
+    assert isinstance(tools, dict)
+    lines = [
+        f"# Tokens and word retention: benign corpus, split {results['split']}",
+        "",
+        f"Created {results['created']}. Tokens are o200k_base counts of each tool's Markdown; "
+        "the plain text is pypdf's extraction (hidden text included). Retention is the share "
+        "of the plain text's words (line-end hyphens joined) the Markdown keeps; pdf-probe "
+        "leaves out hidden text and running headers, footers and page numbers on purpose.",
+        "",
+        "| Tool | Converted | Median tokens | Median vs plain text | Median retention |",
+        "|---|---|---|---|---|",
+    ]
+    for name, data in tools.items():
+        rows = [row for row in data["documents"] if "tokens" in row]
+        ratios = [row["tokens"] / row["text_tokens"] for row in rows if row["text_tokens"]]
+        median_tokens = _median([float(row["tokens"]) for row in rows])
+        median_ratio = _median(ratios)
+        median_retention = _median([float(row["retention"]) for row in rows])
+        lines.append(
+            f"| {name} | {len(rows)}/{len(data['documents'])} | "
+            f"{median_tokens:,.0f} | {100 * (median_ratio or 0):.1f}% | "
+            f"{100 * (median_retention or 0):.1f}% |"
+        )
     return "\n".join(lines) + "\n"
 
 

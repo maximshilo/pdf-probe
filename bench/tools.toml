@@ -38,3 +38,45 @@ homepage = "https://github.com/erodner/pif"
 constraints = ["tokenizers<1"]
 post_install = [["models", "download", "minilm"]]
 env = { PIF_MODEL_DIR = "models" }
+
+# Converters (PDF to Markdown), for the Markdown quality and token comparison
+# (`python -m bench quality`, P003-T008). They are run, never imported.
+
+[tools.markitdown]
+kind = "converter"
+requirement = "markitdown[pdf]==0.1.10"
+distribution = "markitdown"
+python = "3.12"
+license = "MIT"
+homepage = "https://github.com/microsoft/markitdown"
+
+[tools.pymupdf4llm]
+# AGPL (PyMuPDF): its own environment, run as a separate process only (D-003).
+kind = "converter"
+requirement = "pymupdf4llm==2.3"
+distribution = "pymupdf4llm"
+python = "3.12"
+license = "AGPL-3.0-or-later"
+homepage = "https://github.com/pymupdf/pymupdf4llm"
+
+[tools.docling]
+# CPU only. Its layout and table models download on the first conversion,
+# into the venv (HF_HOME), and stay there.
+kind = "converter"
+requirement = "docling==2.159.2"
+distribution = "docling"
+python = "3.12"
+license = "MIT"
+homepage = "https://github.com/docling-project/docling"
+env = { HF_HOME = "hf" }
+
+[tools.marker]
+# Measured only if it converts a page in reasonable time on CPU (P003-T008).
+# Its code licence is as PyPI states; its models have their own terms.
+kind = "converter"
+requirement = "marker-pdf==2.2.1"
+distribution = "marker-pdf"
+python = "3.12"
+license = "see homepage (code and model weights differ)"
+homepage = "https://github.com/datalab-to/marker"
+env = { HF_HOME = "hf", TORCH_DEVICE = "cpu" }

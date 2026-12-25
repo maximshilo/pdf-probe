@@ -286,9 +286,13 @@ class TestInstall:
         from bench.tools import load_pins
 
         pins = {pin.name: pin for pin in load_pins()}
-        assert set(pins) == {"palimpsesto", "prompt-guard", "pif"}
+        detectors = {name for name, pin in pins.items() if pin.kind == "detector"}
+        converters = {name for name, pin in pins.items() if pin.kind == "converter"}
+        assert detectors == {"palimpsesto", "prompt-guard", "pif"}
+        assert converters == {"markitdown", "pymupdf4llm", "docling", "marker"}
         assert all("==" in p.requirement or "@" in p.requirement for p in pins.values())
         assert pins["pif"].license.startswith("AGPL")
+        assert pins["pymupdf4llm"].license.startswith("AGPL")
         assert "[ml,ocr]" in pins["pif"].requirement and pins["pif"].post_install
 
 
