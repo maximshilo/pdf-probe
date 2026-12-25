@@ -62,7 +62,8 @@ pdf_probe/
 │   ├── lists.py                 # Bullet and numbered list items from line markers
 │   ├── tables.py                # Ruled tables (from thin path objects) and aligned whitespace tables
 │   ├── furniture.py             # Running headers, footers and page numbers (left out, recorded)
-│   ├── text.py                  # clean_text(): invisible characters out; script direction
+│   ├── text.py                  # clean_text(), strip_invisible(); script direction
+│   ├── ignorable.py             # Unicode's Default_Ignorable_Code_Point ranges (generated)
 │   └── legacy.py                # The pre-0.6 reading order, still used by the semantic detector
 ├── markdown.py                  # Escaping untrusted text for Markdown
 ├── tokens.py                    # Token estimates without a tokenizer (D-029)

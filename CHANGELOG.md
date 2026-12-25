@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `--hidden mark` keeps hidden text in the Markdown where it is on the page, inside `<hidden reason="...">` tags, so you can see what was hidden in context; `--hidden include` keeps it unmarked, for forensics (the header says so). The default stays `exclude`. `--nfkc` applies NFKC normalisation to the Markdown.
+- The Markdown drops every default-ignorable Unicode character (variation selectors, Hangul fillers, invisible operators and the rest, not only tags, zero-width characters and bidi controls), keeping joiners between letters and emoji presentation selectors; what is dropped is recorded as an `invisible_characters` omission.
 - `pdf_probe.ContentOptions` and `scan(options=...)`, for the ways of writing the Markdown that follow in this release; `pdf_probe.Omission` and `OmissionKind` for the omissions record.
 - The benchmark compares pdf-probe's Markdown with other converters (`python -m bench quality --tool markitdown,pymupdf4llm,docling,marker`), each installed in its own pinned environment and run as a separate process, on the layout corpus, a pinned olmOCR-bench subset (`python -m bench fetch olmocr`; 362 single pages that need neither OCR nor LaTeX) and the benign corpus (tokens and word retention).
 - `python -m bench tokens` measures pdf-probe's token estimate against `o200k_base` (`tiktoken` joins the `bench` extra) and fits its weights.

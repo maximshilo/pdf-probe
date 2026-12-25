@@ -81,7 +81,7 @@ invoice.md
 
 <!-- page 1 -->
 
-Quarterly Invoice
+# Quarterly Invoice
 
 Amount due: 1,200 USD
 ```
@@ -138,6 +138,7 @@ pdf-probe scan --json -j 8 inbox/       # a folder, recursively: one JSON line p
 | `--output-dir DIR`, `-j N` | With several PDFs or a directory: where to write the Markdown files, and how many to scan at once. |
 | `--json` | Print the result as JSON on stdout; no Markdown unless `-o` is given. |
 | `--fail-on {review,flagged,never}` | Exit with `1` at or above this verdict. Default: `flagged`. |
+| `--hidden {exclude,mark,include}` | Hidden text in the Markdown: left out (default), kept in `<hidden>` tags, or kept unmarked (forensics only). |
 | `--profile {fast,standard,thorough}` | `fast` skips rendering; `standard` is the default. |
 | `--policy FILE`, `--rules FILE` | A [policy](docs/policy.example.toml) (thresholds, allowlists) and extra wording rules. |
 | `--password PASSWORD` | Password for encrypted PDFs (never written to logs or command lines). |

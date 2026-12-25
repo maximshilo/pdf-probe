@@ -155,3 +155,15 @@ def test_layout_is_fast_on_glyph_per_span_pages() -> None:
 def test_ordering_is_deterministic() -> None:
     spans = _column("a", 72, 700, 6) + _column("b", 330, 700, 6)
     assert _texts(spans) == _texts(list(reversed(spans)))
+
+
+def test_the_ignorable_table_is_sorted_and_has_the_known_members() -> None:
+    from pdf_probe.layout.ignorable import RANGES, is_ignorable
+
+    assert all(a[1] < b[0] for a, b in zip(RANGES, RANGES[1:], strict=False))
+    for char in "\u00ad\u034f\u061c\u115f\u180e\u200b\u200f\u2060\u3164\ufe0f\ufeff\uffa0":
+        assert is_ignorable(char), hex(ord(char))
+    for char in ("\U000e0001", "\U000e0100", "\U0001bca0"):
+        assert is_ignorable(char), hex(ord(char))
+    for char in "a \u0600\u06dd\u2000\u0009":
+        assert not is_ignorable(char), hex(ord(char))

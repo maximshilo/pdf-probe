@@ -41,6 +41,8 @@ MAX_CHARS = 120
 MAX_LINES = 2
 # A style holding more than this share of the document's text is body text.
 MAX_STYLE_SHARE = 0.35
+# ...except in a document this short, where a title alone can be that much.
+SHORT_DOCUMENT = 2000
 # On a page where candidates are more than this share of the text, only
 # the page's largest candidate style counts.
 MAX_PAGE_SHARE = 0.34
@@ -118,7 +120,11 @@ class Headings:
         shares = Counter[Style]()
         for candidate in candidates:
             shares[candidate.style] += candidate.chars
-        allowed = {style for style, chars in shares.items() if chars <= MAX_STYLE_SHARE * total}
+        allowed = {
+            style
+            for style, chars in shares.items()
+            if total < SHORT_DOCUMENT or chars <= MAX_STYLE_SHARE * total
+        }
         page_chars = {number: sum(_chars(g) for g in groups) for number, groups in pages}
         contents = {number for number, groups in pages if _contents_page(groups)}
         crowded: dict[int, Style] = {}

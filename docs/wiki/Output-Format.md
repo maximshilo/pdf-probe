@@ -11,7 +11,7 @@ pipelines and people (`--json`, or `ScanResult` in Python).
 
 <!-- page 1 -->
 
-Quarterly Invoice
+# Quarterly Invoice
 
 Amount due: 1,200 USD
 ```
@@ -70,8 +70,19 @@ Amount due: 1,200 USD
   would still read (the OCR layer over a scanned page) is kept.
   Instruction-like text that is plainly visible is kept too, because a
   person sees it; the header tells the agent it was found.
-- **Invisible Unicode is stripped** (tag characters, zero-width
-  characters, bidi controls, soft hyphens).
+- **Invisible Unicode is stripped**: every character Unicode calls
+  default-ignorable (tag characters, zero-width characters, bidi and other
+  format controls, variation selectors, Hangul fillers, soft hyphens),
+  except joiners between letters and an emoji's presentation selector.
+  Anything stripped other than soft hyphens is listed in the result's
+  `omissions` (kind `invisible_characters`); hidden messages encoded in
+  such characters are findings.
+- **Hidden text, other modes** (`--hidden`): `mark` keeps each hidden
+  passage where it is, as
+  `<hidden reason="text in the same colour as its background">…</hidden>`
+  (the text inside is escaped like all PDF text, so it can't close the
+  tag); `include` keeps it unmarked, and the header says
+  `Hidden content INCLUDED, unmarked (forensic mode)`.
 - **No metadata, paths or timestamps.** The same PDF always produces the
   same Markdown.
 
