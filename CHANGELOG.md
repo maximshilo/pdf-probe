@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **The JSON result is schema 2.** It adds `omissions` (what the Markdown leaves out and why: hidden passages with the finding behind each, and, as later changes add them, running headers and footers, truncation, pages outside a range), `options` (how the Markdown was written) and two token counts in `stats`: `content_tokens` for the Markdown and `text_tokens` for the document's plain extracted text. `ScanResult.from_json` reads schema 2 only; code that reads pdf-probe's JSON should check `schema`. Token counts are estimates (no tokenizer is shipped or downloaded), within 10% of `o200k_base` on 92% of the benchmark's ordinary documents.
+- After writing the Markdown, the summary on stderr says what it costs: `Wrote report.md: ≈9,700 tokens (plain text ≈10,000), without 5 hidden passages.`
 - **The Markdown's format changed.** Pages start with a `<!-- page N -->` marker instead of a `## Page N` heading, so the document's own headings can come through. Each paragraph is one line, however the PDF wrapped it, and words broken by a hyphen at a line end are joined again (the hyphen stays in words such as "English-to-German"; Chinese, Japanese and Thai lines are joined without spaces). Together this cuts the Markdown by 2–8% in tokens on ordinary documents. Tools that split the Markdown at `## Page` headings need to split at the markers instead.
 - The Markdown has tables. Ruled tables, and unruled ones whose short cells line up in columns over at least three rows, become GFM tables with every cell escaped; label/value forms, text in columns and side-by-side lists stay text.
 - The Markdown has headings and lists. Titles and section headings, recognised from their size and weight, become `#` to `####` headings (numbering such as "2.1" sets the level), and bulleted or numbered lists become Markdown lists with their wrapped lines joined. Text from the PDF is still escaped inside them.
@@ -15,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `pdf_probe.ContentOptions` and `scan(options=...)`, for the ways of writing the Markdown that follow in this release; `pdf_probe.Omission` and `OmissionKind` for the omissions record.
+- `python -m bench tokens` measures pdf-probe's token estimate against `o200k_base` (`tiktoken` joins the `bench` extra) and fits its weights.
 - `pdf-probe inspect` shows each span's weight and style (`bold`, `italic`, `monospace`) and the direction of its baseline (`rotation`, in degrees). TeX's typewriter fonts (`SFTT`) now count as monospace, so instructions quoted in them are treated as code samples.
 - A layout corpus for the benchmark harness (`python -m bench generate --corpus layout`) and a Markdown quality scorer (`python -m bench quality`). Sixty generated documents of known structure (headings, wrapped and hyphenated paragraphs, lists, columns, running headers and footers, tables, CJK and right-to-left text, text that looks like Markdown) come with answer keys, and any converter's Markdown is scored against them as a Markdown parser reads it.
 

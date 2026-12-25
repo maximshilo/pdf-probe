@@ -20,6 +20,7 @@ header and the page markers; neither contains PDF text.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from pdf_probe.layout import Block, Line, Table, body_size, clean_text, page_blocks
 from pdf_probe.layout.headings import LARGER, Headings
@@ -32,7 +33,18 @@ from pdf_probe.layout.paragraphs import (
     paragraphs,
 )
 from pdf_probe.markdown import escape_inline
-from pdf_probe.model import Document, Finding, Page, Severity, Span, Tier, Verdict
+from pdf_probe.model import (
+    ContentOptions,
+    Document,
+    Finding,
+    Omission,
+    OmissionKind,
+    Page,
+    Severity,
+    Span,
+    Tier,
+    Verdict,
+)
 
 EMPTY_PAGE = "_No visible text on this page._"
 
@@ -46,7 +58,49 @@ def visible_spans(page: Page, removed: set[str]) -> list[Span]:
     return [s for s in page.spans if s.id not in removed and clean_text(s.text).strip()]
 
 
+@dataclass(frozen=True)
+class Content:
+    """The content Markdown and what it leaves out."""
+
+    markdown: str
+    omissions: tuple[Omission, ...]
+
+
 def render_content(
+    document: Document,
+    findings: Sequence[Finding],
+    verdict: Verdict,
+    version: str,
+    options: ContentOptions | None = None,
+) -> Content:
+    """The content Markdown for `document`, with its omissions record."""
+    options = options or ContentOptions()
+    markdown = _markdown(document, findings, verdict, version)
+    return Content(markdown, tuple(hidden_omissions(document, findings)))
+
+
+def hidden_omissions(document: Document, findings: Sequence[Finding]) -> list[Omission]:
+    """One omission per finding whose spans are left out of the content."""
+    spans = {span.id: span for span in document.spans()}
+    omissions = []
+    for finding in findings:
+        if finding.severity < Severity.LOW or not finding.span_ids:
+            continue
+        removed = [spans[span_id] for span_id in finding.span_ids if span_id in spans]
+        omissions.append(
+            Omission(
+                OmissionKind.HIDDEN,
+                finding.title,
+                page=finding.page,
+                spans=len(removed),
+                chars=sum(len(span.text) for span in removed),
+                finding=finding.id,
+            )
+        )
+    return omissions
+
+
+def _markdown(
     document: Document, findings: Sequence[Finding], verdict: Verdict, version: str
 ) -> str:
     removed = removed_span_ids(findings)

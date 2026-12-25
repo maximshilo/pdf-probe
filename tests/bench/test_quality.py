@@ -189,3 +189,9 @@ def test_convert_returns_the_markdown_or_none(tmp_path: Path) -> None:
     pdf.write_bytes(b"%PDF-1.4")
     assert quality.convert(_Echo("# Hi\n"), pdf, tmp_path / "out" / "x.md") == "# Hi\n"
     assert quality.convert(_Echo(None), pdf, tmp_path / "out" / "x.md") is None
+
+
+def test_the_token_fit_solves_least_squares() -> None:
+    from bench.tokens import _solve
+
+    assert [round(x, 6) for x in _solve([[2.0, 1.0], [1.0, 3.0]], [3.0, 5.0])] == [0.8, 1.4]

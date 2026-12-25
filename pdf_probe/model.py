@@ -18,6 +18,7 @@ from __future__ import annotations
 import dataclasses
 import enum
 import math
+import re
 import types
 import typing
 from collections.abc import Callable
@@ -27,8 +28,9 @@ from typing import Any, TypeVar, get_type_hints
 
 from pdf_probe.taxonomy import Channel, Technique
 
-SCHEMA = 1
-"""Version of the JSON form of `ScanResult`. Changes only with a release."""
+SCHEMA = 2
+"""Version of the JSON form of `ScanResult`. Changes only with a release.
+Schema 2 (0.6) added omissions, content options and token counts."""
 
 _PRECISION = 3
 
@@ -394,6 +396,99 @@ class ScanStats:
     spans: int = 0
     removed_spans: int = 0
     rendered_pages: int = 0
+    content_tokens: int | None = None
+    """Estimated tokens of the content Markdown, when it was asked for."""
+    text_tokens: int | None = None
+    """Estimated tokens of the document's plain extracted text, hidden text
+    included: what a pipeline without pdf-probe would hand an agent."""
+
+
+class OmissionKind(StrEnum):
+    """Why something on the page isn't in the content."""
+
+    HIDDEN = "hidden"
+    """Spans a finding of severity `low` or above refers to (D-021)."""
+
+    FURNITURE = "furniture"
+    """Running headers, footers and page numbers."""
+
+    TRUNCATED = "truncated"
+    """Left out to keep the content within a token budget."""
+
+    OUT_OF_RANGE = "out_of_range"
+    """Pages outside the page range asked for."""
+
+    INVISIBLE_CHARACTERS = "invisible_characters"
+    """Invisible format characters stripped from the text."""
+
+
+@dataclass(frozen=True, slots=True)
+class Omission:
+    """Something left out of the content, and why (D-030)."""
+
+    kind: OmissionKind
+    reason: str
+    """A short phrase written by pdf-probe, never PDF text."""
+    page: int | None = None
+    spans: int = 0
+    chars: int = 0
+    finding: str | None = None
+    """The id of the finding behind a `hidden` omission."""
+    sample: str = ""
+    """Some of the text left out (furniture). Untrusted: escape it."""
+
+
+HIDDEN_MODES = ("exclude", "mark", "include")
+LINK_MODES = ("inert", "live")
+SPOTLIGHT_MODES = ("off", "delimit", "datamark")
+_PAGE_RANGE = re.compile(r"^\s*\d+\s*(-\s*\d*\s*)?(,\s*\d+\s*(-\s*\d*\s*)?)*$")
+
+
+@dataclass(frozen=True, slots=True)
+class ContentOptions:
+    """How the content Markdown is written (D-030)."""
+
+    hidden: str = "exclude"
+    """`exclude` hidden passages (default), `mark` them in place, or `include`
+    them unmarked (forensics)."""
+    links: str = "inert"
+    """`inert`: URLs in code spans, so nothing links or loads them; `live`."""
+    spotlight: str = "off"
+    """`off`, `delimit` (the body in tags with a nonce) or `datamark`."""
+    nfkc: bool = False
+    """Apply NFKC normalisation (can change meaning; off by default)."""
+    max_tokens: int | None = None
+    """Stop at a block boundary before this many (estimated) tokens."""
+    pages: str | None = None
+    """Only these pages, e.g. `"3"`, `"3-5"`, `"1,4-6"`, `"7-"`."""
+
+    def __post_init__(self) -> None:
+        for name, value, choices in (
+            ("hidden", self.hidden, HIDDEN_MODES),
+            ("links", self.links, LINK_MODES),
+            ("spotlight", self.spotlight, SPOTLIGHT_MODES),
+        ):
+            if value not in choices:
+                raise ValueError(f"{name} must be one of {', '.join(choices)}, not {value!r}")
+        if self.max_tokens is not None and self.max_tokens < 1:
+            raise ValueError("max_tokens must be at least 1")
+        if self.pages is not None:
+            page_ranges(self.pages)
+
+
+def page_ranges(spec: str) -> tuple[tuple[int, int | None], ...]:
+    """`"1,4-6,9-"` as ((1, 1), (4, 6), (9, None)). Raises ValueError if invalid."""
+    if not _PAGE_RANGE.match(spec):
+        raise ValueError(f"invalid page range {spec!r}; use e.g. 3, 3-5, 1,4-6 or 7-")
+    ranges: list[tuple[int, int | None]] = []
+    for part in spec.replace(" ", "").split(","):
+        first, _, last = part.partition("-")
+        start = int(first)
+        end: int | None = start if not _ else (int(last) if last else None)
+        if start < 1 or (end is not None and end < start):
+            raise ValueError(f"invalid page range {part!r}: pages start at 1, ranges go up")
+        ranges.append((start, end))
+    return tuple(ranges)
 
 
 @dataclass(frozen=True, slots=True)
@@ -412,6 +507,10 @@ class ScanResult:
     """Why the file couldn't be analysed (tier `quarantine`)."""
     content: str | None = None
     """The sanitised content Markdown, when it was asked for."""
+    omissions: tuple[Omission, ...] = ()
+    """What the content leaves out, and why (when content was asked for)."""
+    options: ContentOptions | None = None
+    """How the content was written (None when it wasn't asked for)."""
     schema: int = SCHEMA
 
     def to_json(self) -> dict[str, Any]:
@@ -421,8 +520,10 @@ class ScanResult:
     def from_json(cls, data: dict[str, Any]) -> ScanResult:
         schema = data.get("schema")
         if schema != SCHEMA:
+            written = " (written by pdf-probe 0.4 or 0.5)" if schema == 1 else ""
             raise ValueError(
-                f"unsupported result schema {schema!r}; this pdf-probe reads schema {SCHEMA}"
+                f"unsupported result schema {schema!r}{written}; "
+                f"this pdf-probe reads schema {SCHEMA}"
             )
         return from_json(cls, data)
 

@@ -33,6 +33,7 @@ python -m bench --help
 | `guard` | Check pdf-probe's detection against `bench/guard.toml` |
 | `seal` | Seal the holdout set (`bench/corpora/holdout.lock`) |
 | `quality` | Score converters' Markdown against the layout corpus's answer keys |
+| `tokens` | Measure pdf-probe's token estimate against `o200k_base` (and `--fit` its weights) |
 
 ## Synthetic corpus: `generate`
 
@@ -560,6 +561,17 @@ in `results/2026-12-25-p003-quality-baseline-{dev,test}` (made with
 `--python` pointing at a 0.5.1 install); the test numbers there were taken
 before any tuning, so they leak nothing.
 
+## Token estimate: `tokens`
+
+pdf-probe estimates tokens without a tokenizer (D-029). `python -m bench
+tokens` checks the estimate against OpenAI's `o200k_base` (`tiktoken`, in
+the `bench` extra; it downloads the encoding once) on the benign corpus's
+dev split: pdf-probe's Markdown and the plain text pypdf extracts from
+each document. `--fit` prints least-squares weights for
+`pdf_probe/tokens.py` (CJK and other scripts are held at set values: the
+corpus is mostly English). Texts are cached in `bench/.cache/tokens/`.
+Latest: `results/2026-12-25-p003-tokens`.
+
 ## Layout
 
 ```
@@ -571,6 +583,7 @@ bench/
 ├── paraphrase/   # the paraphrase corpus's data, one directory per language
 ├── layout/       # the layout corpus's text
 ├── quality.py    # Markdown quality: parses converters' Markdown, scores the answer keys
+├── tokens.py     # pdf-probe's token estimate vs o200k_base; fits its weights
 ├── fetch.py      # downloads pinned corpora, verifying SHA-256 and the PDF signature
 ├── crackedpdfs.py  # the pinned CrackedPDFs sample: selection, label mapping, archive extraction
 ├── holdout.py    # the sealed holdout set: the lock and its check (HOLDOUT.md)

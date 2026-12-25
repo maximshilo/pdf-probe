@@ -10,7 +10,17 @@ from importlib.metadata import version as _installed_version
 from pdf_probe.api import Limits, inspect, scan
 from pdf_probe.cli import main
 from pdf_probe.detectors import PROFILES
-from pdf_probe.model import Document, Finding, ScanResult, Severity, Tier, Verdict
+from pdf_probe.model import (
+    ContentOptions,
+    Document,
+    Finding,
+    Omission,
+    OmissionKind,
+    ScanResult,
+    Severity,
+    Tier,
+    Verdict,
+)
 from pdf_probe.policy import Policy, PolicyError
 from pdf_probe.semantic import RulesError
 
@@ -25,9 +35,12 @@ __email__ = "maximshilo.dev@gmail.com"
 
 __all__ = [
     "PROFILES",
+    "ContentOptions",
     "Document",
     "Finding",
     "Limits",
+    "Omission",
+    "OmissionKind",
     "Policy",
     "PolicyError",
     "RulesError",

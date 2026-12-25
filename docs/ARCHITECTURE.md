@@ -64,6 +64,7 @@ pdf_probe/
 │   ├── text.py                  # clean_text(): invisible characters out; script direction
 │   └── legacy.py                # The pre-0.6 reading order, still used by the semantic detector
 ├── markdown.py                  # Escaping untrusted text for Markdown
+├── tokens.py                    # Token estimates without a tokenizer (D-029)
 ├── text.py                      # Terminal safety: control characters, bidi, line separators
 ├── io.py                        # write_atomic(): atomic output that otherwise behaves like a plain write
 ├── log.py                       # The CLI's terminal-safe logging (only with --verbose)
@@ -82,7 +83,7 @@ bench/                           # Benchmark harness (not in the wheel); see "Be
 - A `Page` has its boxes, rotation, `Span`s, painted `PageObject`s (images, paths, shadings, with an `opaque` flag and paint order) and its text as pypdf extracts it.
 - A `Span` is one pdfium text object: text, bounds in page space, font, nominal and effective size, horizontal scale, render mode, fill and stroke colour with opacity, clip bounds, layers, paint order (`z`), baseline, weight and style (`bold`, `italic`, `monospace`, from the font descriptor with the font name as the fallback) and the baseline's direction (`rotation`). Bounds of objects inside form XObjects are converted to page space (pdfium reports them in the form's space).
 - A `Finding` has a detector, technique, channel, severity, a trusted title, its `Signal`s (kind, name, measured detail), an optional explanation, a location (page and box, or a side-channel label), the span ids it refers to, and the untrusted `excerpt` and `decoded` text.
-- `ScanResult` adds the verdict, gaps, stats, an error for `quarantine`, optional content, and `schema = 1`. `to_json()`/`from_json()` are generic over the dataclasses and strict (unknown fields and wrong types are rejected).
+- `ScanResult` adds the verdict, gaps, stats (including estimated token counts), an error for `quarantine`, optional content with its `omissions` record and the `ContentOptions` it was written with, and `schema = 2`. `to_json()`/`from_json()` are generic over the dataclasses and strict (unknown fields and wrong types are rejected).
 
 PDF-derived text is untrusted everywhere: titles, signal details, reasons and the content header are written by pdf-probe only, and everything else is escaped (Markdown), JSON-encoded with format characters escaped (`cli.safe_json`), or made terminal-safe (`text.py`).
 
@@ -112,6 +113,7 @@ The analysis child isn't measured by `pytest-cov` (it is a separate process); th
 - `bench/taxonomy.py`: re-exports `Technique` (how a payload is hidden) and `Channel` (where it lives) from `pdf_probe.taxonomy`, so corpora and results use exactly the labels the scanner reports.
 - `bench/manifest.py`: `CorpusEntry`, one line of a corpus's JSONL manifest, with validation that names the offending line.
 - `bench/generate/`: the synthetic attack corpus, one recipe per technique and channel, each with a matched benign confounder; `paraphrase.py` builds the paraphrase corpus from the per-language data in `bench/paraphrase/` (D-025); `layout.py` builds the layout corpus, documents of known structure with answer keys.
+- `bench/tokens.py` (`python -m bench tokens`): measures pdf-probe's token estimate against `o200k_base` (tiktoken) on the ordinary documents, and fits its weights (`--fit`).
 - `bench/quality.py` (`python -m bench quality`): Markdown quality. It runs converters (pdf-probe among them) on the layout corpus, parses their Markdown with a CommonMark + GFM parser and scores each answer key's checks (present, absent, order, heading, list item, table cell, literal text).
 - `bench/fetch.py`: downloads a pinned corpus, verifying SHA-256 and the `%PDF-` signature without parsing the files.
 - `bench/crackedpdfs.py`: the pinned CrackedPDFs sample, with label mapping and safe streaming extraction of sampled members from the dataset's tarballs.
