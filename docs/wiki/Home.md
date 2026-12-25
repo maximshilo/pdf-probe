@@ -22,7 +22,7 @@ Use it from the command line, from Python, as an MCP server for agents,
 as a Claude Code hook, or in CI.
 
 > [!IMPORTANT]
-> **Project status:** early development (0.5.x). Its verdicts are risk
+> **Project status:** early development (0.6.x). Its verdicts are risk
 > levels, not guarantees. See [[Threat model|Threat-Model]] and [[Roadmap]].
 
 ## Start here

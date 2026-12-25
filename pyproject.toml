@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pdf-probe"
-version = "0.5.1"
+version = "0.6.0"
 description = "Turn PDFs into token-efficient Markdown for AI agents, containing only what a person would see: hidden and injected content is detected, explained and removed."
 readme = "README.md"
 requires-python = ">=3.11"
