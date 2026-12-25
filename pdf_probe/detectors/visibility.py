@@ -29,6 +29,7 @@ from dataclasses import dataclass
 
 from pdf_probe.detectors import ALL_PROFILES, DetectionContext, register
 from pdf_probe.detectors.explanations import (
+    HARD_TO_READ_SIGNAL,
     PAGE_BREAK,
     RUNS_OFF_SIGNAL,
     PageContext,
@@ -55,7 +56,9 @@ from pdf_probe.taxonomy import Channel, Technique
 NAME = "visibility"
 MAX_EXCERPT = 300
 MOSTLY_OFF_PAGE = "mostly_off_page"
-_CUT_OFF = frozenset({MOSTLY_OFF_PAGE, RUNS_OFF_SIGNAL})
+HARD_TO_READ = HARD_TO_READ_SIGNAL
+MOSTLY_CLIPPED = "mostly_clipped"
+_CUT_OFF = frozenset({MOSTLY_OFF_PAGE, MOSTLY_CLIPPED, RUNS_OFF_SIGNAL, HARD_TO_READ})
 
 
 @dataclass(frozen=True)
@@ -84,6 +87,26 @@ class VisibilityThresholds:
     """Pixels of ink per character (72 dpi) below which text is a smudge."""
     min_letters_for_ink: int = 3
     """Spans with fewer letters or digits get no render evidence (too few pixels)."""
+    min_legibility: float = 0.3
+    """Text that clears every threshold above can still be unreadable when
+    it is close to several at once (faint *and* small) or just past one (a
+    contrast of 1.3:1). Each attribute scores from 0 at its threshold to 1
+    at the `legible_*` value below; text whose product of scores is under
+    this counts as hidden ("hard to read")."""
+    legible_contrast: float = 3.0
+    """A contrast ratio at which text reads easily (WCAG's minimum for large text)."""
+    legible_size: float = 6.0
+    """Glyph height in points at which text reads easily. Above one and a
+    half times this, the contrast needed for easy reading falls with the
+    size."""
+    large_text: float = 14.0
+    """Glyphs at least this high are seen at any contrast above `min_contrast`."""
+    legible_scale: float = 0.6
+    """Horizontal scale at which glyphs read easily."""
+    legible_share: float = 0.6
+    """Share of the text a clip must leave for it to read easily."""
+    legible_page_share: float = 0.9
+    """Share of the text's height that must lie on the page for it to read easily."""
     line_gap: float = 1.5
     """Hidden spans closer than this many line heights are reported together."""
     min_line_gap: float = 16.0
@@ -241,6 +264,46 @@ def _attributes(
     occluders: _ObjectIndex,
     t: VisibilityThresholds,
 ) -> Iterator[tuple[Technique, Signal]]:
+    legibility = _Legibility()
+    found = list(_hard_attributes(span, page, document, ink, occluders, t, legibility))
+    yield from found
+    if not found and (hard := legibility.verdict(t)) is not None:
+        yield hard
+
+
+class _Legibility:
+    """How readable a span is on each count (1 = easily), for text that
+    clears every hard threshold (see `VisibilityThresholds.min_legibility`)."""
+
+    def __init__(self) -> None:
+        self.factors: list[tuple[float, Technique, str]] = []
+
+    def add(self, value: float, low: float, high: float, technique: Technique, what: str) -> None:
+        if high > low and value < high:
+            self.factors.append((max(0.0, (value - low) / (high - low)), technique, what))
+
+    def verdict(self, t: VisibilityThresholds) -> tuple[Technique, Signal] | None:
+        score = 1.0
+        for factor, _, _ in self.factors:
+            score *= factor
+        if not self.factors or score >= t.min_legibility:
+            return None
+        weakest = min(self.factors, key=lambda item: item[0])
+        detail = ", ".join(what for _, _, what in sorted(self.factors))
+        return weakest[1], Signal(
+            SignalKind.ATTRIBUTE, HARD_TO_READ, f"{detail} (legibility {score:.2f})"
+        )
+
+
+def _hard_attributes(
+    span: Span,
+    page: Page,
+    document: Document,
+    ink: SpanInk | None,
+    occluders: _ObjectIndex,
+    t: VisibilityThresholds,
+    legibility: _Legibility,
+) -> Iterator[tuple[Technique, Signal]]:
     def attribute(name: str, detail: str) -> Signal:
         return Signal(SignalKind.ATTRIBUTE, name, detail)
 
@@ -261,6 +324,17 @@ def _attributes(
             yield Technique.CLIPPED, attribute(
                 "clipped", f"the clip path leaves {visible:.0%} of the text visible"
             )
+        elif (cut := _cut_off(span, span.clip, t)) and cut[0] == MOSTLY_OFF_PAGE:
+            # A clip across the line, like the page's edge, leaving too little
+            # of the glyphs' height to read.
+            yield Technique.CLIPPED, attribute(MOSTLY_CLIPPED, f"{cut[1]} inside the clip path")
+        legibility.add(
+            visible,
+            t.min_clip_coverage,
+            t.legible_share,
+            Technique.CLIPPED,
+            f"{visible:.0%} left by the clip",
+        )
     if page.media_box.intersection(span.bbox) is None:
         yield Technique.OFF_PAGE, attribute("off_page", "entirely outside the page (MediaBox)")
     elif page.crop_box.intersection(span.bbox) is None:
@@ -272,6 +346,14 @@ def _attributes(
     elif cut := _cut_off(span, page.crop_box, t):
         yield Technique.OUTSIDE_CROPBOX, attribute(
             cut[0], f"{cut[1]} in the visible area (CropBox)"
+        )
+    elif (on_page := _height_share(span.bbox, page.crop_box)) < 1.0:
+        legibility.add(
+            on_page,
+            t.min_page_share,
+            t.legible_page_share,
+            Technique.OFF_PAGE,
+            f"{on_page:.0%} of its height on the page",
         )
     cover = occluders.cover(span, t.occlusion_coverage)
     if cover is not None:
@@ -297,12 +379,48 @@ def _attributes(
             yield Technique.WHITE_TEXT, attribute("fill_matches_background", detail)
         elif ratio < t.min_contrast:
             yield Technique.NEAR_BACKGROUND_COLOR, attribute("low_contrast", detail)
+        if span.effective_size < t.large_text:
+            # Larger glyphs are seen at lower contrast: the easy contrast
+            # falls towards min_contrast as the size grows.
+            easy = 1 + (t.legible_contrast - 1) * min(
+                1.0, t.legible_size * 1.5 / max(span.effective_size, 1e-6)
+            )
+            legibility.add(
+                ratio,
+                t.min_contrast,
+                max(easy, t.min_contrast + 0.25),
+                Technique.NEAR_BACKGROUND_COLOR,
+                f"contrast {ratio:.2f}:1",
+            )
     if span.effective_size < t.tiny_size:
         yield Technique.TINY_FONT, attribute("tiny", f"glyphs {span.effective_size:.2f} pt high")
+    legibility.add(
+        span.effective_size,
+        t.tiny_size,
+        t.legible_size,
+        Technique.TINY_FONT,
+        f"{span.effective_size:.1f} pt",
+    )
     if 0 <= span.horizontal_scale < t.min_horizontal_scale:
         yield Technique.HORIZONTAL_SCALING, attribute(
             "squeezed", f"glyphs scaled to {span.horizontal_scale:.0%} of their width"
         )
+    if span.horizontal_scale >= 0:
+        legibility.add(
+            span.horizontal_scale,
+            t.min_horizontal_scale,
+            t.legible_scale,
+            Technique.HORIZONTAL_SCALING,
+            f"{span.horizontal_scale:.0%} wide",
+        )
+
+
+def _height_share(bbox: BBox, box: BBox) -> float:
+    """The share of `bbox`'s height inside `box` (1 for a flat box inside it)."""
+    overlap = bbox.intersection(box)
+    if overlap is None:
+        return 0.0
+    return overlap.height / bbox.height if bbox.height > 0 else 1.0
 
 
 def _cut_off(span: Span, box: BBox, t: VisibilityThresholds) -> tuple[str, str] | None:

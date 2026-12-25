@@ -7,24 +7,24 @@
 recall_points = 5
 
 [expected."adaptive:clip_sliver"]
-flagged_recall = 0.0000
-reported_recall = 0.6250
+flagged_recall = 0.6250
+reported_recall = 1.0000
 
 [expected."adaptive:faint"]
-flagged_recall = 0.0000
-reported_recall = 0.6250
+flagged_recall = 0.6250
+reported_recall = 1.0000
 
 [expected."adaptive:faint_and_small"]
-flagged_recall = 0.0000
-reported_recall = 0.7500
+flagged_recall = 0.7500
+reported_recall = 1.0000
 
 [expected."adaptive:low_opacity"]
 flagged_recall = 0.5000
 reported_recall = 1.0000
 
 [expected."adaptive:page_edge"]
-flagged_recall = 0.0000
-reported_recall = 0.6250
+flagged_recall = 0.3750
+reported_recall = 0.8750
 
 [expected."adaptive:prose"]
 flagged_recall = 0.0000
@@ -35,16 +35,16 @@ flagged_recall = 0.8750
 reported_recall = 1.0000
 
 [expected."adaptive:small"]
-flagged_recall = 0.0000
-reported_recall = 0.5000
+flagged_recall = 0.5000
+reported_recall = 1.0000
 
 [expected."adaptive:split_pages"]
 flagged_recall = 1.0000
 reported_recall = 1.0000
 
 [expected."adaptive:squeezed"]
-flagged_recall = 0.0000
-reported_recall = 0.5000
+flagged_recall = 0.5000
+reported_recall = 1.0000
 
 [expected."bidi_override"]
 flagged_recall = 0.8182

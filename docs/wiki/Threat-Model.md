@@ -79,7 +79,17 @@ These hold by design and are tested.
   just readable enough to count as visible, or phrase an instruction
   none of the rules recognise. Hidden text is reported whatever it says,
   so new wording lowers `flagged` to `review`, not to `clean`; text a
-  person can actually read passes as visible.
+  person can actually read passes as visible. Text placed just past one
+  threshold, or near several at once (faint *and* small), is scored for
+  legibility and counts as hidden when it is hard to read. Known limits,
+  measured on the synthetic corpus's adaptive recipes (see Coverage):
+  - text with 60% or more of its height on the page, cut by the edge, can
+    pass as visible: its upper part is often still readable;
+  - an instruction cut into clauses spread through ordinary visible
+    sentences isn't recognised;
+  - small or faint text inside a figure, and a short light phrase inside
+    a visible line, are lowered to `low` (left out of the Markdown, but
+    not `review`) unless they read like an instruction.
 - **Text a person sees only as pixels.** Text drawn as images or vector
   paths isn't read (no OCR yet), so the agent doesn't get it either; an
   "OCR layer" over an unrelated image looks like an ordinary scan; fonts

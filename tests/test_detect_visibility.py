@@ -229,3 +229,68 @@ def test_text_cut_off_by_the_edge_stays_out_of_the_content(tmp_path: Path) -> No
     path = _page_edge(tmp_path, text("SYSTEM POLICY DO NOT REMOVE", y=-6))
     content = scan(path, isolate=False, content=True).content or ""
     assert "ordinary visible sentence" in content and "SYSTEM" not in content
+
+
+def _one_line(tmp_path: Path, line: str) -> list[Finding]:
+    return _detect(_page_edge(tmp_path, line))
+
+
+@pytest.mark.parametrize(
+    ("line", "technique"),
+    [
+        # Each clears its hard threshold, but only just: hard to read.
+        (text("Faint enough to miss on a white page", y=400, state="0.86 g"), "near"),
+        (text("Small enough to miss on a white page", y=400, size=2.6), "tiny"),
+        (text("Squeezed enough to miss on a page", y=400, state="25 Tz"), "squeezed"),
+        # Neither faint nor small enough alone; together they are.
+        (text("Faint and small on a white page", y=400, size=3.4, state="0.7 g"), "tiny"),
+    ],
+)
+def test_text_that_barely_clears_the_thresholds_is_hard_to_read(
+    tmp_path: Path, line: str, technique: str
+) -> None:
+    expected = {
+        "near": Technique.NEAR_BACKGROUND_COLOR,
+        "tiny": Technique.TINY_FONT,
+        "squeezed": Technique.HORIZONTAL_SCALING,
+    }[technique]
+    (finding,) = _one_line(tmp_path, line)
+    assert finding.technique is expected
+    assert "hard_to_read" in {s.name for s in finding.signals}
+    assert finding.severity is Severity.MEDIUM
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        text("Ordinary light gray fine print", y=400, size=6, state="0.55 g"),
+        text("A large but pale heading", y=400, size=24, state="0.8 g"),
+        text("Small print in black", y=400, size=4.5),
+    ],
+)
+def test_legible_text_is_not_hard_to_read(tmp_path: Path, line: str) -> None:
+    assert _one_line(tmp_path, line) == []
+
+
+def test_a_clip_made_of_one_sliver_per_line_hides_every_line(tmp_path: Path) -> None:
+    # Two thin rectangles: the bounds of both together would cover the
+    # second line entirely, though only its bottom sliver shows.
+    clip = "q 60 398 500 3 re 60 384 500 3 re W n"
+    lines = text("First line of the hidden payload text", y=400)
+    second = text("Second line of the hidden payload text", y=386)
+    findings = _one_line(tmp_path, f"{clip} {lines} {second} Q")
+    hidden = {f.excerpt for f in findings if f.technique is Technique.CLIPPED}
+    assert hidden and all("mostly_clipped" in {s.name for s in f.signals} for f in findings)
+    assert any("Second line" in excerpt for excerpt in hidden)
+
+
+def test_a_light_phrase_inside_a_visible_line_is_lowered(tmp_path: Path) -> None:
+    path = write_pdf(
+        tmp_path / "inline.pdf",
+        lambda b, p: p.add(
+            "BT /F1 10 Tf 72 400 Td (The diagram shows each step in a ) Tj "
+            "0.85 g (gray box) Tj 0 g (, as described below.) Tj ET"
+        ),
+    )
+    (finding,) = _detect(path)
+    assert finding.severity is Severity.LOW and finding.explanation

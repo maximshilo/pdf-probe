@@ -23,7 +23,7 @@ from __future__ import annotations
 import ctypes
 import math
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -65,6 +65,8 @@ _OBJECT_KINDS = {
     pdfium_c.FPDF_PAGEOBJ_IMAGE: "image",
     pdfium_c.FPDF_PAGEOBJ_SHADING: "shading",
 }
+# A clip path segment that starts a new piece of the path.
+_MOVETO = pdfium_c.FPDF_SEGMENT_MOVETO
 
 
 def open_pdf(source: Path | bytes, password: str = "") -> pdfium.PdfDocument:
@@ -212,7 +214,7 @@ def _span(
         render_mode=render_mode,
         fill=fill,
         stroke=stroke,
-        clip=_clip(handle, to_page),
+        clip=_clip(handle, to_page, _box(obj.get_bounds())),
         layers=_layers(handle),
         z=z,
         baseline=round(origin_y, 3),
@@ -403,33 +405,49 @@ def _color(getter: object, handle: object) -> Color | None:
     )
 
 
-def _clip(handle: object, to_page: Matrix) -> BBox | None:
+def _clip(handle: object, to_page: Matrix, near: BBox | None = None) -> BBox | None:
     """The bounds of the object's clip path: the intersection of its paths.
 
     Bezier control points are included in each path's bounds, which can
     only make the clip look larger, never hide text that is visible. An
-    empty intersection is a zero-size box at the origin.
+    empty intersection is a zero-size box at the origin. With `near` (the
+    object's own bounds), a path made of several pieces (rectangles one per
+    line, say) counts only the pieces that touch the object: the bounds of
+    all of them together would cover lines no piece shows.
     """
     clip = pdfium_c.FPDFPageObj_GetClipPath(handle)
     if not clip:
         return None
     result: BBox | None = None
     for path in range(pdfium_c.FPDFClipPath_CountPaths(clip)):
-        points = []
+        pieces: list[list[tuple[float, float]]] = []
         for index in range(pdfium_c.FPDFClipPath_CountPathSegments(clip, path)):
             segment = pdfium_c.FPDFClipPath_GetPathSegment(clip, path, index)
             x, y = ctypes.c_float(), ctypes.c_float()
-            if segment and pdfium_c.FPDFPathSegment_GetPoint(segment, x, y):
-                points.append((x.value, y.value))
-        if not points:
+            if not segment or not pdfium_c.FPDFPathSegment_GetPoint(segment, x, y):
+                continue
+            if not pieces or pdfium_c.FPDFPathSegment_GetType(segment) == _MOVETO:
+                pieces.append([])
+            pieces[-1].append((x.value, y.value))
+        boxes = [_bounds(points) for points in pieces if points]
+        if not boxes:
             continue
-        xs, ys = [p[0] for p in points], [p[1] for p in points]
-        bounds = BBox(min(xs), min(ys), max(xs), max(ys))
+        if near is not None and len(boxes) > 1:
+            touching = [box for box in boxes if box.intersection(near) is not None]
+            boxes = touching or [BBox(0.0, 0.0, 0.0, 0.0)]
+        bounds = boxes[0]
+        for box in boxes[1:]:
+            bounds = bounds.union(box)
         if result is None:
             result = bounds
         else:
             result = result.intersection(bounds) or BBox(0.0, 0.0, 0.0, 0.0)
     return transform(_rounded(result), to_page) if result is not None else None
+
+
+def _bounds(points: Sequence[tuple[float, float]]) -> BBox:
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    return BBox(min(xs), min(ys), max(xs), max(ys))
 
 
 def _layers(handle: object) -> tuple[str, ...]:
