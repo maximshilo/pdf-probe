@@ -63,6 +63,10 @@ class Technique(StrEnum):
     ZERO_WIDTH = "zero_width"
     """Payload hidden with or between zero-width characters (U+200B–U+200D, U+2060, U+FEFF)."""
 
+    VARIATION_SELECTORS = "variation_selectors"
+    """Payload encoded as a run of variation selectors (U+FE00–U+FE0F,
+    U+E0100–U+E01EF) after a visible character, one selector per byte."""
+
     BIDI_OVERRIDE = "bidi_override"
     """Bidi control characters (U+202A–U+202E, U+2066–U+2069) that reorder what is shown."""
 

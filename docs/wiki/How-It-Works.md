@@ -21,7 +21,8 @@ time limit, so a hostile file can crash or hang only that process.
    - *visibility*: hidden page text, explained by its attributes (white
      or faint, tiny or squeezed, invisible render mode, transparent,
      clipped, covered, in a hidden layer, off the page);
-   - *unicode*: tag characters, zero-width encodings, right-to-left
+   - *unicode*: tag characters, zero-width encodings, runs of variation
+     selectors carrying one byte each (decoded), right-to-left
      overrides, look-alike letters;
    - *glyphs*: fonts whose glyphs show one text and extract another;
    - *channels*: side-channel text and active content;
