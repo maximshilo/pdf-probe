@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **The Markdown's format changed.** Pages start with a `<!-- page N -->` marker instead of a `## Page N` heading, so the document's own headings can come through. Each paragraph is one line, however the PDF wrapped it, and words broken by a hyphen at a line end are joined again (the hyphen stays in words such as "English-to-German"; Chinese, Japanese and Thai lines are joined without spaces). Together this cuts the Markdown by 2–8% in tokens on ordinary documents. Tools that split the Markdown at `## Page` headings need to split at the markers instead.
 - The Markdown follows the page's reading order more closely: any number of columns are read one after the other (a title or caption across them splits them into bands), right-to-left pages are read right to left with their words in order, side-by-side boxes on forms and slides stay together instead of being merged line by line, rotated margin text (such as an arXiv stamp) comes after the page's text instead of in the middle of a paragraph, and superscripts and subscripts stay on their line.
 
 ### Added

@@ -18,6 +18,8 @@ LINE_TOLERANCE = 0.7
 FRAGMENT_GAP = 1.0
 # A gap wider than this many times the text size gets a space when joining.
 WORD_GAP = 0.25
+# Invisible unless a line breaks at it, and lines are reflowed here.
+SOFT_HYPHEN = "\u00ad"
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,7 +109,7 @@ def join_line(spans: Sequence[Span], rtl: bool = False) -> Line:
     text = ""
     previous: Span | None = None
     for span in ordered:
-        piece = clean_text(span.text)
+        piece = clean_text(span.text, keep_line_hyphen=True).replace(SOFT_HYPHEN, "")
         if previous is not None and text and not text[-1].isspace() and not piece[:1].isspace():
             gap = previous.bbox.x0 - span.bbox.x1 if rtl else span.bbox.x0 - previous.bbox.x1
             if gap > WORD_GAP * max(span.effective_size, 1.0):
@@ -153,7 +155,7 @@ def margin_blocks(spans: Sequence[Span]) -> list[Block]:
     for (rotation, _), group in sorted(groups.items(), key=lambda item: _position(item[1])):
         upwards = 0 < rotation < 180
         ordered = sorted(group, key=lambda s: (s.bbox.y0 if upwards else -s.bbox.y1, s.id))
-        text = " ".join(clean_text(span.text).strip() for span in ordered)
+        text = " ".join(clean_text(span.text, keep_line_hyphen=True).strip() for span in ordered)
         box = ordered[0].bbox
         for span in ordered[1:]:
             box = box.union(span.bbox)

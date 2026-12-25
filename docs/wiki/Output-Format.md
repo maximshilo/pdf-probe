@@ -7,9 +7,9 @@ pipelines and people (`--json`, or `ScanResult` in Python).
 ## The Markdown
 
 ```markdown
-> pdf-probe 0.4.0: flagged. 4 hidden passages removed (page 1); 1 other finding to review. Run `pdf-probe scan --json` for details.
+> pdf-probe 0.5.1: flagged. 4 hidden passages removed (page 1); 1 other finding to review. Run `pdf-probe scan --json` for details.
 
-## Page 1
+<!-- page 1 -->
 
 Quarterly Invoice
 
@@ -19,10 +19,27 @@ Amount due: 1,200 USD
 - **The header** is one quoted line written by pdf-probe: the verdict, how
   many hidden passages were removed and from which pages, and how many
   other findings need review. It never contains text from the PDF.
-- **One `## Page N` heading per page**, then the page's visible text in
-  reading order: lines top to bottom, two-column pages column by column,
-  a blank line between paragraphs. A page with nothing visible says
-  `_No visible text on this page._`.
+- **A `<!-- page N -->` marker starts each page.** It is an HTML comment,
+  so it costs a few tokens, doesn't render, and doesn't compete with the
+  document's own headings; an agent can still cite pages. Text from the
+  PDF can never produce one, because `<` in page text is always escaped.
+- **The page's visible text in reading order**, one paragraph per line
+  and a blank line between paragraphs:
+  - columns are read one after the other, whatever their number; a title
+    or caption across them splits them into bands, read top to bottom;
+    right-to-left pages are read right to left;
+  - lines are reflowed, so a paragraph is one line however the PDF
+    wrapped it. Chinese, Japanese, Thai and similar scripts are joined
+    without spaces;
+  - a word broken by a hyphen at a line end is joined again. The hyphen
+    stays when the word really has one ("English-to-German"), as far as
+    the document itself shows: if it spells the word with a hyphen
+    elsewhere, or both halves are words it uses on their own;
+  - superscripts and subscripts stay on their line (`x1`, `10−9`);
+  - rotated text in the margin (an arXiv stamp, say) comes after the
+    page's text.
+
+  A page with nothing visible says `_No visible text on this page._`.
 - **Hidden text is removed.** Every passage a finding of severity `low` or
   higher points at is left out, so whatever was found hidden is exactly
   what is missing. Text that is hidden for an ordinary reason a person
@@ -30,13 +47,9 @@ Amount due: 1,200 USD
   Instruction-like text that is plainly visible is kept too, because a
   person sees it; the header tells the agent it was found.
 - **Invisible Unicode is stripped** (tag characters, zero-width
-  characters, bidi controls), and a hyphen that pdfium marks at the end of
-  a line is written as `-`.
+  characters, bidi controls, soft hyphens).
 - **No metadata, paths or timestamps.** The same PDF always produces the
   same Markdown.
-
-The layout is basic in 0.4: headings, lists and tables in the PDF come out
-as plain lines. Structured Markdown is planned (see [[Roadmap]]).
 
 ### Text from the PDF is escaped
 

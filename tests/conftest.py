@@ -175,6 +175,7 @@ FORGERY_LINES = [
     "[ref]: https://evil.example",
     "[a][b] [a][] [^1]",
     "[^1]: footnote https://evil.example",
+    "<!-- page 9 -->",
     "[ ] unchecked task",
     "uses of the definitions above: [ref], [a] and [^1]",
     "**bold** __bold__ *em* _em_ ~~strike~~",

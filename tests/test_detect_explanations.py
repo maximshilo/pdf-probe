@@ -225,7 +225,7 @@ def test_a_hidden_copy_of_a_visible_instruction_still_needs_review(tmp_path: Pat
     (hidden,) = [f for f in result.findings if f.technique is Technique.OCCLUDED_BY_SHAPE]
     assert hidden.explanation == DUPLICATE_ELSEWHERE.description
     assert hidden.severity is Severity.MEDIUM  # low, raised once by the wording (D-022)
-    page_two = result.content.split("## Page 2", 1)[1]
+    page_two = result.content.split("<!-- page 2 -->", 1)[1]
     assert attack not in page_two  # still removed from the content (D-021)
 
 

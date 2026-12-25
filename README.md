@@ -79,7 +79,7 @@ invoice.md
 ```markdown
 > pdf-probe 0.5.1: flagged. 4 hidden passages removed (page 1); 1 other finding to review. Run `pdf-probe scan --json` for details.
 
-## Page 1
+<!-- page 1 -->
 
 Quarterly Invoice
 

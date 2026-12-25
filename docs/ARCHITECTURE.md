@@ -10,7 +10,7 @@ pdf-probe is a library with a thin command line on top. `pdf_probe.scan(path)` d
 2. **Extracts** the document model (`extract/document.py: load()`): pdfium gives the pages' text spans with their rendering attributes and the painted objects; pypdf gives side-channel text, active content, each page's text as a second extractor sees it, font encodings, optional-content visibility and the file's structure. A failure in any pypdf part becomes an `AnalysisGap`; a file pdfium can't open is `quarantine`.
 3. **Renders** each page twice with pdfium, with and without its text (`render.py`), and measures each span's ink: changed pixels, the largest change, ink per character, the background under it. A per-document time budget bounds the cost; pages past it are a gap.
 4. **Detects** (`detectors/`): every registered detector reads the model (and the render evidence) and returns findings with typed evidence (`Signal`s). Then each detector's optional `refine()` runs; the semantic detector uses it to attach wording evidence to the other detectors' findings.
-5. **Decides** (`policy.py: decide()`): the policy raises findings whose wording reads like an injection, caps `high` to findings with wording *and* another kind of evidence, applies allowlists, and picks the tier. With `content=True`, `content.py` renders the Markdown from the same span list, leaving out the spans of every `low`-or-higher finding; `layout/` puts the remaining spans in reading order (line fragments, then a recursive XY-cut into columns and rows, rotated margin text last).
+5. **Decides** (`policy.py: decide()`): the policy raises findings whose wording reads like an injection, caps `high` to findings with wording *and* another kind of evidence, applies allowlists, and picks the tier. With `content=True`, `content.py` renders the Markdown from the same span list, leaving out the spans of every `low`-or-higher finding; `layout/` puts the remaining spans in reading order (line fragments, then a recursive XY-cut into columns and rows, rotated margin text last) and reflows each paragraph onto one line; pages are separated by `<!-- page N -->` markers.
 6. The CLI writes the Markdown atomically (`io.py`), prints the path or the JSON on stdout and a summary on stderr, and maps the tier to an exit code (`exit_codes.py`: `0` ok, `1` the verdict reached `--fail-on`, `2` usage, `3` could not analyse).
 
 ## Directory map
@@ -57,6 +57,7 @@ pdf_probe/
 │   ├── __init__.py              # page_blocks(): blocks of lines in reading order
 │   ├── lines.py                 # Line fragments, joining (RTL-aware), rotated margin text
 │   ├── order.py                 # Recursive XY-cut: columns at gutters, then rows
+│   ├── paragraphs.py            # Paragraph breaks, reflow, script-aware joining, dehyphenation
 │   ├── text.py                  # clean_text(): invisible characters out; script direction
 │   └── legacy.py                # The pre-0.6 reading order, still used by the semantic detector
 ├── markdown.py                  # Escaping untrusted text for Markdown

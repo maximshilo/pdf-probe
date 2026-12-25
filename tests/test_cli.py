@@ -122,7 +122,7 @@ def test_json_with_an_output_path_writes_both(run, tmp_path: Path) -> None:
 
 def test_dash_writes_the_content_to_stdout(run, tmp_path: Path) -> None:
     code, out, _ = run(str(_clean(tmp_path)), "-o", "-")
-    assert code == 0 and out.startswith("> pdf-probe ") and "## Page 1" in out
+    assert code == 0 and out.startswith("> pdf-probe ") and "<!-- page 1 -->" in out
     assert run(str(_clean(tmp_path)), "-o", "-", "--json")[0] == 2
 
 

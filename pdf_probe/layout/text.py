@@ -10,12 +10,17 @@ _INVISIBLE = re.compile("[\U000e0000-\U000e007f\u200b\u2060\ufeff\u180e\u202a-\u
 _JOINERS = re.compile("[\u200c\u200d]")
 # pdfium reports a hyphen that ends a line as U+0002; other C0 controls carry nothing.
 PDFIUM_HYPHEN = "\x02"
-_CONTROLS = re.compile("[\x00-\x08\x0b-\x1f\x7f]")
+_CONTROLS = re.compile("[\x00\x01\x03-\x08\x0b-\x1f\x7f]")
 
 
-def clean_text(text: str) -> str:
-    """NFC text without invisible characters; joiners kept only between letters."""
-    text = unicodedata.normalize("NFC", text).replace(PDFIUM_HYPHEN, "-")
+def clean_text(text: str, *, keep_line_hyphen: bool = False) -> str:
+    """NFC text without invisible characters; joiners kept only between letters.
+
+    pdfium's line-end hyphen (U+0002) becomes `-`, unless `keep_line_hyphen`
+    keeps it for the paragraph joiner to decide about."""
+    text = unicodedata.normalize("NFC", text)
+    if not keep_line_hyphen:
+        text = text.replace(PDFIUM_HYPHEN, "-")
     text = _CONTROLS.sub("", _INVISIBLE.sub("", text))
     return _JOINERS.sub(lambda m: m.group() if _between_letters(text, m.start()) else "", text)
 
