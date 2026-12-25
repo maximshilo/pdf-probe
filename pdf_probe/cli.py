@@ -27,7 +27,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
-from typing import TextIO
+from typing import Any, TextIO
 
 from pdf_probe.api import Limits, inspect, scan
 from pdf_probe.batch import Input, collect, default_jobs, scan_many
@@ -36,7 +36,7 @@ from pdf_probe.errors import PdfProbeError
 from pdf_probe.exit_codes import EXIT_FINDINGS, EXIT_NOT_ANALYSED, EXIT_OK, EXIT_USAGE
 from pdf_probe.io import write_atomic
 from pdf_probe.log import configure as configure_logging
-from pdf_probe.model import Finding, ScanResult, Severity, Tier
+from pdf_probe.model import HIDDEN_MODES, ContentOptions, Finding, ScanResult, Severity, Tier
 from pdf_probe.policy import FAIL_ON_CHOICES, Policy, PolicyError, describe
 from pdf_probe.semantic import RulesError, RuleSet
 from pdf_probe.text import for_terminal, for_terminal_lines
@@ -131,6 +131,20 @@ def build_parser() -> argparse.ArgumentParser:
             "fast: no rendering; standard: render pages to check what is visible (default); "
             "thorough: higher resolution, every page"
         ),
+    )
+    scan_parser.add_argument(
+        "--hidden",
+        choices=HIDDEN_MODES,
+        default="exclude",
+        help=(
+            "what to do with hidden text in the Markdown: exclude it (default), mark it in "
+            "place with <hidden> tags, or include it unmarked (for forensics, never for an agent)"
+        ),
+    )
+    scan_parser.add_argument(
+        "--nfkc",
+        action="store_true",
+        help="NFKC-normalise the Markdown (ligatures, full-width forms; can change meaning)",
     )
     scan_parser.add_argument("--policy", metavar="FILE", help="a policy file (TOML)")
     scan_parser.add_argument(
@@ -260,7 +274,11 @@ def _scan(args: argparse.Namespace) -> int:
     output = _output_path(pdf, args)
     with _spinner(pdf, quiet=args.quiet or args.verbose):
         try:
-            result = scan(pdf, content=output is not None, **_options(args, policy))  # type: ignore[arg-type]
+            result = scan(
+                pdf,
+                options=_content_options(args) if output is not None else None,
+                **_options(args, policy),
+            )
         except RulesError as exc:
             raise UsageError(str(exc)) from exc
     if result.verdict.tier is Tier.QUARANTINE:
@@ -286,7 +304,11 @@ def _scan(args: argparse.Namespace) -> int:
     return EXIT_FINDINGS if policy.fails(result.verdict.tier) else EXIT_OK
 
 
-def _options(args: argparse.Namespace, policy: Policy) -> dict[str, object]:
+def _content_options(args: argparse.Namespace) -> ContentOptions:
+    return ContentOptions(hidden=args.hidden, nfkc=args.nfkc)
+
+
+def _options(args: argparse.Namespace, policy: Policy) -> dict[str, Any]:
     return {
         "policy": policy,
         "profile": args.profile,
@@ -325,7 +347,7 @@ def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> 
         collected.inputs,
         jobs=args.jobs,
         on_start=started,
-        content=write_content,
+        options=_content_options(args) if write_content else None,
         **_options(args, policy),
     )
     for item, result in results:
@@ -506,7 +528,14 @@ def _wrote(result: ScanResult, output: str) -> str:
             line += f" (plain text ≈{stats.text_tokens:,})"
     passages = sum(1 for f in result.findings if f.severity >= Severity.LOW and f.span_ids)
     if passages:
-        line += f", without {passages} hidden passage{'s' if passages != 1 else ''}"
+        noun = f"{passages} hidden passage{'s' if passages != 1 else ''}"
+        mode = result.options.hidden if result.options else "exclude"
+        if mode == "mark":
+            line += f", with {noun} marked"
+        elif mode == "include":
+            line += f", with {noun} INCLUDED"
+        else:
+            line += f", without {noun}"
     return line + "."
 
 

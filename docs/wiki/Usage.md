@@ -37,6 +37,8 @@ path, the JSON result, or the Markdown itself.
 | `-o`, `--output PATH` | Where to write the Markdown. Defaults to `<pdf>.md` next to the PDF. `-` writes it to stdout. |
 | `--json` | Print the scan result as JSON on stdout (one line) instead of the output path. No Markdown is written unless `-o` is also given. See [[Output format\|Output-Format]]. |
 | `--fail-on {review,flagged,never}` | Exit with `1` when the verdict is at or above this. Default: `flagged` (or the policy's `fail_on`). See [[Exit codes\|Exit-Codes]]. |
+| `--hidden {exclude,mark,include}` | What the Markdown does with hidden text. `exclude` (default) leaves it out. `mark` keeps it where it is on the page, inside `<hidden reason="...">` tags pdf-probe writes, so a person or agent can see what was hidden in context. `include` keeps it unmarked, as a naive extractor would: for forensics only, never for an agent. The header says which. |
+| `--nfkc` | Apply Unicode NFKC normalisation to the Markdown (ligatures such as "ﬁ" become "fi", full-width letters become ordinary ones). Off by default, because it can change meaning (superscripts, some symbols). |
 | `--profile {fast,standard,thorough}` | `fast`: no rendering, attributes only. `standard` (default): renders each page to check what is visible, within a 20-second budget. `thorough`: higher resolution and every page. |
 | `--policy FILE` | A policy file: fail-on threshold, profile, detection thresholds, allowlists. Every key is listed in [policy.example.toml](https://github.com/maximshilo/pdf-probe/blob/main/docs/policy.example.toml). |
 | `--rules FILE` | Extra wording rules (TOML), on top of the built-in ones. Repeat for several files. A rule with a built-in id replaces it; `enabled = false` turns it off. Acrostics and glyph-per-line text are matched only with rules that need at least 8 specific letters. |
@@ -53,6 +55,7 @@ pdf-probe report.pdf -o - | your-agent          # Markdown on stdout
 pdf-probe scan --json report.pdf | jq .verdict  # the verdict for a pipeline
 pdf-probe report.pdf --fail-on review           # exit 1 on anything to review
 pdf-probe locked.pdf --password 's3cret'        # encrypted PDF
+pdf-probe report.pdf --hidden mark -o -         # see the hidden text in place, tagged
 ```
 
 When stderr is a terminal and a scan takes more than a second, a one-line

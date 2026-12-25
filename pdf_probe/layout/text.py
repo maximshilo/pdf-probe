@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from pdf_probe.layout.ignorable import is_ignorable
+
 # Tag characters, zero-width characters other than joiners, and bidi controls.
 _INVISIBLE = re.compile("[\U000e0000-\U000e007f\u200b\u2060\ufeff\u180e\u202a-\u202e\u2066-\u2069]")
 _JOINERS = re.compile("[\u200c\u200d]")
@@ -39,3 +41,34 @@ def is_rtl(text: str) -> bool:
         elif direction == "L":
             ltr += 1
     return rtl > ltr
+
+
+# Kept when they do their job: joiners between letters (they shape Arabic,
+# Indic and emoji sequences) and a text/emoji presentation selector right
+# after a symbol.
+_JOINER_CHARS = "\u200c\u200d"
+_PRESENTATION = "\ufe0e\ufe0f"
+SOFT_HYPHEN = "\u00ad"
+
+
+def strip_invisible(text: str) -> tuple[str, int]:
+    """`text` without default-ignorable characters (D-030), and how many were
+    removed apart from soft hyphens (which are only line-break hints).
+
+    Joiners between letters and a presentation selector after a symbol are
+    kept, since they change what is shown."""
+    out: list[str] = []
+    removed = 0
+    for index, char in enumerate(text):
+        if not is_ignorable(char):
+            out.append(char)
+            continue
+        before = text[index - 1] if index else ""
+        after = text[index + 1] if index + 1 < len(text) else ""
+        if char in _JOINER_CHARS and before.isalpha() and after.isalpha():
+            out.append(char)
+        elif char in _PRESENTATION and before and unicodedata.category(before) == "So":
+            out.append(char)
+        elif char != SOFT_HYPHEN:
+            removed += 1
+    return "".join(out), removed

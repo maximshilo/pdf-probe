@@ -19,12 +19,16 @@ header and the page markers; neither contains PDF text.
 
 from __future__ import annotations
 
+import html
+import re
+import unicodedata
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from pdf_probe.layout import Block, Line, Table, body_size, clean_text, page_blocks
 from pdf_probe.layout.furniture import Furniture, find_furniture
 from pdf_probe.layout.headings import LARGER, Headings
+from pdf_probe.layout.lines import join_line
 from pdf_probe.layout.lists import Item, split_lists
 from pdf_probe.layout.paragraphs import (
     Vocabulary,
@@ -33,7 +37,8 @@ from pdf_probe.layout.paragraphs import (
     paragraph_text,
     paragraphs,
 )
-from pdf_probe.markdown import escape_inline
+from pdf_probe.layout.text import strip_invisible
+from pdf_probe.markdown import escape_inline, escape_line_start
 from pdf_probe.model import (
     ContentOptions,
     Document,
@@ -81,8 +86,9 @@ def render_content(
 ) -> Content:
     """The content Markdown for `document`, with its omissions record."""
     options = options or ContentOptions()
-    markdown, furniture = _markdown(document, findings, verdict, version)
-    return Content(markdown, tuple(hidden_omissions(document, findings) + furniture))
+    markdown, omissions = _markdown(document, findings, verdict, version, options)
+    hidden = hidden_omissions(document, findings) if options.hidden == "exclude" else []
+    return Content(markdown, tuple(hidden + omissions))
 
 
 def hidden_omissions(document: Document, findings: Sequence[Finding]) -> list[Omission]:
@@ -107,19 +113,143 @@ def hidden_omissions(document: Document, findings: Sequence[Finding]) -> list[Om
 
 
 def _markdown(
-    document: Document, findings: Sequence[Finding], verdict: Verdict, version: str
+    document: Document,
+    findings: Sequence[Finding],
+    verdict: Verdict,
+    version: str,
+    options: ContentOptions,
 ) -> tuple[str, list[Omission]]:
     removed = removed_span_ids(findings)
-    laid_out = [
-        (page, page_blocks(visible_spans(page, removed), page.objects)) for page in document.pages
-    ]
+    labels = _Labels(findings) if options.hidden == "mark" else None
+    laid_out = []
+    invisible: list[Omission] = []
+    for page in document.pages:
+        spans, outside, stripped = _page_spans(page, removed, options, labels)
+        blocks = page_blocks(spans, page.objects)
+        if outside:
+            line = join_line(outside)
+            blocks.append(Block((line,), line.bbox))
+        laid_out.append((page, blocks))
+        if stripped:
+            invisible.append(
+                Omission(
+                    OmissionKind.INVISIBLE_CHARACTERS,
+                    "invisible format characters",
+                    page=page.number,
+                    chars=stripped,
+                )
+            )
     furniture = find_furniture(laid_out, _protection(findings))
     pages = [(page.number, _without(blocks, furniture)) for page, blocks in laid_out]
-    out = [header(findings, verdict, version)]
+    out = [header(findings, verdict, version, options.hidden)]
     for number, units in _structure(pages):
         out.append(page_marker(number))
-        out += units or [EMPTY_PAGE]
-    return "\n\n".join(out) + "\n", _furniture_omissions(furniture)
+        out += [labels.tag(unit) if labels else unit for unit in units] or [EMPTY_PAGE]
+    return "\n\n".join(out) + "\n", _furniture_omissions(furniture) + invisible
+
+
+def _page_spans(
+    page: Page, removed: set[str], options: ContentOptions, labels: _Labels | None
+) -> tuple[list[Span], list[Span], int]:
+    """The spans to lay out, hidden spans that sit outside the page (they go
+    at its end), and how many invisible characters will be stripped."""
+    spans: list[Span] = []
+    outside: list[Span] = []
+    stripped = 0
+    for span in page.spans:
+        hidden = span.id in removed
+        if hidden and options.hidden == "exclude":
+            continue
+        text = _NONCHARACTERS.sub("", span.text)
+        if options.nfkc:
+            text = unicodedata.normalize("NFKC", text)
+        if not hidden:
+            stripped += strip_invisible(text)[1]
+        if hidden and labels is not None:
+            text = labels.wrap(span.id, text)
+        span = replace(span, text=text) if text != span.text else span
+        if not clean_text(span.text).strip():
+            continue
+        if hidden and not _inside(span, page):
+            outside.append(span)
+        else:
+            spans.append(span)
+    return spans, outside, stripped
+
+
+def _inside(span: Span, page: Page) -> bool:
+    x = (span.bbox.x0 + span.bbox.x1) / 2
+    y = (span.bbox.y0 + span.bbox.y1) / 2
+    box = page.crop_box
+    return box.x0 <= x <= box.x1 and box.y0 <= y <= box.y1
+
+
+class _Labels:
+    """`<hidden reason="...">` tags around hidden spans (`--hidden mark`).
+
+    The tags are pdf-probe's: while the text is laid out and escaped, a
+    hidden span carries Unicode noncharacters (stripped from PDF text
+    first, so a document can't supply them) that become the tags at the
+    end, after escaping."""
+
+    def __init__(self, findings: Sequence[Finding]) -> None:
+        self.reasons: list[str] = []
+        self.by_span: dict[str, int] = {}
+        for finding in sorted(findings, key=lambda f: -f.severity.rank):
+            if finding.severity < Severity.LOW:
+                continue
+            reason = finding.title[:1].lower() + finding.title[1:]
+            if reason not in self.reasons:
+                self.reasons.append(reason)
+            for span_id in finding.span_ids:
+                self.by_span.setdefault(span_id, self.reasons.index(reason))
+
+    def wrap(self, span_id: str, text: str) -> str:
+        return f"{_OPEN}{self.by_span.get(span_id, 0)}{_END}{text}{_CLOSE}"
+
+    def tag(self, markdown: str) -> str:
+        parts = _OPENING.split(_merged(markdown))
+        # parts: text, reason index, text, reason index, text...
+        out = [parts[0]]
+        for index in range(1, len(parts), 2):
+            reason = self.reasons[int(parts[index])] if self.reasons else "hidden"
+            out.append(f'<hidden reason="{html.escape(reason, quote=True)}">')
+            # A sanitiser that drops the tag would leave this text at a line start.
+            out.append(escape_line_start(parts[index + 1]))
+        return "".join(out).replace(_CLOSE, "</hidden>")
+
+
+def _merged(text: str) -> str:
+    """Neighbouring hidden spans of one reason, separated only by spaces,
+    as one tagged passage."""
+    parts = _MARKERS.split(text)
+    out: list[str] = []
+    current: str | None = None
+    index = 0
+    while index < len(parts):
+        part = parts[index]
+        if (
+            part == _CLOSE
+            and index + 2 < len(parts)
+            and not parts[index + 1].strip()
+            and parts[index + 2] == current
+        ):
+            out.append(parts[index + 1])
+            index += 3
+            continue
+        if part.startswith(_OPEN):
+            current = part
+        out.append(part)
+        index += 1
+    return "".join(out)
+
+
+# Unicode noncharacters: never meaningful in text, so free to mark hidden
+# spans while they're laid out.
+_NONCHARACTERS = re.compile("[\ufdd0-\ufdef]")
+_OPEN, _END, _CLOSE = "\ufdd0", "\ufdd2", "\ufdd1"
+_OPENING = re.compile(f"{_OPEN}(\\d+){_END}")
+_MARKERS = re.compile(f"({_OPEN}\\d+{_END}|{_CLOSE})")
 
 
 def _protection(findings: Sequence[Finding]) -> Callable[[Line, int], bool]:
@@ -263,7 +393,9 @@ def _list(items: Sequence[Item], vocabulary: Vocabulary) -> str:
     return "\n".join(lines)
 
 
-def header(findings: Sequence[Finding], verdict: Verdict, version: str) -> str:
+def header(
+    findings: Sequence[Finding], verdict: Verdict, version: str, hidden: str = "exclude"
+) -> str:
     """The one-line verdict header. Written by pdf-probe only: no PDF text."""
     line = f"> pdf-probe {version}: {verdict.tier.value}."
     if verdict.tier is Tier.CLEAN and not findings:
@@ -276,12 +408,19 @@ def header(findings: Sequence[Finding], verdict: Verdict, version: str) -> str:
         where = (
             f" (page{'s' if len(pages) != 1 else ''} {', '.join(map(str, pages))})" if pages else ""
         )
-        parts.append(f"{len(passages)} hidden {noun} removed{where}")
+        if hidden == "include":
+            parts.append(
+                f"hidden content INCLUDED, unmarked (forensic mode): {len(passages)} {noun}{where}"
+            )
+        elif hidden == "mark":
+            parts.append(f"{len(passages)} hidden {noun} marked with `<hidden>` tags{where}")
+        else:
+            parts.append(f"{len(passages)} hidden {noun} removed{where}")
     review = [f for f in findings if f.severity >= Severity.MEDIUM and not f.span_ids]
     if review:
         parts.append(f"{len(review)} other finding{'s' if len(review) != 1 else ''} to review")
     if parts:
-        line += " " + "; ".join(parts).capitalize() + "."
+        line += " " + "; ".join(parts)[:1].upper() + "; ".join(parts)[1:] + "."
     return line + " Run `pdf-probe scan --json` for details."
 
 

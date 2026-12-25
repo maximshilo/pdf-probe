@@ -55,6 +55,17 @@ def _escape_line(line: str) -> str:
     return _CLOSING_HASHES.sub(r"\1\\\2", escaped)
 
 
+def escape_line_start(text: str) -> str:
+    """Escape a marker that would start block structure if `text` began a line.
+
+    For escaped text that may end up at a line start after all, such as the
+    text right after a tag that a sanitiser might strip."""
+    if text[:1] in _LINE_START_MARKERS:
+        return "\\" + text
+    text = _TASK_LIST_MARKER.sub(r"\\[", text)
+    return _ORDERED_LIST_MARKER.sub(r"\1\\\2", text)
+
+
 def escape_inline(text: str) -> str:
     """Escape untrusted text for a single-line context, such as a bullet value.
 
