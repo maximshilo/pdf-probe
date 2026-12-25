@@ -40,6 +40,8 @@ path, the JSON result, or the Markdown itself.
 | `--hidden {exclude,mark,include}` | What the Markdown does with hidden text. `exclude` (default) leaves it out. `mark` keeps it where it is on the page, inside `<hidden reason="...">` tags pdf-probe writes, so a person or agent can see what was hidden in context. `include` keeps it unmarked, as a naive extractor would: for forensics only, never for an agent. The header says which. |
 | `--links {inert,live}` | URLs in the Markdown: `inert` (default) puts each in a code span, which no renderer links or loads; `live` leaves them as plain text. |
 | `--spotlight {off,delimit,datamark}` | Mark the document's text as untrusted data for the model: `delimit` wraps it in `<untrusted-content id="…">` tags with an id only this file gets; `datamark` also replaces its spaces with `ˆ` (about 50–80% more tokens). Default `off`. See [[Output format\|Output-Format]]. |
+| `--pages RANGE` | Only these pages in the Markdown: `3`, `3-5`, `1,4-6`, `7-`. The verdict and findings still cover the whole document. Where pages are left out, a `> pdf-probe: …` line says so. |
+| `--max-tokens N` | Stop the Markdown at a block boundary before about `N` tokens (estimated), with a last line saying what is left and which pages to ask for next. The header and that line always come through, so a tiny budget can be exceeded. |
 | `--nfkc` | Apply Unicode NFKC normalisation to the Markdown (ligatures such as "ﬁ" become "fi", full-width letters become ordinary ones). Off by default, because it can change meaning (superscripts, some symbols). |
 | `--profile {fast,standard,thorough}` | `fast`: no rendering, attributes only. `standard` (default): renders each page to check what is visible, within a 20-second budget. `thorough`: higher resolution and every page. |
 | `--policy FILE` | A policy file: fail-on threshold, profile, detection thresholds, allowlists. Every key is listed in [policy.example.toml](https://github.com/maximshilo/pdf-probe/blob/main/docs/policy.example.toml). |
@@ -58,6 +60,7 @@ pdf-probe scan --json report.pdf | jq .verdict  # the verdict for a pipeline
 pdf-probe report.pdf --fail-on review           # exit 1 on anything to review
 pdf-probe locked.pdf --password 's3cret'        # encrypted PDF
 pdf-probe report.pdf --hidden mark -o -         # see the hidden text in place, tagged
+pdf-probe big.pdf --pages 3-5 --max-tokens 4000 -o -   # a part, within a budget
 ```
 
 When stderr is a terminal and a scan takes more than a second, a one-line

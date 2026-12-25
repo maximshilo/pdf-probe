@@ -51,7 +51,9 @@ from pdf_probe.model import (
     Span,
     Tier,
     Verdict,
+    page_ranges,
 )
+from pdf_probe.tokens import estimate
 
 EMPTY_PAGE = "_No visible text on this page._"
 # Characters of left-out furniture kept in its omission record.
@@ -146,16 +148,112 @@ def _markdown(
             )
     furniture = find_furniture(laid_out, _protection(findings))
     pages = [(page.number, _without(blocks, furniture)) for page, blocks in laid_out]
-    out = [header(findings, verdict, version, options.hidden)]
+    head = [header(findings, verdict, version, options.hidden)]
     nonce = spotlight_nonce(sha256) if options.spotlight != "off" else ""
     if nonce:
-        out += [_spotlight_note(nonce, options.spotlight), f'<untrusted-content id="{nonce}">']
-    for number, units in _structure(pages, _Writer(options)):
-        out.append(page_marker(number))
-        out += [labels.tag(unit) if labels else unit for unit in units] or [EMPTY_PAGE]
-    if nonce:
-        out.append("</untrusted-content>")
-    return "\n\n".join(out) + "\n", _furniture_omissions(furniture) + invisible
+        head += [_spotlight_note(nonce, options.spotlight), f'<untrusted-content id="{nonce}">']
+    rendered = [
+        (number, [labels.tag(unit) if labels else unit for unit in units] or [EMPTY_PAGE])
+        for number, units in _structure(pages, _Writer(options))
+    ]
+    body, limited = _limit(rendered, options, estimate("\n\n".join(head)))
+    out = head + body + (["</untrusted-content>"] if nonce else [])
+    return "\n\n".join(out) + "\n", _furniture_omissions(furniture) + invisible + limited
+
+
+def _limit(
+    pages: Sequence[tuple[int, list[str]]], options: ContentOptions, spent: int
+) -> tuple[list[str], list[Omission]]:
+    """The pages asked for (`--pages`), within the token budget (`--max-tokens`).
+
+    Whatever is left out is said in a line pdf-probe writes where it would
+    have been, and recorded as an omission. The budget counts everything
+    written, the header included; it stops at a block boundary, so the
+    header and that line can go over a very small budget."""
+    wanted = page_ranges(options.pages) if options.pages else None
+    total = len(pages)
+    out: list[str] = []
+    omissions: list[Omission] = []
+    skipped: list[int] = []
+
+    def flush_skipped() -> None:
+        if skipped:
+            verb = "is" if len(skipped) == 1 else "are"
+            out.append(_note(f"{_pages(skipped)} {verb} outside the page range {options.pages}."))
+            skipped.clear()
+
+    budget = options.max_tokens
+    for index, (number, units) in enumerate(pages):
+        if wanted is not None and not any(
+            start <= number <= (end or total) for start, end in wanted
+        ):
+            skipped.append(number)
+            omissions.append(
+                Omission(OmissionKind.OUT_OF_RANGE, "outside the page range", page=number)
+            )
+            continue
+        flush_skipped()
+        for position, unit in enumerate([page_marker(number), *units]):
+            cost = estimate(unit) + 1
+            if budget is not None and spent + cost > budget:
+                rest = [n for n, _ in pages[index + 1 :] if _in_range(n, wanted, total)]
+                out.append(_truncation(budget, number, position > 1, rest))
+                omissions.append(Omission(OmissionKind.TRUNCATED, "token budget", page=number))
+                return out, omissions
+            out.append(unit)
+            spent += cost
+    flush_skipped()
+    if wanted is not None and not any(_in_range(n, wanted, total) for n, _ in pages):
+        out.append(
+            _note(
+                f"the document has {_count(total, 'page')}; none is in the range {options.pages}."
+            )
+        )
+    return out, omissions
+
+
+def _in_range(number: int, wanted: tuple[tuple[int, int | None], ...] | None, total: int) -> bool:
+    return wanted is None or any(start <= number <= (end or total) for start, end in wanted)
+
+
+def _truncation(budget: int, page: int, partial: bool, rest: Sequence[int]) -> str:
+    left = []
+    if partial:
+        left.append(f"the rest of page {page}")
+        first = page
+    else:
+        left.append(f"page {page}")
+        first = page
+    if rest:
+        left.append(_pages(rest))
+    last = rest[-1] if rest else page
+    span = f"{first}" if last == first else f"{first}-{last}"
+    verb = "is" if len(left) == 1 and not rest and not left[0].startswith("pages") else "are"
+    return _note(
+        f"stopped at about {_count(budget, 'token')}: {' and '.join(left)} {verb} not included. "
+        f"To read on, ask for {'page' if first == last else 'pages'} {span}."
+    )
+
+
+def _note(text: str) -> str:
+    """A line pdf-probe writes about the content (never PDF text)."""
+    return f"> pdf-probe: {text}"
+
+
+def _pages(numbers: Sequence[int]) -> str:
+    """`pages 1-3, 7` for a sorted list of page numbers."""
+    groups: list[list[int]] = []
+    for number in numbers:
+        if groups and number == groups[-1][-1] + 1:
+            groups[-1].append(number)
+        else:
+            groups.append([number])
+    parts = [f"{g[0]}" if len(g) == 1 else f"{g[0]}-{g[-1]}" for g in groups]
+    return ("page " if len(numbers) == 1 else "pages ") + ", ".join(parts)
+
+
+def _count(number: int, noun: str) -> str:
+    return f"{number:,} {noun}{'s' if number != 1 else ''}"
 
 
 def spotlight_nonce(sha256: str) -> str:

@@ -139,6 +139,7 @@ pdf-probe scan --json -j 8 inbox/       # a folder, recursively: one JSON line p
 | `--json` | Print the result as JSON on stdout; no Markdown unless `-o` is given. |
 | `--fail-on {review,flagged,never}` | Exit with `1` at or above this verdict. Default: `flagged`. |
 | `--links {inert,live}`, `--spotlight {off,delimit,datamark}` | URLs as inert code spans (default) or plain text; optionally mark the document's text as untrusted data for the model. |
+| `--pages RANGE`, `--max-tokens N` | Only some pages in the Markdown, or stop before about `N` tokens; either way it says what is left out. |
 | `--hidden {exclude,mark,include}` | Hidden text in the Markdown: left out (default), kept in `<hidden>` tags, or kept unmarked (forensics only). |
 | `--profile {fast,standard,thorough}` | `fast` skips rendering; `standard` is the default. |
 | `--policy FILE`, `--rules FILE` | A [policy](docs/policy.example.toml) (thresholds, allowlists) and extra wording rules. |

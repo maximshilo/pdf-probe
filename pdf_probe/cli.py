@@ -45,6 +45,7 @@ from pdf_probe.model import (
     ScanResult,
     Severity,
     Tier,
+    page_ranges,
 )
 from pdf_probe.policy import FAIL_ON_CHOICES, Policy, PolicyError, describe
 from pdf_probe.semantic import RulesError, RuleSet
@@ -170,6 +171,18 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     scan_parser.add_argument(
+        "--pages",
+        metavar="RANGE",
+        type=_page_range,
+        help="only these pages in the Markdown, e.g. 3, 3-5, 1,4-6 or 7- (the verdict covers all)",
+    )
+    scan_parser.add_argument(
+        "--max-tokens",
+        type=_positive_int,
+        metavar="N",
+        help="stop the Markdown at a block boundary before about N tokens, saying what is left",
+    )
+    scan_parser.add_argument(
         "--nfkc",
         action="store_true",
         help="NFKC-normalise the Markdown (ligatures, full-width forms; can change meaning)",
@@ -227,6 +240,14 @@ def _positive_int(value: str) -> int:
     if number < 1:
         raise argparse.ArgumentTypeError("must be at least 1")
     return number
+
+
+def _page_range(value: str) -> str:
+    try:
+        page_ranges(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from None
+    return value
 
 
 def _positive_float(value: str) -> float:
@@ -334,7 +355,12 @@ def _scan(args: argparse.Namespace) -> int:
 
 def _content_options(args: argparse.Namespace) -> ContentOptions:
     return ContentOptions(
-        hidden=args.hidden, links=args.links, spotlight=args.spotlight, nfkc=args.nfkc
+        hidden=args.hidden,
+        links=args.links,
+        spotlight=args.spotlight,
+        nfkc=args.nfkc,
+        max_tokens=args.max_tokens,
+        pages=args.pages,
     )
 
 

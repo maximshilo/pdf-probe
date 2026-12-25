@@ -324,3 +324,50 @@ def test_datamarking_touches_only_pdf_text(tmp_path: Path) -> None:
     )
     assert "<!-- page 1 -->" in content and content.startswith("> pdf-probe ")
     assert "\u02c6" not in content.splitlines()[0]
+
+
+def _long_pdf(tmp_path: Path, pages: int = 5) -> Path:
+    def draw(builder, page):  # type: ignore[no-untyped-def]
+        for number in range(1, pages + 1):
+            target = page if number == 1 else builder.page()
+            for line in range(8):
+                y = 700 - line * 40
+                target.add(text(f"Page {number} paragraph {line} has some ordinary words.", y=y))
+
+    return write_pdf(tmp_path / "long.pdf", draw)
+
+
+@pytest.mark.integration
+def test_page_ranges_say_what_they_leave_out(tmp_path: Path) -> None:
+    from pdf_probe import ContentOptions, OmissionKind
+
+    path = _long_pdf(tmp_path)
+    full = scan(path, content=True, isolate=False)
+    some = scan(path, options=ContentOptions(pages="2,4-"), isolate=False)
+    assert some.content is not None and some.verdict == full.verdict
+    assert "<!-- page 1 -->" not in some.content and "<!-- page 4 -->" in some.content
+    assert "> pdf-probe: page 1 is outside the page range 2,4-." in some.content
+    assert "> pdf-probe: page 3 is outside the page range 2,4-." in some.content
+    skipped = [o.page for o in some.omissions if o.kind is OmissionKind.OUT_OF_RANGE]
+    assert skipped == [1, 3]
+    beyond = scan(path, options=ContentOptions(pages="9-"), isolate=False)
+    assert beyond.content is not None
+    assert "> pdf-probe: the document has 5 pages; none is in the range 9-." in beyond.content
+
+
+@pytest.mark.integration
+def test_a_token_budget_stops_at_a_block_and_says_how_to_read_on(tmp_path: Path) -> None:
+    from pdf_probe import ContentOptions, OmissionKind
+
+    path = _long_pdf(tmp_path)
+    result = scan(path, options=ContentOptions(max_tokens=150), isolate=False)
+    assert result.content is not None
+    body = result.content.rstrip().splitlines()
+    assert body[-1].startswith("> pdf-probe: stopped at about 150 tokens: ")
+    assert "To read on, ask for pages " in body[-1]
+    paragraphs = [line for line in body if line.startswith("Page ")]
+    assert paragraphs and all(line.endswith("ordinary words.") for line in paragraphs)
+    assert [o.kind for o in result.omissions if o.kind is OmissionKind.TRUNCATED]
+    tiny = scan(path, options=ContentOptions(max_tokens=1), isolate=False)
+    assert tiny.content is not None and tiny.content.startswith("> pdf-probe ")
+    assert "stopped at about 1 token: " in tiny.content

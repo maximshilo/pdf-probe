@@ -3,7 +3,8 @@
 A paragraph is reflowed onto one line, so a broken word or a line break
 doesn't cost an agent tokens or meaning:
 
-- **Breaks** between paragraphs: a vertical gap; a change of size or
+- **Breaks** between paragraphs: a vertical gap (wider than 1.6 line
+  heights and than the block's usual line spacing by a third); a change of size or
   weight; an indented first line after a short line (or, in a block whose
   lines are mostly indented, like a reference list, a line back at the
   start edge; edges are mirrored for right-to-left text); or a short
@@ -39,6 +40,10 @@ from pdf_probe.layout.text import PDFIUM_HYPHEN, is_rtl
 # Lines whose baselines are further apart than this many line heights
 # start a new paragraph.
 PARAGRAPH_GAP = 1.6
+# ...and further apart than this many times the block's usual line spacing,
+# so generously spaced (or double-spaced) text isn't split at every line.
+LEADING_JUMP = 1.3
+MAX_LEADING = 2.6
 # A first line indented by at least this many line heights starts one.
 INDENT = 0.8
 # A line ending before this share of the block's width is short; one
@@ -115,6 +120,7 @@ def paragraph_groups(lines: Sequence[Line]) -> list[list[Line]]:
     if not lines:
         return []
     shape = _Shape(lines)
+    shape.leading = _leading(lines)
     indented = [shape.indent(line) >= INDENT * line.size for line in lines]
     hanging = sum(indented) > len(lines) - sum(indented) >= 2
     result: list[list[Line]] = [[lines[0]]]
@@ -135,6 +141,16 @@ def paragraph_groups(lines: Sequence[Line]) -> list[list[Line]]:
     return result
 
 
+def _leading(lines: Sequence[Line]) -> float:
+    """The block's usual distance between baselines (0 with too few lines to tell)."""
+    gaps = sorted(
+        a.baseline - b.baseline
+        for a, b in zip(lines, lines[1:], strict=False)
+        if 0 < a.baseline - b.baseline <= MAX_LEADING * max(a.size, b.size)
+    )
+    return gaps[len(gaps) // 2] if len(gaps) >= 3 else 0.0
+
+
 class _Shape:
     """A block's edges, measured from the side its lines start on (the right
     for right-to-left text)."""
@@ -144,6 +160,7 @@ class _Shape:
         self.right = max(line.bbox.x1 for line in lines)
         self.width = self.right - self.left
         self.rtl = is_rtl(" ".join(line.text for line in lines))
+        self.leading = 0.0
 
     def indent(self, line: Line) -> float:
         return self.right - line.bbox.x1 if self.rtl else line.bbox.x0 - self.left
@@ -159,7 +176,9 @@ class _Shape:
 
 
 def _breaks(previous: Line, line: Line, shape: _Shape) -> bool:
-    if previous.baseline - line.baseline > PARAGRAPH_GAP * max(line.size, previous.size):
+    size = max(line.size, previous.size)
+    gap = previous.baseline - line.baseline
+    if gap > max(PARAGRAPH_GAP * size, LEADING_JUMP * shape.leading):
         return True
     if max(line.size, previous.size) > STYLE_CHANGE * min(line.size, previous.size):
         return True
