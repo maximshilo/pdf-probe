@@ -4,6 +4,7 @@
 - [[Installation]]
 - [[Usage]]
 - [[MCP server|MCP-Server]]
+- [[Agent hooks|Agent-Hooks]]
 - [[Output format|Output-Format]]
 - [[Exit codes|Exit-Codes]]
 - [[How it works|How-It-Works]]
