@@ -11,6 +11,7 @@ on:
       - pyproject.toml
       - .github/workflows/action-test.yml
       - .github/scripts/make_action_test_pdfs.py
+      - bench/generate/**
   push:
     branches: [main]
     paths:
@@ -39,9 +40,11 @@ jobs:
         with:
           python-version: '3.12'
 
+      # The generator (bench.generate) imports pdf_probe, so it needs the
+      # package and its dependencies; the action installs its own copy anyway.
       - name: Make the test PDFs
         run: |
-          python -m pip install --quiet pypdf pillow
+          python -m pip install --quiet .
           python .github/scripts/make_action_test_pdfs.py "$RUNNER_TEMP/pdfs"
 
       # The checked-out copy on purpose: this tests the action at this commit.
