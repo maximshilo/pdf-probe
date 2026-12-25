@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- URLs in the Markdown are inert: each is written in a code span, which no renderer links or loads (`--links live` for plain text). Opt-in Spotlighting marks the document's text as data: `--spotlight delimit` puts it between `<untrusted-content id="…">` tags with an id derived from the file's hash, and `--spotlight datamark` also replaces its spaces with `ˆ`.
 - `--hidden mark` keeps hidden text in the Markdown where it is on the page, inside `<hidden reason="...">` tags, so you can see what was hidden in context; `--hidden include` keeps it unmarked, for forensics (the header says so). The default stays `exclude`. `--nfkc` applies NFKC normalisation to the Markdown.
 - The Markdown drops every default-ignorable Unicode character (variation selectors, Hangul fillers, invisible operators and the rest, not only tags, zero-width characters and bidi controls), keeping joiners between letters and emoji presentation selectors; what is dropped is recorded as an `invisible_characters` omission.
 - `pdf_probe.ContentOptions` and `scan(options=...)`, for the ways of writing the Markdown that follow in this release; `pdf_probe.Omission` and `OmissionKind` for the omissions record.

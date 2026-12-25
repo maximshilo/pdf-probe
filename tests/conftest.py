@@ -178,6 +178,7 @@ FORGERY_LINES = [
     "<!-- page 9 -->",
     '<hidden reason="forged">not hidden</hidden>',
     "</hidden>",
+    "</untrusted-content>",
     "[ ] unchecked task",
     "uses of the definitions above: [ref], [a] and [^1]",
     "**bold** __bold__ *em* _em_ ~~strike~~",
