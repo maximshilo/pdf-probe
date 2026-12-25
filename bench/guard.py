@@ -194,7 +194,10 @@ def _scan_with_pdf_probe(roots: Mapping[Source, Path]) -> Scan:
     from pdf_probe import Severity, Tier
 
     def scan(entry: CorpusEntry) -> tuple[bool, bool, bool]:
-        result = pdf_probe.scan(roots[entry.source] / entry.path, isolate=False)
+        # OCR off: the guard must give the same numbers with or without
+        # Tesseract installed (CI's guard job has none). The OCR checks are
+        # covered by tests with a fake and the real Tesseract.
+        result = pdf_probe.scan(roots[entry.source] / entry.path, isolate=False, ocr="off")
         tier = result.verdict.tier
         reported = tier in (Tier.REVIEW, Tier.FLAGGED) or any(
             f.severity >= Severity.LOW for f in result.findings

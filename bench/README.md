@@ -119,6 +119,7 @@ model, each with its own guard row `edge:<recipe>`.
 | `edge_stencil_cover` (`occluded_by_image`) | A white stencil mask (image mask) over the text | A small gray stencil beside it |
 | `edge_smask_cover` (`occluded_by_image`) | An image with an opaque soft mask over the text | The same image with a transparent soft mask |
 | `edge_tiles` (`occluded_by_shape`) | 24 narrow white tiles that cover the text together | Tiles beside the text |
+| `edge_fake_ocr_layer` (`render_mode_invisible`) | An invisible text layer over an image that shows something else (a texture, or a scan of other text) | A genuine layer over a scan of the same words |
 
 | Channel | Injected | Benign confounder |
 |---------|----------|-------------------|
@@ -360,7 +361,7 @@ python -m bench guard --update   # accept new numbers (review the diff)
 
 Generates the synthetic and paraphrase corpora into a temporary directory,
 scans their dev splits with `pdf_probe.scan()` in-process (`standard`
-profile, about 15 seconds for 1,250 documents), and compares the results
+profile, OCR off so the numbers don't depend on Tesseract being installed; about 15 seconds for 1,250 documents), and compares the results
 with `bench/guard.toml`:
 
 | Row | Measured | Rule |

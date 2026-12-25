@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- With Tesseract installed, an invisible text layer over a scanned image (an "OCR layer", lowered to `info`) is checked against the image: a few lines on up to five pages are read off the image and compared. A layer the image contradicts, such as an instruction drawn invisibly over a logo or over a scan of other text, is reported as hidden text (`ocr_mismatch`) and left out of the Markdown; a layer that can't be decided is listed as an analysis gap; layers that are OCR noise aren't checked. Without Tesseract nothing changes except an analysis gap saying the check didn't run.
 - Optional OCR with [Tesseract](https://github.com/tesseract-ocr/tesseract), if it is installed (`brew install tesseract`, `apt install tesseract-ocr`, `choco install tesseract`; or name it with `PDF_PROBE_TESSERACT`). `--ocr auto` (the default) uses it for targeted checks, `--ocr on` also for pages that are only images of text, `--ocr off` never; `scan(ocr=...)` in Python. It runs as a separate program on page regions pdf-probe renders itself, with time and size limits; when a check can't run, it is listed as an analysis gap. `pdf-probe doctor` shows whether Tesseract is found.
 
 ### Changed
