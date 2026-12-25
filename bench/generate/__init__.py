@@ -125,6 +125,7 @@ def generate(seed: int = DEFAULT_SEED, out_dir: Path = DEFAULT_OUT) -> list[Corp
                         source=Source.SYNTHETIC,
                         pair_id=variant.pair_id if recipe.paired else None,
                         notes=_notes(recipe, variant, injected),
+                        category=recipe.category,
                         extra=extra,
                     )
                 )
