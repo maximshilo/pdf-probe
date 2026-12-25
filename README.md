@@ -153,6 +153,15 @@ error (including a missing input file), `3` the file couldn't be analysed
 output couldn't be written). pdf-probe fails closed: on `3` it writes no
 Markdown, and a file it couldn't analyse is never reported as clean.
 
+For agents, `pdf-probe mcp` is an MCP server with `read_pdf` and
+`scan_pdf` tools, limited to the directories you allow
+(`pip install "pdf-probe[mcp]"`; see the
+[MCP server](https://github.com/maximshilo/pdf-probe/wiki/MCP-Server) page):
+
+```bash
+claude mcp add pdf-probe -- pdf-probe mcp --allow-dir ~/Documents
+```
+
 From Python:
 
 ```python

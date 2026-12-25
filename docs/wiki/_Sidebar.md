@@ -3,6 +3,7 @@
 - [[Home]]
 - [[Installation]]
 - [[Usage]]
+- [[MCP server|MCP-Server]]
 - [[Output format|Output-Format]]
 - [[Exit codes|Exit-Codes]]
 - [[How it works|How-It-Works]]

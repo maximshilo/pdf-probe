@@ -54,7 +54,7 @@ from pdf_probe.report import render as render_report
 from pdf_probe.semantic import RulesError, RuleSet
 from pdf_probe.text import escape_format_characters, for_terminal, for_terminal_lines
 
-COMMANDS = ("scan", "inspect")
+COMMANDS = ("scan", "inspect", "mcp")
 MAX_SUMMARY_LINES = 5
 _COLOURS = {
     Tier.CLEAN: "32",
@@ -234,6 +234,54 @@ def build_parser() -> argparse.ArgumentParser:
         "--page", type=int, metavar="N", help="only this page's spans (1-based)"
     )
     _verbosity(inspect_parser)
+
+    mcp_parser = commands.add_parser(
+        "mcp",
+        help="serve read_pdf and scan_pdf to AI agents over MCP (stdio)",
+        description=(
+            "Run a Model Context Protocol server on stdin/stdout with two tools: read_pdf (the "
+            "visible text as Markdown, hidden content removed, with the verdict) and scan_pdf "
+            "(the verdict and findings). It only opens files inside --allow-dir. Needs the "
+            'mcp extra: pip install "pdf-probe[mcp]".'
+        ),
+        epilog=(
+            "Claude Code: claude mcp add pdf-probe -- pdf-probe mcp --allow-dir ~/Documents. "
+            'Other clients: {"mcpServers": {"pdf-probe": {"command": "pdf-probe", '
+            '"args": ["mcp", "--allow-dir", "/path/to/pdfs"]}}}'
+        ),
+    )
+    mcp_parser.add_argument(
+        "--allow-dir",
+        metavar="DIR",
+        action="append",
+        default=[],
+        help="a directory the tools may read PDFs from; repeat for several "
+        "(default: the current directory)",
+    )
+    mcp_parser.add_argument(
+        "--refuse-on",
+        choices=("review", "flagged"),
+        help="withhold the content at or above this verdict (default: only files that "
+        "couldn't be analysed)",
+    )
+    mcp_parser.add_argument(
+        "--max-tokens",
+        type=_positive_int,
+        default=20_000,
+        metavar="N",
+        help="the most a read_pdf answer may be, in estimated tokens (default: 20000)",
+    )
+    mcp_parser.add_argument(
+        "--profile", choices=PROFILES, help="the scan profile (default: standard)"
+    )
+    mcp_parser.add_argument(
+        "--timeout",
+        type=_positive_float,
+        default=Limits().timeout,
+        metavar="SECONDS",
+        help=f"give up on a file after this long (default: {Limits().timeout:g})",
+    )
+    _verbosity(mcp_parser)
     return parser
 
 
@@ -289,6 +337,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.command == "inspect":
             return _inspect(args)
+        if args.command == "mcp":
+            return _mcp(args)
         return _scan(args)
     except UsageError as exc:
         return _error(args, EXIT_USAGE, str(exc))
@@ -572,6 +622,28 @@ def safe_json(data: object) -> str:
     zero-width characters) and line separators escaped, so text from a PDF
     can't reorder or split a line in a terminal that displays it."""
     return escape_format_characters(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+
+
+# ------------------------------------------------------------------ mcp
+
+
+def _mcp(args: argparse.Namespace) -> int:
+    from pdf_probe import mcp_server
+
+    if not mcp_server.available():
+        raise UsageError(mcp_server.MISSING_EXTRA)
+    for directory in args.allow_dir:
+        if not Path(directory).expanduser().is_dir():
+            raise UsageError(f"--allow-dir {directory}: not a directory")
+    config = mcp_server.config_from(
+        args.allow_dir,
+        args.refuse_on,
+        profile=args.profile,
+        timeout=args.timeout,
+        max_tokens=args.max_tokens,
+    )
+    mcp_server.serve(config)
+    return EXIT_OK
 
 
 # -------------------------------------------------------------- inspect

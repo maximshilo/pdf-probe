@@ -46,6 +46,8 @@ dev = [
     # Same minor as the pre-commit mypy hook, so `nox -s lint` and `nox -s typecheck` agree.
     "mypy>=2.5,<2.6",
     "markdown-it-py>=3.0",
+    # The MCP server's tests talk to it with the SDK's client.
+    "mcp>=2.4,<3",
 ]
 
 # The benchmark harness in bench/ (not shipped in the wheel). Its generator
@@ -54,6 +56,8 @@ dev = [
 # tiktoken's o200k_base encoding (downloaded once, cached in bench/.cache),
 # and the olmOCR-bench checks' edit-distance tolerance uses rapidfuzz.
 bench = ["markdown-it-py>=3.0", "tiktoken>=0.8", "rapidfuzz>=3.0"]
+# `pdf-probe mcp`: the Model Context Protocol server (the official SDK).
+mcp = ["mcp>=2.4,<3"]
 # Only for generating the sealed holdout's human-written payloads
 # (bench/external.py), which come as Parquet files. Not needed to run anything.
 holdout = ["pyarrow>=17"]

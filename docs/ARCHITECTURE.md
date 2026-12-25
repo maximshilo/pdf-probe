@@ -23,6 +23,7 @@ pdf_probe/
 ├── sandbox.py                   # The analysis child: python -P -m pdf_probe.sandbox, JSON over pipes
 ├── batch.py                     # Many files: collect PDFs from directories, scan in parallel, in order
 ├── cli.py                       # argparse, stdout/stderr presentation, exit codes. No detection logic
+├── mcp_server.py                # `pdf-probe mcp`: read_pdf/scan_pdf over MCP, allow-dirs, fail closed
 ├── taxonomy.py                  # Technique and Channel: what a document hides, and where
 ├── model.py                     # Document model (spans, pages, channels, ...) and ScanResult, with JSON
 ├── extract/
