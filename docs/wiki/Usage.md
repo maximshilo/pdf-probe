@@ -94,7 +94,8 @@ pdf-probe inspect report.pdf --page 3   # one page only
 ```
 
 Prints everything pdf-probe extracted: each text span with its position,
-font size, colour and opacity, render mode, clip and layers; side-channel
+font, size, weight and style (bold, italic, monospace), direction
+(`rotation` in degrees), colour and opacity, render mode, clip and layers; side-channel
 text (metadata, annotations, form fields, bookmarks, attachments,
 alternate descriptions); and active content. Useful for understanding a
 finding, or for a [false-positive report](https://github.com/maximshilo/pdf-probe/issues/new?template=false_positive.yml).
