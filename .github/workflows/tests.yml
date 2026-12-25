@@ -60,6 +60,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev,bench]"
 
+      # Optional OCR (D-034): the real-Tesseract tests run on Linux; elsewhere
+      # they are skipped and a fake tesseract covers the code paths.
+      - name: Install Tesseract
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
+
       - name: Run tests with pytest
         run: pytest tests/ --cov=pdf_probe --cov-report=xml
         env:

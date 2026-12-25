@@ -77,7 +77,7 @@ def run_isolated(
         return Outcome(error=f"couldn't start the analysis process ({exc.strerror or exc})")
     assert process.stdin is not None and process.stdout is not None
     reader = BoundedReader(process.stdout, limit, on_overflow=process.kill)
-    writer = threading.Thread(target=_send, args=(process.stdin, message), daemon=True)
+    writer = threading.Thread(target=send, args=(process.stdin, message), daemon=True)
     reader.start()
     writer.start()
     try:
@@ -146,8 +146,8 @@ class BoundedReader(threading.Thread):
             self._pipe.close()
 
 
-def _send(pipe: IO[bytes], message: bytes) -> None:
-    """Write the request and close stdin. A child that dies (or never reads)
+def send(pipe: IO[bytes], message: bytes) -> None:
+    """Write `message` to a child's stdin and close it. A child that dies (or never reads)
     breaks the pipe; its exit status says why, so that isn't an error here."""
     try:
         pipe.write(message)

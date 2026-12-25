@@ -36,8 +36,10 @@ from pdf_probe.model import (
     from_json,
     to_json,
 )
+from pdf_probe.ocr import MODES as OCR_MODES
+from pdf_probe.ocr import access as ocr_access
 from pdf_probe.policy import Policy, decide
-from pdf_probe.render import RenderOptions, render_evidence
+from pdf_probe.render import PageImages, RenderOptions, render_evidence
 from pdf_probe.sandbox import AnalysisFailed, describe, run_isolated
 from pdf_probe.semantic import RuleSet
 from pdf_probe.tokens import estimate
@@ -76,6 +78,7 @@ def scan(
     limits: Limits | None = None,
     content: bool = False,
     options: ContentOptions | None = None,
+    ocr: str = "auto",
 ) -> ScanResult:
     """Scan the PDF at `path`: findings, a verdict, and any analysis gaps.
 
@@ -83,6 +86,11 @@ def scan(
     sanitised content Markdown, the visible text without anything a finding
     removed, and the record of what it leaves out. `options` sets how the
     content is written (hidden-content mode, links, spotlighting, budgets).
+
+    `ocr` (D-034): `auto` runs the targeted OCR checks when Tesseract is
+    installed; `on` also reads pages that only show images of text into
+    the content, and records a gap when Tesseract is missing; `off`
+    never runs OCR.
 
     `profile` defaults to the policy's (`standard`). `rules` are extra rule
     files on top of the built-in ones. With `isolate=False` the analysis
@@ -96,6 +104,8 @@ def scan(
         raise ValueError(f"unknown profile {profile!r}; choose one of {', '.join(PROFILES)}")
     if options is not None:
         content = True
+    if ocr not in OCR_MODES:
+        raise ValueError(f"unknown OCR mode {ocr!r}; choose one of {', '.join(OCR_MODES)}")
     rule_files = [Path(rule) for rule in rules]
     ruleset = RuleSet.load(rule_files)  # invalid rules are the caller's error: raise here
     limits = limits or Limits()
@@ -123,6 +133,7 @@ def scan(
             "content": content,
             "options": to_json(options) if options is not None else None,
             "sha256": sha256,
+            "ocr": ocr,
         }
         outcome = run_isolated("scan", request, timeout=limits.timeout, memory=limits.memory)
         if outcome.error is not None:
@@ -149,6 +160,7 @@ def scan(
                     content,
                     options,
                     sha256,
+                    ocr,
                 )
             )
         except AnalysisFailed as exc:
@@ -300,6 +312,7 @@ def _analyse(
     content: bool = False,
     content_options: ContentOptions | None = None,
     sha256: str = "",
+    ocr_mode: str = "auto",
 ) -> dict[str, Any]:
     """The whole analysis of one file, as `ScanResult` JSON. Runs in the child.
 
@@ -313,17 +326,29 @@ def _analyse(
     )
     options = _RENDER[profile]
     render = render_evidence(file, document.pages, options, password=password) if options else None
-    context = DetectionContext(profile, render, policy.settings(), rules)
-    findings, detector_gaps = run_all(document, context)
-    gaps = list(load_gaps) + list(render.gaps if render else ()) + detector_gaps
-    findings, verdict = decide(findings, gaps, policy)
-    removed = removed_span_ids(findings)
-    rendered = None
-    if content:
-        content_options = content_options or ContentOptions()
-        rendered = render_content(
-            document, findings, verdict, _version(), content_options, sha256=sha256
-        )
+    images: list[PageImages] = []
+
+    def page_images() -> PageImages:
+        images.append(PageImages(file, password))
+        return images[0]
+
+    ocr = ocr_access(ocr_mode, page_images)
+    try:
+        context = DetectionContext(profile, render, policy.settings(), rules, ocr)
+        findings, detector_gaps = run_all(document, context)
+        gaps = list(load_gaps) + list(render.gaps if render else ()) + detector_gaps
+        gaps += ocr.all_gaps()
+        findings, verdict = decide(findings, gaps, policy)
+        removed = removed_span_ids(findings)
+        rendered = None
+        if content:
+            content_options = content_options or ContentOptions()
+            rendered = render_content(
+                document, findings, verdict, _version(), content_options, sha256=sha256
+            )
+    finally:
+        for opened in images:
+            opened.close()
     plain = "\n".join(page.pypdf_text for page in document.pages)
     result = ScanResult(
         tool_version="",
@@ -372,6 +397,7 @@ def analyse_request(request: dict[str, Any]) -> dict[str, Any]:
         bool(request.get("content")),
         from_json(ContentOptions, options) if options is not None else None,
         str(request.get("sha256", "")),
+        str(request.get("ocr", "auto")),
     )
 
 

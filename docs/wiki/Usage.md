@@ -45,6 +45,7 @@ path, the JSON result, or the Markdown itself.
 | `--pages RANGE` | Only these pages in the Markdown: `3`, `3-5`, `1,4-6`, `7-`. The verdict and findings still cover the whole document. Where pages are left out, a `> pdf-probe: …` line says so. |
 | `--max-tokens N` | Stop the Markdown at a block boundary before about `N` tokens (estimated), with a last line saying what is left and which pages to ask for next. The header and that line always come through, so a tiny budget can be exceeded. |
 | `--nfkc` | Apply Unicode NFKC normalisation to the Markdown (ligatures such as "ﬁ" become "fi", full-width letters become ordinary ones). Off by default, because it can change meaning (superscripts, some symbols). |
+| `--ocr {auto,on,off}` | OCR with Tesseract, if it is installed ([[Installation]]). `auto` (default): targeted checks of invisible text layers and remapped fonts. `on`: also reads pages that are only images of text into the Markdown, and lists a gap if Tesseract is missing. `off`: never runs it. |
 | `--profile {fast,standard,thorough}` | `fast`: no rendering, attributes only. `standard` (default): renders each page to check what is visible, within a 20-second budget. `thorough`: higher resolution and every page. |
 | `--policy FILE` | A policy file: fail-on threshold, profile, detection thresholds, allowlists. Every key is listed in [policy.example.toml](https://github.com/maximshilo/pdf-probe/blob/main/docs/policy.example.toml). |
 | `--rules FILE` | Extra wording rules (TOML), on top of the built-in ones. Repeat for several files. A rule with a built-in id replaces it; `enabled = false` turns it off. Acrostics and glyph-per-line text are matched only with rules that need at least 8 specific letters. |
@@ -153,11 +154,11 @@ for finding in result.findings:
     print(finding.severity, finding.title, finding.page, finding.excerpt)
 result.content            # the Markdown, hidden passages removed
 result.gaps               # analysis steps that failed or were cut short
-result.to_json()          # the versioned JSON form ("schema": 1)
+result.to_json()          # the versioned JSON form ("schema": 2)
 ```
 
 `scan()` options mirror the command line: `policy=Policy.load(path)`,
-`profile="fast"`, `password=...`, `rules=[path, ...]`,
+`profile="fast"`, `ocr="on"`, `password=...`, `rules=[path, ...]`,
 `limits=Limits(timeout=..., max_bytes=..., max_pages=..., memory=...)`.
 A file that can't be analysed returns a result with tier `quarantine` and
 `error` set; it doesn't raise. Mistakes by the caller do raise: a missing

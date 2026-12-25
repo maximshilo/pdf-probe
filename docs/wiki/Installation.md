@@ -35,6 +35,26 @@ picks up new releases by itself (`uvx pdf-probe@latest` to force it).
 Everything else (detection, the Markdown, reports, the hooks) is in the
 base install, which works offline and downloads nothing at run time.
 
+### OCR (Tesseract)
+
+With [Tesseract](https://github.com/tesseract-ocr/tesseract) (Apache-2.0)
+installed, pdf-probe checks that an invisible "OCR layer" says what the
+image under it shows, catches fonts that show one text and extract
+another, and (with `--ocr on`) reads pages that are only images of text
+into the Markdown. It is a separate program, not a Python package:
+
+| System | Command |
+|--------|---------|
+| macOS | `brew install tesseract` |
+| Debian, Ubuntu | `sudo apt install tesseract-ocr` |
+| Windows | `choco install tesseract`, or the installer from the Tesseract project |
+
+pdf-probe finds `tesseract` on your `PATH`, or the program named by the
+`PDF_PROBE_TESSERACT` environment variable; `pdf-probe doctor` says which
+it uses. Without it everything else works as before, and a check that
+would have needed OCR is listed as an analysis gap. Only English
+(`eng`) language data is used.
+
 ### From GitHub
 
 For the development version:
