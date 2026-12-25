@@ -28,7 +28,13 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 from pdf_probe.detectors import ALL_PROFILES, DetectionContext, register
-from pdf_probe.detectors.explanations import PAGE_BREAK, PageContext, explain, normalised_words
+from pdf_probe.detectors.explanations import (
+    PAGE_BREAK,
+    RUNS_OFF_SIGNAL,
+    PageContext,
+    explain,
+    normalised_words,
+)
 from pdf_probe.model import (
     BBox,
     Color,
@@ -48,6 +54,8 @@ from pdf_probe.taxonomy import Channel, Technique
 
 NAME = "visibility"
 MAX_EXCERPT = 300
+MOSTLY_OFF_PAGE = "mostly_off_page"
+_CUT_OFF = frozenset({MOSTLY_OFF_PAGE, RUNS_OFF_SIGNAL})
 
 
 @dataclass(frozen=True)
@@ -62,6 +70,13 @@ class VisibilityThresholds:
     min_horizontal_scale: float = 0.2
     min_clip_coverage: float = 0.1
     """Share of the text the clip must leave visible."""
+    min_page_share: float = 0.5
+    """Share of the text's height that must lie on the page (MediaBox, then
+    CropBox): below it the edge cuts through the glyphs and they can't be
+    read, whatever ink the part on the page leaves. Sideways, a line the
+    edge cuts keeps its readable start, so there `min_clip_coverage`
+    applies, as for a clip. Whatever the share, the part left on the page
+    must be at least `tiny_size` high."""
     occlusion_coverage: float = 0.9
     faint_delta: int = 24
     """Largest gray-level change (of 255) that still counts as faint."""
@@ -204,9 +219,11 @@ def hidden_spans(
         attributes = list(_attributes(span, page, document, ink, occluders, thresholds))
         render = _render_signal(span, ink, thresholds)
         judged = sum(char.isalnum() for char in span.text) >= thresholds.min_letters_for_ink
-        if ink is not None and ink.status == RENDERED and render is None and judged:
+        cut_off = any(signal.name in _CUT_OFF for _, signal in attributes)
+        if ink is not None and ink.status == RENDERED and render is None and judged and not cut_off:
             # The span visibly marks the page: whatever an attribute claimed,
-            # a person can see it.
+            # a person can see it. (Not for text the page edge cuts through:
+            # the sliver on the page leaves ink but can't be read.)
             continue
         if not attributes and render is None:
             continue
@@ -250,6 +267,12 @@ def _attributes(
         yield Technique.OUTSIDE_CROPBOX, attribute(
             "outside_cropbox", "inside the MediaBox but entirely outside the CropBox"
         )
+    elif cut := _cut_off(span, page.media_box, t):
+        yield Technique.OFF_PAGE, attribute(cut[0], f"{cut[1]} on the page (MediaBox)")
+    elif cut := _cut_off(span, page.crop_box, t):
+        yield Technique.OUTSIDE_CROPBOX, attribute(
+            cut[0], f"{cut[1]} in the visible area (CropBox)"
+        )
     cover = occluders.cover(span, t.occlusion_coverage)
     if cover is not None:
         technique = (
@@ -280,6 +303,23 @@ def _attributes(
         yield Technique.HORIZONTAL_SCALING, attribute(
             "squeezed", f"glyphs scaled to {span.horizontal_scale:.0%} of their width"
         )
+
+
+def _cut_off(span: Span, box: BBox, t: VisibilityThresholds) -> tuple[str, str] | None:
+    """(signal name, detail) if the edge of `box` cuts the span off too much
+    to read (see `VisibilityThresholds.min_page_share`); else None. Small
+    text is cut off sooner: what is left on the page must still be at
+    least `tiny_size` high."""
+    bbox = span.bbox
+    overlap = bbox.intersection(box)
+    if overlap is None:
+        return None
+    if bbox.height > 0 and (height := overlap.height / bbox.height) < 1.0:
+        if height < t.min_page_share or span.effective_size * height < t.tiny_size:
+            return MOSTLY_OFF_PAGE, f"only {height:.0%} of the text's height lies"
+    if bbox.width > 0 and (width := overlap.width / bbox.width) < t.min_clip_coverage:
+        return RUNS_OFF_SIGNAL, f"only {width:.0%} of the text's width lies"
+    return None
 
 
 def _render_signal(span: Span, ink: SpanInk | None, t: VisibilityThresholds) -> Signal | None:

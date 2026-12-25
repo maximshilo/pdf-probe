@@ -29,6 +29,9 @@ tiny_size = 2.0
 min_horizontal_scale = 0.2
 # Share of the text a clip must leave visible.
 min_clip_coverage = 0.1
+# Share of the text's height that must lie on the page (sideways,
+# min_clip_coverage applies); text the edge cuts through more is off the page.
+min_page_share = 0.5
 # Share of the text an opaque object drawn over it must cover.
 occlusion_coverage = 0.9
 # Largest change in gray level (of 255) that still counts as faint.
