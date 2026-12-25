@@ -87,4 +87,6 @@ Exceeding a limit is `quarantine`, never `clean`.
 - Clip paths set inside form XObjects aren't exposed by pdfium; the render
   diff still catches the text they hide.
 
-See [[Roadmap]].
+Every technique, how it's measured and its known gaps are on the
+[[Coverage]] page; what pdf-probe protects, and what it doesn't, is in the
+[[Threat model|Threat-Model]]. See also the [[Roadmap]].

@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The README is rewritten around what pdf-probe is for, with install, a quick start, agent and CI use, reports, benchmark numbers and an honest list of limitations. The wiki gains a [Threat model](https://github.com/maximshilo/pdf-probe/wiki/Threat-Model) (what pdf-probe protects, from whom, and what it doesn't guarantee) and a [Coverage](https://github.com/maximshilo/pdf-probe/wiki/Coverage) page (every technique: how it's found, what's measured, known gaps), and the FAQ covers agents and token savings.
 - Releases are published to PyPI (from 0.6.0) by trusted publishing, with the same files and attestations as the GitHub Release; `nox -s package` (and a CI job) checks the built package before a release. README links are absolute, so it reads the same on PyPI.
 - `pdf-probe doctor` reports what the installation can do: versions, the PDF libraries, a self-test scan in the isolated process, what the isolation enforces on this platform, and which optional parts are installed (`--json` too). The installation docs cover pipx, uvx and pip, and the `mcp` extra.
 - A GitHub Action (`uses: maximshilo/pdf-probe@v0.6.0`) that scans PDFs, uploads SARIF to code scanning and fails on a chosen verdict, and a pre-commit hook (`id: pdf-probe`) for staged PDFs. `--no-output` scans without writing Markdown.

@@ -7,27 +7,35 @@
 
 # pdf-probe
 
-**pdf-probe** sits between untrusted PDFs and AI agents. For any PDF it
-produces:
+**pdf-probe** is the safe way to hand a PDF to an AI agent. For any PDF
+it produces:
 
-1. token-efficient Markdown containing only what a human reader would
-   actually see, with every hidden passage it found left out;
+1. token-efficient Markdown with only what a human reader would see
+   (headings, lists, tables and reading order included), with every
+   hidden passage it found left out;
 2. findings: hidden or injected content (white or microscopic text,
    off-page text, invisible layers, hidden Unicode, instructions aimed at
    an AI in metadata or scripts), with its location and evidence;
 3. an explainable verdict: `clean`, `review`, `flagged` or `quarantine`.
 
+Use it from the command line, from Python, as an MCP server for agents,
+as a Claude Code hook, or in CI.
+
 > [!IMPORTANT]
-> **Project status:** early development (0.5.x). Detection is new, and its
-> verdicts are risk levels, not guarantees. See [[Roadmap]].
+> **Project status:** early development (0.5.x). Its verdicts are risk
+> levels, not guarantees. See [[Threat model|Threat-Model]] and [[Roadmap]].
 
 ## Start here
 
 - [[Installation]]
 - [[Usage]]: the command line and the Python API
-- [[Output format|Output-Format]]: the Markdown, the JSON result, verdicts and severities
+- [[MCP server|MCP-Server]] and [[Agent hooks|Agent-Hooks]]: for AI agents
+- [[CI]]: the GitHub Action and the pre-commit hook
+- [[Output format|Output-Format]]: the Markdown, reports, the JSON result, verdicts and severities
 - [[Exit codes|Exit-Codes]]
 - [[How it works|How-It-Works]]
+- [[Coverage]]: every technique, how it's found, how well, known gaps
+- [[Threat model|Threat-Model]]: what pdf-probe protects, and what it doesn't
 - [[FAQ]]
 - [[Roadmap]]
 - [[Contributing]]

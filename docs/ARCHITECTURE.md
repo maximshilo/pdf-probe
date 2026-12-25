@@ -44,7 +44,8 @@ pdf_probe/
 │   ├── visibility.py            # Hidden text: attribute explainers + render evidence, grouped
 │   ├── explanations.py          # Benign explanations (OCR layer, template, copies of visible text,
 │                                #   figure labels, ...) that lower, never remove
-│   ├── unicode.py               # Invisible Unicode: tags, zero-width runs, bidi overrides, look-alikes
+│   ├── unicode.py               # Invisible Unicode: tags, zero-width runs, variation-selector
+│                                #   messages, bidi overrides, look-alikes
 │   ├── glyphs.py                # ToUnicode remapping: text that shows one thing and extracts another
 │   ├── channels.py              # Side-channel payloads, hidden annotations, active content
 │   ├── structure.py             # Changed after signing, unreferenced text streams, extractor disagreement
@@ -56,7 +57,8 @@ pdf_probe/
 ├── rules/                       # Built-in rules: common.toml and one file per language;
 │                                #   framing/<lang>.toml: cues that introduce quoted examples
 ├── policy.py                    # Policy (TOML), severity raise, the high rule, allowlists, verdict
-├── content.py                   # Content Markdown: visible spans only, verdict header
+├── content.py                   # Content Markdown: visible spans only, verdict header, hidden
+│                                #   modes, inert links, spotlighting, page and token limits
 ├── layout/                      # Reading order for the content (D-028)
 │   ├── __init__.py              # page_blocks(): blocks of lines in reading order
 │   ├── lines.py                 # Line fragments, joining (RTL-aware), rotated margin text
@@ -104,7 +106,7 @@ A detector is a class with a `name`, the `profiles` it runs in, and `detect(docu
 
 Detectors set severities from their own evidence and attach wording evidence without counting it; the policy applies the wording raise exactly once. Evidence has kinds (`render`, `attribute`, `encoding`, `semantic`, `structure`, `active`). The rule for `high` (and so for `flagged`): wording evidence plus evidence of another kind. Hidden content with harmless wording is at most `medium` (`review`), and is still removed from the content.
 
-To add a technique: a module in `detectors/` with a registered class, thresholds in a dataclass if they should be configurable (add it to `policy._THRESHOLDS` and `docs/policy.example.toml`), tests with fixture PDFs built in code, and a synthetic recipe with a matched benign confounder in `bench/generate/techniques.py`.
+To add a technique: a module in `detectors/` with a registered class, thresholds in a dataclass if they should be configurable (add it to `policy._THRESHOLDS` and `docs/policy.example.toml`), tests with fixture PDFs built in code, a synthetic recipe with a matched benign confounder in `bench/generate/techniques.py`, and, for a new `Technique`, a row in `docs/wiki/Coverage.md` (`nox -s consistency` checks it).
 
 ## Testing
 
@@ -156,7 +158,8 @@ scripts/
 
 .github/
 ├── repository.toml             # GitHub settings as code: About, topics, labels, rulesets, security
-├── workflows/                  # tests+lint, CodeQL, Scorecard, links, release, wiki-sync, action test
+├── workflows/                  # tests+lint, CodeQL, Scorecard, links, release (GitHub + PyPI),
+│                               #   wiki-sync, action test
 ├── scripts/sync_wiki.sh        # mirrors docs/wiki/ into the GitHub wiki
 ├── scripts/make_action_test_pdfs.py  # PDFs for the action's self-test (action-test.yml)
 ├── ISSUE_TEMPLATE/             # issue forms (bug, detection gap, false positive, ...)

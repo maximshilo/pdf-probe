@@ -72,7 +72,9 @@ copies disagree. It covers:
 - the exit codes in `pdf_probe/exit_codes.py`, the README and the
   wiki's Exit-Codes page
 - SHA-pinned actions and workflow permissions
-- README badges
+- README badges, and absolute README links (PyPI shows the README too)
+- user-facing extras documented in the README and the wiki
+- one row per detection technique on the wiki's Coverage page
 - brand PNGs versus their SVG sources
 - wiki navigation
 - issue labels
