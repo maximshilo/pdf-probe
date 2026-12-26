@@ -469,6 +469,40 @@ def check_holdout(repo: Repo) -> list[str]:
     return problems
 
 
+_SBOM = "pdf_probe-X.Y.Z.cdx.json"
+
+
+@check(
+    "release-files",
+    "SECURITY.md names the files a release publishes and the Python that rebuilds them",
+)
+def check_release_files(repo: Repo) -> list[str]:
+    release = repo.workflows.get("release.yml")
+    if release is None or "release/" not in release:
+        return []
+    security = " ".join(repo.text("SECURITY.md").split())
+    noxfile = repo.text("noxfile.py")
+    problems = []
+    if not re.search(r'release" ?\) ?/ ?f"pdf_probe-\{[^}]+\}\.cdx\.json"', noxfile):
+        problems.append(f"noxfile.py's package session doesn't write release/{_SBOM}")
+    if "release/SHA256SUMS" not in noxfile:
+        problems.append("noxfile.py's package session doesn't write release/SHA256SUMS")
+    if not re.search(r"sbom-path: release/pdf_probe-\$\{\{[^}]+\}\}\.cdx\.json", release):
+        problems.append(f"release.yml doesn't attest release/{_SBOM}")
+    if not re.search(r"gh release create .*\brelease/\*", release):
+        problems.append("release.yml doesn't upload release/* to the GitHub Release")
+    for name in ("SHA256SUMS", _SBOM):
+        if f"`{name}`" not in security:
+            problems.append(f"SECURITY.md doesn't name `{name}`, which every release publishes")
+    python = re.search(r"python-version: '(\d+\.\d+)'", release)
+    if python and f"Python {python.group(1)}" not in security:
+        problems.append(
+            f"SECURITY.md doesn't say a rebuild needs Python {python.group(1)}, "
+            "which release.yml builds with"
+        )
+    return problems
+
+
 def run_checks(root: Path) -> dict[str, list[str]]:
     repo = Repo(root)
     results: dict[str, list[str]] = {}

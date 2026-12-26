@@ -234,20 +234,45 @@ Releases are cut from `main` and fully automated after the tag is pushed:
    - runs the **full** test matrix, including macOS; nothing is published
      unless it passes
    - verifies the tag matches the package version
-   - builds the sdist and wheel
-   - attests their build provenance
-   - publishes a GitHub Release whose notes come from the changelog section
-     (`scripts/changelog_section.py`)
-   - publishes the same files to PyPI by trusted publishing (job `pypi`,
-     environment `pypi`, no API token), with attestations
+   - runs `nox -s package` (below), which builds the sdist and wheel and
+     writes `release/SHA256SUMS` and the SBOM `release/pdf_probe-X.Y.Z.cdx.json`
+   - attests the build provenance of all four files, and the SBOM for the
+     sdist and wheel
+   - publishes a GitHub Release with the four files, whose notes come from
+     the changelog section (`scripts/changelog_section.py`)
+   - publishes the sdist and wheel to PyPI by trusted publishing (job
+     `pypi`, environment `pypi`, no API token), with attestations
 
-`nox -s package` (also a CI job) builds the sdist and wheel, runs
-`twine check --strict` on them, installs the wheel in a fresh virtual
-environment and runs `pdf-probe --version` and `pdf-probe doctor`: run it
-before tagging. One-time setup for PyPI: a pending trusted publisher on
+`nox -s package` (also a CI job) builds the sdist and wheel twice and stops
+unless the two builds are identical, runs `twine check --strict`, installs
+the wheel in a fresh virtual environment, runs `pdf-probe --version` and
+`pdf-probe doctor`, and writes the SBOM of that environment (CycloneDX,
+`cyclonedx-py`) and `SHA256SUMS` (`scripts/release_files.py`) to
+`release/`: run it before tagging. How users check a release is in
+[SECURITY.md](SECURITY.md#verifying-a-release). One-time setup for PyPI: a pending trusted publisher on
 pypi.org (project `pdf-probe`, owner `maximshilo`, repository `pdf-probe`,
 workflow `release.yml`, environment `pypi`) and a `pypi` environment in
 the repository's settings.
+
+### Reproducible builds
+
+Two builds of the same commit are byte-identical, so anyone can check that
+a published file came from the tagged source. Three things make it so:
+
+- the build backend is hatchling, which sorts archive entries and
+  normalises their owners and permissions;
+- `nox -s package` sets `SOURCE_DATE_EPOCH` to the commit's time, so every
+  file in the sdist and wheel is dated by the commit, not the build;
+- `build-constraints.txt` pins the backend and its dependencies exactly
+  (passed as `PIP_CONSTRAINT` to the isolated build), so a rebuild years
+  later uses the same tools. Raise these pins on purpose, in their own
+  commit, and check `nox -s package` still passes.
+
+Python 3.12 to 3.14 build identical files; 3.15 compresses the sdist
+differently. The release builds with Python 3.12. If `nox -s package`
+reports that two builds differ, something in the build depends on the
+time, the machine or randomness: compare the two archives' members to
+find it.
 
 To create a release for an older tag that has none, run
 `scripts/backfill_release.sh vX.Y.Z`. It prints what it would do; add
