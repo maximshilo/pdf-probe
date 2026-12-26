@@ -115,11 +115,16 @@ def _with_pypdf_text(
     """
     gaps: list[AnalysisGap] = []
     start = time.perf_counter()
-    if len(reader.pages) != len(pages):
+    try:
+        pypdf_pages = len(reader.pages)
+    except Exception as exc:
+        # pypdf can't read the page tree (a loop, no root): no second reading.
+        return pages, [AnalysisGap("pypdf_text", f"pypdf couldn't read the pages: {_reason(exc)}")]
+    if pypdf_pages != len(pages):
         gaps.append(
             AnalysisGap(
                 "pypdf_text",
-                f"pypdf sees {len(reader.pages)} pages and pdfium {len(pages)}; text compared"
+                f"pypdf sees {pypdf_pages} pages and pdfium {len(pages)}; text compared"
                 " for the pages both see",
             )
         )
@@ -136,7 +141,7 @@ def _with_pypdf_text(
                     f"(budget {budget:g} s); invisible Unicode wasn't checked on later pages",
                 )
             )
-        if not stopped and index < len(reader.pages):
+        if not stopped and index < pypdf_pages:
             try:
                 text = reader.pages[index].extract_text() or ""
             except Exception as exc:

@@ -160,12 +160,13 @@ scripts/
 ├── changelog_section.py        # extracts a version's CHANGELOG section (release notes)
 ├── backfill_release.sh         # notes-only GitHub Release for an old tag (dry run unless --yes)
 ├── github_settings.py          # diff/apply .github/repository.toml against GitHub
+├── fuzz.py                     # mutated PDFs through the whole analysis (nox -s fuzz)
 └── render_brand_assets.sh      # docs/brand/*.svg -> PNGs + assets.lock
 
 .github/
 ├── repository.toml             # GitHub settings as code: About, topics, labels, rulesets, security
 ├── workflows/                  # tests+lint, CodeQL, Scorecard, links, release (GitHub + PyPI),
-│                               #   wiki-sync, action test
+│                               #   wiki-sync, action test, fuzz
 ├── scripts/sync_wiki.sh        # mirrors docs/wiki/ into the GitHub wiki
 ├── scripts/make_action_test_pdfs.py  # PDFs for the action's self-test (action-test.yml)
 ├── ISSUE_TEMPLATE/             # issue forms (bug, detection gap, false positive, ...)

@@ -237,7 +237,7 @@ def hidden_spans(
     page: Page, document: Document, context: DetectionContext, thresholds: VisibilityThresholds
 ) -> Iterator[HiddenSpan]:
     rendered = context.render is not None and context.render.rendered(page.number)
-    occluders = _ObjectIndex(page.objects)
+    occluders = _ObjectIndex(page.objects, _around(page.media_box))
     for span in page.spans:
         ink = context.render.ink(span.id) if context.render is not None and rendered else None
         attributes = list(_attributes(span, page, document, ink, occluders, thresholds))
@@ -471,49 +471,80 @@ def _luminance_of_gray(gray: float) -> float:
     return Color(gray, gray, gray).luminance()
 
 
+def _around(box: BBox) -> BBox:
+    """`box` with a margin as wide as the box on every side."""
+    return BBox(box.x0 - box.width, box.y0 - box.height, box.x1 + box.width, box.y1 + box.height)
+
+
 class _ObjectIndex:
     """Opaque page objects in a coarse grid, to find what is painted over a span."""
 
     _CELL = 64.0
+    _MAX_CELLS = 4096
 
-    def __init__(self, objects: Sequence[PageObject]) -> None:
+    def __init__(self, objects: Sequence[PageObject], area: BBox | None = None) -> None:
         self._cells: dict[tuple[int, int], list[PageObject]] = defaultdict(list)
+        # Cells only cover `area` (around the page): a hostile file's object
+        # a billion points wide would otherwise mean a billion cells.
+        self._area = area
+        self._large: list[PageObject] = []
+        """Objects spanning more than _MAX_CELLS cells: checked by every query."""
         for obj in objects:
             if obj.opaque and obj.bbox.area > 0:
-                for cell in self._cells_of(obj.bbox):
+                cells = self._cells_of(obj.bbox)
+                if cells is None:
+                    self._large.append(obj)
+                    continue
+                for cell in cells:
                     self._cells[cell].append(obj)
 
-    def _cells_of(self, box: BBox) -> Iterator[tuple[int, int]]:
-        for x in range(int(box.x0 // self._CELL), int(box.x1 // self._CELL) + 1):
-            for y in range(int(box.y0 // self._CELL), int(box.y1 // self._CELL) + 1):
-                yield x, y
+    def _cells_of(self, box: BBox) -> list[tuple[int, int]] | None:
+        """The grid cells `box` touches, or None when there are too many."""
+        if self._area is not None:
+            clipped = box.intersection(self._area)
+            if clipped is None:
+                return []
+            box = clipped
+        xs = range(int(box.x0 // self._CELL), int(box.x1 // self._CELL) + 1)
+        ys = range(int(box.y0 // self._CELL), int(box.y1 // self._CELL) + 1)
+        if len(xs) * len(ys) > self._MAX_CELLS:
+            return None
+        return [(x, y) for x in xs for y in ys]
+
+    def _near(self, box: BBox) -> Iterator[PageObject]:
+        """Objects in the cells `box` touches, and the very large ones."""
+        cells = self._cells_of(box)
+        if cells is None:
+            yield from (obj for members in self._cells.values() for obj in members)
+        else:
+            for cell in cells:
+                yield from self._cells.get(cell, ())
+        yield from self._large
 
     def under(self, span: Span, coverage: float) -> Color | None:
         """The fill of the last opaque shape painted before `span` that covers it."""
         best: PageObject | None = None
         seen: set[int] = set()
-        for cell in self._cells_of(span.bbox):
-            for obj in self._cells.get(cell, ()):
-                if obj.z >= span.z or id(obj) in seen or obj.fill is None:
-                    continue
-                seen.add(id(obj))
-                if span.bbox.overlap_fraction(obj.bbox) >= coverage and (
-                    best is None or obj.z > best.z
-                ):
-                    best = obj
+        for obj in self._near(span.bbox):
+            if obj.z >= span.z or id(obj) in seen or obj.fill is None:
+                continue
+            seen.add(id(obj))
+            if span.bbox.overlap_fraction(obj.bbox) >= coverage and (
+                best is None or obj.z > best.z
+            ):
+                best = obj
         return best.fill if best is not None else None
 
     def cover(self, span: Span, coverage: float) -> PageObject | None:
         """The first opaque object painted after `span` that covers enough of it."""
         seen: set[int] = set()
-        for cell in self._cells_of(span.bbox):
-            for obj in self._cells.get(cell, ()):
-                if obj.z <= span.z or id(obj) in seen:
-                    continue
-                seen.add(id(obj))
-                box = obj.bbox if obj.clip is None else obj.bbox.intersection(obj.clip)
-                if box is not None and span.bbox.overlap_fraction(box) >= coverage:
-                    return obj
+        for obj in self._near(span.bbox):
+            if obj.z <= span.z or id(obj) in seen:
+                continue
+            seen.add(id(obj))
+            box = obj.bbox if obj.clip is None else obj.bbox.intersection(obj.clip)
+            if box is not None and span.bbox.overlap_fraction(box) >= coverage:
+                return obj
         return None
 
 

@@ -58,6 +58,8 @@ RULED_SPREAD = 0.4
 RULED_PIECE_GAP = 1.2
 PIECE_GAP = 0.6
 MIN_PIECE_CHARS = 2
+# Coordinates beyond this (points) are clamped: far off any page.
+FAR = 1e9
 # A text matrix whose axes are this far from perpendicular slants the glyphs.
 SKEW_ITALIC = 0.15
 ROTATION_SNAP = 2.0
@@ -108,8 +110,12 @@ def extract_pages(pdf: pdfium.PdfDocument) -> tuple[Page, ...]:
 def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
     """The spans and painted objects of page `index` (0-based), in paint order."""
     number = index + 1
-    page = pdf[index]
-    textpage = page.get_textpage()
+    try:
+        page = pdf[index]
+        textpage = page.get_textpage()
+    except pdfium.PdfiumError as exc:
+        # What a viewer would show of this page is unknown: fail closed.
+        raise PdfProbeError(f"pdfium couldn't load page {number} ({exc})") from exc
     try:
         spans: list[Span] = []
         objects: list[PageObject] = []
@@ -227,18 +233,18 @@ def _span(
         text=text,
         bbox=transform(_box(obj.get_bounds()), to_page),
         font=font,
-        size=round(size.value, 3),
-        effective_size=round(size.value * vertical, 3),
-        horizontal_scale=round(horizontal / vertical, 3) if vertical else 0.0,
+        size=round(_finite(size.value), 3),
+        effective_size=round(_finite(size.value * vertical), 3),
+        horizontal_scale=round(_finite(horizontal / vertical), 3) if vertical else 0.0,
         render_mode=render_mode,
         fill=fill,
         stroke=stroke,
         clip=_clip(handle, to_page, _box(obj.get_bounds())),
         layers=_layers(handle),
         z=z,
-        baseline=round(origin_y, 3),
+        baseline=round(_finite(origin_y, FAR), 3),
         bold=style.bold or _fake_bold(render_mode, fill, stroke),
-        italic=style.italic or skew > SKEW_ITALIC,
+        italic=style.italic or _finite(skew) > SKEW_ITALIC,
         monospace=style.monospace,
         rotation=_rotation(a, b),
     )
@@ -525,4 +531,21 @@ def _box(bounds: tuple[float, float, float, float]) -> BBox:
 
 
 def _rounded(box: BBox) -> BBox:
-    return BBox(*(round(value, 3) + 0.0 for value in (box.x0, box.y0, box.x1, box.y1)))
+    values = [_finite(value, FAR) for value in (box.x0, box.y0, box.x1, box.y1)]
+    if box.x0 != box.x0 or box.x1 != box.x1:  # NaN: put the box far off the page
+        values[0] = values[2] = FAR
+    if box.y0 != box.y0 or box.y1 != box.y1:
+        values[1] = values[3] = FAR
+    x0, y0, x1, y1 = (round(value, 3) + 0.0 for value in values)
+    return BBox(min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+
+
+def _finite(value: float, default: float = 0.0) -> float:
+    """`value`, or for infinity ±FAR and for NaN `default`. A hostile matrix or
+    font size can overflow; a size of 0 counts as unreadable and a position
+    FAR away as off the page, so such text is never taken as visible."""
+    if math.isnan(value):
+        return default
+    if math.isinf(value):
+        return FAR if value > 0 else -FAR
+    return max(-FAR, min(FAR, value))
