@@ -49,6 +49,8 @@ pdf_probe/
 │   ├── unicode.py               # Invisible Unicode: tags, zero-width runs, variation-selector
 │                                #   messages, bidi overrides, look-alikes
 │   ├── glyphs.py                # ToUnicode remapping: text that shows one thing and extracts another
+│   ├── glyph_ocr.py             # refine(): OCR of instruction-like passages; other words shown = remap
+│   ├── ocr_layers.py            # Invisible OCR layers checked against the image under them (OCR)
 │   ├── channels.py              # Side-channel payloads, hidden annotations, active content
 │   ├── structure.py             # Changed after signing, unreferenced text streams, extractor disagreement
 │   └── semantic.py              # refine(): attaches wording evidence (with a typo-tolerant reading

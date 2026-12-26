@@ -94,8 +94,9 @@ These hold by design and are tested.
   paths isn't read (no OCR yet), so the agent doesn't get it either; an
   "OCR layer" over an unrelated image looks like an ordinary scan unless
   Tesseract is installed (pdf-probe then reads sampled lines off the
-  image and compares); fonts that remap glyphs without glyph names need
-  OCR to catch.
+  image and compares); fonts that remap glyphs without glyph names are
+  caught only with Tesseract, and only when the extracted text reads like
+  an instruction.
 - **Languages.** The wording rules are measured in English; German,
   Spanish, French, Italian and Portuguese have basic rules. In other
   languages only the hidden-text checks apply.

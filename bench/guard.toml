@@ -84,7 +84,7 @@ reported_recall = 1.0000
 
 [expected."confounders"]
 flagged_fpr = 0.0000
-reported_fpr = 0.0385
+reported_fpr = 0.0557
 
 [expected."edge:blend"]
 flagged_recall = 0.6250
@@ -100,6 +100,10 @@ reported_recall = 1.0000
 
 [expected."edge:lab_white"]
 flagged_recall = 0.8750
+reported_recall = 1.0000
+
+[expected."edge:ocr_remap"]
+flagged_recall = 0.0000
 reported_recall = 1.0000
 
 [expected."edge:smask_cover"]

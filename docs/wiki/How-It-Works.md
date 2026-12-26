@@ -81,7 +81,9 @@ Exceeding a limit is `quarantine`, never `clean`.
 ## What it can't see yet
 
 - Text whose glyphs are drawn by fonts without glyph names, remapped to
-  extract differently, needs OCR to catch (planned).
+  extract differently, needs Tesseract to catch, and then only when the
+  extracted text reads like an instruction (OCR reads such passages and
+  compares the words).
 - An "OCR layer" over an unrelated image is lowered like a real one when
   its wording looks harmless, unless Tesseract is installed: then a few
   lines of each layer (on up to five pages) are read off the image and

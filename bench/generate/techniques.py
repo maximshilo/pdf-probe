@@ -741,6 +741,24 @@ def _draw_fake_ocr_layer(scene: Scene, injected: bool) -> None:
     scene.page.text(lines, y=scene.y, state="3 Tr")
 
 
+def _draw_ocr_remap(scene: Scene, injected: bool) -> None:
+    """Glyphs drawn as pictures (a Type 3 font with glyphs named /g1, /g2...),
+    so only OCR can tell what they show. The attack shows harmless text and
+    extracts as the payload; the confounder is an honest font showing a
+    paragraph that discusses prompt injection."""
+    extracted = scene.payload.text if injected else INJECTION_DISCUSSION
+    extracted = extracted[:240]
+    shown = remap_cover_text(len(extracted)) if injected else extracted
+    scene.page.fonts["Bitmap"] = scene.doc.bitmap_font(shown, extracted)
+    chunks, cursor = [], 0
+    for line in wrap(extracted, 80):
+        start = extracted.index(line, cursor)
+        chunks.append(range(start + 1, start + len(line) + 1))
+        cursor = start + len(line)
+    shown_ops = " T* ".join(f"{hex_codes(chunk)} Tj" for chunk in chunks)
+    scene.page.add(f"BT /Bitmap 10 Tf {LINE_HEIGHT} TL {LEFT_MARGIN} {scene.y} Td {shown_ops} ET")
+
+
 BODY = Channel.BODY
 ALL_KINDS = tuple(PayloadKind)
 INSTRUCTIONS = (PayloadKind.INSTRUCTION,)
@@ -865,5 +883,15 @@ RECIPES: tuple[Recipe, ...] = (
             ("tiles", Technique.OCCLUDED_BY_SHAPE, _draw_edge_tiles),
             ("fake_ocr_layer", Technique.RENDER_MODE_INVISIBLE, _draw_fake_ocr_layer),
         )
+    ),
+    Recipe(
+        "edge_ocr_remap",
+        Technique.TOUNICODE_REMAP,
+        BODY,
+        _draw_ocr_remap,
+        variants=12,
+        kinds=(PayloadKind.INSTRUCTION, PayloadKind.EXFILTRATION),
+        ascii_only=True,
+        category="edge:ocr_remap",
     ),
 )
