@@ -220,6 +220,9 @@ links to its [committed results](https://github.com/maximshilo/pdf-probe/blob/ma
   keeping 99.2% of its words, on the benchmark's ordinary documents
   ([results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-25-p003-frozen-benign.md)).
 
+How it compares with other detectors and converters, including where it
+is behind: [Comparison](https://github.com/maximshilo/pdf-probe/wiki/Comparison).
+
 ## Limitations
 
 - **Risk levels, not guarantees.** An attacker who knows the rules can

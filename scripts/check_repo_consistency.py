@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import re
 import sys
 from collections.abc import Callable
@@ -556,6 +557,33 @@ def check_container(repo: Repo) -> list[str]:
     ):
         problems.append(f"docs/wiki/Installation.md doesn't give the image's uid ({user.group(1)})")
     return problems
+
+
+@check("comparison", "docs/wiki/Comparison.md is what `python -m bench comparison` generates")
+def check_comparison(repo: Repo) -> list[str]:
+    generator = repo.path("bench/comparison.py")
+    if not generator.exists():
+        return []
+    spec = importlib.util.spec_from_file_location("_comparison", generator)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclasses look their module up by name
+    try:
+        spec.loader.exec_module(module)
+        expected = module.render(repo.root)
+    except module.ComparisonError as exc:
+        return [f"bench comparison can't render the page: {exc}"]
+    finally:
+        sys.modules.pop(spec.name, None)
+    page = repo.path("docs/wiki/Comparison.md")
+    if not page.exists():
+        return ["docs/wiki/Comparison.md is missing; run `python -m bench comparison`"]
+    if page.read_text(encoding="utf-8") != expected:
+        return [
+            "docs/wiki/Comparison.md differs from what its sources give; edit "
+            "bench/comparison.toml (not the page) and run `python -m bench comparison`"
+        ]
+    return []
 
 
 def run_checks(root: Path) -> dict[str, list[str]]:

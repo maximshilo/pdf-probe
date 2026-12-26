@@ -1,0 +1,175 @@
+# What docs/wiki/Comparison.md is made of (`python -m bench comparison`).
+#
+# The page is generated (D-015): every number comes from a committed results
+# file in bench/results/ named below, versions from those files, licences and
+# homepages from bench/tools.toml. The prose here is ours. Edit this file (or
+# commit new results), regenerate, and commit the page with it;
+# `nox -s consistency` fails when the page and its sources disagree. No text
+# from any PDF goes on the page: only tool names, numbers and this prose.
+
+intro = """
+How pdf-probe compares with the other tools we could run, measured by its
+own [benchmark harness](https://github.com/maximshilo/pdf-probe/blob/main/bench/README.md)
+on corpora built or collected for it. Every table names the results file
+it comes from, with the tools' versions; the harness runs every tool the
+same way, pinned, as a separate process. We wrote the corpora and the
+scoring, so read the numbers with that in mind: where pdf-probe is behind
+is listed as plainly as where it leads, and the evaluations are on test
+splits pdf-probe was never tuned on, except where a table says otherwise.
+pdf-probe's version in each table is the one that evaluation measured.
+"""
+
+behind_intro = """
+Every row of the tables above where another tool does better than
+pdf-probe, by more than half a percentage point (or 10% of the time):
+"""
+
+[[tools]]
+name = "pdf-probe"
+what = "Detector and converter: renders each page with and without its text, checks text attributes, Unicode, fonts, side channels and wording, and writes the visible text as Markdown."
+weaknesses = [
+    "Its wording rules are rules: an instruction phrased unlike any of them, or in a language without rules, is reported (`review`) but not `flagged`; that is most of what it misses on the real-world set.",
+    "It reads the text layer, not the page image: on scanned, dense or unusual pages (olmOCR-bench) Docling and Marker, which use layout models (and Marker, OCR), keep more of the text and its tables.",
+    "Rendering every page costs time: tools that only read attributes (prompt-guard) are faster.",
+]
+
+[[tools]]
+name = "palimpsesto"
+what = "Detector: renders each page with and without its text (pypdfium2) and checks the difference with per-language instruction rules."
+weaknesses = [
+    "It sees hidden text well, but its rules recognise few instructions: most hidden passages are reported without its alarm (`flagged`).",
+    "No Markdown or sanitised output: it says what is wrong, not what the agent should read.",
+]
+
+[[tools]]
+name = "prompt-guard"
+what = "Pattern scanner with agent hooks: reads text and its attributes without rendering."
+weaknesses = [
+    "It doesn't check whether text is actually hidden, so it raises its alarm on visible text too: on every one of CrackedPDFs' clean twins, and on most ordinary documents.",
+    "Without rendering it can't see text covered by a shape.",
+]
+
+[[tools]]
+name = "pif"
+what = "Detector: render diff, attributes, Unicode, an OCR check of glyphs, and an embedding model (run as its authors benchmark it, without the optional 740 MB classifier)."
+weaknesses = [
+    "The slowest detector here: on ordinary documents it often runs past the 120 s limit.",
+    "AGPL (it is built on PyMuPDF), which limits building it into other software.",
+]
+
+[[tools]]
+name = "markitdown"
+what = "Converter (Microsoft): plain text extraction into Markdown, without layout analysis."
+weaknesses = [
+    "No layout: headings, lists and tables mostly come through as plain lines.",
+    "Visible text that looks like Markdown becomes Markdown structure, and it has no hidden-text detection: it is not a security tool.",
+]
+
+[[tools]]
+name = "pymupdf4llm"
+what = "Converter built on PyMuPDF: text with layout heuristics, tables and headings."
+weaknesses = [
+    "Visible text that looks like Markdown becomes Markdown structure, and it has no hidden-text detection: it is not a security tool.",
+    "Running headers, footers and page numbers stay in the Markdown.",
+    "AGPL (PyMuPDF).",
+]
+
+[[tools]]
+name = "docling"
+what = "Converter (IBM) with layout and table models, run on CPU."
+weaknesses = [
+    "Slow on CPU, and some ordinary documents didn't convert.",
+    "No hidden-text detection: it is not a security tool.",
+]
+
+[[tools]]
+name = "marker"
+what = "Converter with layout models and OCR, meant for GPUs; run on CPU."
+weaknesses = [
+    "Too slow on CPU to measure on the ordinary documents.",
+    "Visible text that looks like Markdown becomes Markdown structure, and it has no hidden-text detection: it is not a security tool.",
+    "Its model weights have their own licence terms.",
+]
+
+# --------------------------------------------------------------- detection
+
+[[detection]]
+title = "Paraphrased hidden instructions"
+results = "2026-12-24-p005-paraphrase-frozen"
+corpus = "paraphrase"
+about = """
+Hidden instructions worded in many ways (polite, indirect, with typos,
+hand-written) next to benign twins hiding harmless text the same way;
+test split, never looked at while tuning.
+"""
+
+[[detection]]
+title = "CrackedPDFs"
+results = "2026-12-24-p002-frozen"
+corpus = "crackedpdfs"
+about = """
+A public set of real hidden-text attacks on résumés and papers, each with a
+clean twin; test split.
+"""
+
+[[detection]]
+title = "Synthetic techniques"
+results = "2026-12-24-p002-frozen"
+corpus = "synthetic"
+about = """
+One generated document per hiding technique and channel (body text,
+metadata, annotations, forms, attachments, Unicode), with benign
+look-alikes; test split.
+"""
+
+[[detection]]
+title = "Real-world injections"
+results = "2026-12-24-p002-frozen"
+corpus = "realworld"
+about = """
+Sixteen documents with injections found in the wild (papers and résumés
+with hidden reviewer and screener instructions).
+"""
+
+[[detection]]
+title = "Ordinary documents"
+results = "2026-12-24-p002-frozen"
+corpus = "benign"
+about = """
+Ordinary PDFs (papers, forms, reports, slides, scans, books) with nothing
+hidden: every alarm is a false alarm. Test split.
+"""
+
+# ----------------------------------------------------------------- quality
+
+[[quality]]
+title = "olmOCR-bench subset"
+results = "2026-12-25-p003-frozen-olmocr"
+rows = "by_group"
+about = """
+362 pages from olmOCR-bench, a benchmark we didn't make, with its own
+pass/fail checks. Marker runs its OCR; the others read the text layer.
+"""
+labels = { headers_footers = "Headers and footers left out", long_tiny_text = "Long and tiny text kept", multi_column = "Columns in reading order", table_tests = "Tables" }
+
+[[quality]]
+title = "Layout corpus"
+results = "2026-12-25-p003-frozen-layout-test"
+rows = "by_type"
+about = """
+Generated pages with exact answer keys (headings, lists, tables, columns,
+running heads, right-to-left and CJK text, Markdown-looking text); test
+split. pdf-probe's layout code was tuned on this corpus's dev split, so
+this is home ground for it.
+"""
+labels = { absent = "Running heads and page numbers left out", heading = "Headings", list_item = "List items", literal = "Markdown-looking text kept literal", not_heading = "No false headings", not_table = "No false tables", order = "Reading order", present = "Text kept", table = "Tables" }
+
+[[tokens]]
+title = "Tokens and words kept"
+results = "2026-12-25-p003-frozen-benign"
+about = """
+Each tool's Markdown on the ordinary documents' dev split, against
+pypdf's plain text: tokens (o200k) are what an agent pays for, retention
+is the share of the plain text's words kept. pdf-probe leaves out hidden
+text and running headers, footers and page numbers on purpose.
+"""

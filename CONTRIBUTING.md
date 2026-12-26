@@ -128,6 +128,13 @@ python -m bench tools install
 python -m bench run --corpus synthetic,benign --split dev --name my-change -j 4
 ```
 
+The wiki's [Comparison](https://github.com/maximshilo/pdf-probe/wiki/Comparison)
+page is generated from committed results: edit `bench/comparison.toml`
+(the results it uses, and the prose about each tool), then run
+`python -m bench comparison` and commit both. `nox -s consistency` fails
+if the page was edited by hand or its sources changed without
+regenerating it.
+
 `nox -s bench_guard` (part of `nox` and CI) is a fast regression guard: it
 generates the synthetic corpus, scans its dev split with `pdf_probe.scan()`
 and compares recall per technique and the confounders' false-positive rate

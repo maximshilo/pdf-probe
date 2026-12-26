@@ -34,6 +34,7 @@ python -m bench --help
 | `seal` | Seal the holdout set (`bench/corpora/holdout.lock`) |
 | `quality` | Score converters' Markdown against the layout corpus's answer keys |
 | `tokens` | Measure pdf-probe's token estimate against `o200k_base` (and `--fit` its weights) |
+| `comparison` | Write the wiki's comparison page from `bench/comparison.toml` and committed results |
 
 ## Synthetic corpus: `generate`
 
@@ -696,6 +697,20 @@ each document. `--fit` prints least-squares weights for
 corpus is mostly English). Texts are cached in `bench/.cache/tokens/`.
 Latest: `results/2026-12-25-p003-tokens`.
 
+## Comparison page: `comparison`
+
+`python -m bench comparison` writes `docs/wiki/Comparison.md`, the
+public comparison with the other tools, from `bench/comparison.toml`.
+The config names the committed results file behind each table and holds
+our prose: what each tool is and what it is weak at. Versions come from
+the results files, licences and homepages from `tools.toml`. The page's
+"Where each tool is behind" list is generated from every row where
+another tool beats pdf-probe. The command only reads results; it never
+runs a tool. `nox -s consistency` renders the page in memory and fails
+if the committed one differs, so edit the config, never the page. To
+point the page at new results (after a release's frozen evaluation),
+change the `results` names in the config and regenerate.
+
 ## Layout
 
 ```
@@ -717,6 +732,7 @@ bench/
 ├── runner.py     # runs adapters over corpora, collects results
 ├── metrics.py    # recall, FPR, paired accuracy, latency
 ├── report.py     # Markdown summary from a results JSON
+├── comparison.py # the wiki's comparison page from comparison.toml and results
 ├── corpora/      # committed manifests: URLs/paths and SHA-256 pins, never PDFs
 ├── results/      # committed result summaries
 └── .cache/       # git-ignored: generated and downloaded PDFs, tool environments
