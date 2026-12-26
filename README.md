@@ -220,8 +220,9 @@ links to its [committed results](https://github.com/maximshilo/pdf-probe/blob/ma
 - **OCR needs Tesseract.** With [Tesseract](https://github.com/maximshilo/pdf-probe/wiki/Installation#ocr-tesseract)
   installed, an invisible "OCR layer" is checked against the image under
   it; without it, a fake layer over an unrelated image passes as an
-  ordinary scan (`info`). Text drawn as images or vector paths isn't read
-  yet.
+  ordinary scan (`info`). Pages that are only pictures of text are read
+  into the Markdown with `--ocr on`; otherwise the agent gets nothing from
+  them.
 - **The structure is heuristic.** Headings, lists, tables and reading
   order come from the page layout, not from a model: on complex pages
   (dense tables, multi-column small print) pdf-probe trails model-based

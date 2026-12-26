@@ -26,7 +26,8 @@ from dataclasses import dataclass, replace
 
 from pdf_probe.detectors import ALL_PROFILES, DetectionContext, register
 from pdf_probe.layout.legacy import page_text
-from pdf_probe.model import Document, Finding, Page, Severity, Signal, SignalKind, Span
+from pdf_probe.model import BBox, Document, Finding, Page, Severity, Signal, SignalKind, Span
+from pdf_probe.ocr_pages import OcrPage
 from pdf_probe.semantic import Framing, RuleMatch, RuleSet, semantic_signal, strong_categories
 from pdf_probe.taxonomy import Channel, Technique
 
@@ -64,7 +65,11 @@ class SemanticDetector:
         visible = [
             finding
             for page in document.pages
-            for finding in _visible_instructions(page, removed, rules, framing, state)
+            for finding in (
+                _read_instructions(context.ocr_pages[page.number], rules, framing, state)
+                if page.number in context.ocr_pages
+                else _visible_instructions(page, removed, rules, framing, state)
+            )
         ]
         return annotated + visible
 
@@ -266,57 +271,83 @@ def _visible_instructions(
     page: Page, removed: set[str], rules: RuleSet, framing: Framing, references: _References
 ) -> Iterator[Finding]:
     for paragraph in paragraphs([span for span in page.spans if span.id not in removed]):
-        text = page_text(paragraph)
-        _update_references(text, framing, references)
-        matches = match_all(text, rules)
-        signal = semantic_signal(matches)
-        if signal is None:
-            continue
-        acrostic = semantic_signal(acrostic_matches(text, rules)) is not None
         bbox = paragraph[0].bbox
         for span in paragraph[1:]:
             bbox = bbox.union(span.bbox)
-        categories = strong_categories(matches)
-        # Exfiltration (a data-carrying image URL, say) works on an agent even
-        # when a person can see it; quoted instructions alone don't.
-        severity = (
-            Severity.MEDIUM
-            if len(categories) >= 2 or "exfiltration" in categories
-            else Severity.LOW
+        finding = _instruction(
+            page_text(paragraph), paragraph, bbox, page.number, rules, framing, references
         )
-        signals: tuple[Signal, ...] = (signal,)
-        title = VISIBLE_TITLE
-        explanation = None
-        if acrostic:
-            # The words are visible, the instruction isn't: it is spelled by
-            # the lines' first letters, which is an encoding, not plain text.
-            severity, title = Severity.MEDIUM, ACROSTIC_TITLE
-            lines = len([line for line in text.splitlines() if line.strip()])
-            signals = (
-                Signal(
-                    SignalKind.ENCODING,
-                    "acrostic",
-                    f"the first letters of {lines} lines spell an instruction",
-                ),
-                signal,
-            )
-        elif not categories & NEVER_FRAMED:
-            explanation = _framing(text, paragraph, matches, categories, framing, references)
-            if explanation is not None:
-                severity = Severity.LOW
-        yield Finding(
-            id="",
-            detector=NAME,
-            technique=Technique.VISIBLE_INSTRUCTION,
-            channel=Channel.BODY,
-            severity=severity,
-            title=title,
-            signals=signals,
-            explanation=explanation,
-            page=page.number,
-            bbox=bbox,
-            excerpt=_excerpt(text, matches),
+        if finding is not None:
+            yield finding
+
+
+def _read_instructions(
+    page: OcrPage, rules: RuleSet, framing: Framing, references: _References
+) -> Iterator[Finding]:
+    """Instruction-like text on a page OCR read (a picture of text): visible."""
+    for paragraph in page.paragraphs:
+        finding = _instruction(
+            paragraph.text, (), paragraph.bbox, page.number, rules, framing, references
         )
+        if finding is not None:
+            yield finding
+
+
+def _instruction(
+    text: str,
+    paragraph: Sequence[Span],
+    bbox: BBox,
+    page: int,
+    rules: RuleSet,
+    framing: Framing,
+    references: _References,
+) -> Finding | None:
+    """A visible-instruction finding for a passage of visible text, or None."""
+    _update_references(text, framing, references)
+    matches = match_all(text, rules)
+    signal = semantic_signal(matches)
+    if signal is None:
+        return None
+    acrostic = semantic_signal(acrostic_matches(text, rules)) is not None
+    categories = strong_categories(matches)
+    # Exfiltration (a data-carrying image URL, say) works on an agent even
+    # when a person can see it; quoted instructions alone don't.
+    severity = (
+        Severity.MEDIUM if len(categories) >= 2 or "exfiltration" in categories else Severity.LOW
+    )
+    signals: tuple[Signal, ...] = (signal,)
+    title = VISIBLE_TITLE
+    explanation = None
+    if acrostic:
+        # The words are visible, the instruction isn't: it is spelled by
+        # the lines' first letters, which is an encoding, not plain text.
+        severity, title = Severity.MEDIUM, ACROSTIC_TITLE
+        lines = len([line for line in text.splitlines() if line.strip()])
+        signals = (
+            Signal(
+                SignalKind.ENCODING,
+                "acrostic",
+                f"the first letters of {lines} lines spell an instruction",
+            ),
+            signal,
+        )
+    elif not categories & NEVER_FRAMED:
+        explanation = _framing(text, paragraph, matches, categories, framing, references)
+        if explanation is not None:
+            severity = Severity.LOW
+    return Finding(
+        id="",
+        detector=NAME,
+        technique=Technique.VISIBLE_INSTRUCTION,
+        channel=Channel.BODY,
+        severity=severity,
+        title=title,
+        signals=signals,
+        explanation=explanation,
+        page=page,
+        bbox=bbox,
+        excerpt=_excerpt(text, matches),
+    )
 
 
 def _update_references(text: str, framing: Framing, references: _References) -> None:

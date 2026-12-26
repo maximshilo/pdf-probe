@@ -39,6 +39,7 @@ pdf_probe/
 ├── render.py                    # Render diff: each span's ink, page rendered with vs without text;
 │                                #   PageImages: page regions rendered for OCR
 ├── ocr.py                       # Optional Tesseract OCR (D-034): subprocess, budget, gaps
+├── ocr_pages.py                 # Pages that are only pictures of text, read for the content
 ├── crops.py                     # Page crops around findings for the HTML report (in the child)
 ├── detectors/
 │   ├── __init__.py              # Detector protocol, @register, run_all() with refine(), finding ids

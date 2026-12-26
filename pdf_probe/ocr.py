@@ -24,7 +24,7 @@ import subprocess
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from PIL import Image
@@ -259,6 +259,7 @@ class Access:
     render: Callable[[], Render] | None = None
     """Makes the page renderer; called once, when Tesseract is found."""
     gaps: list[AnalysisGap] = field(default_factory=list)
+    budget: Budget = field(default_factory=Budget)
     _reader: Reader | None = None
     _missing: str | None = None
 
@@ -299,18 +300,22 @@ class Access:
         elif self.render is None:
             self._missing = "no page renderer"
         else:
-            self._reader = Reader(engine, self.render())
+            self._reader = Reader(engine, self.render(), self.budget)
         return self._reader
 
 
-def access(mode: str, render: Callable[[], Render]) -> Access:
+READING_BUDGET = Budget(seconds=90.0, calls=300)
+"""When pages are read into the content (about 2 s a page)."""
+
+
+def access(mode: str, render: Callable[[], Render], budget: Budget | None = None) -> Access:
     """OCR for one document in `mode`; `render` makes the page renderer
     (only called when a check needs OCR and Tesseract is there). With
     `on`, Tesseract is looked up at once, so a missing one is a gap even
     when no check needs it."""
     if mode not in MODES:
         raise ValueError(f"unknown OCR mode {mode!r}; choose one of {', '.join(MODES)}")
-    result = Access(mode, render)
+    result = Access(mode, render, budget=replace(budget) if budget else Budget())
     if mode == "on" and not result.available:
         result.gaps.append(AnalysisGap("ocr", f"OCR was asked for but {result._missing}"))
     return result
