@@ -441,3 +441,59 @@ def test_release_file_drift_is_reported(consistency, repo, relative, old, new):
     _with_release_files(repo)
     replace(repo, relative, old, new)
     assert failing(consistency, repo) == {"release-files"}
+
+
+def _with_container(repo: Path) -> None:
+    write(
+        repo,
+        "Dockerfile",
+        """
+        ARG PYTHON=python:3.12-slim-trixie@sha256:abc
+        FROM ${PYTHON}
+        USER 10001:10001
+        LABEL org.opencontainers.image.source="https://github.com/o/r" \\
+              org.opencontainers.image.description="A demo."
+        ENTRYPOINT ["demo"]
+    """,
+    )
+    write(
+        repo,
+        ".github/workflows/release.yml",
+        """
+        name: Release
+        on: push
+        permissions: {}
+        jobs:
+          image:
+            runs-on: ubuntu-latest
+            env:
+              IMAGE: ghcr.io/o/r
+            steps: []
+    """,
+    )
+    _append(repo, "README.md", "\nOr run the image `ghcr.io/o/r`.\n")
+    write(repo, "docs/wiki/Installation.md", "Run `ghcr.io/o/r` (uid 10001).\n")
+    _append(repo, "docs/wiki/_Sidebar.md", "- [[Installation]]\n")
+
+
+def test_container_facts_agree(consistency, repo):
+    _with_container(repo)
+    assert failing(consistency, repo) == set()
+
+
+@pytest.mark.parametrize(
+    "relative, old, new",
+    [
+        ("Dockerfile", "github.com/o/r", "github.com/o/other"),
+        ("Dockerfile", 'description="A demo."', 'description="Old."'),
+        ("Dockerfile", "python:3.12", "python:3.14"),
+        (".github/workflows/release.yml", "IMAGE: ghcr.io/o/r", "IMAGE: ghcr.io/o/other"),
+        ("README.md", "`ghcr.io/o/r`", "the image"),
+        ("docs/wiki/Installation.md", "`ghcr.io/o/r`", "`ghcr.io/o/old`"),
+        ("docs/wiki/Installation.md", "uid 10001", "uid 1000"),
+    ],
+)
+def test_container_drift_is_reported(consistency, repo, relative, old, new):
+    _with_container(repo)
+    replace(repo, relative, old, new)
+    assert failing(consistency, repo) == {"container"}

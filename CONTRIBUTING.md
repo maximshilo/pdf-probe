@@ -242,6 +242,10 @@ Releases are cut from `main` and fully automated after the tag is pushed:
      the changelog section (`scripts/changelog_section.py`)
    - publishes the sdist and wheel to PyPI by trusted publishing (job
      `pypi`, environment `pypi`, no API token), with attestations
+   - builds the container image from the release's wheel (job `image`),
+     smoke-tests it with `scripts/container_check.py`, pushes it for
+     `linux/amd64` and `linux/arm64` to `ghcr.io/maximshilo/pdf-probe`
+     as `X.Y.Z` and `latest`, and attests its provenance
 
 `nox -s package` (also a CI job) builds the sdist and wheel twice and stops
 unless the two builds are identical, runs `twine check --strict`, installs
@@ -252,7 +256,15 @@ the wheel in a fresh virtual environment, runs `pdf-probe --version` and
 [SECURITY.md](SECURITY.md#verifying-a-release). One-time setup for PyPI: a pending trusted publisher on
 pypi.org (project `pdf-probe`, owner `maximshilo`, repository `pdf-probe`,
 workflow `release.yml`, environment `pypi`) and a `pypi` environment in
-the repository's settings.
+the repository's settings. After the first image is pushed, make the
+`pdf-probe` package on GHCR public and link it to the repository (the
+package's settings page); later pushes keep that.
+
+To try the image locally, `docker build -t pdf-probe:dev .` builds it
+from your checkout and `python scripts/container_check.py pdf-probe:dev`
+runs the same smoke test as CI (the `container` job in `tests.yml`): a
+scan with no network, a read-only root and the calling user, and
+`doctor` finding Tesseract.
 
 ### Reproducible builds
 

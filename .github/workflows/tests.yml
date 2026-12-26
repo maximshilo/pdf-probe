@@ -105,6 +105,21 @@ jobs:
       - name: Build twice and compare, twine check, smoke-test the wheel, write the SBOM
         run: nox -s package
 
+  container:
+    name: Build and smoke-test the container image
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the image from this checkout
+        run: docker build --tag pdf-probe:ci .
+
+      - name: Scan offline, with a read-only root, as non-root (scripts/container_check.py)
+        run: python3 scripts/container_check.py pdf-probe:ci
+
   bench-guard:
     name: Detection regression guard
     runs-on: ubuntu-latest

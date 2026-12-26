@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Every GitHub Release carries `SHA256SUMS` and a CycloneDX SBOM of the runtime dependencies (`pdf_probe-X.Y.Z.cdx.json`), both attested like the sdist and wheel. Builds are reproducible: rebuilding a tag with `nox -s package` gives byte-identical files. [SECURITY.md](SECURITY.md#verifying-a-release) explains how to check a download.
 
+- A container image, `ghcr.io/maximshilo/pdf-probe` (`linux/amd64` and `linux/arm64`, tagged with the version and `latest`), with pdf-probe, the MCP server and Tesseract. It runs as a non-root user and works with `docker run --rm --network none --read-only --tmpfs /tmp -v "$PWD:/work" ghcr.io/maximshilo/pdf-probe report.pdf`: the stronger isolation option for the files you trust least ([Installation](https://github.com/maximshilo/pdf-probe/wiki/Installation#container)). The release builds it from the release's own wheel and attests it.
+
 ### Changed
 
 - The package is built with hatchling instead of setuptools (pinned in `build-constraints.txt`), because setuptools' sdists change with every build. The wheel's files are unchanged; the sdist no longer carries a partial copy of the tests, which couldn't run without the repository (run them from a git checkout).
