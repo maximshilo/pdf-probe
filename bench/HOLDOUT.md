@@ -140,3 +140,8 @@ P005-T003, before any of P005's tuning.
 
 | Date | Commit | By | Why | Results |
 |------|--------|----|-----|---------|
+| 2026-12-27 | `bc80f11` (pdf-probe 0.7.0) | Claude, under the maintainer's delegation (P004-T026) | P004's published evaluation: pdf-probe 0.7.0 as installed by default (no Tesseract: `PDF_PROBE_TESSERACT` pointed at a missing program), palimpsesto 0.1.1, prompt-guard 0.4.2 and pif 2.0.0, all three holdout corpora | `results/2026-12-27-p004-holdout` |
+| 2026-12-27 | `bc80f11` | Claude (P004-T026) | The same unsealing, second run: pdf-probe alone with Tesseract 5.5.6 installed (`--ocr auto`), to show what OCR changes | `results/2026-12-27-p004-holdout-tesseract` |
+
+After these runs the holdout counts as **seen**: the next published
+evaluation needs fresh documents (D-024).
