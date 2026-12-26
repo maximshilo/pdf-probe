@@ -551,3 +551,27 @@ def test_ocr_layers_on_several_pages_are_not_joined(tmp_path: Path) -> None:
     )
     findings = [f for f in _findings(path) if f.span_ids]
     assert findings and all(SignalKind.SEMANTIC not in f.signal_kinds for f in findings)
+
+
+@pytest.mark.unit
+def test_the_rule_prefilter_never_skips_a_match() -> None:
+    # Every positive example of every built-in rule contains what the
+    # prefilter requires of it (lower-cased for case-insensitive rules), and
+    # still matches.
+    from pdf_probe.semantic import required_texts
+
+    rules = {rule.id: rule for rule in RuleSet.builtin().rules}
+    checked = 0
+    for path in sorted((Path(__file__).parent / "data" / "rules_examples").glob("*.toml")):
+        for rule_id, example in tomllib.loads(path.read_text(encoding="utf-8")).items():
+            rule = rules.get(rule_id)
+            needed = required_texts(rule.pattern) if rule is not None else None
+            if rule is None or needed is None:
+                continue
+            positives = example["positive"]
+            for sample in [positives] if isinstance(positives, str) else positives:
+                haystack = sample.lower() if rule.pattern.flags & re.IGNORECASE else sample
+                assert any(part in haystack for part in needed), (rule_id, needed, sample)
+                assert any(m.rule_id == rule_id for m in RuleSet((rule,)).match(sample)), rule_id
+                checked += 1
+    assert checked >= 100

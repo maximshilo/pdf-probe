@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from pdf_probe.layout.ignorable import PATTERN as IGNORABLE_PATTERN
 from pdf_probe.layout.ignorable import is_ignorable
 
 # Tag characters, zero-width characters other than joiners, and bidi controls.
@@ -57,6 +58,8 @@ def strip_invisible(text: str) -> tuple[str, int]:
 
     Joiners between letters and a presentation selector after a symbol are
     kept, since they change what is shown."""
+    if not IGNORABLE_PATTERN.search(text):
+        return text, 0  # the common case, checked in C
     out: list[str] = []
     removed = 0
     for index, char in enumerate(text):

@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Scans are a little faster (about 4% on the benchmark's ordinary documents), with identical results: wording rules are only tried on text that contains words they need, and a few per-span steps are cheaper.
 - More tables come through as tables: paper-style tables whose body runs long between the rule under the header and the bottom rule, tables set in smaller type than the text (their rows were merged), a header rule broken by a vertical rule, cells TeX draws in one piece between rules, and empty columns are dropped. Rules around a chart or diagram don't make a table, nor do axis labels beside running prose. On the olmOCR-bench subset, table checks pass 47.1% (41.0% in 0.6.0).
 - On one-page documents, running heads and footers that stand apart from the body (a journal's running head, "Downloaded from …", a copyright or company footer, a page number at the top) are left out of the Markdown and listed in `omissions`, as repeated ones already are on longer documents. On the olmOCR-bench subset, header and footer checks pass 66.4% (45.1% in 0.6.0) with no other check lower.
 - `pdf-probe doctor` no longer lists "ml signals" as planned: an optional prompt-injection classifier was measured for 0.7 and left out, because it flagged ordinary documents (chart numbers, watermarks, form scripts) far more often than it caught attacks the rules miss.

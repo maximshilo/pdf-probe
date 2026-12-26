@@ -19,9 +19,11 @@ from __future__ import annotations
 
 import ctypes
 import time
+from bisect import bisect_left
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import accumulate
 from pathlib import Path
 
 import pypdfium2 as pdfium
@@ -307,7 +309,7 @@ def _measure(
             return SpanInk(span.id, INCONCLUSIVE, area_px=area)
     histogram = region.histogram(mask=mask)
     changed = sum(histogram[CHANGE_THRESHOLD + 1 :])
-    max_delta = max((value for value, count in enumerate(histogram) if count), default=0)
+    max_delta = next((value for value in range(255, -1, -1) if histogram[value]), 0)
     characters = max(1, len("".join(span.text.split())))
     return SpanInk(
         span_id=span.id,
@@ -321,15 +323,12 @@ def _measure(
 
 
 def _median(histogram: Sequence[int]) -> int:
-    total = sum(histogram)
-    if not total:
+    """The lowest value at which half the pixels are counted (255 if none)."""
+    running = list(accumulate(histogram))
+    if not running or not running[-1]:
         return 255
-    running = 0
-    for value, count in enumerate(histogram):
-        running += count
-        if running * 2 >= total:
-            return value
-    return 255
+    index = bisect_left(running, (running[-1] + 1) // 2)
+    return index if index < len(running) else 255
 
 
 class PageImages:
