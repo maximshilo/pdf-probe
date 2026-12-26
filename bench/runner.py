@@ -118,6 +118,8 @@ def run(
             "license": adapter.license,
             "mapping": adapter.mapping,
         }
+        if is_available:
+            tools_info[adapter.name].update(adapter.settings())
         if not is_available:
             log(f"Skipping {adapter.name}: not installed (python -m bench tools install)")
 
@@ -242,7 +244,10 @@ def write_results(results: dict[str, object], out_dir: Path = RESULTS_DIR) -> tu
 
 
 def adapters_by_name(
-    names: Sequence[str] | None = None, *, pdf_probe_profile: str = "standard"
+    names: Sequence[str] | None = None,
+    *,
+    pdf_probe_profile: str = "standard",
+    pdf_probe_ocr: str = "auto",
 ) -> list[Adapter]:
     from bench.adapters.pdf_probe import PdfProbe
 
@@ -251,6 +256,10 @@ def adapters_by_name(
     if unknown:
         raise ValueError(f"unknown tool(s): {', '.join(sorted(unknown))}")
     return [
-        PdfProbe(profile=pdf_probe_profile) if name == PdfProbe.name else ADAPTERS[name]()
+        (
+            PdfProbe(profile=pdf_probe_profile, ocr=pdf_probe_ocr)
+            if name == PdfProbe.name
+            else ADAPTERS[name]()
+        )
         for name in selected
     ]

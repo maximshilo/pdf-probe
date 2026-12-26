@@ -233,3 +233,23 @@ def test_converter_commands_run_in_their_own_venv_isolated(tmp_path: Path) -> No
         converter = quality.CONVERTERS[name]()
         command = converter.command(tmp_path / "x.pdf", tmp_path / "x.md")
         assert command[0].startswith(str(quality.TOOLS_DIR / name)) and command[1] == "-I"
+
+
+def test_pdf_probe_converts_with_an_explicit_ocr_mode(tmp_path: Path) -> None:
+    def ocr_of(converter: quality.PdfProbeConverter) -> str:
+        command = converter.command(tmp_path / "x.pdf", tmp_path / "x.md")
+        return command[command.index("--ocr") + 1]
+
+    assert ocr_of(quality.PdfProbeConverter(sys.executable, "off")) == "off"
+    assert ocr_of(quality.PdfProbeConverter()) == "auto"
+
+
+def test_results_say_how_pdf_probe_ran_ocr() -> None:
+    results = {
+        "corpus": "benign",
+        "split": "dev",
+        "created": "now",
+        "environment": {"pdf_probe": {"ocr": "auto", "tesseract": "not installed"}},
+        "tools": {},
+    }
+    assert "pdf-probe ran with `--ocr auto`; Tesseract: not installed." in quality.render(results)

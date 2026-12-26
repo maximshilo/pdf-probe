@@ -435,6 +435,13 @@ metrics, and the environment: tool versions, Python, OS, commit, manifest
 hashes) and a Markdown summary rendered from it. Missing corpus files and
 uninstalled tools are listed in the results, not silently dropped.
 
+pdf-probe runs with `--profile standard --ocr auto` unless
+`--pdf-probe-profile` and `--pdf-probe-ocr` say otherwise (`quality`
+takes `--pdf-probe-ocr` too). With `auto`, its targeted OCR checks run
+only where Tesseract is installed, so the results record the mode and the
+Tesseract version `pdf-probe doctor` finds ("not installed" when there is
+none), and the summary says them under the tools table.
+
 For each corpus and tool the summary shows:
 
 - **recall** on injected documents (flagged, and any report), overall, per

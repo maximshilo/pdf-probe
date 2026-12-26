@@ -27,6 +27,11 @@ the operating system and the hashes of the corpora it ran on.
   virtual environment, as a separate process (never imported), with the
   same per-document time limit. A document a tool fails on (an error, a
   crash, the time limit) counts as not flagged.
+- **pdf-probe runs as users get it:** the `standard` profile and
+  `--ocr auto`, which runs the targeted OCR checks only where Tesseract
+  is installed. Each results file records the OCR mode and the Tesseract
+  version found, so numbers from machines with and without it can be
+  told apart.
 
 ## The corpora
 
