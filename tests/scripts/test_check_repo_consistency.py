@@ -497,3 +497,43 @@ def test_container_drift_is_reported(consistency, repo, relative, old, new):
     _with_container(repo)
     replace(repo, relative, old, new)
     assert failing(consistency, repo) == {"container"}
+
+
+def test_a_hand_edited_comparison_page_is_reported(consistency, repo):
+    import importlib.util
+    import shutil
+    import sys
+
+    root = Path(__file__).resolve().parents[2]
+    (repo / "bench").mkdir()
+    shutil.copy(root / "bench/comparison.py", repo / "bench/comparison.py")
+    write(repo, "bench/tools.toml", "[tools]\n")
+    write(
+        repo,
+        "bench/comparison.toml",
+        """
+        intro = "Intro."
+        behind_intro = "Behind:"
+
+        [[tools]]
+        name = "pdf-probe"
+        what = "Ours."
+        weaknesses = ["Weak."]
+    """,
+    )
+    replace(repo, "pyproject.toml", 'name = "demo"\n', 'name = "demo"\nlicense = "Apache-2.0"\n')
+    _append(repo, "docs/wiki/_Sidebar.md", "- [[Comparison]]\n")
+    assert "comparison" in failing(consistency, repo)  # no page yet
+
+    spec = importlib.util.spec_from_file_location("_generator", repo / "bench/comparison.py")
+    generator = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = generator
+    try:
+        spec.loader.exec_module(generator)
+        generator.write(repo)
+    finally:
+        sys.modules.pop(spec.name)
+    assert failing(consistency, repo) == set()
+
+    _append(repo, "docs/wiki/Comparison.md", "\nA hand-written claim.\n")
+    assert failing(consistency, repo) == {"comparison"}

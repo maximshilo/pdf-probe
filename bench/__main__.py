@@ -350,6 +350,19 @@ def _report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _comparison(args: argparse.Namespace) -> int:
+    from bench import BENCH_DIR
+    from bench.comparison import ComparisonError, write
+
+    try:
+        path = write(BENCH_DIR.parent)
+    except ComparisonError as exc:
+        print(f"bench comparison: {exc}", file=sys.stderr)
+        return 1
+    print(path.relative_to(BENCH_DIR.parent))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m bench",
@@ -370,6 +383,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("seal", "seal the holdout set: pin its manifests in bench/corpora/holdout.lock"),
         ("quality", "score converters' Markdown against the layout corpus's answer keys"),
         ("tokens", "measure pdf-probe's token estimate against o200k on ordinary documents"),
+        ("comparison", "write docs/wiki/Comparison.md from bench/comparison.toml and results"),
     ]:
         command = commands.add_parser(name, help=summary, description=summary)
         command.set_defaults(handler=_not_implemented(name))
@@ -536,6 +550,8 @@ def build_parser() -> argparse.ArgumentParser:
     tokens.add_argument("--name", help="also write bench/results/<date>-<name>.{json,md}")
     tokens.add_argument("--out-dir", type=Path, default=RESULTS_DIR, help="where to write results")
     tokens.set_defaults(handler=_tokens)
+
+    subparsers["comparison"].set_defaults(handler=_comparison)
 
     report = subparsers["report"]
     report.add_argument("results", type=Path, help="a results JSON file from `run`")

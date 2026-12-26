@@ -10,6 +10,7 @@
 - [[Exit codes|Exit-Codes]]
 - [[How it works|How-It-Works]]
 - [[Coverage]]
+- [[Comparison]]
 - [[Threat model|Threat-Model]]
 - [[FAQ]]
 - [[Roadmap]]
