@@ -70,8 +70,12 @@ Amount due: 1,200 USD
   - **running headers, footers and page numbers are left out**: lines in
     the top or bottom tenth of the page that repeat across pages (digits
     aside), that are a page number ("7", "Page 7 of 20", "vii"), or that
-    carry their page's number like a book's running header. A line that
-    carries a finding is never left out. Each removal is listed in the
+    carry their page's number like a book's running header. On a
+    one-page document, short lines in those bands that stand apart from
+    the body (a clear gap, no larger than the body text: a journal's
+    running head, "Downloaded from …", a copyright or company footer) are
+    left out too; a title, larger than the body, stays. A line that
+    carries a finding, and the only text on a page, are never left out. Each removal is listed in the
     result's `omissions` (kind `furniture`).
 
   A page with nothing visible says `_No visible text on this page._`.

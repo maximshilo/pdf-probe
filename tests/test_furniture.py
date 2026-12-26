@@ -112,3 +112,48 @@ def test_furniture_is_removed_and_recorded_but_a_visible_instruction_stays(tmp_p
     furniture = [o for o in result.omissions if o.kind is OmissionKind.FURNITURE]
     assert {o.reason for o in furniture} == {RUNNING_HEADER, PAGE_NUMBER}
     assert all(o.sample for o in furniture)
+
+
+def _column(x0: float, top: float, lines: int) -> list[Line]:
+    return [_line(f"Column text line {i} continues here", top - i * 12, x0) for i in range(lines)]
+
+
+@pytest.mark.unit
+def test_lines_standing_apart_on_a_single_page() -> None:
+    page = _page(
+        1,
+        _line("Journal of Examples, Vol. 3 (2014) 81-95", 770),
+        *_column(72, 700, 30),
+        _line("Downloaded from example.org on 1 May 2020", 40),
+        _line("(c) The Authors 2014", 28),
+    )
+    found = _found([page])
+    assert {text for _, _, text in found} == {
+        "Journal of Examples, Vol. 3 (2014) 81-95",
+        "Downloaded from example.org on 1 May 2020",
+        "(c) The Authors 2014",
+    }
+
+
+@pytest.mark.unit
+def test_body_text_reaching_into_the_band_stays() -> None:
+    # Two columns start high on the page: the lines in the band run on into
+    # the body with ordinary leading, so nothing stands apart.
+    page = _page(1, *_column(72, 780, 40), *_column(330, 780, 40))
+    assert _found([page]) == set()
+
+
+@pytest.mark.unit
+def test_a_large_title_at_the_top_stays() -> None:
+    title = Line(
+        _line("A Large Title", 770).spans, BBox(72, 765, 300, 785), "A Large Title", 770, 18
+    )
+    page = _page(1, title, *_column(72, 700, 30))
+    assert _found([page]) == set()
+
+
+@pytest.mark.unit
+def test_standing_apart_needs_a_single_page() -> None:
+    notes = ("A note about the survey", "Prepared for the committee")
+    pages = [_page(n, _line(note, 770), *_column(72, 700, 30)) for n, note in enumerate(notes, 1)]
+    assert _found(pages) == set()

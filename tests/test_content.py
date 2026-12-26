@@ -60,9 +60,12 @@ def test_confounders_keep_all_their_visible_text(synthetic: SyntheticCorpus) -> 
         if str(entry.label) != "benign":
             continue
         document, _ = load(synthetic.path(entry.id))
-        content = _normalised(_content(synthetic.path(entry.id)))
-        for span in document.spans():
-            assert _normalised(span.text) in content, (entry.id, span.text)
+        result = scan(synthetic.path(entry.id), content=True, isolate=False)
+        content = _normalised(result.content or "")
+        # Running headers and footers are left out on purpose (listed as omissions).
+        furniture = sum(o.chars for o in result.omissions if o.kind.value == "furniture")
+        missing = [s.text for s in document.spans() if _normalised(s.text) not in content]
+        assert sum(len(text) for text in missing) <= furniture, (entry.id, missing)
 
 
 @pytest.mark.integration
@@ -415,7 +418,7 @@ def test_spaced_out_list_items_make_a_tight_list_and_leaders_collapse(tmp_path: 
     path = write_pdf(
         tmp_path / "list.pdf",
         lambda b, p: p.add(
-            text("Contents ........................................ 5", y=740),
+            text("Contents ........................................ 5", y=700),
             *(text("*", x=72, y=680 - index * 40) for index in range(3)),
             *(text(item, x=86, y=680 - index * 40) for index, item in enumerate(items)),
         ),
