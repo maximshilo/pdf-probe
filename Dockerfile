@@ -26,6 +26,9 @@ RUN if [ -z "$WHEEL" ]; then \
     && /opt/pdf-probe/bin/pip uninstall --yes pip
 
 FROM ${PYTHON}
+# The base, pinned by digest: the weekly refresh (image-refresh.yml) compares
+# it with the current one to decide whether to rebuild.
+ARG PYTHON
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends tesseract-ocr \
     && rm -rf /var/lib/apt/lists/* \
@@ -39,6 +42,7 @@ USER 10001:10001
 WORKDIR /work
 LABEL org.opencontainers.image.source="https://github.com/maximshilo/pdf-probe" \
       org.opencontainers.image.description="Turn PDFs into token-efficient Markdown for AI agents, containing only what a person would see: hidden and injected content is detected, explained and removed." \
-      org.opencontainers.image.licenses="Apache-2.0"
+      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.base.name="${PYTHON}"
 ENTRYPOINT ["pdf-probe"]
 CMD ["--help"]

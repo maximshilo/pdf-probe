@@ -267,6 +267,15 @@ the repository's settings. After the first image is pushed, make the
 `pdf-probe` package on GHCR public and link it to the repository (the
 package's settings page); later pushes keep that.
 
+Between releases, `.github/workflows/image-refresh.yml` (weekly, or by
+hand) compares the published image's base (its
+`org.opencontainers.image.base.name` label, pinned by digest) with the
+current base image. When the base has changed, it rebuilds the latest
+release's image: the release tag's Dockerfile with the new base digest,
+and the release's wheel, checked against its `SHA256SUMS` and
+attestation. It smoke-tests the result, pushes it as `X.Y.Z-YYYYMMDD`
+and `latest`, and attests it. `X.Y.Z` itself never changes.
+
 To try the image locally, `docker build -t pdf-probe:dev .` builds it
 from your checkout and `python scripts/container_check.py pdf-probe:dev`
 runs the same smoke test as CI (the `container` job in `tests.yml`): a

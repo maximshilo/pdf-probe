@@ -64,7 +64,11 @@ would have needed OCR is listed as an analysis gap. Only English
 
 From 0.7.0, every release is also a container image with pdf-probe, the
 MCP server and Tesseract, for `linux/amd64` and `linux/arm64`:
-`ghcr.io/maximshilo/pdf-probe` (tagged with the version and `latest`).
+`ghcr.io/maximshilo/pdf-probe`. `latest` follows the newest release and
+picks up security fixes to the image's Debian base each week; `0.7.0`
+(say) is exactly what the release built, and `0.7.0-YYYYMMDD` that
+release rebuilt on a newer base
+([tags](https://github.com/maximshilo/pdf-probe/blob/main/SECURITY.md#supported-versions)).
 It is the stronger isolation option for the files you trust least: run
 it without network access, with a read-only filesystem and with only
 the folder of the PDF mounted.

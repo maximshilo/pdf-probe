@@ -491,6 +491,7 @@ def test_container_facts_agree(consistency, repo):
         ("README.md", "`ghcr.io/o/r`", "the image"),
         ("docs/wiki/Installation.md", "`ghcr.io/o/r`", "`ghcr.io/o/old`"),
         ("docs/wiki/Installation.md", "uid 10001", "uid 1000"),
+        (".github/workflows/tests.yml", "jobs:", "env:\n  IMAGE: ghcr.io/o/old\njobs:"),
     ],
 )
 def test_container_drift_is_reported(consistency, repo, relative, old, new):

@@ -536,6 +536,10 @@ def check_container(repo: Repo) -> list[str]:
     release = repo.workflows.get("release.yml", "")
     if f"IMAGE: {image}\n" not in release:
         problems.append(f"release.yml doesn't publish {image}")
+    for workflow, content in repo.workflows.items():
+        for named in re.findall(r"IMAGE: (\S+)", content):
+            if named != image:
+                problems.append(f".github/workflows/{workflow} publishes {named}, not {image}")
     documents = [
         *_IMAGE_FILES,
         *(f"docs/wiki/{p.name}" for p in repo.path("docs/wiki").glob("*.md")),
