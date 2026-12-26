@@ -34,7 +34,7 @@ def test_the_report_names_every_part_and_the_core_works() -> None:
 def test_text_and_json(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["doctor"]) == 0
     text = capsys.readouterr().out
-    assert "self-test" in text and "planned" in text
+    assert "self-test" in text and "ocr" in text and "planned" not in text
     assert main(["doctor", "--json"]) == 0
     data = json.loads(capsys.readouterr().out)
     assert {"name", "status", "detail", "hint"} <= set(data[0])

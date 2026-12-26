@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- `pdf-probe doctor` no longer lists "ml signals" as planned: an optional prompt-injection classifier was measured for 0.7 and left out, because it flagged ordinary documents (chart numbers, watermarks, form scripts) far more often than it caught attacks the rules miss.
 - Text that only just clears the hidden-text thresholds is no longer treated as visible when it is hard to read: faint (a contrast of 1.3:1), tiny (2.5 pt), squeezed, clipped to a sliver, or close to several thresholds at once (faint *and* small). It is reported (`hard_to_read`, under the closest technique) and left out of the Markdown; on the benchmark's ordinary documents nothing more is reported at `review`, because small or faint labels inside figures and short light phrases inside visible lines are lowered to `low`. The thresholds are in the policy file (`min_legibility` and the `legible_*` values).
 - A clip path made of several pieces (one rectangle per line, say) is judged by the pieces that touch each line, not by the bounds of all of them, so a line showing only a sliver is reported.
 - Hidden passages on different pages are read together, so an instruction cut into harmless pieces spread over several pages is `flagged` like one on a single page. Only wording that runs across a page break counts, and invisible OCR layers are left out.
