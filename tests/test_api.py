@@ -271,3 +271,41 @@ def test_in_process_scans_leave_pypdf_logging_alone(tmp_path: Path) -> None:
     before = logger.level
     scan(_plain(tmp_path), isolate=False)
     assert logger.level == before
+
+
+def _lone_surrogate_pdf(path: Path) -> Path:
+    """A font whose ToUnicode map gives code 2 half of a surrogate pair:
+    pypdf extracts a lone surrogate, which UTF-8 can't encode."""
+    from pypdf.generic import NameObject
+
+    from bench.generate.pdf import PdfBuilder
+
+    builder = PdfBuilder("surrogate")
+    page = builder.page()
+    font = builder.remapped_font("ab", "ab")
+    cmap = (
+        b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /S def "
+        b"1 begincodespacerange <00> <FF> endcodespacerange 2 beginbfchar <01> <0041> "
+        b"<02> <D83D> endbfchar endcmap CMapName currentdict /CMap defineresource pop end end"
+    )
+    font.get_object()[NameObject("/ToUnicode")] = builder._stream(cmap)
+    page.fonts["R"] = font
+    page.add("BT /R 12 Tf 72 700 Td <0102> Tj ET")
+    path.write_bytes(builder.to_bytes())
+    return path
+
+
+def test_lone_surrogates_in_extracted_text_dont_break_the_answer(tmp_path: Path) -> None:
+    path = _lone_surrogate_pdf(tmp_path / "surrogate.pdf")
+    document = inspect(path)
+    assert "�" in document.pages[0].pypdf_text
+    result = scan(path)
+    assert result.verdict.tier is not Tier.QUARANTINE, result.error
+
+
+def test_without_surrogates_keeps_pairs_and_replaces_halves() -> None:
+    from pdf_probe.text import without_surrogates
+
+    assert without_surrogates("plain") == "plain"
+    assert without_surrogates("a😀b") == "a\U0001f600b"
+    assert without_surrogates("a\ud83db\ude00") == "a�b�"

@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A PDF whose text pypdf extracts with half of a UTF-16 surrogate pair no longer makes the analysis fail ("the analyser stopped unexpectedly"): such characters become U+FFFD, and an answer the analysis can't write is reported as such.
 - Compounds such as "well-documented", "self-contained" or "ill-posed" broken at a line end keep their hyphen, instead of becoming "welldocumented"; "selfish", "wellness" and "halfway" are still joined.
 
 ### Security

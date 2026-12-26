@@ -32,6 +32,7 @@ from pdf_probe.model import (
     Page,
     StructureInfo,
 )
+from pdf_probe.text import without_surrogates
 
 
 def load(
@@ -140,7 +141,8 @@ def _with_pypdf_text(
                 text = reader.pages[index].extract_text() or ""
             except Exception as exc:
                 gaps.append(AnalysisGap(f"pypdf_text.page{page.number}", _reason(exc)))
-        updated.append(_replace_text(page, text.replace("\r\n", "\n").replace("\r", "\n")))
+        text = without_surrogates(text.replace("\r\n", "\n").replace("\r", "\n"))
+        updated.append(_replace_text(page, text))
     return tuple(updated), gaps
 
 
