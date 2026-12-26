@@ -17,9 +17,10 @@ pdf-probe is a library with a thin command line on top. `pdf_probe.scan(path)` d
 
 ```
 pdf_probe/
-├── __init__.py                  # Public API: scan, inspect, ScanResult, Policy, Limits, ...
+├── __init__.py                  # Public API: scan, inspect, flatten, ScanResult, Policy, Limits, ...
 ├── __main__.py                  # `python -m pdf_probe`
-├── api.py                       # scan(), inspect(), page_crops(): profiles, limits, quarantine
+├── api.py                       # scan(), inspect(), flatten(), page_crops(): profiles, limits,
+│                                #   quarantine
 ├── sandbox.py                   # The analysis child: python -P -m pdf_probe.sandbox, JSON over pipes
 ├── batch.py                     # Many files: collect PDFs from directories, scan in parallel, in order
 ├── cli.py                       # argparse, stdout/stderr presentation, exit codes. No detection logic
@@ -41,6 +42,8 @@ pdf_probe/
 ├── ocr.py                       # Optional Tesseract OCR (D-034): subprocess, budget, gaps
 ├── ocr_pages.py                 # Pages that are only pictures of text, read for the content
 ├── crops.py                     # Page crops around findings for the HTML report (in the child)
+├── flatten.py                   # Image-only copies: pages rendered in the child, checked and
+│                                #   written by the parent's own minimal PDF writer
 ├── detectors/
 │   ├── __init__.py              # Detector protocol, @register, run_all() with refine(), finding ids
 │   ├── builtin.py               # The built-in detector modules, in registration order

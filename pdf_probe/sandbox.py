@@ -58,7 +58,7 @@ def run_isolated(
     memory: int | None,
     max_bytes: int | None = None,
 ) -> Outcome:
-    """Run `task` (`scan` or `inspect`) on `request` in a fresh process.
+    """Run `task` (`scan`, `inspect`, `crops` or `flatten`) on `request` in a fresh process.
 
     At most `max_bytes` (default `MAX_RESULT_BYTES`) of the answer are ever
     held in memory: a child that sends more is killed as soon as it does."""
@@ -215,6 +215,7 @@ def main() -> None:
             "scan": api.analyse_request,
             "inspect": api.model_request,
             "crops": api.crops_request,
+            "flatten": api.flatten_request,
         }[message["task"]]
         answer = {"ok": handler(message["request"])}
     except MemoryError:

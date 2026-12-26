@@ -93,7 +93,14 @@ pdf-probe report.pdf -o - | your-agent  # the Markdown on stdout
 pdf-probe scan --json report.pdf        # the full result as JSON
 pdf-probe scan --json -j 8 inbox/       # a folder: one JSON line per PDF
 pdf-probe report.pdf --pages 1-3 --max-tokens 4000
+pdf-probe flatten invoice.pdf -o invoice-flat.pdf  # an image-only copy for people
 ```
+
+`pdf-probe flatten` is the last-resort safe copy of a document you don't
+trust, for a person to read or pass on: every page becomes a picture of
+itself, and nothing else of the original (text, fonts, forms, scripts,
+attachments, metadata) survives. It has no text layer, so agents should
+get the Markdown instead.
 
 ## Use it with your agent
 

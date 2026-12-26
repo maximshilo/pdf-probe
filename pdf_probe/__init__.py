@@ -1,15 +1,17 @@
 """pdf-probe: find hidden and injected content in PDFs before an AI agent reads them.
 
 `scan()` returns a `ScanResult` (findings, a verdict tier, analysis gaps)
-with a versioned JSON form; `inspect()` returns the document model.
+with a versioned JSON form; `inspect()` returns the document model;
+`flatten()` writes an image-only copy of a PDF.
 """
 
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _installed_version
 
-from pdf_probe.api import Limits, inspect, scan
+from pdf_probe.api import Limits, flatten, inspect, scan
 from pdf_probe.cli import main
 from pdf_probe.detectors import PROFILES
+from pdf_probe.flatten import Flattened
 from pdf_probe.model import (
     ContentOptions,
     Document,
@@ -38,6 +40,7 @@ __all__ = [
     "ContentOptions",
     "Document",
     "Finding",
+    "Flattened",
     "Limits",
     "Omission",
     "OmissionKind",
@@ -49,6 +52,7 @@ __all__ = [
     "Tier",
     "Verdict",
     "__version__",
+    "flatten",
     "inspect",
     "main",
     "scan",
