@@ -6,7 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-0.7 adds optional OCR, an image-only safe copy, a container image and verifiable, reproducible releases, and closes gaps adaptive attacks found at the detection thresholds.
+## [0.7.0] - 2026-12-27
+
+Depth and hardening. With [Tesseract](https://github.com/tesseract-ocr/tesseract) installed (optional), pdf-probe checks invisible OCR layers against the image under them, catches fonts whose glyphs show other words than they extract as, and with `--ocr on` reads pages that are only pictures of text into the Markdown. Most text placed just past the detection thresholds (barely legible, cut by the page edge, spread over several pages) is now caught, and the known remaining gaps are documented. `pdf-probe flatten` writes an image-only copy of a document for people. The new container image runs pdf-probe without network access on a read-only filesystem. Releases come with checksums, an SBOM and reproducible builds. The JSON result stays schema 2 and the Markdown's page markers are unchanged (a page read with OCR starts with `<!-- page N (ocr) -->`); `pdf-probe doctor` shows whether OCR is available.
 
 ### Added
 
@@ -250,7 +252,8 @@ A project-setup release. pdf-probe's behaviour is unchanged.
 
 Initial release.
 
-[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/maximshilo/pdf-probe/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/maximshilo/pdf-probe/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/maximshilo/pdf-probe/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/maximshilo/pdf-probe/compare/v0.4.0...v0.5.0
