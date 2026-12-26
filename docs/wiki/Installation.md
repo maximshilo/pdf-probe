@@ -60,6 +60,40 @@ it uses. Without it everything else works as before, and a check that
 would have needed OCR is listed as an analysis gap. Only English
 (`eng`) language data is used.
 
+### Container
+
+From 0.7.0, every release is also a container image with pdf-probe, the
+MCP server and Tesseract, for `linux/amd64` and `linux/arm64`:
+`ghcr.io/maximshilo/pdf-probe` (tagged with the version and `latest`).
+It is the stronger isolation option for the files you trust least: run
+it without network access, with a read-only filesystem and with only
+the folder of the PDF mounted.
+
+```bash
+docker run --rm --network none --read-only --tmpfs /tmp \
+  --user "$(id -u):$(id -g)" -v "$PWD:/work" \
+  ghcr.io/maximshilo/pdf-probe report.pdf -o report.md
+```
+
+The image's working directory is `/work`, so paths are relative to the
+mounted folder, and every pdf-probe command and option works as usual
+(`doctor`, `--json`, `--ocr on`). `--user` makes the Markdown yours
+rather than the image's own non-root user's (uid 10001). To keep the
+originals untouchable too, mount them read-only and write elsewhere:
+`-v "$PWD/in:/in:ro" -v "$PWD/out:/out" ghcr.io/maximshilo/pdf-probe
+/in/report.pdf -o /out/report.md`.
+
+For an agent, run the MCP server the same way, with `-i` and the
+documents' folder as the only one it can read:
+`docker run -i --rm --network none --read-only --tmpfs /tmp -v
+"$PWD/docs:/work:ro" ghcr.io/maximshilo/pdf-probe mcp`.
+
+What it adds: a PDF that exploits a bug in pdfium or pypdf runs code in
+a container that has no network, can't change its own files, and sees
+only what you mounted. It still can't stop such a PDF from lying about
+its own verdict, or protect the mounted folder (mount it read-only when
+you can); see the [[Threat Model|Threat-Model]].
+
 ### From GitHub
 
 For the development version:

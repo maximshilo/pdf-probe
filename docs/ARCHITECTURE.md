@@ -151,7 +151,9 @@ Outside the `pdf_probe` package, the repository carries tooling that keeps
 it healthy and its public face accurate. None of it ships in the wheel.
 At its root, `action.yml` (a composite GitHub Action) and
 `.pre-commit-hooks.yaml` (a pre-commit hook) let other repositories run
-pdf-probe in CI.
+pdf-probe in CI; `Dockerfile` builds the container image (from the
+release's wheel, or from the checkout), and `build-constraints.txt` pins
+the build backend so builds are reproducible.
 
 ```
 scripts/
@@ -161,11 +163,13 @@ scripts/
 ├── backfill_release.sh         # notes-only GitHub Release for an old tag (dry run unless --yes)
 ├── github_settings.py          # diff/apply .github/repository.toml against GitHub
 ├── fuzz.py                     # mutated PDFs through the whole analysis (nox -s fuzz)
+├── release_files.py            # SHA256SUMS, and the two-builds-identical check (nox -s package)
+├── container_check.py          # smoke test of the container image (CI and release)
 └── render_brand_assets.sh      # docs/brand/*.svg -> PNGs + assets.lock
 
 .github/
 ├── repository.toml             # GitHub settings as code: About, topics, labels, rulesets, security
-├── workflows/                  # tests+lint, CodeQL, Scorecard, links, release (GitHub + PyPI),
+├── workflows/                  # tests+lint, CodeQL, Scorecard, links, release (GitHub, PyPI, GHCR),
 │                               #   wiki-sync, action test, fuzz
 ├── scripts/sync_wiki.sh        # mirrors docs/wiki/ into the GitHub wiki
 ├── scripts/make_action_test_pdfs.py  # PDFs for the action's self-test (action-test.yml)

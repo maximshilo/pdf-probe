@@ -63,7 +63,9 @@ These hold by design and are tested.
 - **Isolation and limits.** Each file is analysed in a separate process
   with a time limit (120 s by default), a size limit (256 MiB), a page
   limit (5,000) and, on Linux, a memory limit (2 GiB). Its answer is
-  strict JSON, never unpickled.
+  strict JSON, never unpickled. The
+  [container image](Installation#container) adds no network access, a
+  read-only filesystem and a non-root user around all of it.
 - **Nothing leaves the machine.** pdf-probe makes no network requests and
   never runs the document's scripts.
 - **Integrations fail closed too.** The MCP server reads only the
@@ -107,8 +109,13 @@ These hold by design and are tested.
   answer and rejects answers that contradict themselves (a verdict that
   doesn't follow from the findings, findings on pages the document
   doesn't have), but a self-consistent lie gets through. Only Linux
-  enforces the memory limit. Run pdf-probe in a container or VM when
-  that matters.
+  enforces the memory limit. When that matters, run the
+  [container image](Installation#container) with `--network none
+  --read-only` and only the PDF's folder mounted (read-only if you can):
+  code run by an exploit then has no network, can't change the image's
+  files, and sees nothing else of your machine. A false verdict is
+  still possible there, and a container is not a VM: a kernel or
+  container-runtime bug could let code out.
 - **Other ways to the PDF.** pdf-probe can't stop an agent from opening
   the original file another way. The Claude Code hook covers Claude
   Code's Read tool; elsewhere, give the agent the MCP server or the

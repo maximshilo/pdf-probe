@@ -503,6 +503,61 @@ def check_release_files(repo: Repo) -> list[str]:
     return problems
 
 
+_IMAGE_FILES = ("README.md", "SECURITY.md", "CHANGELOG.md", "CONTRIBUTING.md")
+
+
+@check(
+    "container",
+    "the container image's name, labels, Python and user agree with the repository and docs",
+)
+def check_container(repo: Repo) -> list[str]:
+    dockerfile = repo.path("Dockerfile")
+    if not dockerfile.exists():
+        return []
+    text = dockerfile.read_text(encoding="utf-8")
+    slug = str(repo.settings["repository"])
+    image = f"ghcr.io/{slug.lower()}"
+    problems = []
+    source = re.search(r'org\.opencontainers\.image\.source="([^"]*)"', text)
+    if not source or source.group(1) != f"https://github.com/{slug}":
+        problems.append(f"Dockerfile's image.source label isn't https://github.com/{slug}")
+    description = re.search(r'org\.opencontainers\.image\.description="([^"]*)"', text)
+    if not description or description.group(1) != repo.pyproject["description"]:
+        problems.append("Dockerfile's image.description label differs from pyproject's")
+    python = re.search(r"python:3\.(\d+)-", text)
+    classified = {
+        m.group(1)
+        for c in repo.pyproject.get("classifiers", [])
+        if (m := re.fullmatch(r"Programming Language :: Python :: 3\.(\d+)", c))
+    }
+    if not python or python.group(1) not in classified:
+        problems.append("Dockerfile's base image isn't a Python version pyproject classifies")
+    release = repo.workflows.get("release.yml", "")
+    if f"IMAGE: {image}\n" not in release:
+        problems.append(f"release.yml doesn't publish {image}")
+    documents = [
+        *_IMAGE_FILES,
+        *(f"docs/wiki/{p.name}" for p in repo.path("docs/wiki").glob("*.md")),
+    ]
+    for relative in documents:
+        if not repo.path(relative).exists():
+            continue
+        for named in set(re.findall(r"ghcr\.io/[\w.-]+/[\w.-]+", repo.text(relative))):
+            if named != image:
+                problems.append(f"{relative} names the image {named}, not {image}")
+    if image not in repo.text("README.md"):
+        problems.append(f"README.md doesn't mention the container image {image}")
+    user = re.search(r"^USER (\d+)", text, re.MULTILINE)
+    installation = repo.path("docs/wiki/Installation.md")
+    if (
+        user
+        and installation.exists()
+        and f"uid {user.group(1)}" not in repo.text("docs/wiki/Installation.md")
+    ):
+        problems.append(f"docs/wiki/Installation.md doesn't give the image's uid ({user.group(1)})")
+    return problems
+
+
 def run_checks(root: Path) -> dict[str, list[str]]:
     repo = Repo(root)
     results: dict[str, list[str]] = {}

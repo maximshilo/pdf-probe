@@ -52,6 +52,10 @@ pip install pdf-probe               # or into the current environment
 pip install "pdf-probe[mcp]"        # with the MCP server for agents
 ```
 
+From 0.7.0 there is also a container image with Tesseract included,
+`ghcr.io/maximshilo/pdf-probe`, for scanning without network access on a
+read-only filesystem
+([how](https://github.com/maximshilo/pdf-probe/wiki/Installation#container)).
 `pdf-probe doctor` checks what your installation can do. More in
 [Installation](https://github.com/maximshilo/pdf-probe/wiki/Installation).
 
@@ -232,8 +236,9 @@ links to its [committed results](https://github.com/maximshilo/pdf-probe/blob/ma
   documents; no tokenizer is shipped.
 - **The analysis process isn't an operating-system sandbox.** Each file
   is parsed in a separate, time- and size-limited process with your
-  user's permissions; run pdf-probe in a container for files you trust
-  least.
+  user's permissions. For the files you trust least, run the
+  [container image](https://github.com/maximshilo/pdf-probe/wiki/Installation#container)
+  with no network and a read-only filesystem.
 
 ## Contributing
 

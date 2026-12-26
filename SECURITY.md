@@ -14,6 +14,11 @@ fixes.
 | 0.6.x   | ✅        |
 | < 0.6   | ❌        |
 
+This covers the PyPI package and, from 0.7.0, the container image
+`ghcr.io/maximshilo/pdf-probe`. The image is built when a version is
+released: its Debian packages (Tesseract and the libraries under it) are
+as current as that day.
+
 ## Verifying a release
 
 The release workflow builds each release's sdist and wheel once, from the
@@ -33,6 +38,10 @@ attested for the sdist and wheel.
 - **SBOM:** `gh attestation verify <wheel> --repo maximshilo/pdf-probe
   --predicate-type https://cyclonedx.org/bom` checks the SBOM attestation
   for the wheel (or the sdist).
+- **Container image:** `gh attestation verify
+  oci://ghcr.io/maximshilo/pdf-probe:X.Y.Z --repo maximshilo/pdf-probe`
+  checks the image's provenance; the image installs the release's own
+  wheel.
 - **PyPI:** each file on PyPI shows its attestation under "Verified
   details" on the file's page.
 - **Rebuilding:** builds are reproducible. Check out the tag and run
