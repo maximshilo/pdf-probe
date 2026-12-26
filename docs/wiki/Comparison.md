@@ -2,7 +2,7 @@
 
 # Comparison
 
-How pdf-probe compares with the other tools we could run, measured by its own [benchmark harness](https://github.com/maximshilo/pdf-probe/blob/main/bench/README.md) on corpora built or collected for it. Every table names the results file it comes from, with the tools' versions; the harness runs every tool the same way, pinned, as a separate process. We wrote the corpora and the scoring, so read the numbers with that in mind: where pdf-probe is behind is listed as plainly as where it leads, and the evaluations are on test splits pdf-probe was never tuned on, except where a table says otherwise. pdf-probe's version in each table is the one that evaluation measured.
+How pdf-probe compares with the other tools we could run, measured by its own [benchmark harness](https://github.com/maximshilo/pdf-probe/blob/main/bench/README.md) on corpora built or collected for it ([[Evaluation]] explains the corpora, the splits and what each number means). Every table names the results file it comes from, with the tools' versions; the harness runs every tool the same way, pinned, as a separate process. We wrote the corpora and the scoring, so read the numbers with that in mind: where pdf-probe is behind is listed as plainly as where it leads, and the evaluations are on test splits pdf-probe was never tuned on, except where a table says otherwise. pdf-probe's version in each table is the one that evaluation measured.
 
 ## The tools
 

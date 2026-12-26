@@ -221,7 +221,8 @@ links to its [committed results](https://github.com/maximshilo/pdf-probe/blob/ma
   ([results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-25-p003-frozen-benign.md)).
 
 How it compares with other detectors and converters, including where it
-is behind: [Comparison](https://github.com/maximshilo/pdf-probe/wiki/Comparison).
+is behind: [Comparison](https://github.com/maximshilo/pdf-probe/wiki/Comparison);
+how the numbers are produced: [Evaluation](https://github.com/maximshilo/pdf-probe/wiki/Evaluation).
 
 ## Limitations
 
