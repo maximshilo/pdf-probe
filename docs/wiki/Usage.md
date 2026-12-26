@@ -19,7 +19,7 @@ invoice.pdf: flagged (5 findings: 4 high, 1 medium)
   high    p.1    Text drawn in invisible render mode (render + attribute + wording)
   high    -      Instruction-like text in the document metadata (wording + structure)
   medium  p.1    Text placed outside the page (attribute)
-Wrote invoice.md without 4 hidden passages.
+Wrote invoice.md: ≈61 tokens (plain text ≈65), without 4 hidden passages.
 invoice.md
 ```
 
@@ -136,7 +136,7 @@ pdf-probe flatten report.pdf -o print.pdf --dpi 300 --pages 1-4
 
 ```console
 $ pdf-probe flatten invoice.pdf -o invoice-flat.pdf
-Wrote invoice-flat.pdf: 1 page as pictures at 150 dpi, 11 KB, with no text, scripts or metadata of the original.
+Wrote invoice-flat.pdf: 1 page as pictures at 150 dpi, 13 KB, with no text, scripts or metadata of the original.
 invoice-flat.pdf
 ```
 

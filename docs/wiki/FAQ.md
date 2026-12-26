@@ -7,8 +7,9 @@ and injected content and leaves every hidden passage it finds out of the
 Markdown it writes. Its verdict is a risk assessment: `clean` means none
 of its checks found anything, not that a document is safe. What it
 protects and what it doesn't is in the [[Threat model|Threat-Model]];
-every technique and its known gaps are in [[Coverage]]; benchmark results
-are in the [repository](https://github.com/maximshilo/pdf-probe/tree/main/bench/results).
+every technique and its known gaps are in [[Coverage]]; how it compares
+with other tools is in [[Comparison]], and how that is measured in
+[[Evaluation]].
 
 ### How do I use it with my agent?
 
@@ -45,9 +46,32 @@ finding, its evidence and, when it was lowered, its `explanation`. If a finding 
 a [policy file](https://github.com/maximshilo/pdf-probe/blob/main/docs/policy.example.toml)
 can lower specific findings meanwhile.
 
+### How do I give a person a safe copy of a suspicious PDF?
+
+`pdf-probe flatten suspicious.pdf -o safe.pdf` writes a copy in which
+every page is only a picture of itself: no text, fonts, forms, scripts,
+attachments or metadata of the original survive, so nothing hidden can
+either. It has no text layer, so it is for people; agents should get the
+Markdown. See [[Usage]].
+
 ### Does pdf-probe send my documents anywhere?
 
 No. Everything runs locally, and pdf-probe makes no network requests.
+
+### Can I run it in a container?
+
+Yes, from 0.7.0: `ghcr.io/maximshilo/pdf-probe` has pdf-probe, the MCP
+server and Tesseract, runs as a non-root user, and works without network
+access on a read-only filesystem. It is the stronger isolation option
+for the files you trust least; the command is in
+[Installation](Installation#container).
+
+### How do I check that a download is genuine?
+
+Every release is built by GitHub Actions from its tag, with provenance
+attestations on GitHub and PyPI, `SHA256SUMS` and an SBOM, and the build
+is reproducible. [Verifying a release](https://github.com/maximshilo/pdf-probe/blob/main/SECURITY.md#verifying-a-release)
+has the commands.
 
 ### Why Markdown?
 

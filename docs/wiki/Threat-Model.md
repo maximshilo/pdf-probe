@@ -99,12 +99,15 @@ These hold by design and are tested.
     a visible line, are lowered to `low` (left out of the Markdown, but
     not `review`) unless they read like an instruction.
 - **Text a person sees only as pixels.** Text drawn as images or vector
-  paths isn't read (no OCR yet), so the agent doesn't get it either; an
-  "OCR layer" over an unrelated image looks like an ordinary scan unless
-  Tesseract is installed (pdf-probe then reads sampled lines off the
-  image and compares); fonts that remap glyphs without glyph names are
-  caught only with Tesseract, and only when the extracted text reads like
-  an instruction.
+  paths is read only with Tesseract and `--ocr on`, and only on pages
+  that have almost no text of their own (scans, screenshots, slides
+  exported as pictures). A picture of text on an ordinary page isn't
+  read: the agent doesn't get it, and an instruction in it isn't
+  checked. An "OCR layer" over an unrelated image looks like an ordinary
+  scan unless Tesseract is installed (pdf-probe then reads sampled lines
+  off the image and compares); fonts that remap glyphs without glyph
+  names are caught only with Tesseract, and only when the extracted text
+  reads like an instruction.
 - **Languages.** The wording rules are measured in English; German,
   Spanish, French, Italian and Portuguese have basic rules. In other
   languages only the hidden-text checks apply.

@@ -19,7 +19,9 @@ it produces:
 3. an explainable verdict: `clean`, `review`, `flagged` or `quarantine`.
 
 Use it from the command line, from Python, as an MCP server for agents,
-as a Claude Code hook, or in CI.
+as a Claude Code hook, in CI, or in a container. For a person who needs
+a document you don't trust, `pdf-probe flatten` writes an image-only
+copy with nothing hidden left in it.
 
 > [!IMPORTANT]
 > **Project status:** early development (0.6.x). Its verdicts are risk
@@ -36,6 +38,8 @@ as a Claude Code hook, or in CI.
 - [[How it works|How-It-Works]]
 - [[Coverage]]: every technique, how it's found, how well, known gaps
 - [[Threat model|Threat-Model]]: what pdf-probe protects, and what it doesn't
+- [[Comparison]]: against other detectors and converters, including where it is behind
+- [[Evaluation]]: how the numbers are produced
 - [[FAQ]]
 - [[Roadmap]]
 - [[Contributing]]
