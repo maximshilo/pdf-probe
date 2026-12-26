@@ -102,7 +102,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install nox
 
-      - name: Build, twine check and smoke-test the wheel
+      - name: Build twice and compare, twine check, smoke-test the wheel, write the SBOM
         run: nox -s package
 
   bench-guard:

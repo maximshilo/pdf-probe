@@ -65,25 +65,53 @@ def bench_guard(session):
 
 @nox.session
 def package(session):
-    """Build the sdist and wheel, check them as PyPI would, and smoke-test the wheel
-    in a fresh environment (what the release workflow publishes)."""
+    """Build the sdist and wheel twice and check the builds are identical (D-039),
+    check them as PyPI would, smoke-test the wheel in a fresh environment, and write
+    the release's SBOM and SHA256SUMS to release/ (what the release workflow
+    publishes). Files are dated by the commit, so a tag rebuilds byte for byte."""
+    import os
     import shutil
     import tempfile
 
-    shutil.rmtree("dist", ignore_errors=True)
-    session.install("build==1.6.1", "twine>=6")
-    session.run("python", "-m", "build")
-    session.run("twine", "check", "--strict", *sorted(str(p) for p in Path("dist").iterdir()))
+    session.install("build==1.6.1", "twine>=6", "cyclonedx-bom==9.0.2")
+    session.env["PIP_CONSTRAINT"] = str(Path("build-constraints.txt").resolve())
+    session.env["SOURCE_DATE_EPOCH"] = (
+        os.environ.get("SOURCE_DATE_EPOCH")
+        or session.run("git", "log", "-1", "--format=%ct", external=True, silent=True).strip()
+    )
+    for folder in ("dist", "release"):
+        shutil.rmtree(folder, ignore_errors=True)
+    with tempfile.TemporaryDirectory() as again:
+        session.run("python", "-m", "build", "--outdir", "dist")
+        session.run("python", "-m", "build", "--outdir", again)
+        session.run("python", "scripts/release_files.py", "compare", "dist", again)
+    built = sorted(str(p) for p in Path("dist").iterdir())
+    session.run("twine", "check", "--strict", *built)
+
+    project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+    sbom = Path("release") / f"pdf_probe-{project['version']}.cdx.json"
+    sbom.parent.mkdir()
     wheel = next(Path("dist").glob("*.whl"))
     with tempfile.TemporaryDirectory() as folder:
+        # Without pip, so the SBOM lists pdf-probe's dependency closure and nothing else.
         venv = Path(folder) / "venv"
-        session.run("python", "-m", "venv", str(venv))
+        session.run("python", "-m", "venv", "--without-pip", str(venv))
         bin_dir = venv / ("Scripts" if (venv / "Scripts").exists() else "bin")
+        python = bin_dir / "python"
         session.run(
-            str(bin_dir / "python"), "-m", "pip", "install", "--quiet", str(wheel), external=True
+            "python", "-m", "pip", "--python", str(python), "install", "--quiet", str(wheel)
         )
         session.run(str(bin_dir / "pdf-probe"), "--version", external=True)
         session.run(str(bin_dir / "pdf-probe"), "doctor", external=True)
+        session.run(
+            "cyclonedx-py", "environment", "--pyproject", "pyproject.toml",
+            "--mc-type", "application", "--output-reproducible", "--of", "JSON",
+            "-o", str(sbom), str(python),
+        )  # fmt: skip
+    session.run(
+        "python", "scripts/release_files.py", "checksums", *built, str(sbom),
+        "-o", "release/SHA256SUMS",
+    )  # fmt: skip
 
 
 @nox.session

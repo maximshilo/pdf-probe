@@ -26,6 +26,11 @@ pdf-probe is on PyPI from version 0.6.0.
 Upgrade with `pipx upgrade pdf-probe` or `pip install -U pdf-probe`; uvx
 picks up new releases by itself (`uvx pdf-probe@latest` to force it).
 
+Every release is attested on GitHub and PyPI, comes with checksums and an
+SBOM, and rebuilds byte for byte from its tag:
+[Verifying a release](https://github.com/maximshilo/pdf-probe/blob/main/SECURITY.md#verifying-a-release)
+shows how to check a download.
+
 ### Optional parts
 
 | Extra | Adds | Install |
