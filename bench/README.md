@@ -600,7 +600,9 @@ Chinese/Japanese and Hebrew/Arabic smoke pages (drawn with a box font whose
 ToUnicode map gives the real characters); and visible text that looks like
 Markdown or like pdf-probe's own markers; and (since 0.7) columns under a
 figure whose short caption ends in the gutter, with a second caption inside
-one column. Eleven recipes, six seeded variants each; two variants per
+one column; and long paper-style (booktabs) tables in small print, some
+with a vertical rule breaking the header rule. Twelve recipes, six seeded
+variants each; two variants per
 recipe are the **test** split, never used for tuning.
 
 Next to each PDF, `<id>.json` lists checks, scored on the Markdown as a

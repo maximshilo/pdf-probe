@@ -50,6 +50,12 @@ MONOSPACE_NAME = re.compile(
 # wide gaps (a table row drawn in one text object); gaps wider than
 # PIECE_GAP ems split it into pieces.
 SPREAD = 0.6
+# Between two horizontal rules (a ruled table), spans averaging more than
+# this are checked too: a row of long cells averages less, though its
+# columns are far apart.
+RULED_SPREAD = 0.4
+# ...and split only at gaps this wide (a column's gap, not justified spacing).
+RULED_PIECE_GAP = 1.2
 PIECE_GAP = 0.6
 MIN_PIECE_CHARS = 2
 # A text matrix whose axes are this far from perpendicular slants the glyphs.
@@ -107,6 +113,7 @@ def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
     try:
         spans: list[Span] = []
         objects: list[PageObject] = []
+        handles: list[pdfium.PdfObject] = []
         for z, (obj, to_page) in enumerate(_walk(page)):
             if obj.type == pdfium_c.FPDF_PAGEOBJ_TEXT:
                 span = _span(obj, to_page, textpage, number, f"p{number}-s{len(spans):04d}", z)
@@ -114,8 +121,20 @@ def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
                     if _spread_out(span):
                         span = replace(span, pieces=_pieces(obj, span, textpage))
                     spans.append(span)
+                    handles.append(obj)
             elif obj.type in _OBJECT_KINDS:
                 objects.append(_page_object(obj, to_page, z))
+        rules = _horizontal_rules(objects)
+        if len(rules) >= 2:
+            for index, (span, obj) in enumerate(zip(spans, handles, strict=True)):
+                if (
+                    not span.pieces
+                    and not span.monospace
+                    and _spread_out(span, RULED_SPREAD)
+                    and _ruled(span, rules)
+                ):
+                    pieces = _pieces(obj, span, textpage, RULED_PIECE_GAP)
+                    spans[index] = replace(span, pieces=pieces)
         return Page(
             number=number,
             media_box=_box(page.get_mediabox()),
@@ -271,15 +290,32 @@ def _rotation(a: float, b: float) -> float:
     return round(angle, 1)
 
 
-def _spread_out(span: Span) -> bool:
+def _spread_out(span: Span, spread: float = SPREAD) -> bool:
     """Whether the span is much wider than its text needs: it may hold gaps."""
     text = span.text.strip()
     if span.rotation != 0 or len(text) < MIN_PIECE_CHARS or span.effective_size <= 0:
         return False
-    return span.bbox.width / len(text) > SPREAD * span.effective_size
+    return span.bbox.width / len(text) > spread * span.effective_size
 
 
-def _pieces(obj: pdfium.PdfObject, span: Span, textpage: pdfium.PdfTextPage) -> tuple[Piece, ...]:
+def _horizontal_rules(objects: list[PageObject]) -> list[BBox]:
+    return [
+        obj.bbox
+        for obj in objects
+        if obj.kind == "path" and obj.bbox.height <= 2.5 and obj.bbox.width >= 8
+    ]
+
+
+def _ruled(span: Span, rules: list[BBox]) -> bool:
+    """Whether a rule runs above and another below the span, both across it."""
+    box = span.bbox
+    across = [r for r in rules if r.x0 <= box.x0 + 1 and r.x1 >= box.x1 - 1]
+    return any(r.y0 >= box.y1 for r in across) and any(r.y1 <= box.y0 for r in across)
+
+
+def _pieces(
+    obj: pdfium.PdfObject, span: Span, textpage: pdfium.PdfTextPage, gap_em: float = PIECE_GAP
+) -> tuple[Piece, ...]:
     """The span's text split where its characters leave a wide gap.
 
     The text page knows each character's box and text object; the span's
@@ -306,7 +342,7 @@ def _pieces(obj: pdfium.PdfObject, span: Span, textpage: pdfium.PdfTextPage) -> 
     last = index
     while last + 1 < count and _object_of(raw, last + 1) in (target, None):
         last += 1
-    gap = PIECE_GAP * span.effective_size
+    gap = gap_em * span.effective_size
     left, right, bottom, top = (ctypes.c_double() for _ in range(4))
     pieces: list[tuple[list[str], float, float]] = []
     previous: float | None = None

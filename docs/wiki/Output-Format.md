@@ -59,8 +59,10 @@ Amount due: 1,200 USD
     `…` or `_`, as in "Contents ........ 5" or "Name: ______") become
     one `…` ("Contents … 5");
   - **tables** become GFM tables (the first row as the header): ruled
-    tables from their lines, and unruled ones when at least three rows of
-    short cells line up in columns. Label/value forms, text in columns
+    tables from their lines (including paper-style tables with a rule
+    above, one under the header and one at the bottom of a long body, set
+    in smaller type than the text), and unruled ones when at least three
+    rows of short cells line up in columns. Label/value forms, text in columns
     and side-by-side lists stay text. A row the PDF draws as one piece
     of text (TeX and report generators often do) is split at the wide
     gaps between its characters, so its cells come apart too;
