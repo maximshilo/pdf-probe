@@ -20,11 +20,18 @@ time limit, so a hostile file can crash or hang only that process.
    evidence:
    - *visibility*: hidden page text, explained by its attributes (white
      or faint, tiny or squeezed, invisible render mode, transparent,
-     clipped, covered, in a hidden layer, off the page);
+     clipped, covered, in a hidden layer, off the page or cut by its
+     edge). Text that only just clears these thresholds, or comes close
+     to several at once, gets a legibility score and counts as hidden
+     when it is hard to read;
    - *unicode*: tag characters, zero-width encodings, runs of variation
      selectors carrying one byte each (decoded), right-to-left
      overrides, look-alike letters;
    - *glyphs*: fonts whose glyphs show one text and extract another;
+   - *OCR* (with [Tesseract](Installation#ocr-tesseract) installed): an
+     invisible OCR layer is checked against the image under it, and
+     instruction-like text against what its glyphs show when read off
+     the rendered page;
    - *channels*: side-channel text and active content;
    - *structure*: changes after signing, text-drawing streams no page
      uses, and words one extractor reads that the other doesn't find;
@@ -60,9 +67,21 @@ time limit, so a hostile file can crash or hang only that process.
    reasons, allowlists cap what they match. The verdict follows from the
    most severe finding.
 5. **Write.** The Markdown is built from the same text the checks read,
-   leaving out exactly the passages the findings point at.
+   leaving out exactly the passages the findings point at. With
+   `--ocr on`, pages that are only pictures of text (scans without a text
+   layer, screenshots) are read by Tesseract, and their text goes in
+   after a `<!-- page N (ocr) -->` marker; the wording checks read it too.
 
 Everything runs locally. pdf-probe makes no network requests.
+
+## Flattened copies
+
+`pdf-probe flatten` is a different path: the analysis process renders
+each page, and pdf-probe writes a new PDF holding only those pictures,
+with a minimal writer of its own that checks every image it is given.
+Nothing else of the original is copied, so text hidden from people
+(which leaves no ink) and everything outside the page content (scripts,
+attachments, metadata) are gone. See [[Usage]].
 
 ## Limits
 
@@ -89,6 +108,11 @@ Exceeding a limit is `quarantine`, never `clean`.
   lines of each layer (on up to five pages) are read off the image and
   compared, and a layer the image contradicts is reported as hidden text.
   Without Tesseract the check is listed as an analysis gap.
+- A picture of text on a page that has text of its own isn't read: OCR
+  only reads pages that are almost nothing but pictures.
+- Some placements just past the thresholds pass as visible: text mostly
+  on the page but cut by its edge, and an instruction cut into clauses
+  inside ordinary sentences ([[Threat model|Threat-Model]]).
 - Clip paths set inside form XObjects aren't exposed by pdfium; the render
   diff still catches the text they hide.
 

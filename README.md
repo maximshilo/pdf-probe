@@ -56,6 +56,9 @@ From 0.7.0 there is also a container image with Tesseract included,
 `ghcr.io/maximshilo/pdf-probe`, for scanning without network access on a
 read-only filesystem
 ([how](https://github.com/maximshilo/pdf-probe/wiki/Installation#container)).
+Optionally, install [Tesseract](https://github.com/maximshilo/pdf-probe/wiki/Installation#ocr-tesseract)
+(`brew install tesseract`, `apt install tesseract-ocr`) for the OCR
+checks and for reading pages that are only pictures of text.
 `pdf-probe doctor` checks what your installation can do. More in
 [Installation](https://github.com/maximshilo/pdf-probe/wiki/Installation).
 
@@ -168,6 +171,7 @@ report covers a whole folder):
 | `--hidden {exclude,mark,include}` | Hidden text in the Markdown: left out (default), kept in `<hidden>` tags, or kept unmarked (forensics only). |
 | `--links {inert,live}`, `--spotlight {off,delimit,datamark}` | URLs as inert code spans (default) or plain text; optionally mark the document's text as untrusted data for the model. |
 | `--profile {fast,standard,thorough}` | `fast` skips rendering; `standard` is the default. |
+| `--ocr {auto,on,off}` | With Tesseract installed: `auto` (default) runs the targeted OCR checks, `on` also reads pages that are only pictures of text into the Markdown, `off` never runs OCR. |
 | `--policy FILE`, `--rules FILE` | A [policy](https://github.com/maximshilo/pdf-probe/blob/main/docs/policy.example.toml) (thresholds, allowlists) and extra wording rules. |
 | `--password PASSWORD` | Password for encrypted PDFs (never written to logs or command lines). |
 | `-q`, `--quiet` / `-v`, `--verbose` | No stderr output except errors / debug logging and tracebacks. |
@@ -185,10 +189,15 @@ options are in [Usage](https://github.com/maximshilo/pdf-probe/wiki/Usage).
   text and explained by the text's attributes: white or faint text,
   microscopic or squeezed glyphs, invisible render mode, zero opacity,
   clipping, text covered by a shape or image, hidden layers, text outside
-  the page.
+  the page or cut off by its edge. Text that only just clears these
+  thresholds still counts as hidden when it is hard to read, and hidden
+  passages spread over several pages are read together.
 - **Hidden Unicode:** tag characters, zero-width and variation-selector
   messages, bidi overrides, look-alike letters; glyphs that extract as
   different text than they show.
+- **With Tesseract (OCR):** invisible "OCR layers" checked against the
+  image under them, and instruction-like text checked against what its
+  glyphs actually show.
 - **Side channels and active content:** metadata, XMP, annotations, form
   fields, bookmarks, attachments, alternate descriptions; JavaScript,
   launch actions, form submission.
@@ -228,7 +237,10 @@ how the numbers are produced: [Evaluation](https://github.com/maximshilo/pdf-pro
 
 - **Risk levels, not guarantees.** An attacker who knows the rules can
   phrase an instruction none of them recognise; hidden text is still
-  reported, but may get `review` instead of `flagged`. See the
+  reported, but may get `review` instead of `flagged`. Some placements
+  just past the thresholds are known to pass as visible (text mostly on
+  the page but cut by its edge, an instruction cut into clauses inside
+  ordinary sentences). See the
   [threat model](https://github.com/maximshilo/pdf-probe/wiki/Threat-Model).
 - **English first.** The wording rules are measured in English; German,
   Spanish, French, Italian and Portuguese have basic rules.
@@ -236,13 +248,13 @@ how the numbers are produced: [Evaluation](https://github.com/maximshilo/pdf-pro
   installed, an invisible "OCR layer" is checked against the image under
   it; without it, a fake layer over an unrelated image passes as an
   ordinary scan (`info`). Pages that are only pictures of text are read
-  into the Markdown with `--ocr on`; otherwise the agent gets nothing from
-  them.
+  into the Markdown with `--ocr on`; a picture of text on an ordinary
+  page isn't read, so the agent gets nothing from it.
 - **The structure is heuristic.** Headings, lists, tables and reading
   order come from the page layout, not from a model: on complex pages
   (dense tables, multi-column small print) pdf-probe trails model-based
   converters such as Docling and Marker
-  ([results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-25-p003-converters-olmocr.md)).
+  ([comparison](https://github.com/maximshilo/pdf-probe/wiki/Comparison)).
 - **Token counts are estimates**, within 10% of `o200k_base` for most
   documents; no tokenizer is shipped.
 - **The analysis process isn't an operating-system sandbox.** Each file
