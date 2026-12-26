@@ -19,13 +19,7 @@ from dataclasses import asdict, dataclass
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-OK, MISSING, UNSUPPORTED, FAILED, PLANNED = (
-    "ok",
-    "missing",
-    "not supported here",
-    "failed",
-    "planned",
-)
+OK, MISSING, UNSUPPORTED, FAILED = ("ok", "missing", "not supported here", "failed")
 
 
 @dataclass(frozen=True)
@@ -68,10 +62,7 @@ def checks() -> list[Check]:
             "" if mcp.status == OK else 'pip install "pdf-probe[mcp]"',
         )
     )
-    found += [
-        _ocr(),
-        Check("ml signals", PLANNED, "optional model signals are planned, not in this version"),
-    ]
+    found.append(_ocr())
     return found
 
 
