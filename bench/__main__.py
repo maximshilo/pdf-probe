@@ -117,6 +117,7 @@ def _quality(args: argparse.Namespace) -> int:
         jobs=args.jobs,
         timeout=args.timeout,
         python=args.python,
+        ocr=args.pdf_probe_ocr,
         corpus=args.corpus,
     )
     print(quality.render(results), end="")
@@ -233,7 +234,11 @@ def _run(args: argparse.Namespace) -> int:
     try:
         results = run(
             [corpus(name) for name in args.corpus],
-            adapters_by_name(args.tools, pdf_probe_profile=args.pdf_probe_profile),
+            adapters_by_name(
+                args.tools,
+                pdf_probe_profile=args.pdf_probe_profile,
+                pdf_probe_ocr=args.pdf_probe_ocr,
+            ),
             name=args.name,
             split=args.split,
             jobs=args.jobs,
@@ -479,6 +484,12 @@ def build_parser() -> argparse.ArgumentParser:
         default="standard",
         help="the profile pdf-probe scans with (default: standard)",
     )
+    run.add_argument(
+        "--pdf-probe-ocr",
+        choices=("auto", "on", "off"),
+        default="auto",
+        help="pdf-probe's --ocr; results record it and the Tesseract found (default: auto)",
+    )
     run.set_defaults(handler=_run)
 
     guard = subparsers["guard"]
@@ -541,6 +552,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         default=QUALITY_TIMEOUT,
         help=f"seconds per document and tool (default: {QUALITY_TIMEOUT:g})",
+    )
+    quality.add_argument(
+        "--pdf-probe-ocr",
+        choices=("auto", "on", "off"),
+        default="auto",
+        help="pdf-probe's --ocr; results record it and the Tesseract found (default: auto)",
     )
     quality.set_defaults(handler=_quality)
 

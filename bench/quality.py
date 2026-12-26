@@ -340,8 +340,9 @@ class Converter:
 class PdfProbeConverter(Converter):
     name = "pdf-probe"
 
-    def __init__(self, python: str = sys.executable) -> None:
+    def __init__(self, python: str = sys.executable, ocr: str = "auto") -> None:
         self.python = python
+        self.ocr = ocr
 
     def version(self) -> str | None:
         from bench.adapters.pdf_probe import PdfProbe
@@ -358,6 +359,8 @@ class PdfProbeConverter(Converter):
             "--quiet",
             "--fail-on",
             "never",
+            "--ocr",
+            self.ocr,
             "-o",
             str(out),
             str(pdf),
@@ -642,10 +645,12 @@ def run(
     jobs: int = 1,
     timeout: float = DEFAULT_TIMEOUT,
     python: str | None = None,
+    ocr: str = "auto",
     log: Log = lambda message: print(message, file=sys.stderr),
 ) -> dict[str, object]:
     """Score `tools` on the corpus. `python` runs pdf-probe from another
-    environment (e.g. an older release, for a baseline)."""
+    environment (e.g. an older release, for a baseline); `ocr` is its
+    `--ocr`, recorded with the Tesseract it finds."""
     if corpus == "layout":
         entries = [e for e in load_manifest(corpus_dir) if split is None or e.split == split]
     elif corpus == "benign":
@@ -656,7 +661,9 @@ def run(
     count = len(entries)
     for name in tools:
         converter = (
-            PdfProbeConverter(python) if name == "pdf-probe" and python else CONVERTERS[name]()
+            PdfProbeConverter(python or sys.executable, ocr)
+            if name == "pdf-probe"
+            else CONVERTERS[name]()
         )
         if not converter.available():
             log(f"{name}: not installed, skipped")
@@ -672,6 +679,14 @@ def run(
                 converter, corpus_dir, entries, corpus=corpus, jobs=jobs, timeout=timeout
             )
         scores[name] = tool_score.to_json()
+    environment: dict[str, object] = {
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+    }
+    if "pdf-probe" in scores:
+        from bench.adapters.pdf_probe import tesseract
+
+        environment["pdf_probe"] = {"ocr": ocr, "tesseract": tesseract(python or sys.executable)}
     return {
         "schema": SCHEMA,
         "kind": "quality",
@@ -680,7 +695,7 @@ def run(
         "split": split,
         "documents": count,
         "recipes": dict(sorted(Counter(entry.recipe for entry in entries).items())),
-        "environment": {"python": platform.python_version(), "platform": platform.platform()},
+        "environment": environment,
         "tools": scores,
     }
 
@@ -703,7 +718,7 @@ def render(results: dict[str, object]) -> str:
     lines = [
         f"# Markdown quality: {results['corpus']}, split {results['split'] or 'all'}",
         "",
-        f"{results['documents']} documents; created {results['created']}.",
+        f"{results['documents']} documents; created {results['created']}.{_ocr_note(results)}",
         "",
         "| Check | " + " | ".join(names) + " |",
         "|---|" + "---|" * len(names),
@@ -738,13 +753,22 @@ def render(results: dict[str, object]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _ocr_note(results: dict[str, object]) -> str:
+    environment = results.get("environment")
+    settings = environment.get("pdf_probe") if isinstance(environment, dict) else None
+    if not isinstance(settings, dict):
+        return ""
+    return f" pdf-probe ran with `--ocr {settings['ocr']}`; Tesseract: {settings['tesseract']}."
+
+
 def _render_benign(results: dict[str, object]) -> str:
     tools = results["tools"]
     assert isinstance(tools, dict)
     lines = [
         f"# Tokens and word retention: benign corpus, split {results['split']}",
         "",
-        f"Created {results['created']}. Tokens are o200k_base counts of each tool's Markdown; "
+        f"Created {results['created']}.{_ocr_note(results)} Tokens are o200k_base counts of "
+        "each tool's Markdown; "
         "the plain text is pypdf's extraction (hidden text included). Retention is the share "
         "of the plain text's words (line-end hyphens joined) the Markdown keeps; pdf-probe "
         "leaves out hidden text and running headers, footers and page numbers on purpose.",

@@ -72,6 +72,13 @@ def render(results: Mapping[str, Any]) -> str:
             for name, info in tools.items()
         ],
     )
+    for name, info in tools.items():
+        if info.get("available") and "ocr" in info:
+            out += [
+                f"{name} ran with `--profile {info.get('profile', 'standard')} --ocr "
+                f"{info['ocr']}`; Tesseract: {info.get('tesseract', 'unknown')}.",
+                "",
+            ]
     out += ["## Corpora", ""]
     out += _table(
         ["Corpus", "Documents", "Missing", "Manifest SHA-256"],

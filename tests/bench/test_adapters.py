@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -161,8 +162,8 @@ def test_pdf_probe_quarantine_is_an_error_with_its_reason() -> None:
         PdfProbe().parse(3, "", "pdf-probe: error: crashed")
 
 
-def test_pdf_probe_command_and_mapping_name_the_profile(tmp_path: Path) -> None:
-    adapter = PdfProbe(profile="fast")
+def test_pdf_probe_command_and_mapping_name_the_profile_and_ocr(tmp_path: Path) -> None:
+    adapter = PdfProbe(profile="fast", ocr="off")
     command = adapter.command(tmp_path / "x.pdf", tmp_path)
     assert command[3:] == [
         "pdf_probe",
@@ -173,9 +174,37 @@ def test_pdf_probe_command_and_mapping_name_the_profile(tmp_path: Path) -> None:
         "never",
         "--profile",
         "fast",
+        "--ocr",
+        "off",
         str(tmp_path / "x.pdf"),
     ]
-    assert "--profile fast" in adapter.mapping
+    assert "--profile fast --ocr off" in adapter.mapping
+    assert PdfProbe().command(tmp_path / "x.pdf", tmp_path)[-3:-1] == ["--ocr", "auto"]
+
+
+def test_pdf_probe_settings_record_the_tesseract_doctor_finds(monkeypatch) -> None:
+    from bench.adapters import pdf_probe as module
+
+    def doctor(checks):
+        def run(*args, **kwargs):
+            return subprocess.CompletedProcess(args, 0, json.dumps(checks), "")
+
+        return run
+
+    for checks, expected in [
+        ([{"name": "ocr", "status": "ok", "detail": "Tesseract 5.5.6 (/usr/bin/tesseract)"}],
+         "Tesseract 5.5.6"),
+        ([{"name": "ocr", "status": "missing", "detail": "not found"}], "not installed"),
+        ([{"name": "python", "status": "ok"}], "unknown"),
+    ]:  # fmt: skip
+        module.tesseract.cache_clear()
+        monkeypatch.setattr(module.subprocess, "run", doctor(checks))
+        assert PdfProbe(python="py", ocr="on").settings() == {
+            "profile": "standard",
+            "ocr": "on",
+            "tesseract": expected,
+        }
+    module.tesseract.cache_clear()
 
 
 def test_pdf_probe_scans_a_real_pdf(sample_pdf, tmp_path):
