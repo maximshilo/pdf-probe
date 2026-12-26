@@ -531,6 +531,14 @@ def _box(bounds: tuple[float, float, float, float]) -> BBox:
 
 
 def _rounded(box: BBox) -> BBox:
+    if all(-FAR <= value <= FAR for value in (box.x0, box.y0, box.x1, box.y1)):
+        # The common case (NaN fails every comparison, so it takes the long way).
+        return BBox(
+            round(box.x0, 3) + 0.0,
+            round(box.y0, 3) + 0.0,
+            round(box.x1, 3) + 0.0,
+            round(box.y1, 3) + 0.0,
+        )
     values = [_finite(value, FAR) for value in (box.x0, box.y0, box.x1, box.y1)]
     if box.x0 != box.x0 or box.x1 != box.x1:  # NaN: put the box far off the page
         values[0] = values[2] = FAR
