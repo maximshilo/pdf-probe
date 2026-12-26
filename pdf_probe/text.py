@@ -51,3 +51,13 @@ def escape_format_characters(text: str) -> str:
         f"\\u{ord(char):04x}" if unicodedata.category(char) in ("Cf", "Zl", "Zp") else char
         for char in text
     )
+
+
+def without_surrogates(text: str) -> str:
+    """`text` with lone UTF-16 surrogates replaced by U+FFFD (pairs joined).
+
+    pypdf can return them from badly encoded strings; they can't be
+    written as UTF-8, so they would break any output that holds them."""
+    if not any("\ud800" <= char <= "\udfff" for char in text):
+        return text
+    return text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")

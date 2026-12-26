@@ -221,7 +221,12 @@ def main() -> None:
         answer = {"error": "the analysis ran out of memory"}
     except Exception as exc:
         answer = {"error": describe(exc)}
-    sys.stdout.buffer.write(json.dumps(answer, ensure_ascii=False).encode("utf-8"))
+    try:
+        data = json.dumps(answer, ensure_ascii=False).encode("utf-8")
+    except (UnicodeEncodeError, ValueError, TypeError) as exc:
+        error = f"the analysis couldn't write its answer ({describe(exc)})"
+        data = json.dumps({"error": error}).encode("utf-8")
+    sys.stdout.buffer.write(data)
     sys.stdout.buffer.flush()
 
 

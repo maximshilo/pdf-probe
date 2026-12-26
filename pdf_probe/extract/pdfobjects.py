@@ -22,6 +22,8 @@ from pypdf.generic import (
     TextStringObject,
 )
 
+from pdf_probe.text import without_surrogates
+
 # Values longer than this are truncated: enough for any payload a person
 # could have hidden, small enough to keep results compact.
 MAX_TEXT = 4096
@@ -82,7 +84,7 @@ def as_text(obj: Any) -> str | None:
         text = value
     else:
         return None
-    return text[:MAX_TEXT]
+    return without_surrogates(text[:MAX_TEXT])
 
 
 def get(container: Any, key: str) -> Any:
