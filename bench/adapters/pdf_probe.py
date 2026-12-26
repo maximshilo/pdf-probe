@@ -28,8 +28,9 @@ class PdfProbe(Adapter):
     pdf-probe's own labels; excerpts and other text from the document are
     never recorded (D-009).
 
-    The OCR mode is always passed explicitly (`auto` by default, as users
-    get it), and results record it with the Tesseract version
+    The OCR mode is set explicitly (`auto` by default, as users get it,
+    which is pdf-probe's own default and so needs no option), and results
+    record it with the Tesseract version
     `pdf-probe doctor` finds: with `auto`, the targeted OCR checks only run
     where Tesseract is installed, so numbers from machines with and
     without it differ.
@@ -68,8 +69,7 @@ class PdfProbe(Adapter):
             "never",
             "--profile",
             self.profile,
-            "--ocr",
-            self.ocr,
+            *ocr_option(self.ocr),
             str(path),
         ]
 
@@ -144,6 +144,12 @@ def _installed_version(python: str) -> str | None:
         check=False,
     )
     return completed.stdout.strip() or None if completed.returncode == 0 else None
+
+
+def ocr_option(mode: str) -> list[str]:
+    """`--ocr MODE`, left out for `auto` (pdf-probe's default), so releases
+    before 0.7, which have no `--ocr`, can still be run (`--python`)."""
+    return [] if mode == "auto" else ["--ocr", mode]
 
 
 @cache

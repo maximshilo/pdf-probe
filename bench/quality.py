@@ -34,6 +34,7 @@ from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
 from bench import CACHE_DIR
+from bench.adapters.pdf_probe import ocr_option
 from bench.adapters.venv_tool import (
     ENTRY_POINT_SHIM,
     INSTALLED_FILE,
@@ -359,8 +360,7 @@ class PdfProbeConverter(Converter):
             "--quiet",
             "--fail-on",
             "never",
-            "--ocr",
-            self.ocr,
+            *ocr_option(self.ocr),
             "-o",
             str(out),
             str(pdf),
@@ -782,6 +782,9 @@ def _render_benign(results: dict[str, object]) -> str:
         median_tokens = _median([float(row["tokens"]) for row in rows])
         median_ratio = _median(ratios)
         median_retention = _median([float(row["retention"]) for row in rows])
+        if median_tokens is None:
+            lines.append(f"| {name} | 0/{len(data['documents'])} | - | - | - |")
+            continue
         lines.append(
             f"| {name} | {len(rows)}/{len(data['documents'])} | "
             f"{median_tokens:,.0f} | {100 * (median_ratio or 0):.1f}% | "

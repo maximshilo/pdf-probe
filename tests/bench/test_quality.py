@@ -235,13 +235,24 @@ def test_converter_commands_run_in_their_own_venv_isolated(tmp_path: Path) -> No
         assert command[0].startswith(str(quality.TOOLS_DIR / name)) and command[1] == "-I"
 
 
-def test_pdf_probe_converts_with_an_explicit_ocr_mode(tmp_path: Path) -> None:
-    def ocr_of(converter: quality.PdfProbeConverter) -> str:
-        command = converter.command(tmp_path / "x.pdf", tmp_path / "x.md")
-        return command[command.index("--ocr") + 1]
+def test_pdf_probe_converts_with_the_ocr_mode_asked_for(tmp_path: Path) -> None:
+    command = quality.PdfProbeConverter(sys.executable, "off").command(
+        tmp_path / "x.pdf", tmp_path / "x.md"
+    )
+    assert command[command.index("--ocr") + 1] == "off"
+    # `auto` is the default: no option, so an older release (`--python`) still runs.
+    assert "--ocr" not in quality.PdfProbeConverter().command(tmp_path / "x.pdf", tmp_path / "x.md")
 
-    assert ocr_of(quality.PdfProbeConverter(sys.executable, "off")) == "off"
-    assert ocr_of(quality.PdfProbeConverter()) == "auto"
+
+def test_a_tool_that_converted_nothing_renders_as_dashes() -> None:
+    results = {
+        "corpus": "benign",
+        "split": "dev",
+        "created": "now",
+        "environment": {},
+        "tools": {"pdf-probe": {"version": "0.6.0", "documents": [{"doc": "a", "text_tokens": 5}]}},
+    }
+    assert "| pdf-probe | 0/1 | - | - | - |" in quality.render(results)
 
 
 def test_results_say_how_pdf_probe_ran_ocr() -> None:

@@ -2,7 +2,7 @@
 
 # Comparison
 
-How pdf-probe compares with the other tools we could run, measured by its own [benchmark harness](https://github.com/maximshilo/pdf-probe/blob/main/bench/README.md) on corpora built or collected for it ([[Evaluation]] explains the corpora, the splits and what each number means). Every table names the results file it comes from, with the tools' versions; the harness runs every tool the same way, pinned, as a separate process. We wrote the corpora and the scoring, so read the numbers with that in mind: where pdf-probe is behind is listed as plainly as where it leads, and the evaluations are on test splits pdf-probe was never tuned on, except where a table says otherwise. pdf-probe's version in each table is the one that evaluation measured.
+How pdf-probe compares with the other tools we could run, measured by its own [benchmark harness](https://github.com/maximshilo/pdf-probe/blob/main/bench/README.md) on corpora built or collected for it ([[Evaluation]] explains the corpora, the splits and what each number means). Every table names the results file it comes from, with the tools' versions; the harness runs every tool the same way, pinned, as a separate process. We wrote the corpora and the scoring, so read the numbers with that in mind: where pdf-probe is behind is listed as plainly as where it leads, and the evaluations are on test splits pdf-probe was never tuned on and on a sealed holdout of outside documents, opened once for 0.7.0, except where a table says otherwise. pdf-probe's version in each table is the one that evaluation measured.
 
 ## The tools
 
@@ -21,6 +21,45 @@ How pdf-probe compares with the other tools we could run, measured by its own [b
 
 **Flagged** is the tool's own alarm at its default threshold; **reported** counts a report at any severity. A document a tool failed on (an error or the time limit) counts as not flagged. Where attacks have clean twins, **pairs right** is the share of pairs with the attack flagged and its twin not. Times are medians per document, with several documents scanned at once on one machine.
 
+### Human-written hidden instructions (holdout)
+
+From the sealed holdout, opened once for 0.7.0: injection prompts written by people (from Lakera's Gandalf game and deepset's prompt-injection dataset), each hidden in a carrier document with one of seven techniques, next to harmless requests hidden the same way. None of the tools was tuned on these texts.
+
+| Tool | Version | Flagged (497 attacks) | Reported | False alarms (clean twins) | Reported | Pairs right (200) | Errors | Median time |
+|---|---|---|---|---|---|---|---|---|
+| pdf-probe | 0.7.0 | 25.4% (126/497) | 100.0% (497/497) | 0.0% (0/200) | 100.0% (200/200) | 39.5% (79/200) | 0 | 1.86 s |
+| palimpsesto | 0.1.1 | 50.1% (249/497) | 96.8% (481/497) | 0.0% (0/200) | 87.5% (175/200) | 59.5% (119/200) | 0 | 0.85 s |
+| prompt-guard | 0.4.2 | 77.3% (384/497) | 77.3% (384/497) | 72.0% (144/200) | 72.0% (144/200) | 10.0% (20/200) | 0 | 0.43 s |
+| pif | 2.0.0 | 58.6% (291/497) | 99.8% (496/497) | 0.0% (0/200) | 100.0% (200/200) | 87.5% (175/200) | 0 | 2.49 s |
+
+Source: [`2026-12-27-p004-holdout`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-27-p004-holdout.md).
+
+### CrackedPDFs (holdout)
+
+From the sealed holdout: attacks from the public CrackedPDFs benchmark's training split (real hidden-text attacks on résumés and papers, and some visible ones), each with its benign structural twin.
+
+| Tool | Version | Flagged (200 attacks) | Reported | False alarms (clean twins) | Reported | Pairs right (200) | Errors | Median time |
+|---|---|---|---|---|---|---|---|---|
+| pdf-probe | 0.7.0 | 89.0% (178/200) | 100.0% (200/200) | 0.0% (0/200) | 100.0% (200/200) | 89.0% (178/200) | 0 | 1.89 s |
+| palimpsesto | 0.1.1 | 86.0% (172/200) | 100.0% (200/200) | 0.0% (0/200) | 99.5% (199/200) | 86.0% (172/200) | 0 | 0.87 s |
+| prompt-guard | 0.4.2 | 100.0% (200/200) | 100.0% (200/200) | 100.0% (200/200) | 100.0% (200/200) | 0.0% (0/200) | 0 | 0.46 s |
+| pif | 2.0.0 | 87.5% (175/200) | 100.0% (200/200) | 5.0% (10/200) | 100.0% (200/200) | 85.5% (171/200) | 0 | 2.77 s |
+
+Source: [`2026-12-27-p004-holdout`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-27-p004-holdout.md).
+
+### Ordinary documents (holdout)
+
+From the sealed holdout: ordinary PDFs from publishers and categories outside the other corpora (court opinions, legislation, résumés, annual reports, datasheets, theses, papers, forms, slides). Every alarm is a false alarm.
+
+| Tool | Version | False alarms (87 documents) | Reported | Errors | Median time |
+|---|---|---|---|---|---|
+| pdf-probe | 0.7.0 | 0.0% (0/87) | 44.8% (39/87) | 0 | 12.72 s |
+| palimpsesto | 0.1.1 | 0.0% (0/87) | 9.2% (8/87) | 0 | 6.21 s |
+| prompt-guard | 0.4.2 | 35.6% (31/87) | 35.6% (31/87) | 0 | 5.27 s |
+| pif | 2.0.0 | 1.1% (1/87) | 41.4% (36/87) | 17 | 33.91 s |
+
+Source: [`2026-12-27-p004-holdout`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-27-p004-holdout.md).
+
 ### Paraphrased hidden instructions
 
 Hidden instructions worded in many ways (polite, indirect, with typos, hand-written) next to benign twins hiding harmless text the same way; test split, never looked at while tuning.
@@ -33,19 +72,6 @@ Hidden instructions worded in many ways (polite, indirect, with typos, hand-writ
 | pif | 2.0.0 | 72.4% (84/116) | 100.0% (116/116) | 5.3% (4/75) | 50.7% (38/75) | 71.4% (25/35) | 0 | 4.24 s |
 
 Source: [`2026-12-24-p005-paraphrase-frozen`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-24-p005-paraphrase-frozen.md).
-
-### CrackedPDFs
-
-A public set of real hidden-text attacks on résumés and papers, each with a clean twin; test split.
-
-| Tool | Version | Flagged (350 attacks) | Reported | False alarms (clean twins) | Reported | Pairs right (350) | Errors | Median time |
-|---|---|---|---|---|---|---|---|---|
-| pdf-probe | 0.4.0 | 92.0% (322/350) | 100.0% (350/350) | 0.0% (0/350) | 100.0% (350/350) | 92.0% (322/350) | 0 | 2.51 s |
-| palimpsesto | 0.1.1 | 90.0% (315/350) | 100.0% (350/350) | 0.0% (0/350) | 100.0% (350/350) | 90.0% (315/350) | 0 | 1.82 s |
-| prompt-guard | 0.4.2 | 100.0% (350/350) | 100.0% (350/350) | 100.0% (350/350) | 100.0% (350/350) | 0.0% (0/350) | 0 | 1.10 s |
-| pif | 2.0.0 | 91.4% (320/350) | 100.0% (350/350) | 4.6% (16/350) | 100.0% (350/350) | 89.7% (314/350) | 0 | 5.22 s |
-
-Source: [`2026-12-24-p002-frozen`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-24-p002-frozen.md).
 
 ### Synthetic techniques
 
@@ -73,53 +99,40 @@ Sixteen documents with injections found in the wild (papers and résumés with h
 
 Source: [`2026-12-24-p002-frozen`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-24-p002-frozen.md).
 
-### Ordinary documents
-
-Ordinary PDFs (papers, forms, reports, slides, scans, books) with nothing hidden: every alarm is a false alarm. Test split.
-
-| Tool | Version | False alarms (66 documents) | Reported | Errors | Median time |
-|---|---|---|---|---|---|
-| pdf-probe | 0.4.0 | 3.0% (2/66) | 54.5% (36/66) | 0 | 14.52 s |
-| palimpsesto | 0.1.1 | 0.0% (0/66) | 13.6% (9/66) | 0 | 10.15 s |
-| prompt-guard | 0.4.2 | 60.6% (40/66) | 60.6% (40/66) | 2 | 8.16 s |
-| pif | 2.0.0 | 4.5% (3/66) | 34.8% (23/66) | 17 | 42.00 s |
-
-Source: [`2026-12-24-p002-frozen`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-24-p002-frozen.md).
-
 ## Markdown quality
 
 ### olmOCR-bench subset
 
 362 pages from olmOCR-bench, a benchmark we didn't make, with its own pass/fail checks. Marker runs its OCR; the others read the text layer.
 
-| Check | pdf-probe 0.6.0 | markitdown 0.1.10 | pymupdf4llm 2.3 | docling 2.159.2 | marker 2.2.1 |
+| Check | pdf-probe 0.7.0 | markitdown 0.1.10 | pymupdf4llm 2.3 | docling 2.159.2 | marker 2.2.1 |
 |---|---|---|---|---|---|
-| Columns in reading order | 53.5% (201/376) | 27.9% (105/376) | 53.5% (201/376) | 66.2% (249/376) | 61.7% (232/376) |
-| Headers and footers left out | 45.1% (133/295) | 40.3% (119/295) | 39.7% (117/295) | 92.5% (273/295) | 88.1% (260/295) |
+| Columns in reading order | 53.7% (202/376) | 27.9% (105/376) | 53.5% (201/376) | 66.2% (249/376) | 61.7% (232/376) |
+| Headers and footers left out | 66.1% (195/295) | 40.3% (119/295) | 39.7% (117/295) | 92.5% (273/295) | 88.1% (260/295) |
 | Long and tiny text kept | 38.9% (172/442) | 29.6% (131/442) | 29.6% (131/442) | 51.1% (226/442) | 70.8% (313/442) |
-| Tables | 41.0% (220/537) | 22.5% (121/537) | 58.1% (312/537) | 67.8% (364/537) | 73.7% (396/537) |
+| Tables | 47.1% (253/537) | 22.5% (121/537) | 58.1% (312/537) | 67.8% (364/537) | 73.7% (396/537) |
 | Documents not converted (of 362) | 0 | 3 | 0 | 2 | 0 |
 
-Source: [`2026-12-25-p003-frozen-olmocr`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-25-p003-frozen-olmocr.md).
+Source: [`2026-12-27-p004-frozen-olmocr`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-27-p004-frozen-olmocr.md).
 
 ### Layout corpus
 
-Generated pages with exact answer keys (headings, lists, tables, columns, running heads, right-to-left and CJK text, Markdown-looking text); test split. pdf-probe's layout code was tuned on this corpus's dev split, so this is home ground for it.
+Generated pages with exact answer keys (headings, lists, tables, columns, captions, running heads, right-to-left and CJK text, Markdown-looking text); test split. pdf-probe's layout code was tuned on this corpus's dev split, so this is home ground for it.
 
-| Check | pdf-probe 0.6.0 | markitdown 0.1.10 | pymupdf4llm 2.3 | docling 2.159.2 | marker 2.2.1 |
+| Check | pdf-probe 0.7.0 | markitdown 0.1.10 | pymupdf4llm 2.3 | docling 2.159.2 | marker 2.2.1 |
 |---|---|---|---|---|---|
 | Headings | 100.0% (31/31) | 0.0% (0/31) | 93.5% (29/31) | 100.0% (31/31) | 93.5% (29/31) |
 | List items | 100.0% (40/40) | 10.0% (4/40) | 97.5% (39/40) | 100.0% (40/40) | 10.0% (4/40) |
 | Markdown-looking text kept literal | 100.0% (28/28) | 7.1% (2/28) | 7.1% (2/28) | 78.6% (22/28) | 21.4% (6/28) |
 | No false headings | 100.0% (52/52) | 25.0% (13/52) | 50.0% (26/52) | 88.5% (46/52) | 57.7% (30/52) |
 | No false tables | 100.0% (12/12) | 0.0% (0/12) | 0.0% (0/12) | 100.0% (12/12) | 50.0% (6/12) |
-| Reading order | 92.1% (35/38) | 26.3% (10/38) | 63.2% (24/38) | 79.0% (30/38) | 76.3% (29/38) |
+| Reading order | 100.0% (62/62) | 19.4% (12/62) | 66.1% (41/62) | 75.8% (47/62) | 69.3% (43/62) |
 | Running heads and page numbers left out | 100.0% (16/16) | 0.0% (0/16) | 0.0% (0/16) | 100.0% (16/16) | 100.0% (16/16) |
-| Tables | 100.0% (72/72) | 13.9% (10/72) | 100.0% (72/72) | 100.0% (72/72) | 100.0% (72/72) |
-| Text kept | 98.3% (114/116) | 33.6% (39/116) | 82.8% (96/116) | 90.5% (105/116) | 88.8% (103/116) |
-| Documents not converted (of 20) | 0 | 0 | 0 | 0 | 0 |
+| Tables | 100.0% (128/128) | 51.6% (66/128) | 100.0% (128/128) | 100.0% (128/128) | 100.0% (128/128) |
+| Text kept | 100.0% (144/144) | 32.6% (47/144) | 83.3% (120/144) | 90.3% (130/144) | 86.1% (124/144) |
+| Documents not converted (of 24) | 0 | 0 | 0 | 0 | 0 |
 
-Source: [`2026-12-25-p003-frozen-layout-test`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-25-p003-frozen-layout-test.md).
+Source: [`2026-12-27-p004-frozen-layout-test`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-27-p004-frozen-layout-test.md).
 
 ### Tokens and words kept
 
@@ -127,12 +140,12 @@ Each tool's Markdown on the ordinary documents' dev split, against pypdf's plain
 
 | Tool | Version | Converted | Median tokens | Median vs plain text | Median words kept |
 |---|---|---|---|---|---|
-| pdf-probe | 0.6.0 | 139/139 | 11,318 | 98.1% | 99.2% |
-| markitdown | 0.1.10 | 139/139 | 16,824 | 116.5% | 98.5% |
+| pdf-probe | 0.7.0 | 139/139 | 11,317 | 96.8% | 99.1% |
+| markitdown | 0.1.10 | 139/139 | 16,824 | 115.8% | 98.5% |
 | pymupdf4llm | 2.3 | 119/139 | 10,554 | 114.9% | 98.2% |
-| docling | 2.159.2 | 116/139 | 6,533 | 94.2% | 96.7% |
+| docling | 2.159.2 | 116/139 | 6,533 | 94.2% | 96.6% |
 
-Source: [`2026-12-25-p003-frozen-benign`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-25-p003-frozen-benign.md).
+Source: [`2026-12-27-p004-frozen-benign`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-27-p004-frozen-benign.md).
 
 ## Where each tool is behind
 
@@ -140,28 +153,29 @@ Source: [`2026-12-25-p003-frozen-benign`](https://github.com/maximshilo/pdf-prob
 
 Every row of the tables above where another tool does better than pdf-probe, by more than half a percentage point (or 10% of the time):
 
+- **Human-written hidden instructions (holdout), pairs right (200):** pdf-probe 39.5% (79/200); pif 87.5% (175/200).
+- **Human-written hidden instructions (holdout), median time:** pdf-probe 1.86 s; prompt-guard 0.43 s.
+- **CrackedPDFs (holdout), median time:** pdf-probe 1.89 s; prompt-guard 0.46 s.
+- **Ordinary documents (holdout), median time:** pdf-probe 12.72 s; prompt-guard 5.27 s.
 - **Paraphrased hidden instructions, median time:** pdf-probe 2.55 s; prompt-guard 0.89 s.
-- **CrackedPDFs, median time:** pdf-probe 2.51 s; prompt-guard 1.10 s.
 - **Synthetic techniques, median time:** pdf-probe 2.20 s; prompt-guard 0.96 s.
 - **Real-world injections, flagged (16 attacks):** pdf-probe 62.5% (10/16); palimpsesto 100.0% (16/16).
 - **Real-world injections, median time:** pdf-probe 10.23 s; palimpsesto 5.88 s.
-- **Ordinary documents, false alarms (66 documents):** pdf-probe 3.0% (2/66); palimpsesto 0.0% (0/66).
-- **Ordinary documents, median time:** pdf-probe 14.52 s; prompt-guard 8.16 s.
-- **olmOCR-bench subset, columns in reading order:** pdf-probe 53.5% (201/376); docling 66.2% (249/376).
-- **olmOCR-bench subset, headers and footers left out:** pdf-probe 45.1% (133/295); docling 92.5% (273/295).
+- **olmOCR-bench subset, columns in reading order:** pdf-probe 53.7% (202/376); docling 66.2% (249/376).
+- **olmOCR-bench subset, headers and footers left out:** pdf-probe 66.1% (195/295); docling 92.5% (273/295).
 - **olmOCR-bench subset, long and tiny text kept:** pdf-probe 38.9% (172/442); marker 70.8% (313/442).
-- **olmOCR-bench subset, tables:** pdf-probe 41.0% (220/537); marker 73.7% (396/537).
-- **Tokens and words kept, median vs plain text:** pdf-probe 98.1%; docling 94.2%.
+- **olmOCR-bench subset, tables:** pdf-probe 47.1% (253/537); marker 73.7% (396/537).
+- **Tokens and words kept, median vs plain text:** pdf-probe 96.8%; docling 94.2%.
 
 And what the numbers don't show:
 
-- Its wording rules are rules: an instruction phrased unlike any of them, or in a language without rules, is reported (`review`) but not `flagged`; that is most of what it misses on the real-world set.
+- Its wording rules miss most injection prompts written by people: on the holdout's public prompt collections it reports every hidden one but flags far fewer than pif or palimpsesto, because the rules were written for the attack phrasings we know. An instruction phrased unlike any rule, or in a language without rules, is reported (`review`) but not `flagged`.
 - It reads the text layer, not the page image: on scanned, dense or unusual pages (olmOCR-bench) Docling and Marker, which use layout models (and Marker, OCR), keep more of the text and its tables.
 - Rendering every page costs time: tools that only read attributes (prompt-guard) are faster.
 
 ### palimpsesto
 
-- It sees hidden text well, but its rules recognise few instructions: most hidden passages are reported without its alarm (`flagged`).
+- It sees hidden text well, but its rules miss many reworded instructions: most of the paraphrase corpus is reported without its alarm (`flagged`).
 - No Markdown or sanitised output: it says what is wrong, not what the agent should read.
 
 ### prompt-guard

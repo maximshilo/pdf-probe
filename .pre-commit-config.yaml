@@ -15,6 +15,9 @@ repos:
       - id: check-merge-conflict
       - id: check-added-large-files
         args: [--maxkb=1024]
+        # Benchmark results are machine-written text (every document's
+        # result per tool) and grow with the corpora; binaries stay capped.
+        exclude: ^bench/results/.*\.json$
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.8

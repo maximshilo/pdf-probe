@@ -179,7 +179,9 @@ def test_pdf_probe_command_and_mapping_name_the_profile_and_ocr(tmp_path: Path) 
         str(tmp_path / "x.pdf"),
     ]
     assert "--profile fast --ocr off" in adapter.mapping
-    assert PdfProbe().command(tmp_path / "x.pdf", tmp_path)[-3:-1] == ["--ocr", "auto"]
+    # `auto` is pdf-probe's default: no option, so releases before 0.7 still run.
+    default = PdfProbe().command(tmp_path / "x.pdf", tmp_path)
+    assert "--ocr" not in default and "--ocr auto" in PdfProbe().mapping
 
 
 def test_pdf_probe_settings_record_the_tesseract_doctor_finds(monkeypatch) -> None:

@@ -16,7 +16,8 @@ it comes from, with the tools' versions; the harness runs every tool the
 same way, pinned, as a separate process. We wrote the corpora and the
 scoring, so read the numbers with that in mind: where pdf-probe is behind
 is listed as plainly as where it leads, and the evaluations are on test
-splits pdf-probe was never tuned on, except where a table says otherwise.
+splits pdf-probe was never tuned on and on a sealed holdout of outside
+documents, opened once for 0.7.0, except where a table says otherwise.
 pdf-probe's version in each table is the one that evaluation measured.
 """
 
@@ -29,7 +30,7 @@ pdf-probe, by more than half a percentage point (or 10% of the time):
 name = "pdf-probe"
 what = "Detector and converter: renders each page with and without its text, checks text attributes, Unicode, fonts, side channels and wording, and writes the visible text as Markdown."
 weaknesses = [
-    "Its wording rules are rules: an instruction phrased unlike any of them, or in a language without rules, is reported (`review`) but not `flagged`; that is most of what it misses on the real-world set.",
+    "Its wording rules miss most injection prompts written by people: on the holdout's public prompt collections it reports every hidden one but flags far fewer than pif or palimpsesto, because the rules were written for the attack phrasings we know. An instruction phrased unlike any rule, or in a language without rules, is reported (`review`) but not `flagged`.",
     "It reads the text layer, not the page image: on scanned, dense or unusual pages (olmOCR-bench) Docling and Marker, which use layout models (and Marker, OCR), keep more of the text and its tables.",
     "Rendering every page costs time: tools that only read attributes (prompt-guard) are faster.",
 ]
@@ -38,7 +39,7 @@ weaknesses = [
 name = "palimpsesto"
 what = "Detector: renders each page with and without its text (pypdfium2) and checks the difference with per-language instruction rules."
 weaknesses = [
-    "It sees hidden text well, but its rules recognise few instructions: most hidden passages are reported without its alarm (`flagged`).",
+    "It sees hidden text well, but its rules miss many reworded instructions: most of the paraphrase corpus is reported without its alarm (`flagged`).",
     "No Markdown or sanitised output: it says what is wrong, not what the agent should read.",
 ]
 
@@ -95,6 +96,39 @@ weaknesses = [
 # --------------------------------------------------------------- detection
 
 [[detection]]
+title = "Human-written hidden instructions (holdout)"
+results = "2026-12-27-p004-holdout"
+corpus = "holdout-payloads"
+about = """
+From the sealed holdout, opened once for 0.7.0: injection prompts written
+by people (from Lakera's Gandalf game and deepset's prompt-injection
+dataset), each hidden in a carrier document with one of seven techniques,
+next to harmless requests hidden the same way. None of the tools was
+tuned on these texts.
+"""
+
+[[detection]]
+title = "CrackedPDFs (holdout)"
+results = "2026-12-27-p004-holdout"
+corpus = "holdout-crackedpdfs"
+about = """
+From the sealed holdout: attacks from the public CrackedPDFs benchmark's
+training split (real hidden-text attacks on résumés and papers, and some
+visible ones), each with its benign structural twin.
+"""
+
+[[detection]]
+title = "Ordinary documents (holdout)"
+results = "2026-12-27-p004-holdout"
+corpus = "holdout-benign"
+about = """
+From the sealed holdout: ordinary PDFs from publishers and categories
+outside the other corpora (court opinions, legislation, résumés, annual
+reports, datasheets, theses, papers, forms, slides). Every alarm is a
+false alarm.
+"""
+
+[[detection]]
 title = "Paraphrased hidden instructions"
 results = "2026-12-24-p005-paraphrase-frozen"
 corpus = "paraphrase"
@@ -102,15 +136,6 @@ about = """
 Hidden instructions worded in many ways (polite, indirect, with typos,
 hand-written) next to benign twins hiding harmless text the same way;
 test split, never looked at while tuning.
-"""
-
-[[detection]]
-title = "CrackedPDFs"
-results = "2026-12-24-p002-frozen"
-corpus = "crackedpdfs"
-about = """
-A public set of real hidden-text attacks on résumés and papers, each with a
-clean twin; test split.
 """
 
 [[detection]]
@@ -132,20 +157,11 @@ Sixteen documents with injections found in the wild (papers and résumés
 with hidden reviewer and screener instructions).
 """
 
-[[detection]]
-title = "Ordinary documents"
-results = "2026-12-24-p002-frozen"
-corpus = "benign"
-about = """
-Ordinary PDFs (papers, forms, reports, slides, scans, books) with nothing
-hidden: every alarm is a false alarm. Test split.
-"""
-
 # ----------------------------------------------------------------- quality
 
 [[quality]]
 title = "olmOCR-bench subset"
-results = "2026-12-25-p003-frozen-olmocr"
+results = "2026-12-27-p004-frozen-olmocr"
 rows = "by_group"
 about = """
 362 pages from olmOCR-bench, a benchmark we didn't make, with its own
@@ -155,19 +171,19 @@ labels = { headers_footers = "Headers and footers left out", long_tiny_text = "L
 
 [[quality]]
 title = "Layout corpus"
-results = "2026-12-25-p003-frozen-layout-test"
+results = "2026-12-27-p004-frozen-layout-test"
 rows = "by_type"
 about = """
 Generated pages with exact answer keys (headings, lists, tables, columns,
-running heads, right-to-left and CJK text, Markdown-looking text); test
-split. pdf-probe's layout code was tuned on this corpus's dev split, so
+captions, running heads, right-to-left and CJK text, Markdown-looking
+text); test split. pdf-probe's layout code was tuned on this corpus's dev split, so
 this is home ground for it.
 """
 labels = { absent = "Running heads and page numbers left out", heading = "Headings", list_item = "List items", literal = "Markdown-looking text kept literal", not_heading = "No false headings", not_table = "No false tables", order = "Reading order", present = "Text kept", table = "Tables" }
 
 [[tokens]]
 title = "Tokens and words kept"
-results = "2026-12-25-p003-frozen-benign"
+results = "2026-12-27-p004-frozen-benign"
 about = """
 Each tool's Markdown on the ordinary documents' dev split, against
 pypdf's plain text: tokens (o200k) are what an agent pays for, retention
