@@ -11,6 +11,7 @@
 - [[How it works|How-It-Works]]
 - [[Coverage]]
 - [[Comparison]]
+- [[Evaluation]]
 - [[Threat model|Threat-Model]]
 - [[FAQ]]
 - [[Roadmap]]

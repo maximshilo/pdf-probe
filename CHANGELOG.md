@@ -18,7 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - A container image, `ghcr.io/maximshilo/pdf-probe` (`linux/amd64` and `linux/arm64`, tagged with the version and `latest`), with pdf-probe, the MCP server and Tesseract. It runs as a non-root user and works with `docker run --rm --network none --read-only --tmpfs /tmp -v "$PWD:/work" ghcr.io/maximshilo/pdf-probe report.pdf`: the stronger isolation option for the files you trust least ([Installation](https://github.com/maximshilo/pdf-probe/wiki/Installation#container)). The release builds it from the release's own wheel and attests it.
 
-- A [Comparison](https://github.com/maximshilo/pdf-probe/wiki/Comparison) wiki page: pdf-probe against the other detectors and converters measured, on hidden instructions, false alarms, Markdown quality and tokens, with a generated list of every row where another tool does better and each tool's weaknesses. It is generated from the committed benchmark results (`python -m bench comparison`), and a consistency check keeps it from drifting.
+- A [Comparison](https://github.com/maximshilo/pdf-probe/wiki/Comparison) wiki page: pdf-probe against the other detectors and converters measured, on hidden instructions, false alarms, Markdown quality and tokens, with a generated list of every row where another tool does better and each tool's weaknesses. It is generated from the committed benchmark results (`python -m bench comparison`), and a consistency check keeps it from drifting. An [Evaluation](https://github.com/maximshilo/pdf-probe/wiki/Evaluation) page explains how the numbers are produced: the corpora, the dev/test splits and the sealed holdout, what each metric means, the known biases, and how to reproduce a run.
 
 ### Changed
 
