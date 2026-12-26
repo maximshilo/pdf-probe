@@ -40,6 +40,10 @@ _GRID = 64.0
 
 _INVISIBLE_MODES = (3, 7)
 
+# PDF limits a page to 14,400 units a side (ISO 32000); larger pages come
+# from damaged or hostile files and would render as absurd bitmaps.
+MAX_PAGE_SIDE = 14_400.0
+
 RENDERED = "rendered"
 OUTSIDE = "outside"
 INCONCLUSIVE = "inconclusive"
@@ -86,6 +90,11 @@ class RenderEvidence:
         return page in self.rendered_pages
 
 
+def renderable(box: BBox) -> bool:
+    """Whether a page of this size can be rendered sensibly."""
+    return 0 < box.width <= MAX_PAGE_SIDE and 0 < box.height <= MAX_PAGE_SIDE
+
+
 def render_evidence(
     source: Path | bytes,
     pages: Sequence[Page],
@@ -116,6 +125,16 @@ def render_evidence(
                     )
                 )
                 break
+            if not renderable(page.crop_box):
+                gaps.append(
+                    AnalysisGap(
+                        f"render.page{page.number}",
+                        f"page {page.number} is {page.crop_box.width:g} x "
+                        f"{page.crop_box.height:g} pt, larger than a PDF page can be; it was "
+                        "checked without rendering",
+                    )
+                )
+                continue
             try:
                 inks.update(_page_inks(pdf, page, options))
             except Exception as exc:
@@ -346,6 +365,8 @@ class PageImages:
         handle = self._pdf[number - 1]
         try:
             width, height = handle.get_size()
+            if not renderable(BBox(0, 0, width, height)):
+                raise ValueError(f"page {number} is too large to render")
             if width * height * scale * scale > self._max_pixels:
                 scale = (self._max_pixels / (width * height)) ** 0.5
             image = _render(handle, scale)

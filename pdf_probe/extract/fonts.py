@@ -123,7 +123,14 @@ def check_fonts(reader: PdfReader) -> tuple[list[FontCheck], list[AnalysisGap]]:
                 checked, mismatches, examples = result
                 if mismatches < MIN_MISMATCHES or mismatches < MIN_MISMATCH_RATIO * checked:
                     continue
-                extracted, shown = _drawn_text(page, resource, font_ref)
+                try:
+                    extracted, shown = _drawn_text(page, resource, font_ref)
+                except Exception as exc:
+                    message = " ".join(str(exc).split())
+                    gaps.append(
+                        AnalysisGap(f"fonts.page{number}", f"{type(exc).__name__}: {message}")
+                    )
+                    continue
                 checks.append(
                     FontCheck(
                         page=number,
@@ -137,6 +144,10 @@ def check_fonts(reader: PdfReader) -> tuple[list[FontCheck], list[AnalysisGap]]:
                 )
     except LimitReached as exc:
         gaps.append(AnalysisGap("fonts", f"stopped after {exc}"))
+    except Exception as exc:
+        # pypdf couldn't read the page tree (a loop, a missing root...).
+        message = " ".join(str(exc).split())
+        gaps.append(AnalysisGap("fonts", f"{type(exc).__name__}: {message}"))
     return checks, gaps
 
 

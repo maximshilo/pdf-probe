@@ -144,6 +144,25 @@ run for a published evaluation (`--unseal-holdout`, see
 keep them in `bench/.cache/`, and don't open them with anything except the
 tools under benchmark.
 
+## Fuzzing
+
+`scripts/fuzz.py` mutates PDFs built by the benchmark's generators and runs
+the whole analysis on each, in a worker process:
+
+```bash
+nox -s fuzz                          # two minutes
+nox -s fuzz -- --seconds 1800 --seed 7
+```
+
+It reports Python exceptions that escape pdf-probe's code (other than its
+own user-facing errors), detectors that fail into analysis gaps, and
+results that break their JSON round trip; pdfium crashes and hangs are
+listed too, but the analysis process already contains them. Failing
+inputs and a `findings.jsonl` go to `scratch/fuzz/`. A finding gets a
+regression test built in code (see `tests/test_robustness.py`), never a
+committed PDF. CI fuzzes for two minutes on pull requests and half an hour
+every week (`.github/workflows/fuzz.yml`).
+
 ## Trying out changes
 
 Put ad-hoc runs and experiments in `scratch/`, which git ignores:

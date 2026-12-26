@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Found by fuzzing: a page pdfium can't load now gives a one-line `quarantine` reason ("pdfium couldn't load page N") instead of a Python error message; a page tree pypdf can't read (a loop, no root) and fonts it can't parse are analysis gaps instead of stopping the analysis; an object with an enormous bounding box, or a page larger than PDF allows, can no longer stall the analysis until its time limit (such a page is checked without rendering, and the result says so); and overflowing sizes or matrices (infinite or undefined numbers) no longer break the detectors or the Markdown: such text counts as unreadable.
 - A PDF whose text pypdf extracts with half of a UTF-16 surrogate pair no longer makes the analysis fail ("the analyser stopped unexpectedly"): such characters become U+FFFD, and an answer the analysis can't write is reported as such.
 - Compounds such as "well-documented", "self-contained", "ill-posed" or "low-traffic" broken at a line end keep their hyphen, instead of becoming "welldocumented"; "selfish", "wellness" and "halfway" are still joined.
 

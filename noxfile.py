@@ -84,3 +84,12 @@ def package(session):
         )
         session.run(str(bin_dir / "pdf-probe"), "--version", external=True)
         session.run(str(bin_dir / "pdf-probe"), "doctor", external=True)
+
+
+@nox.session
+def fuzz(session):
+    """Fuzz the analysis with mutated PDFs (scripts/fuzz.py); not a default
+    session. Pass options after `--`, e.g. `nox -s fuzz -- --seconds 600 --seed 3`."""
+    session.install("-e", ".[dev,bench]")
+    session.env["PYTHONWARNDEFAULTENCODING"] = "1"
+    session.run("python", "scripts/fuzz.py", *(session.posargs or ["--seconds", "120"]))

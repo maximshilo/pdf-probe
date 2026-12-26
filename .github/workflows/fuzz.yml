@@ -1,0 +1,67 @@
+name: Fuzz
+
+# Mutated PDFs through the whole analysis (scripts/fuzz.py): two minutes on
+# pull requests, half an hour every week. A Python exception or a broken
+# invariant fails the run; pdfium crashes and hangs are listed only (the
+# analysis process contains them). Failing inputs are uploaded.
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: How long to fuzz, in seconds
+        default: '600'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: Fuzz the analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+          cache: pip
+
+      - name: Install nox
+        run: |
+          python -m pip install --upgrade pip
+          pip install nox
+
+      - name: Fuzz
+        env:
+          EVENT: ${{ github.event_name }}
+          SECONDS_ASKED: ${{ inputs.seconds }}
+          RUN: ${{ github.run_number }}
+        run: |
+          case "$EVENT" in
+            pull_request) budget=120 ;;
+            schedule) budget=1800 ;;
+            *) budget="${SECONDS_ASKED:-600}" ;;
+          esac
+          nox -s fuzz -- --seconds "$budget" --seed "$RUN" --out fuzz-findings
+
+      - name: Upload failing inputs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-findings
+          path: fuzz-findings/
+          if-no-files-found: ignore
+          retention-days: 14
