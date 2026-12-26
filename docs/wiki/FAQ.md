@@ -64,8 +64,11 @@ its standard input, never on a command line, and never appears in logs.
 
 pdf-probe reads the OCR text layer, and recognises it: invisible text over
 the page image is reported as `info`, not as hidden text, and kept in the
-Markdown. A scan with no OCR text layer yields little or no text, and so
-does text drawn as vector paths. OCR support is planned (see [[Roadmap]]).
+Markdown. With [Tesseract](Installation#ocr-tesseract) installed it also
+checks that layer against the image. A scan with no text layer (or text
+drawn as vector paths) yields no text by default; with `--ocr on` (or
+`--profile thorough`) such pages are read with Tesseract and their text
+goes into the Markdown after a `<!-- page N (ocr) -->` marker.
 
 ### What licence is it under? Can I use it commercially?
 

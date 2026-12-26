@@ -130,8 +130,11 @@ each; every one reported, and every instruction-like one flagged):
 
 ## Not covered
 
-- Text drawn as images or vector paths isn't read at all: no OCR yet
-  (planned for 0.7).
+- Text drawn as images or vector paths is read only with `--ocr on` or
+  `--profile thorough` and Tesseract installed; otherwise the agent gets
+  nothing from such pages. Only pages with (almost) no text of their own
+  are read: a picture of text on an ordinary page (a screenshot in a
+  paper) isn't.
 - Instructions spread across visible text in ways that read innocently to
   a person, and wording in languages without rules, are only caught when
   the text is also hidden.

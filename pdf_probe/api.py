@@ -37,7 +37,9 @@ from pdf_probe.model import (
     to_json,
 )
 from pdf_probe.ocr import MODES as OCR_MODES
+from pdf_probe.ocr import READING_BUDGET
 from pdf_probe.ocr import access as ocr_access
+from pdf_probe.ocr_pages import read as read_image_pages
 from pdf_probe.policy import Policy, decide
 from pdf_probe.render import PageImages, RenderOptions, render_evidence
 from pdf_probe.sandbox import AnalysisFailed, describe, run_isolated
@@ -332,9 +334,11 @@ def _analyse(
         images.append(PageImages(file, password))
         return images[0]
 
-    ocr = ocr_access(ocr_mode, page_images)
+    reading = ocr_mode == "on" or (profile == "thorough" and ocr_mode != "off")
+    ocr = ocr_access(ocr_mode, page_images, READING_BUDGET if reading else None)
     try:
-        context = DetectionContext(profile, render, policy.settings(), rules, ocr)
+        image_pages = read_image_pages(document, ocr) if reading else {}
+        context = DetectionContext(profile, render, policy.settings(), rules, ocr, image_pages)
         findings, detector_gaps = run_all(document, context)
         gaps = list(load_gaps) + list(render.gaps if render else ()) + detector_gaps
         gaps += ocr.all_gaps()
@@ -344,7 +348,13 @@ def _analyse(
         if content:
             content_options = content_options or ContentOptions()
             rendered = render_content(
-                document, findings, verdict, _version(), content_options, sha256=sha256
+                document,
+                findings,
+                verdict,
+                _version(),
+                content_options,
+                sha256=sha256,
+                ocr_pages=image_pages,
             )
     finally:
         for opened in images:

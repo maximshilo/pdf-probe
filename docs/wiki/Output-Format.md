@@ -23,6 +23,9 @@ Amount due: 1,200 USD
   so it costs a few tokens, doesn't render, and doesn't compete with the
   document's own headings; an agent can still cite pages. Text from the
   PDF can never produce one, because `<` in page text is always escaped.
+  A page that only shows a picture of text, read with OCR (`--ocr on`,
+  [[Usage]]), starts with `<!-- page N (ocr) -->` instead, and holds
+  Tesseract's paragraphs, escaped like any PDF text.
 - **The page's visible text in reading order**, one paragraph per line
   and a blank line between paragraphs:
   - columns are read one after the other, whatever their number; a title

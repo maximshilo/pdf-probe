@@ -23,7 +23,7 @@ import hashlib
 import html
 import re
 import unicodedata
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from pdf_probe.layout import Block, Line, Table, body_size, clean_text, page_blocks
@@ -53,6 +53,7 @@ from pdf_probe.model import (
     Verdict,
     page_ranges,
 )
+from pdf_probe.ocr_pages import OcrPage
 from pdf_probe.tokens import estimate
 
 EMPTY_PAGE = "_No visible text on this page._"
@@ -87,12 +88,17 @@ def render_content(
     version: str,
     options: ContentOptions | None = None,
     sha256: str = "",
+    ocr_pages: Mapping[int, OcrPage] | None = None,
 ) -> Content:
     """The content Markdown for `document`, with its omissions record.
 
-    `sha256` is the file's hash; spotlighting derives its id from it."""
+    `sha256` is the file's hash; spotlighting derives its id from it.
+    `ocr_pages` are pages without text of their own, as OCR read them: their
+    paragraphs fill the page, after a marker that says so."""
     options = options or ContentOptions()
-    markdown, omissions = _markdown(document, findings, verdict, version, options, sha256)
+    markdown, omissions = _markdown(
+        document, findings, verdict, version, options, sha256, ocr_pages or {}
+    )
     hidden = hidden_omissions(document, findings) if options.hidden == "exclude" else []
     return Content(markdown, tuple(hidden + omissions))
 
@@ -125,6 +131,7 @@ def _markdown(
     version: str,
     options: ContentOptions,
     sha256: str,
+    ocr_pages: Mapping[int, OcrPage],
 ) -> tuple[str, list[Omission]]:
     removed = removed_span_ids(findings)
     labels = _Labels(findings) if options.hidden == "mark" else None
@@ -152,17 +159,25 @@ def _markdown(
     nonce = spotlight_nonce(sha256) if options.spotlight != "off" else ""
     if nonce:
         head += [_spotlight_note(nonce, options.spotlight), f'<untrusted-content id="{nonce}">']
-    rendered = [
-        (number, [labels.tag(unit) if labels else unit for unit in units] or [EMPTY_PAGE])
-        for number, units in _structure(pages, _Writer(options))
-    ]
-    body, limited = _limit(rendered, options, estimate("\n\n".join(head)))
+    writer = _Writer(options)
+    rendered = []
+    read: set[int] = set()
+    for number, units in _structure(pages, writer):
+        units = [labels.tag(unit) if labels else unit for unit in units]
+        if not units and number in ocr_pages:
+            units = [writer.text(paragraph.text) for paragraph in ocr_pages[number].paragraphs]
+            read.add(number)
+        rendered.append((number, units or [EMPTY_PAGE]))
+    body, limited = _limit(rendered, options, estimate("\n\n".join(head)), read)
     out = head + body + (["</untrusted-content>"] if nonce else [])
     return "\n\n".join(out) + "\n", _furniture_omissions(furniture) + invisible + limited
 
 
 def _limit(
-    pages: Sequence[tuple[int, list[str]]], options: ContentOptions, spent: int
+    pages: Sequence[tuple[int, list[str]]],
+    options: ContentOptions,
+    spent: int,
+    read: frozenset[int] | set[int] = frozenset(),
 ) -> tuple[list[str], list[Omission]]:
     """The pages asked for (`--pages`), within the token budget (`--max-tokens`).
 
@@ -193,7 +208,7 @@ def _limit(
             )
             continue
         flush_skipped()
-        for position, unit in enumerate([page_marker(number), *units]):
+        for position, unit in enumerate([page_marker(number, ocr=number in read), *units]):
             cost = estimate(unit) + 1
             if budget is not None and spent + cost > budget:
                 rest = [n for n, _ in pages[index + 1 :] if _in_range(n, wanted, total)]
@@ -431,9 +446,10 @@ def _furniture_omissions(furniture: Sequence[Furniture]) -> list[Omission]:
     ]
 
 
-def page_marker(number: int) -> str:
-    """The line that starts page `number`. PDF text can't produce one: `<` is escaped."""
-    return f"<!-- page {number} -->"
+def page_marker(number: int, *, ocr: bool = False) -> str:
+    """The line that starts page `number` (`(ocr)` when its text was read off
+    the page image). PDF text can't produce one: `<` is escaped."""
+    return f"<!-- page {number} (ocr) -->" if ocr else f"<!-- page {number} -->"
 
 
 Unit = tuple[str, object]
