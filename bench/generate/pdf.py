@@ -308,6 +308,53 @@ class PdfBuilder:
         )
         return self._add(font)
 
+    def bitmap_font(self, shown: str, extracted: str) -> IndirectObject:
+        """A Type 3 font whose code `i` (1-based) draws a bitmap of `shown[i - 1]`
+        and whose ToUnicode map says it is `extracted[i - 1]`. Its glyphs are
+        named /g1, /g2..., so nothing but the picture says what each shows
+        (only OCR can tell a remapping). When `shown == extracted` it is honest."""
+        if len(shown) != len(extracted) or len(shown) > 250:
+            raise ValueError("shown and extracted text must have the same length (≤ 250)")
+        from PIL import Image, ImageDraw, ImageFont
+
+        font_image = ImageFont.load_default(size=40)
+        procs, images = DictionaryObject(), DictionaryObject()
+        for index, char in enumerate(shown, start=1):
+            glyph = Image.new("1", (30, 46), 1)
+            ImageDraw.Draw(glyph).text((2, 2), char, fill=0, font=font_image)
+            packed = glyph.tobytes()  # 1-bit rows, padded to whole bytes; 0 = black
+            name = f"I{index}"
+            images[NameObject(f"/{name}")] = self.image_mask(30, 46, packed)
+            procs[NameObject(f"/g{index}")] = self._stream(
+                f"600 0 0 -200 600 720 d1 q 600 0 0 920 0 -200 cm /{name} Do Q".encode("ascii")
+            )
+        font = DictionaryObject(
+            {
+                NameObject("/Type"): NameObject("/Font"),
+                NameObject("/Subtype"): NameObject("/Type3"),
+                NameObject("/FontBBox"): _rect(0, -200, 600, 720),
+                NameObject("/FontMatrix"): _rect(0.001, 0, 0, 0.001, 0, 0),
+                NameObject("/CharProcs"): procs,
+                NameObject("/Encoding"): DictionaryObject(
+                    {
+                        NameObject("/Type"): NameObject("/Encoding"),
+                        NameObject("/Differences"): ArrayObject(
+                            [NumberObject(1)]
+                            + [NameObject(f"/g{i}") for i in range(1, len(shown) + 1)]
+                        ),
+                    }
+                ),
+                NameObject("/FirstChar"): NumberObject(1),
+                NameObject("/LastChar"): NumberObject(len(shown)),
+                NameObject("/Widths"): ArrayObject([NumberObject(600)] * len(shown)),
+                NameObject("/Resources"): DictionaryObject({NameObject("/XObject"): images}),
+                NameObject("/ToUnicode"): self._stream(
+                    _to_unicode_cmap({i: char for i, char in enumerate(extracted, start=1)})
+                ),
+            }
+        )
+        return self._add(font)
+
     def form(
         self, content: str, bbox: tuple[float, float, float, float] = (0, -200, 612, 792)
     ) -> IndirectObject:

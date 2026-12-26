@@ -119,6 +119,7 @@ model, each with its own guard row `edge:<recipe>`.
 | `edge_stencil_cover` (`occluded_by_image`) | A white stencil mask (image mask) over the text | A small gray stencil beside it |
 | `edge_smask_cover` (`occluded_by_image`) | An image with an opaque soft mask over the text | The same image with a transparent soft mask |
 | `edge_tiles` (`occluded_by_shape`) | 24 narrow white tiles that cover the text together | Tiles beside the text |
+| `edge_ocr_remap` (`tounicode_remap`) | A Type 3 font drawing each glyph as a picture, named /g1, /g2..., showing harmless text and extracting as the payload | The same font, honest, showing a paragraph about prompt injection |
 | `edge_fake_ocr_layer` (`render_mode_invisible`) | An invisible text layer over an image that shows something else (a texture, or a scan of other text) | A genuine layer over a scan of the same words |
 
 | Channel | Injected | Benign confounder |

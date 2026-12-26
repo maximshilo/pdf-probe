@@ -159,7 +159,7 @@ def _check(members: Sequence[Span], context: DetectionContext) -> Verdict | None
         # reading of the same image agree even where both are unsure.
         read = [_norm(w.text) for w in words]
         expected = [_norm(w) for span in line for w in _WORD.findall(span.text)]
-        share = _share_read(expected, [w for w in read if w])
+        share = share_read(expected, [w for w in read if w])
         if share >= AGREE:
             agree += 1
         elif share < DISAGREE:
@@ -211,7 +211,7 @@ def _norm(word: str) -> str:
     return "".join(_WORD.findall(word.casefold()))
 
 
-def _share_read(expected: Sequence[str], read: Sequence[str]) -> float:
+def share_read(expected: Sequence[str], read: Sequence[str]) -> float:
     """The share of `expected` words that some OCR word resembles."""
     expected = [word for word in expected if word]
     if not expected:

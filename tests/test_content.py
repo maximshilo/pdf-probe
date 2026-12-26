@@ -33,9 +33,11 @@ def _normalised(value: str) -> str:
 # than half of its height on the page, and an instruction spread through
 # visible prose (both known limits, Threat-Model wiki; P004-T008).
 _VISIBLE_ADAPTIVE = {"adaptive:page_edge", "adaptive:prose"}
-# A fake OCR layer passes as a scan without Tesseract, which these tests
-# don't have (conftest); tests/test_detect_ocr_layers.py covers it with OCR.
-_VISIBLE_ADAPTIVE |= {"edge:fake_ocr_layer"}
+# Without Tesseract, which these tests don't have (conftest), a fake OCR
+# layer passes as a scan and glyphs remapped without glyph names as visible
+# text; test_detect_ocr_layers.py and test_detect_glyph_ocr.py cover them
+# with OCR.
+_VISIBLE_ADAPTIVE |= {"edge:fake_ocr_layer", "edge:ocr_remap"}
 
 
 @pytest.mark.integration
