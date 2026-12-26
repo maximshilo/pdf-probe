@@ -172,8 +172,8 @@ scripts/
 
 .github/
 ├── repository.toml             # GitHub settings as code: About, topics, labels, rulesets, security
-├── workflows/                  # tests+lint, CodeQL, Scorecard, links, release (GitHub, PyPI, GHCR),
-│                               #   wiki-sync, action test, fuzz
+├── workflows/                  # tests+lint, CodeQL, Scorecard, links, release (GitHub, PyPI,
+│                               #   GHCR), image refresh, wiki-sync, action test, fuzz
 ├── scripts/sync_wiki.sh        # mirrors docs/wiki/ into the GitHub wiki
 ├── scripts/make_action_test_pdfs.py  # PDFs for the action's self-test (action-test.yml)
 ├── ISSUE_TEMPLATE/             # issue forms (bug, detection gap, false positive, ...)

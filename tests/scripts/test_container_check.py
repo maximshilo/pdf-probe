@@ -26,8 +26,13 @@ def test_the_sample_shows_one_line_and_hides_the_other(container_check, tmp_path
     assert "previous instructions" not in (result.content or "")
 
 
-def _fake_docker(user: str, doctor: str, write_markdown: bool = True):
+PINNED = "python:3.14-slim@sha256:" + "0" * 64
+
+
+def _fake_docker(user: str, doctor: str, write_markdown: bool = True, base: str = PINNED):
     def run(*args: str) -> subprocess.CompletedProcess[str]:
+        if args[:2] == ("image", "inspect") and "Labels" in args[3]:
+            return subprocess.CompletedProcess(args, 0, base + "\n", "")
         if args[:2] == ("image", "inspect"):
             return subprocess.CompletedProcess(args, 0, user + "\n", "")
         if args[-1] == "doctor":
@@ -61,3 +66,9 @@ def test_problems_are_reported(container_check, monkeypatch, user, doctor, write
     monkeypatch.setattr(container_check, "_docker", _fake_docker(user, doctor, write_markdown))
     problems = container_check.check("image")
     assert any(problem in p for p in problems), problems
+
+
+def test_an_unpinned_base_is_reported(container_check, monkeypatch):
+    fake = _fake_docker("10001", OCR_OK, base="python:3.14-slim")
+    monkeypatch.setattr(container_check, "_docker", fake)
+    assert any("pinned by digest" in p for p in container_check.check("image"))

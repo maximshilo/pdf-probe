@@ -15,9 +15,16 @@ fixes.
 | < 0.6   | ❌        |
 
 This covers the PyPI package and, from 0.7.0, the container image
-`ghcr.io/maximshilo/pdf-probe`. The image is built when a version is
-released: its Debian packages (Tesseract and the libraries under it) are
-as current as that day.
+`ghcr.io/maximshilo/pdf-probe`. Its Debian base (Tesseract and the
+libraries under it) gets security fixes without a pdf-probe release: a
+weekly job rebuilds the latest release's image when the base image has
+changed, from the same attested wheel, and tests it before publishing.
+
+| Image tag | What it is |
+|-----------|------------|
+| `X.Y.Z` | The image the release built; never changes |
+| `X.Y.Z-YYYYMMDD` | The same release rebuilt on a newer base, on that date |
+| `latest` | The newest of these for the latest release: pull it again to get base fixes |
 
 ## Verifying a release
 
@@ -40,8 +47,8 @@ attested for the sdist and wheel.
   for the wheel (or the sdist).
 - **Container image:** `gh attestation verify
   oci://ghcr.io/maximshilo/pdf-probe:X.Y.Z --repo maximshilo/pdf-probe`
-  checks the image's provenance; the image installs the release's own
-  wheel.
+  checks the image's provenance (likewise a rebuild's tag); every image
+  installs the release's own wheel.
 - **PyPI:** each file on PyPI shows its attestation under "Verified
   details" on the file's page.
 - **Rebuilding:** builds are reproducible. Check out the tag and run
