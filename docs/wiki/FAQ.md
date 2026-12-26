@@ -23,11 +23,11 @@ Markdown to stdout.
 ### How many tokens does it save?
 
 It depends on the document. On the benchmark's ordinary documents the
-Markdown is a median 98.1% of the plain text's tokens while keeping 99.2%
+Markdown is a median 96.8% of the plain text's tokens while keeping 99.1%
 of its words: headings, lists and tables cost a little, and leaving out
 running headers, footers, page numbers and hidden text saves more. The
-other converters measured produce 94–117% of the plain text
-([results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-25-p003-frozen-benign.md)).
+other converters measured produce 94–116% of the plain text
+([results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-27-p004-frozen-benign.md)).
 `pdf-probe` prints the estimate after each file (`≈9,700 tokens
 (plain text ≈10,000)`), and `--max-tokens` caps it.
 

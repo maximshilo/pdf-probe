@@ -85,7 +85,9 @@ These hold by design and are tested.
   anything. Verdicts are risk levels, not certificates.
 - **Adaptive attacks.** Someone who knows the thresholds can make text
   just readable enough to count as visible, or phrase an instruction
-  none of the rules recognise. Hidden text is reported whatever it says,
+  none of the rules recognise. Most injection prompts written by people
+  already go unrecognised: on the sealed holdout, every hidden one was
+  reported but only a quarter were `flagged` ([[Comparison]]). Hidden text is reported whatever it says,
   so new wording lowers `flagged` to `review`, not to `clean`; text a
   person can actually read passes as visible. Text placed just past one
   threshold, or near several at once (faint *and* small), is scored for

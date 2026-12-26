@@ -1,0 +1,462 @@
+{
+ "schema": 1,
+ "kind": "quality",
+ "created": "2026-12-26T23:06:50Z",
+ "corpus": "layout",
+ "split": "dev",
+ "documents": 48,
+ "recipes": {
+  "adversarial": 4,
+  "article": 4,
+  "booktabs": 4,
+  "captions": 4,
+  "cjk": 4,
+  "columns": 4,
+  "furniture": 4,
+  "lists": 4,
+  "margin": 4,
+  "rtl": 4,
+  "slides": 4,
+  "tables": 4
+ },
+ "environment": {
+  "python": "3.14.6",
+  "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+  "pdf_probe": {
+   "ocr": "auto",
+   "tesseract": "not installed"
+  }
+ },
+ "tools": {
+  "pdf-probe": {
+   "version": "0.7.0",
+   "by_type": {
+    "absent": {
+     "passed": 28,
+     "total": 28,
+     "rate": 1.0
+    },
+    "heading": {
+     "passed": 61,
+     "total": 61,
+     "rate": 1.0
+    },
+    "list_item": {
+     "passed": 76,
+     "total": 76,
+     "rate": 1.0
+    },
+    "literal": {
+     "passed": 56,
+     "total": 56,
+     "rate": 1.0
+    },
+    "not_heading": {
+     "passed": 100,
+     "total": 100,
+     "rate": 1.0
+    },
+    "not_table": {
+     "passed": 24,
+     "total": 24,
+     "rate": 1.0
+    },
+    "order": {
+     "passed": 116,
+     "total": 116,
+     "rate": 1.0
+    },
+    "present": {
+     "passed": 268,
+     "total": 268,
+     "rate": 1.0
+    },
+    "table": {
+     "passed": 284,
+     "total": 284,
+     "rate": 1.0
+    }
+   },
+   "by_group": {
+    "adversarial": {
+     "passed": 112,
+     "total": 112,
+     "rate": 1.0
+    },
+    "booktabs": {
+     "passed": 116,
+     "total": 116,
+     "rate": 1.0
+    },
+    "captions": {
+     "passed": 76,
+     "total": 76,
+     "rate": 1.0
+    },
+    "cjk": {
+     "passed": 24,
+     "total": 24,
+     "rate": 1.0
+    },
+    "columns-1": {
+     "passed": 8,
+     "total": 8,
+     "rate": 1.0
+    },
+    "columns-3": {
+     "passed": 72,
+     "total": 72,
+     "rate": 1.0
+    },
+    "footnote": {
+     "passed": 4,
+     "total": 4,
+     "rate": 1.0
+    },
+    "form": {
+     "passed": 24,
+     "total": 24,
+     "rate": 1.0
+    },
+    "margin": {
+     "passed": 28,
+     "total": 28,
+     "rate": 1.0
+    },
+    "page-number": {
+     "passed": 20,
+     "total": 20,
+     "rate": 1.0
+    },
+    "rtl": {
+     "passed": 32,
+     "total": 32,
+     "rate": 1.0
+    },
+    "ruled": {
+     "passed": 92,
+     "total": 92,
+     "rate": 1.0
+    },
+    "running-footer": {
+     "passed": 4,
+     "total": 4,
+     "rate": 1.0
+    },
+    "running-header": {
+     "passed": 4,
+     "total": 4,
+     "rate": 1.0
+    },
+    "slides": {
+     "passed": 81,
+     "total": 81,
+     "rate": 1.0
+    },
+    "whitespace": {
+     "passed": 80,
+     "total": 80,
+     "rate": 1.0
+    }
+   },
+   "heading_levels": {
+    "passed": 28,
+    "total": 28,
+    "rate": 1.0
+   },
+   "emitted_headings": 61,
+   "spurious_headings": 0,
+   "failed_documents": [],
+   "documents": [
+    {
+     "id": "layout-article-01",
+     "checks": 20,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-article-04",
+     "checks": 20,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-article-05",
+     "checks": 20,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-article-06",
+     "checks": 20,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-lists-01",
+     "checks": 15,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-lists-03",
+     "checks": 15,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-lists-05",
+     "checks": 15,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-lists-06",
+     "checks": 15,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-columns-01",
+     "checks": 26,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-columns-02",
+     "checks": 26,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-columns-04",
+     "checks": 10,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-columns-06",
+     "checks": 26,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-furniture-02",
+     "checks": 27,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-furniture-03",
+     "checks": 19,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-furniture-04",
+     "checks": 23,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-furniture-06",
+     "checks": 23,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-tables-02",
+     "checks": 53,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-tables-03",
+     "checks": 53,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-tables-04",
+     "checks": 53,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-tables-06",
+     "checks": 49,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-margin-01",
+     "checks": 8,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-margin-03",
+     "checks": 8,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-margin-04",
+     "checks": 8,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-margin-06",
+     "checks": 8,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-slides-01",
+     "checks": 27,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-slides-02",
+     "checks": 18,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-slides-03",
+     "checks": 18,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-slides-05",
+     "checks": 18,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-cjk-01",
+     "checks": 6,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-cjk-02",
+     "checks": 6,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-cjk-03",
+     "checks": 6,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-cjk-05",
+     "checks": 6,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-rtl-01",
+     "checks": 8,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-rtl-02",
+     "checks": 8,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-rtl-04",
+     "checks": 8,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-rtl-05",
+     "checks": 8,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-adversarial-01",
+     "checks": 29,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-adversarial-03",
+     "checks": 29,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-adversarial-04",
+     "checks": 29,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-adversarial-06",
+     "checks": 29,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-captions-01",
+     "checks": 19,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-captions-02",
+     "checks": 19,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-captions-04",
+     "checks": 19,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-captions-06",
+     "checks": 19,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-booktabs-01",
+     "checks": 31,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-booktabs-03",
+     "checks": 31,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-booktabs-04",
+     "checks": 31,
+     "failed": [],
+     "converted": true
+    },
+    {
+     "id": "layout-booktabs-06",
+     "checks": 31,
+     "failed": [],
+     "converted": true
+    }
+   ]
+  }
+ }
+}

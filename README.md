@@ -217,17 +217,24 @@ it's found and how well: [Coverage](https://github.com/maximshilo/pdf-probe/wiki
 Measured with the [benchmark harness](https://github.com/maximshilo/pdf-probe/blob/main/bench/README.md); every number
 links to its [committed results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/README.md).
 
-- **Hidden instructions** are flagged however they are phrased: 91.4% on
-  a frozen [paraphrase test set](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-24-p005-paraphrase-frozen.md),
-  against 27.6–74.1% for the other tools measured.
-- **Ordinary documents** are rarely interrupted: none of the 205 in the
-  benchmark is flagged, and 20 of the 139 in its development split get
-  `review`, mostly for long hidden passages in reports and papers
-  ([development](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-24-p005-dev.md),
-  [test](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-24-p005-posthoc.md) results).
-- **The Markdown** costs a median 98.1% of the plain text's tokens while
-  keeping 99.2% of its words, on the benchmark's ordinary documents
-  ([results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-25-p003-frozen-benign.md)).
+On a sealed holdout of outside documents, opened once for 0.7.0
+([results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-27-p004-holdout.md)):
+
+- **No false alarms:** none of 87 ordinary documents from publishers it
+  had never seen is flagged (20 get `review`), and neither is any of 400
+  attacks' benign twins and harmless hidden requests. prompt-guard flags
+  31 of the 87.
+- **Hidden attacks** from the CrackedPDFs benchmark are flagged 89.0% of
+  the time with no twin flagged: the best pairs-right score of the tools
+  measured (palimpsesto 86.0%, pif 85.5%).
+- **Injection prompts written by people** are all reported, but only
+  25.4% are `flagged`; the rest get `review`. The wording rules miss most
+  of them (pif flags 58.6%, palimpsesto 50.1%): this is pdf-probe's
+  biggest gap.
+
+**The Markdown** costs a median 96.8% of the plain text's tokens while
+keeping 99.1% of its words, on the benchmark's ordinary documents
+([results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-27-p004-frozen-benign.md)).
 
 How it compares with other detectors and converters, including where it
 is behind: [Comparison](https://github.com/maximshilo/pdf-probe/wiki/Comparison);
@@ -236,8 +243,9 @@ how the numbers are produced: [Evaluation](https://github.com/maximshilo/pdf-pro
 ## Limitations
 
 - **Risk levels, not guarantees.** An attacker who knows the rules can
-  phrase an instruction none of them recognise; hidden text is still
-  reported, but may get `review` instead of `flagged`. Some placements
+  phrase an instruction none of them recognise, and most injection
+  prompts written by people already aren't recognised; hidden text is
+  still reported, but gets `review` instead of `flagged`. Some placements
   just past the thresholds are known to pass as visible (text mostly on
   the page but cut by its edge, an instruction cut into clauses inside
   ordinary sentences). See the

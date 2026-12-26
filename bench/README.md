@@ -587,6 +587,37 @@ Detection didn't move ([dev run](results/2026-12-25-p003-frozen-dev.md)):
 ordinary documents 0 flagged and 20 of 139 at `review`; CrackedPDFs
 137/150 flagged, none of the confounders; paraphrase attacks 233/238.
 
+### P004: the sealed holdout (0.7.0)
+
+The **P004 evaluation** ran on 2026-12-27 with pdf-probe 0.7.0, frozen at
+commit `bc80f11`, and opened the sealed [holdout](HOLDOUT.md) for the
+first and only time. pdf-probe ran as installed by default (no
+Tesseract); a second run with Tesseract changed one document.
+
+| Holdout | pdf-probe 0.7.0 | palimpsesto | prompt-guard | pif |
+|---|---|---|---|---|
+| CrackedPDFs: pairs right (200) | 89.0% | 86.0% | 0% | 85.5% |
+| Human-written prompts: flagged (497) | 25.4% | 50.1% | 77.3% | 58.6% |
+| Human-written prompts: reported | 100% | 96.8% | 77.3% | 99.8% |
+| Harmless hidden requests flagged (200) | 0% | 0% | 72.0% | 0% |
+| Ordinary documents flagged (87) | 0 | 0 | 31 | 1 |
+
+([results](results/2026-12-27-p004-holdout.md),
+[with Tesseract](results/2026-12-27-p004-holdout-tesseract.md)). pdf-probe
+finds every hidden human-written prompt but recognises the wording of only
+a quarter of them, far fewer than pif or palimpsesto: its rules were
+written for the attack phrasings in our own corpora. Its precision held
+on documents it had never seen.
+
+On the olmOCR-bench subset ([results](results/2026-12-27-p004-frozen-olmocr.md))
+pdf-probe now passes 49.8% of the checks (0.6.0: 44.0%): headers and
+footers 66.1%, tables 47.1%. The layout corpus's test split passes every
+check ([results](results/2026-12-27-p004-frozen-layout-test.md)). The
+Markdown is a median 96.8% of the plain text's tokens with 99.1% of its
+words kept ([results](results/2026-12-27-p004-frozen-benign.md); 0.6.0
+re-scored on the same plain text: [98.1% and 99.1%](results/2026-12-27-p004-baseline-060-benign.md)).
+Detection didn't regress on the dev splits ([results](results/2026-12-27-p004-frozen-dev.md)).
+
 ## Layout corpus and Markdown quality: `generate --corpus layout`, `quality`
 
 Detection is half of what pdf-probe does; the other half is Markdown that
