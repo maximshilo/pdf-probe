@@ -33,7 +33,7 @@ COMPOUND_TAILS = frozenset("""
     aware based centric class critical dependent driven effective efficient
     ended focused friendly independent intensive known level making minded
     oriented party quality range ready related scale sensitive sized
-    specific term
+    specific term traffic
     """.split())
 """Second halves: "data-driven", "high-quality", "large-scale", "well-known"."""
 

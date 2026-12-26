@@ -160,3 +160,74 @@ def test_rows_drawn_as_one_text_object_become_table_rows(tmp_path: Path) -> None
     assert result.content is not None
     assert "| Structure | Inspected | Cost |" in result.content
     assert "| Arch | 17 | 710,000 |" in result.content
+
+
+def _booktabs(rows: list[list[str]], *, size: float = 7.5, divided: bool = False):  # type: ignore[no-untyped-def]
+    """A paper table: rules above, under the header and at the bottom, the
+    body in a smaller font than the page's 10 pt text, rows 1.25 apart."""
+    xs = [72.0, 232.0, 322.0, 412.0]
+    leading = size * 1.25
+    top = 600.0
+    lines = []
+    for r, row in enumerate(rows):
+        y = top - (r + 1) * leading - (size * 0.6 if r else 0)
+        lines += [_fragment(cell, x, y, size) for cell, x in zip(row, xs, strict=True)]
+    mid = top - leading - size * 0.5
+    bottom = top - (len(rows) + 1) * leading - size
+    rules = [_rule(72, top, 500, top + 0.5), _rule(72, bottom, 500, bottom + 0.5)]
+    if divided:
+        rules += [_rule(72, mid, 300, mid + 0.5), _rule(308, mid, 500, mid + 0.5)]
+        rules.append(_rule(304, bottom, 304.5, top))
+    else:
+        rules.append(_rule(72, mid, 500, mid + 0.5))
+    return lines, rules
+
+
+BODY = [["Structure", "Inspected", "Defects", "Cost"]] + [
+    [name, str(10 + n), str(n), f"{100 + n},000"]
+    for n, name in enumerate(
+        [
+            "Canal arch",
+            "Station crossing",
+            "Market underpass",
+            "River lane",
+            "Eastern viaduct",
+            "Mill footbridge",
+            "Town bridge",
+            "Old ford",
+        ]
+    )
+]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("divided", [False, True])
+def test_a_long_booktabs_table_in_small_print(divided: bool) -> None:
+    # The bottom rule is far below the header rule (more than six text sizes),
+    # the rows are closer than the page's text, and in one variant a vertical
+    # rule breaks the header rule between two column groups.
+    lines, rules = _booktabs(BODY, divided=divided)
+    tables, rest = find_tables(lines, rules, 10.0)
+    assert len(tables) == 1 and rest == []
+    assert tables[0].rows == tuple(tuple(row) for row in BODY)
+
+
+@pytest.mark.unit
+def test_rules_around_a_chart_dont_make_a_table() -> None:
+    # A figure framed by rules, its axis labels in columns beside a caption:
+    # the plotted series (a large path) says it is a drawing.
+    lines, rules = _booktabs(BODY)
+    series = PageObject("path", BBox(120, 520, 480, 590), 0, None, False)
+    tables, _ = find_tables(lines, rules[:2] + [series], 10.0)
+    assert tables == [] or all(t.kind != "ruled" for t in tables)
+
+
+@pytest.mark.unit
+def test_prose_beside_axis_labels_isnt_a_whitespace_table() -> None:
+    rows = [
+        ["7", "14", "the upper end of its historical distribution"],
+        ["6", "12", "(figure 3.3). Implied stock price volatility for"],
+        ["5", "10", "the index, captured by the measure, rebounded"],
+    ]
+    lines = _grid_rows(rows, [72, 100, 160], 600)
+    assert find_tables(lines, [], 10.0)[0] == []

@@ -42,8 +42,19 @@ from pdf_probe.model import BBox, PageObject
 # A path this thin (points) and at least this long is a rule.
 RULE_THICKNESS = 2.5
 MIN_RULE = 8.0
-# Horizontal rules of one table are at most this many text sizes apart.
+# Horizontal rules of one table are at most this many text sizes apart,
+# or up to MAX_BODY_HEIGHT when the text between them is shaped like a
+# table's body (a paper table's rule under its header and the bottom rule):
+# most rows with two cells or more, mostly short, and rules of about the
+# same width.
 MAX_ROW_HEIGHT = 6.0
+MAX_BODY_HEIGHT = 60.0
+BODY_MULTI_CELL = 0.6
+BODY_CELL_CHARS = 30
+BODY_PROSE_CHARS = 60
+SAME_WIDTH = 0.9
+# A path at least this many text sizes wide and high is a drawing.
+DRAWING_SIZE = 3.0
 MAX_COLUMNS = 50
 # Cells of a ruled table are split at gaps this many text sizes wide, and a
 # column boundary needs this share of the rows to leave it free.
@@ -52,6 +63,9 @@ COLUMN_VOTES = 0.7
 # Horizontal rules mark the rows when there are at least this many rows'
 # worth of them.
 GRID_RULES = 0.75
+# A band between rules is split into its text lines when each fills this
+# share of the columns.
+BAND_ROW_SHARE = 0.75
 MAX_EMPTY_RULED = 0.5
 MAX_EMPTY_WHITESPACE = 0.3
 # Whitespace tables: rows at most this many text sizes apart, cells short.
@@ -82,7 +96,7 @@ def find_tables(
     """The page's tables, and the fragments that aren't in one."""
     tables: list[Table] = []
     remaining = list(fragments)
-    for region in _ruled_regions(objects, size):
+    for region in _ruled_regions(objects, size, fragments):
         table = _ruled_table(region, remaining, objects, size)
         if table is not None:
             tables.append(table)
@@ -120,12 +134,21 @@ def _rules(objects: Sequence[PageObject]) -> tuple[list[_Rule], list[_Rule]]:
     return _merge(horizontal), _merge(vertical)
 
 
+# Collinear rules this close become one (a rule broken where a vertical
+# rule crosses it, or drawn cell by cell).
+MERGE_GAP = 12.0
+
+
 def _merge(rules: list[_Rule]) -> list[_Rule]:
-    """Collinear rules that touch or overlap become one."""
+    """Collinear rules that touch, overlap or nearly meet become one."""
     merged: list[_Rule] = []
     for rule in sorted(rules, key=lambda r: (round(r.position), r.start)):
         last = merged[-1] if merged else None
-        if last and abs(last.position - rule.position) <= 1.0 and rule.start <= last.end + 2:
+        if (
+            last
+            and abs(last.position - rule.position) <= 1.0
+            and rule.start <= last.end + MERGE_GAP
+        ):
             merged[-1] = _Rule(last.position, last.start, max(last.end, rule.end))
         else:
             merged.append(rule)
@@ -139,21 +162,73 @@ def _overlap(a: _Rule, b: _Rule) -> float:
     return max(0.0, min(a.end, b.end) - max(a.start, b.start)) / shorter
 
 
-def _ruled_regions(objects: Sequence[PageObject], size: float) -> list[list[_Rule]]:
+def _ruled_regions(
+    objects: Sequence[PageObject], size: float, fragments: Sequence[Line] = ()
+) -> list[list[_Rule]]:
     """Groups of horizontal rules that outline one table, top to bottom."""
     horizontal, _ = _rules(objects)
     regions: list[list[_Rule]] = []
     for rule in sorted(horizontal, key=lambda r: -r.position):
         region = regions[-1] if regions else None
-        if (
-            region
-            and region[-1].position - rule.position <= MAX_ROW_HEIGHT * size
-            and _overlap(region[-1], rule) >= 0.6
-        ):
-            region.append(rule)
-        else:
-            regions.append([rule])
+        if region and _overlap(region[-1], rule) >= 0.6:
+            gap = region[-1].position - rule.position
+            if gap <= MAX_ROW_HEIGHT * size or (
+                gap <= MAX_BODY_HEIGHT * size
+                and _same_width(region[-1], rule)
+                and _body_between(region[-1], rule, fragments, size)
+                and not _drawing_between(region[-1], rule, objects, size)
+            ):
+                region.append(rule)
+                continue
+        regions.append([rule])
     return [region for region in regions if len(region) >= 2]
+
+
+def _same_width(a: _Rule, b: _Rule) -> bool:
+    wider = max(a.end - a.start, b.end - b.start)
+    return wider > 0 and min(a.end - a.start, b.end - b.start) >= SAME_WIDTH * wider
+
+
+def _drawing_between(
+    upper: _Rule, lower: _Rule, objects: Sequence[PageObject], size: float
+) -> bool:
+    """Whether a drawing (a chart's plotted series, a diagram) lies between
+    two rules: a large path that isn't a rule or a background box. A
+    figure framed by rules isn't a table, however its labels line up."""
+    box = BBox(
+        min(upper.start, lower.start), lower.position, max(upper.end, lower.end), upper.position
+    )
+    for obj in objects:
+        if obj.kind != "path" or obj.bbox.intersection(box) is None:
+            continue
+        large = obj.bbox.width >= DRAWING_SIZE * size and obj.bbox.height >= DRAWING_SIZE * size
+        if large and box.overlap_fraction(obj.bbox) < 0.9:
+            return True
+    return False
+
+
+def _body_between(upper: _Rule, lower: _Rule, fragments: Sequence[Line], size: float) -> bool:
+    """Whether the text between two rules looks like a table's body."""
+    box = BBox(
+        min(upper.start, lower.start), lower.position, max(upper.end, lower.end), upper.position
+    )
+    inside = [f for f in fragments if _centre_in(f, box)]
+    if not inside:
+        return False
+    cells = split_fragments([span for f in inside for span in f.spans], size, CELL_GAP)
+    rows = _rows_by_baseline(cells, size)
+    if len(rows) < 2:
+        return False
+    multi = sum(1 for row in rows if len(row) >= 2)
+    lengths = sorted(len(cell.text.strip()) for cell in cells)
+    # A sentence across the whole width is prose between two tables or
+    # boxes, not a row of this one.
+    prose = any(len(row) == 1 and len(row[0].text.strip()) > BODY_PROSE_CHARS for row in rows)
+    return (
+        not prose
+        and multi >= BODY_MULTI_CELL * len(rows)
+        and lengths[len(lengths) // 2] <= BODY_CELL_CHARS
+    )
 
 
 def _ruled_table(
@@ -177,9 +252,12 @@ def _ruled_table(
         if left + 2 < rule.position < right - 2
         and min(rule.end, top) - max(rule.start, bottom) >= 0.5 * height
     )
-    baseline_rows = _rows_by_baseline(cells, size)
-    if not columns:
-        columns = _voted_columns(baseline_rows, size)
+    baseline_rows = _rows_by_baseline(cells, size, own_size=True)
+    if len(columns) <= 1:
+        # No vertical rules, or one dividing two groups of columns (a full
+        # grid is ruled throughout): the gaps most rows share are columns.
+        voted = _voted_columns(baseline_rows, size)
+        columns = sorted(columns + [x for x in voted if all(abs(x - c) > size for c in columns)])
     if not columns or len(columns) + 1 > MAX_COLUMNS:
         return None
     bands = [rule.position for rule in region]
@@ -188,12 +266,22 @@ def _ruled_table(
     rows = baseline_rows
     if len(bands) - 1 >= GRID_RULES * len(baseline_rows):
         rows = _rows_between(cells, bands) or baseline_rows
+        rows = [part for row in rows for part in _split_band(row, columns, size)]
     if len(rows) < 2 and len(region) < 3:
         return None
-    grid = _grid(rows, columns)
-    if len(grid) < 2 or _empty_share(grid) > MAX_EMPTY_RULED:
+    grid = _without_empty_columns(_grid(rows, columns))
+    if len(grid) < 2 or len(grid[0]) < 2 or _empty_share(grid) > MAX_EMPTY_RULED:
         return None
     return Table(box, grid, tuple(inside), "ruled")
+
+
+def _without_empty_columns(grid: Sequence[Sequence[str]]) -> tuple[tuple[str, ...], ...]:
+    """The grid without columns that no row has text in (two boundaries on
+    either side of one gap)."""
+    if not grid:
+        return ()
+    keep = [c for c in range(len(grid[0])) if any(c < len(row) and row[c] for row in grid)]
+    return tuple(tuple(row[c] for c in keep if c < len(row)) for row in grid)
 
 
 def _centre_in(fragment: Line, box: BBox) -> bool:
@@ -246,10 +334,32 @@ def _rows_between(fragments: Sequence[Line], bands: Sequence[float]) -> list[lis
     return rows
 
 
-def _rows_by_baseline(fragments: Sequence[Line], size: float) -> list[list[Line]]:
+def _split_band(row: Sequence[Line], columns: Sequence[float], size: float) -> list[list[Line]]:
+    """A band between two rules, as several rows when its text lines each
+    fill most of the columns (rules every few rows), else as one row (a
+    cell's text wrapped over lines)."""
+    lines = _rows_by_baseline(row, size)
+    if len(lines) < 2:
+        return [list(row)]
+
+    def filled(line: Sequence[Line]) -> int:
+        return len({sum(1 for c in columns if (f.bbox.x0 + f.bbox.x1) / 2 > c) for f in line})
+
+    if all(filled(line) >= BAND_ROW_SHARE * (len(columns) + 1) for line in lines):
+        return [list(line) for line in lines]
+    return [list(row)]
+
+
+def _rows_by_baseline(
+    fragments: Sequence[Line], size: float, own_size: bool = False
+) -> list[list[Line]]:
     rows: list[list[Line]] = []
     for fragment in sorted(fragments, key=lambda f: (-f.baseline, f.bbox.x0)):
-        if rows and abs(rows[-1][0].baseline - fragment.baseline) <= 0.7 * size:
+        # Ruled tables are often set smaller than the body text: their rows
+        # are as close as their own text, not the page's.
+        local = max(fragment.size, rows[-1][0].size) if rows else size
+        near = 0.7 * min(size, local)
+        if rows and abs(rows[-1][0].baseline - fragment.baseline) <= near:
             rows[-1].append(fragment)
         else:
             rows.append([fragment])
@@ -360,6 +470,13 @@ def _whitespace_table(
     by_column = list(zip(*grid, strict=True))
     for column in by_column:
         filled = [cell for cell in column if cell]
+        if (
+            filled
+            and statistics.median(len(cell) for cell in filled) > MAX_CELL_CHARS
+            and sum(not cell[0].isupper() and not cell[0].isdigit() for cell in filled)
+            > MAX_LOWERCASE_STARTS * len(filled)
+        ):
+            return None  # running prose beside short labels (a chart's axis)
         if (
             filled
             and sum(cell.endswith(":") for cell in filled[1:])

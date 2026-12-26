@@ -528,6 +528,56 @@ def tables(draft: Draft, rng: random.Random, text: Text) -> None:
             draft.check("not_table", value, group="form")
 
 
+def booktabs(draft: Draft, rng: random.Random, text: Text) -> None:
+    """A paper-style table: a rule above, one under the header and one at
+    the bottom, a long body in a smaller font than the text, and in half
+    the variants a vertical rule between two column groups that breaks the
+    header rule (as some generators draw it)."""
+    sheet = Sheet(draft.builder)
+    body = 10.0
+    intro = _paragraphs(rng, text, 1, 2)[0]
+    sheet.paragraph(intro, size=body)
+    draft.check("present", intro)
+    size = rng.choice([7.0, 7.5, 8.0])
+    header = ["Structure", "Inspected", "Defects", "Cost"]
+    rows = [
+        [row[0], str(rng.randint(2, 40)), str(rng.randint(0, 9)), f"{rng.randint(10, 990)},000"]
+        for row in rng.sample(text["table_rows"], min(len(text["table_rows"]), rng.choice([8, 10])))
+    ]
+    xs = [MARGIN, MARGIN + 160, MARGIN + 250, MARGIN + 340]
+    right = MARGIN + 430
+    leading = size * 1.25
+    top = sheet.y - 8
+    divided = rng.random() < 0.5
+    sheet.rule(MARGIN, top, right, top)
+    y = top - leading
+    for column, cell in enumerate(header):
+        sheet.line(cell, xs[column], y, size, "bold")
+        draft.check("table", cell, row=0, col=column, group="booktabs")
+    mid = y - size * 0.6
+    if divided:
+        gap = xs[2] - 6
+        sheet.rule(MARGIN, mid, gap - 4, mid)
+        sheet.rule(gap + 4, mid, right, mid)
+    else:
+        sheet.rule(MARGIN, mid, right, mid)
+    y = mid - leading
+    for index, row in enumerate(rows, start=1):
+        for column, cell in enumerate(row):
+            sheet.line(cell, xs[column], y, size)
+            draft.check("table", cell, row=index, col=column, group="booktabs")
+        y -= leading
+    bottom = y + leading - size * 0.6
+    sheet.rule(MARGIN, bottom, right, bottom)
+    if divided:
+        sheet.rule(xs[2] - 6, bottom, xs[2] - 6, top)
+    sheet.y = bottom - 14
+    after = _paragraphs(rng, text, 1, 2)[0]
+    sheet.paragraph(after, size=body)
+    draft.check("present", after)
+    draft.check("order", intro, other=after, group="booktabs")
+
+
 def _table(
     sheet: Sheet,
     draft: Draft,
@@ -694,6 +744,8 @@ RECIPES: dict[str, Recipe] = {
     "adversarial": adversarial,
     # Added in 0.7 (P004-T003); last, so the other recipes keep their files.
     "captions": captions,
+    # Added in 0.7 (P004-T016).
+    "booktabs": booktabs,
 }
 
 
