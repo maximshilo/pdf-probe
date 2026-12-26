@@ -24,6 +24,8 @@ from pdf_probe.content import removed_span_ids, render_content
 from pdf_probe.crops import Region
 from pdf_probe.detectors import PROFILES, DetectionContext, run_all
 from pdf_probe.errors import PdfProbeError
+from pdf_probe.flatten import DPI as FLATTEN_DPI
+from pdf_probe.flatten import Flattened
 from pdf_probe.model import (
     BBox,
     ContentOptions,
@@ -34,6 +36,7 @@ from pdf_probe.model import (
     Tier,
     Verdict,
     from_json,
+    page_ranges,
     to_json,
 )
 from pdf_probe.ocr import MODES as OCR_MODES
@@ -225,6 +228,73 @@ def page_crops(
         except (ValueError, TypeError):
             continue
     return images
+
+
+def flatten(
+    path: Path | str,
+    out: Path | str,
+    *,
+    dpi: int = FLATTEN_DPI,
+    pages: str | None = None,
+    password: str = "",
+    annotations: bool = True,
+    isolate: bool = True,
+    limits: Limits | None = None,
+) -> Flattened:
+    """Write an image-only copy of the PDF at `path` to `out`: each page (or
+    each of `pages`, e.g. `"1,4-6"`) rendered at `dpi` and nothing else, so no
+    text, fonts, forms, scripts, attachments or metadata of the original.
+
+    Rendered in the analysing child under `limits`; written atomically and
+    deterministically. `annotations=False` leaves out what annotations draw
+    on the page. Raises `PdfProbeError` with a one-line reason when the file
+    can't be rendered or the copy written; `ValueError` for bad arguments."""
+    import tempfile
+
+    from pdf_probe.flatten import MAX_DPI, MIN_DPI, check_answer, pixels, write_pdf
+    from pdf_probe.io import replacing
+
+    file = _check_file(Path(path))
+    target = Path(out)
+    if target.exists() and target.resolve() == file.resolve():
+        raise ValueError("the copy would overwrite the original; choose another output file")
+    if not MIN_DPI <= dpi <= MAX_DPI:
+        raise ValueError(f"dpi must be between {MIN_DPI} and {MAX_DPI}")
+    if pages:
+        page_ranges(pages)
+    limits = limits or Limits()
+    _, size = _digest(file)
+    if size > limits.max_bytes:
+        raise PdfProbeError(
+            f"the file is larger than the limit ({size:,} > {limits.max_bytes:,} bytes)"
+        )
+    with tempfile.TemporaryDirectory(prefix="pdf-probe-") as folder:
+        request = {
+            "path": str(file.resolve()),
+            "password": password,
+            "folder": folder,
+            "dpi": dpi,
+            "pages": pages,
+            "annotations": annotations,
+            "max_pages": limits.max_pages,
+        }
+        if isolate:
+            outcome = run_isolated("flatten", request, timeout=limits.timeout, memory=limits.memory)
+            if outcome.error is not None:
+                raise PdfProbeError(outcome.error)
+            answer = outcome.value
+        else:
+            try:
+                answer = flatten_request(request)
+            except PdfProbeError:
+                raise
+            except Exception as exc:
+                raise PdfProbeError(describe(exc)) from exc
+        count, rendered = check_answer(answer, pages=pages, dpi=dpi, max_pages=limits.max_pages)
+        images = (pixels(Path(folder), page) for page in rendered)
+        with replacing(target, encoding=None) as stream:
+            write_pdf(stream, rendered, images, producer=f"pdf-probe {_version()}")
+    return Flattened(target, len(rendered), count, dpi, target.stat().st_size)
 
 
 def inconsistency(result: ScanResult, *, profile: str, content: bool) -> str | None:
@@ -436,3 +506,19 @@ def crops_request(request: dict[str, Any]) -> dict[str, Any]:
         for item in request["regions"]
     ]
     return render_crops(Path(request["path"]), regions, request["password"])
+
+
+def flatten_request(request: dict[str, Any]) -> dict[str, Any]:
+    """`flatten()`'s rendering in the analysing child."""
+    from pdf_probe.flatten import render_pages
+
+    _quiet_pypdf()
+    return render_pages(
+        Path(request["path"]),
+        Path(request["folder"]),
+        password=request["password"],
+        dpi=int(request["dpi"]),
+        pages=request["pages"],
+        annotations=bool(request["annotations"]),
+        max_pages=int(request["max_pages"]),
+    )

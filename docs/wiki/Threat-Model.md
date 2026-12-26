@@ -68,6 +68,12 @@ These hold by design and are tested.
   read-only filesystem and a non-root user around all of it.
 - **Nothing leaves the machine.** pdf-probe makes no network requests and
   never runs the document's scripts.
+- **Flattened copies are only pictures.** `pdf-probe flatten` writes each
+  page as one image and nothing else (no text, fonts, annotations, forms,
+  scripts, attachments or the original's metadata). The writer is
+  pdf-probe's own, in the parent process, and it checks every image the
+  analysis process sends: a hijacked analysis can change what the
+  pictures show, but can't add anything else to the copy.
 - **Integrations fail closed too.** The MCP server reads only the
   directories you allow, refuses to hand over hidden text unmarked, and
   returns an error instead of content for a file it can't analyse. The
@@ -125,7 +131,9 @@ These hold by design and are tested.
 
 ## Using it well
 
-- Give agents pdf-probe's Markdown, never the PDF.
+- Give agents pdf-probe's Markdown, never the PDF. When a person needs
+  a document pdf-probe quarantined or flagged, give them a flattened
+  copy (`pdf-probe flatten`).
 - Act on the verdict: the default `--fail-on flagged` stops the worst;
   `--fail-on review` sends anything unusual to a person.
 - Keep the agent's permissions narrow: what it can do is what an

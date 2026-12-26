@@ -127,6 +127,45 @@ text (metadata, annotations, form fields, bookmarks, attachments,
 alternate descriptions); and active content. Useful for understanding a
 finding, or for a [false-positive report](https://github.com/maximshilo/pdf-probe/issues/new?template=false_positive.yml).
 
+### `flatten`
+
+```bash
+pdf-probe flatten report.pdf -o report-flat.pdf             # every page, 150 dpi
+pdf-probe flatten report.pdf -o print.pdf --dpi 300 --pages 1-4
+```
+
+```console
+$ pdf-probe flatten invoice.pdf -o invoice-flat.pdf
+Wrote invoice-flat.pdf: 1 page as pictures at 150 dpi, 11 KB, with no text, scripts or metadata of the original.
+invoice-flat.pdf
+```
+
+Writes a copy in which each page is only a picture of itself, as a viewer
+shows it. No text, fonts, annotations, forms, scripts, attachments,
+bookmarks or metadata of the original survive (the copy's only metadata
+is `Producer: pdf-probe X.Y.Z`), so hidden text can't either: it leaves
+no ink. Use it for a document you don't trust, such as one that was
+quarantined, that a person still needs to read, print or pass on.
+
+- The pages are rendered in the isolated analysis process, under the
+  same limits as a scan (`--timeout`, size, pages, memory). The copy is
+  written only when every page rendered; on any failure nothing is
+  written and the exit code is `3`.
+- What annotations show on the page (a stamp, a filled-in form field) is
+  drawn, as a viewer draws it; `--no-annotations` leaves it out. Nothing
+  in the document runs: forms aren't started and there is no JavaScript
+  engine.
+- `--dpi` (36 to 600, default 150) sets the resolution; pages larger
+  than about A0 are drawn at a lower one. Page sizes stay those of the
+  original. Pages are stored losslessly (in gray when they are black and
+  white), except pages that are mostly photograph or scan, which are
+  stored as JPEG when that is under a third of the size. The copy is the
+  same bytes every time for the same input and options.
+- The copy has no text layer: it can't be searched, and agents get
+  nothing from it. Give agents the Markdown from `scan`; the MCP server
+  doesn't offer `flatten`.
+- `-o` is required and never the original.
+
 ### Writing rules
 
 ```toml
@@ -170,4 +209,8 @@ your application already sandboxes pdf-probe: it runs the analysis in
 your process, without the timeout and memory limit.
 
 `pdf_probe.inspect(path)` returns the document model (`Document`).
+`pdf_probe.flatten(path, out, dpi=150, pages=None, password="",
+annotations=True)` writes the image-only copy and returns a `Flattened`
+(`pages`, `page_count`, `dpi`, `bytes`); it raises `PdfProbeError` when
+the file can't be rendered or the copy written.
 `pdf_probe.__version__` gives the installed version.
