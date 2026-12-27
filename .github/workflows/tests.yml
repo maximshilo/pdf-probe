@@ -38,6 +38,9 @@ jobs:
   test:
     name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
+    # A run takes 3-6 minutes; a hang should fail the job, not hold it for
+    # GitHub's default of six hours.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

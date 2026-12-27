@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- When Tesseract is reached through a wrapper script (a `.cmd` or `.bat` file on Windows, or a shell script), a check that runs too long or floods its output now stops the program the wrapper started too, instead of waiting on it for ever.
+
 ## [0.7.0] - 2026-12-27
 
 Depth and hardening. With [Tesseract](https://github.com/tesseract-ocr/tesseract) installed (optional), pdf-probe checks invisible OCR layers against the image under them, catches fonts whose glyphs show other words than they extract as, and with `--ocr on` reads pages that are only pictures of text into the Markdown. Most text placed just past the detection thresholds (barely legible, cut by the page edge, spread over several pages) is now caught, and the known remaining gaps are documented. `pdf-probe flatten` writes an image-only copy of a document for people. The new container image runs pdf-probe without network access on a read-only filesystem. Releases come with checksums, an SBOM and reproducible builds. The JSON result stays schema 2 and the Markdown's page markers are unchanged (a page read with OCR starts with `<!-- page N (ocr) -->`); `pdf-probe doctor` shows whether OCR is available.
