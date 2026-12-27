@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import shutil
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -39,9 +40,11 @@ CRASHES = "sys.stdin.buffer.read()\nsys.exit(3)"
 FLOODS = "while True:\n    sys.stdout.write('x' * 65536)"
 
 
-def fake_tesseract(folder: Path, behaviour: str) -> Path:
+def fake_tesseract(folder: Path, behaviour: str, *, replace_shell: bool = True) -> Path:
     """A fake `tesseract`: answers --version and --list-langs, and runs
-    `behaviour` (Python) for an OCR call."""
+    `behaviour` (Python) for an OCR call. On Windows it is a `.cmd` file, so
+    `cmd.exe` runs Python as a child; elsewhere a shell script that `exec`s
+    Python, unless `replace_shell` is False (the Windows shape)."""
     program = folder / "fake_tesseract.py"
     program.write_text(
         "import sys\n"
@@ -57,8 +60,9 @@ def fake_tesseract(folder: Path, behaviour: str) -> Path:
         wrapper.write_text(f'@"{sys.executable}" "{program}" %*\n', encoding="utf-8")
     else:
         wrapper = folder / "tesseract"
+        run = "exec " if replace_shell else ""
         wrapper.write_text(
-            f'#!/bin/sh\nexec "{sys.executable}" "{program}" "$@"\n', encoding="utf-8"
+            f'#!/bin/sh\n{run}"{sys.executable}" "{program}" "$@"\n', encoding="utf-8"
         )
         wrapper.chmod(0o755)
     return wrapper
@@ -229,3 +233,32 @@ def test_tesseract_gets_only_the_environment_it_needs(monkeypatch: pytest.Monkey
     assert seen["OMP_THREAD_LIMIT"] == "1" and "PATH" in seen
     assert "SECRET_TOKEN" not in seen
     assert set(seen) <= {"OMP_THREAD_LIMIT", "PATH", "TESSDATA_PREFIX", "SYSTEMROOT", "LANG"}
+
+
+@pytest.mark.parametrize(
+    ("behaviour", "message"), [(HANGS, "took longer than"), (FLOODS, "more output")]
+)
+def test_a_wrapper_whose_child_outlives_it_is_stopped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, behaviour: str, message: str
+) -> None:
+    # The wrapper starts Tesseract as a child instead of becoming it (a
+    # Windows .cmd always does): stopping only the wrapper would leave the
+    # child holding the output pipe, and reading it would never end.
+    monkeypatch.setenv(ocr.ENV_VAR, str(fake_tesseract(tmp_path, behaviour, replace_shell=False)))
+    engine = ocr.find()
+    assert engine is not None
+    outcome: list[BaseException] = []
+
+    def read() -> None:
+        try:
+            ocr.recognise(engine, Image.new("L", (40, 20), 255), timeout=2)
+        except BaseException as exc:  # noqa: BLE001 - reported to the test thread
+            outcome.append(exc)
+
+    worker = threading.Thread(target=read, daemon=True)
+    started = time.monotonic()
+    worker.start()
+    worker.join(30)
+    assert not worker.is_alive(), "reading Tesseract's output never ended"
+    assert time.monotonic() - started < 20
+    assert outcome and isinstance(outcome[0], ocr.OcrError) and message in str(outcome[0])
