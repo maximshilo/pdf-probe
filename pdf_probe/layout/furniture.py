@@ -67,6 +67,14 @@ MAX_HEADER_CHARS = 100
 MAX_APART_CHARS = 160
 MAX_APART_SIZE = 1.1
 MIN_APART_GAP = 1.5
+MIN_PHONE_DIGITS = 9
+"""Digits a phone number has at least: page ranges ("1234-1256") and ISSNs
+have eight."""
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_PHONE = re.compile(
+    r"(?<![\w./])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{1,4}\)[\s.-]?)?\d{1,4}(?:[\s.-]\d{1,4}){1,5}(?![\w/])"
+)
+_DIGITS_ONLY = re.compile(r"\D")
 _ROMAN = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100, "d": 500, "m": 1000}
 
 
@@ -123,8 +131,8 @@ def _standing_apart(
 ) -> set[int]:
     """The ids of band lines on a one-page document that stand apart: walking
     in from the page's edge, the lines before the first clear gap, if that
-    gap comes inside the band and every line before it is short and no
-    larger than the body text."""
+    gap comes inside the band, every line before it is short and no larger
+    than the body text, and none gives contact details."""
     lines = [
         line
         for _, blocks in pages
@@ -149,7 +157,11 @@ def _standing_apart(
                 if gap >= MIN_APART_GAP * size:
                     # Only with body text beyond the gap: the only text on a
                     # page is never furniture.
-                    if id(line) not in bands and all(_apart(m, size) for m in group):
+                    if (
+                        id(line) not in bands
+                        and all(_apart(m, size) for m in group)
+                        and not any(_contact(m.text) for m in group)
+                    ):
                         found.update(id(member) for member in group)
                     break
             if bands.get(id(line)) != band:
@@ -160,6 +172,17 @@ def _standing_apart(
                 inner if edge is None else (min(edge, inner) if band == "top" else max(edge, inner))
             )
     return found
+
+
+def _contact(text: str) -> bool:
+    """Whether a line gives an email address or a phone number: on a one-page
+    document, a letterhead or an invoice's footer says who sent it, which
+    a running head or a copyright line never does."""
+    if _EMAIL.search(text):
+        return True
+    return any(
+        len(_DIGITS_ONLY.sub("", m.group())) >= MIN_PHONE_DIGITS for m in _PHONE.finditer(text)
+    )
 
 
 def _apart(line: Line, size: float) -> bool:
