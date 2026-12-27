@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: maximshilo/pdf-probe@v0.7.1
+      - uses: maximshilo/pdf-probe@v0.7.2
         with:
           paths: docs papers      # whitespace-separated; directories are searched for *.pdf
           fail-on: flagged        # review, flagged or never
@@ -49,7 +49,7 @@ details.
 ```yaml
 repos:
   - repo: https://github.com/maximshilo/pdf-probe
-    rev: v0.7.1
+    rev: v0.7.2
     hooks:
       - id: pdf-probe
         # args: [--fail-on, review]   # stricter
