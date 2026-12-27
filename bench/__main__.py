@@ -10,14 +10,16 @@ from pathlib import Path
 
 Handler = Callable[[argparse.Namespace], int]
 DEFAULT_GENERATE_OUT = Path(__file__).resolve().parent / ".cache" / "synthetic"
-FETCHABLE_CORPORA = (
-    "benign",
-    "crackedpdfs",
-    "realworld",
-    "holdout-benign",
-    "holdout-crackedpdfs",
-    "olmocr",
-)
+
+
+def _fetchable() -> tuple[str, ...]:
+    from bench import holdout
+
+    fetched = [name for name in holdout.corpus_names() if name not in holdout.GENERATED]
+    return ("benign", "crackedpdfs", "realworld", *fetched, "olmocr")
+
+
+FETCHABLE_CORPORA = _fetchable()
 
 
 def _names(kind: str, choices: Sequence[str]) -> Callable[[str], list[str]]:
@@ -297,21 +299,35 @@ def _is_row(row: object) -> bool:
 
 
 def _seal(args: argparse.Namespace) -> int:
-    from bench.holdout import LOCK, SealError, seal
+    from bench.holdout import LOCK, SealError, mark_seen, seal
 
-    if args.reseal and LOCK.exists():
-        print(
-            f"warning: resealing replaces {LOCK.name}; the holdout's history (bench/HOLDOUT.md) "
-            "must say why",
-            file=sys.stderr,
-        )
     try:
-        sealed = seal(reseal=args.reseal)
+        if args.mark_seen is not None:
+            seen = mark_seen(args.mark_seen, args.results)
+            print(
+                f"Round {args.mark_seen} marked seen (unsealed {seen.unsealed}) in {LOCK}; "
+                "log the run in bench/HOLDOUT.md",
+                file=sys.stderr,
+            )
+            return 0
+        if args.round is None:
+            print("bench seal: say which round to seal into (--round N)", file=sys.stderr)
+            return 2
+        if args.reseal:
+            print(
+                "warning: resealing re-pins changed manifests; bench/HOLDOUT.md must say why",
+                file=sys.stderr,
+            )
+        sealed = seal(round=args.round, reseal=args.reseal)
     except SealError as exc:
         print(f"bench seal: {exc}", file=sys.stderr)
         return 2
     total = sum(item.entries for item in sealed.values())
-    print(f"Sealed {len(sealed)} holdout manifest(s), {total} entries, in {LOCK}", file=sys.stderr)
+    print(
+        f"Sealed {len(sealed)} holdout manifest(s), {total} entries, in round {args.round} "
+        f"of {LOCK}",
+        file=sys.stderr,
+    )
     return 0
 
 
@@ -385,7 +401,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("run", "run detectors on corpora and write results"),
         ("report", "re-render a results JSON file as Markdown"),
         ("guard", "check pdf-probe's synthetic dev-split detection against bench/guard.toml"),
-        ("seal", "seal the holdout set: pin its manifests in bench/corpora/holdout.lock"),
+        ("seal", "seal a holdout round, or mark one seen (bench/corpora/holdout.lock)"),
         ("quality", "score converters' Markdown against the layout corpus's answer keys"),
         ("tokens", "measure pdf-probe's token estimate against o200k on ordinary documents"),
         ("comparison", "write docs/wiki/Comparison.md from bench/comparison.toml and results"),
@@ -435,8 +451,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     from bench import RESULTS_DIR
     from bench.adapters import ADAPTERS
-    from bench.holdout import NAMES as HOLDOUT_CORPORA
-    from bench.holdout import UNSEAL_FLAG
+    from bench.holdout import UNSEAL_FLAG, corpus_names
     from bench.runner import CORPORA, DEFAULT_TIMEOUT
 
     tools = subparsers["tools"]
@@ -447,11 +462,11 @@ def build_parser() -> argparse.ArgumentParser:
     run = subparsers["run"]
     run.add_argument(
         "--corpus",
-        type=_names("corpus", CORPORA + HOLDOUT_CORPORA),
+        type=_names("corpus", CORPORA + corpus_names()),
         default=["synthetic"],
         help=(
             f"comma-separated corpora: {', '.join(CORPORA)} (default: synthetic); "
-            f"the holdout corpora ({', '.join(HOLDOUT_CORPORA)}) need {UNSEAL_FLAG}"
+            f"the holdout corpora ({', '.join(corpus_names())}) need {UNSEAL_FLAG}"
         ),
     )
     run.add_argument(
@@ -500,7 +515,28 @@ def build_parser() -> argparse.ArgumentParser:
 
     seal = subparsers["seal"]
     seal.add_argument(
-        "--reseal", action="store_true", help="replace an existing lock (invalidates its history)"
+        "--round",
+        type=int,
+        help="pin every holdout manifest not yet in the lock into this round",
+    )
+    seal.add_argument(
+        "--reseal",
+        action="store_true",
+        help="re-pin manifests that changed since sealing (invalidates their round's history)",
+    )
+    seal.add_argument(
+        "--mark-seen",
+        type=int,
+        metavar="ROUND",
+        help="record that a published evaluation unsealed this round (D-024)",
+    )
+    seal.add_argument(
+        "--results",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="with --mark-seen: the results of that run, e.g. results/2026-12-27-p004-holdout "
+        "(repeatable)",
     )
     seal.set_defaults(handler=_seal)
 

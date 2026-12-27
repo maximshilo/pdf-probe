@@ -31,7 +31,7 @@ python -m bench --help
 | `run` | Run detectors on corpora and write results |
 | `report` | Re-render a results JSON file as Markdown |
 | `guard` | Check pdf-probe's detection against `bench/guard.toml` |
-| `seal` | Seal the holdout set (`bench/corpora/holdout.lock`) |
+| `seal` | Seal a holdout round, or mark one seen (`bench/corpora/holdout.lock`) |
 | `quality` | Score converters' Markdown against the layout corpus's answer keys |
 | `tokens` | Measure pdf-probe's token estimate against `o200k_base` (and `--fit` its weights) |
 | `comparison` | Write the wiki's comparison page from `bench/comparison.toml` and committed results |
@@ -394,22 +394,33 @@ is never used for tuning.
 
 The dev and test splits have been looked at: the dev splits while tuning,
 the P002 test splits through its review fixes. For numbers that can be
-published honestly, there is a separate **holdout** set (D-024), collected
-before P005's tuning from sources we didn't design, and sealed on
-2026-12-24 (1,184 documents). Its contents, how it
-was collected and the log of every unsealing are in
-[HOLDOUT.md](HOLDOUT.md).
+published honestly, there is a separate **holdout** set (D-024, D-041),
+collected in **rounds** from sources we didn't design. Each round is
+sealed before the work it measures and unsealed once, by that work's
+published evaluation; after that it is *seen*.
+
+- **Round 1:** sealed on 2026-12-24 before P005's tuning (1,184
+  documents); unsealed by P004's evaluation on 2026-12-27, so now seen.
+- **Round 2:** being collected for P007.
+
+Their contents, how they were collected and the log of every unsealing are
+in [HOLDOUT.md](HOLDOUT.md).
 
 - Holdout corpora have their own manifests, `bench/corpora/holdout-<name>.jsonl`,
   which hold only split `holdout` entries; no other manifest may hold one.
   Their files are cached in `bench/.cache/holdout/<name>/`.
-- `python -m bench seal` pins the manifests themselves in
-  `bench/corpora/holdout.lock`; a test fails if a sealed manifest changes.
+- `python -m bench seal --round N` pins new manifests in
+  `bench/corpora/holdout.lock`, leaving earlier rounds alone; a test fails
+  if a sealed manifest changes. `seal --mark-seen N --results <run>`
+  records the evaluation that unsealed a round.
 - `run` refuses holdout corpora and `--split holdout` unless given
   `--unseal-holdout`, and a run without `--split` leaves holdout entries
-  out. The guard never scans them.
+  out. The guard never scans them. Results record each holdout corpus's
+  round and whether it was already seen (then the numbers are post-hoc).
 - Fetching (`python -m bench fetch holdout-<name>`) is fine: it downloads
   and verifies files without scanning them.
+
+Round 1:
 
 | Corpus | Documents | How it's obtained |
 |--------|-----------|-------------------|

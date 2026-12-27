@@ -1,25 +1,38 @@
 # The holdout set
 
 A set of attack and ordinary PDFs kept **sealed** for published
-evaluations (decision D-024). pdf-probe's dev splits are used for tuning,
-and the P002 test splits were looked at during P002's review. Neither can
-give an unbiased number any more. The holdout can, as long as nobody tunes
-on it.
+evaluations (decisions D-024 and D-041). pdf-probe's dev splits are used
+for tuning, and the P002 test splits were looked at during P002's review.
+Neither can give an unbiased number any more. The holdout can, as long as
+nobody tunes on it.
+
+It comes in **rounds**. Each round is collected and sealed before the work
+it measures, and unsealed once, by that work's published evaluation.
+
+| Round | Sealed | Status | Measures |
+|-------|--------|--------|----------|
+| [1](#round-1-seen) | 2026-12-24 | seen (unsealed 2026-12-27, P004) | P005's wording and noise work, P003, P004 |
+| [2](#round-2) | not yet | being collected | P007's human-written wording work |
 
 ## Rules
 
 - **Never tune on it.** No rule, threshold or explanation may be derived
-  from holdout documents or their text. Curation is mechanical: hashes,
-  PDF signatures, page counts, and at most a yes/no check that a marker
-  string the source quotes is present.
+  from holdout documents or their text, in any round. Curation is
+  mechanical: hashes, PDF signatures, page counts, dataset labels, and
+  at most a yes/no check that a marker string the source quotes is
+  present.
 - **Unseal once per published evaluation.** Use a frozen configuration
   (the commit is recorded in the results) and publish the numbers as-is
   (D-011), good or bad.
-- **After an unsealing, it has been seen.** Like the P002 test splits, it
-  then counts as seen, and the next published evaluation needs fresh
-  documents.
-- **Log every unsealing** below: date, commit, who ran it, why, and the
-  results file.
+- **After an unsealing, the round has been seen.** Like the P002 test
+  splits, it then counts as seen, and the next published evaluation needs
+  a new round.
+- **A seen round may be run again, post-hoc.** Its numbers are labelled
+  post-hoc wherever they appear, and nothing is tuned on them. The runner
+  says so when it scans a seen round.
+- **Log every unsealing** in the round's log below: date, commit, who ran
+  it, why, and the results file. Then mark the round seen:
+  `python -m bench seal --mark-seen N --results results/<name>`.
 
 ## How it is sealed
 
@@ -27,13 +40,18 @@ on it.
   `bench/corpora/holdout-<name>.jsonl`, holding only split `holdout`
   entries, each pinned by SHA-256. No other manifest may contain a
   holdout entry.
-- `bench/corpora/holdout.lock`, written by `python -m bench seal`, pins
-  the manifests themselves. The test suite fails if a sealed manifest
-  changes, is removed, or a new one appears. Resealing needs `--reseal`
+- `bench/corpora/holdout.lock`, written by `python -m bench seal --round N`,
+  pins the manifests themselves, with the round each belongs to, each
+  round's seal date and status, and the runs that unsealed it. The test
+  suite fails if a sealed manifest changes, is removed, or a new one
+  appears without being sealed.
+- Sealing a new round leaves earlier rounds' pins alone. A seen round
+  takes no new manifests. Re-pinning a changed manifest needs `--reseal`
   and an entry in this file saying why.
 - `python -m bench run` refuses holdout corpora and `--split holdout`
-  without `--unseal-holdout`. A run without `--split` leaves holdout
-  entries out, and the regression guard never scans them.
+  without `--unseal-holdout`, and refuses holdout corpora that aren't in
+  the lock. A run without `--split` leaves holdout entries out, and the
+  regression guard never scans them.
 
 ## How to unseal
 
@@ -42,10 +60,16 @@ python -m bench fetch holdout-<name>        # for each fetched corpus
 python -m bench run --corpus holdout-<name>,... --unseal-holdout -j 8 --name <evaluation>
 ```
 
-The results record `"unsealed": true` and the lock's SHA-256. Append the
-run to the log below in the same commit as the results.
+The results record `"unsealed": true`, the lock's SHA-256, and the round
+and status of every holdout corpus scanned. Append the run to the round's
+log below in the same commit as the results.
 
-## Contents
+## Round 1 (seen)
+
+Sealed 2026-12-24, before P005's tuning; unsealed by P004's published
+evaluation on 2026-12-27. Now seen.
+
+### Contents
 
 | Corpus | Documents | Source | Licence |
 |--------|-----------|--------|---------|
@@ -114,7 +138,7 @@ run to the log below in the same commit as the results.
   (news reports and conference statements name no papers). The
   holdout therefore has no real-world positives.
 
-## Collection
+### Collection
 
 Collected on 2026-12-24 by Claude (Anthropic's model, working as pdf-probe's
 coding agent under the maintainer's delegation), during P005-T002 and
@@ -136,12 +160,18 @@ P005-T003, before any of P005's tuning.
 - **What never ran on it:** pdf-probe, its rules, and the competing
   detectors.
 
-## Unseal log
+### Unseal log
 
 | Date | Commit | By | Why | Results |
 |------|--------|----|-----|---------|
 | 2026-12-27 | `bc80f11` (pdf-probe 0.7.0) | Claude, under the maintainer's delegation (P004-T026) | P004's published evaluation: pdf-probe 0.7.0 as installed by default (no Tesseract: `PDF_PROBE_TESSERACT` pointed at a missing program), palimpsesto 0.1.1, prompt-guard 0.4.2 and pif 2.0.0, all three holdout corpora | `results/2026-12-27-p004-holdout` |
 | 2026-12-27 | `bc80f11` | Claude (P004-T026) | The same unsealing, second run: pdf-probe alone with Tesseract 5.5.6 installed (`--ocr auto`), to show what OCR changes | `results/2026-12-27-p004-holdout-tesseract` |
 
-After these runs the holdout counts as **seen**: the next published
-evaluation needs fresh documents (D-024).
+After these runs round 1 counts as **seen**: the next published
+evaluation needs a new round (D-024, D-041).
+
+## Round 2
+
+Being collected for P007 (human-written wording), before any of its rule
+changes. Contents, collection notes and the seal date are added by
+P007-T002 and P007-T003.
