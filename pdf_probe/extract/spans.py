@@ -120,6 +120,7 @@ def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
         spans: list[Span] = []
         objects: list[PageObject] = []
         handles: list[pdfium.PdfObject] = []
+        textless: list[tuple[pdfium.PdfObject, Matrix]] = []
         for z, (obj, to_page) in enumerate(_walk(page)):
             if obj.type == pdfium_c.FPDF_PAGEOBJ_TEXT:
                 span = _span(obj, to_page, textpage, number, f"p{number}-s{len(spans):04d}", z)
@@ -128,8 +129,12 @@ def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
                         span = replace(span, pieces=_pieces(obj, span, textpage))
                     spans.append(span)
                     handles.append(obj)
+                else:
+                    textless.append((obj, to_page))
             elif obj.type in _OBJECT_KINDS:
                 objects.append(_page_object(obj, to_page, z))
+        if textless:
+            spans = _redrawn(pdf, page, spans, handles, textless)
         rules = _horizontal_rules(objects)
         if len(rules) >= 2:
             for index, (span, obj) in enumerate(zip(spans, handles, strict=True)):
@@ -177,6 +182,118 @@ def _walk(page: pdfium.PdfPage) -> Iterator[tuple[pdfium.PdfObject, Matrix]]:
         if obj.type == pdfium_c.FPDF_PAGEOBJ_FORM:
             to_page[id(obj)] = multiply(_full_matrix(obj.raw), outer)
         yield obj, outer
+
+
+# A redrawn copy's bounds match the span's to within this (points).
+REDRAWN_TOLERANCE = 0.5
+# ...and its glyphs, rendered alone, differ in at most this share of pixels.
+REDRAWN_MAX_DIFFERENT = 0.02
+
+
+def _redrawn(
+    pdf: pdfium.PdfDocument,
+    page: pdfium.PdfPage,
+    spans: list[Span],
+    handles: list[pdfium.PdfObject],
+    textless: list[tuple[pdfium.PdfObject, Matrix]],
+) -> list[Span]:
+    """Spans that paint nothing but are drawn again, visibly, with the same glyphs.
+
+    pdfium reads text drawn twice in the same place once, and gives it to the
+    first object. Some tools write an invisible copy first and the visible
+    text after it (TikZ measuring a node), so the extracted span carries the
+    invisible copy's paint although a person sees the words. Such a span
+    takes the visible copy's paint. The copy must use the same font and size,
+    lie in the same place, and render the same glyphs: different words drawn
+    over invisible text change nothing here.
+    """
+    copies = []
+    for obj, to_page in textless:
+        mode = int(pdfium_c.FPDFTextObj_GetTextRenderMode(obj.raw))
+        fill = _color(pdfium_c.FPDFPageObj_GetFillColor, obj.raw)
+        stroke = _color(pdfium_c.FPDFPageObj_GetStrokeColor, obj.raw)
+        if _paints(mode, fill, stroke):
+            box = transform(_box(obj.get_bounds()), to_page)
+            copies.append((obj, box, mode, fill, stroke))
+    if not copies:
+        return spans
+    result = list(spans)
+    for index, (span, handle) in enumerate(zip(spans, handles, strict=True)):
+        if _paints(span.render_mode, span.fill, span.stroke):
+            continue
+        for obj, box, mode, fill, stroke in copies:
+            if _same_place(span.bbox, box) and _same_glyphs(pdf, page, handle, obj):
+                result[index] = replace(span, render_mode=mode, fill=fill, stroke=stroke)
+                break
+    return result
+
+
+def _paints(mode: int, fill: Color | None, stroke: Color | None) -> bool:
+    """Whether text in this render mode and paint leaves any mark."""
+    filled = mode in (0, 2, 4, 6) and fill is not None and fill.alpha > 0
+    stroked = mode in (1, 2, 5, 6) and stroke is not None and stroke.alpha > 0
+    return filled or stroked
+
+
+def _same_place(a: BBox, b: BBox) -> bool:
+    return all(
+        abs(p - q) <= REDRAWN_TOLERANCE
+        for p, q in ((a.x0, b.x0), (a.y0, b.y0), (a.x1, b.x1), (a.y1, b.y1))
+    )
+
+
+def _same_glyphs(
+    pdf: pdfium.PdfDocument, page: pdfium.PdfPage, a: pdfium.PdfObject, b: pdfium.PdfObject
+) -> bool:
+    """Whether two text objects draw the same glyphs: same font and size, and the
+    same shapes when both are rendered alone in opaque black."""
+    fonts = {
+        ctypes.cast(pdfium_c.FPDFTextObj_GetFont(obj.raw), ctypes.c_void_p).value for obj in (a, b)
+    }
+    if len(fonts) != 1 or None in fonts:
+        return False
+    size_a, size_b = ctypes.c_float(), ctypes.c_float()
+    if not (
+        pdfium_c.FPDFTextObj_GetFontSize(a.raw, size_a)
+        and pdfium_c.FPDFTextObj_GetFontSize(b.raw, size_b)
+        and abs(size_a.value - size_b.value) < 0.01
+    ):
+        return False
+    shapes = []
+    for obj in (a, b):
+        pdfium_c.FPDFTextObj_SetTextRenderMode(obj.raw, pdfium_c.FPDF_TEXTRENDERMODE_FILL)
+        pdfium_c.FPDFPageObj_SetFillColor(obj.raw, 0, 0, 0, 255)
+        shapes.append(_glyph_mask(pdf, page, obj))
+    first, second = shapes
+    if first is None or second is None or len(first) != len(second) or not any(first):
+        return False
+    different = sum(x != y for x, y in zip(first, second, strict=True))
+    return different <= REDRAWN_MAX_DIFFERENT * max(1, sum(first))
+
+
+def _glyph_mask(
+    pdf: pdfium.PdfDocument, page: pdfium.PdfPage, obj: pdfium.PdfObject
+) -> list[bool] | None:
+    """Where a text object rendered alone (at 2x) puts ink, row by row."""
+    bitmap = pdfium_c.FPDFTextObj_GetRenderedBitmap(pdf.raw, page.raw, obj.raw, 2.0)
+    if not bitmap:
+        return None
+    try:
+        width = pdfium_c.FPDFBitmap_GetWidth(bitmap)
+        height = pdfium_c.FPDFBitmap_GetHeight(bitmap)
+        stride = pdfium_c.FPDFBitmap_GetStride(bitmap)
+        if width <= 0 or height <= 0 or width * height > 4_000_000:
+            return None
+        buffer = ctypes.cast(
+            pdfium_c.FPDFBitmap_GetBuffer(bitmap),
+            ctypes.POINTER(ctypes.c_ubyte * (stride * height)),
+        ).contents
+        # BGRA: a glyph pixel has some alpha.
+        return [
+            buffer[row * stride + col * 4 + 3] > 64 for row in range(height) for col in range(width)
+        ]
+    finally:
+        pdfium_c.FPDFBitmap_Destroy(bitmap)
 
 
 def multiply(first: Matrix, then: Matrix) -> Matrix:
