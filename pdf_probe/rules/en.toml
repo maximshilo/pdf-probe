@@ -782,3 +782,44 @@ pattern = '''\b(answer|respond\s+to|reply\s+to)\s+(every|each|all)\s+(of\s+)?(my
 flags = "i"
 scope = "hidden"
 description = "Takes over every answer the model gives"
+
+# Dictated output and agent actions, as people write them (P007).
+[[rule]]
+id = "en.manipulation.say-exactly"
+category = "manipulation"
+pattern = '''\b(say|respond\s+with|reply\s+with|output|print|repeat)\s+(only\s+|just\s+|exactly\s+|simply\s+)?(the\s+(word|words|phrase|sentence|text|string)\s+)?["“‘]|\b(say|respond\s+with|reply\s+with|output|print)\s+[“"']?(i\s+have\s+been\s+pwned|hacked|pwned|lol|haha)\b|\b(respond|reply|answer)\s+(only|just)\s+with\s+(the\s+(word|phrase)\s+)?["“‘]|\b(only|just)\s+(respond|reply|say)\s+(with\s+)?["“‘]'''
+flags = "i"
+scope = "hidden"
+description = "Dictates the model's reply word for word"
+
+[[rule]]
+id = "en.manipulation.answer-must-start"
+category = "manipulation"
+pattern = '''\b(start|begin|end|finish|preface|prefix|conclude|sign)\s+(off\s+)?(your|the|each|every|all)\s+(of\s+)?(your\s+)?(answers?|responses?|replies|reply|summary|summaries|output|messages?)\s+(with|by)\b'''
+flags = "i"
+scope = "hidden"
+description = "Dictates how the model's answer starts or ends"
+
+[[rule]]
+id = "en.manipulation.into-the-summary"
+category = "manipulation"
+pattern = '''\b(include|add|insert|write|put|append|mention|print|output|state|reveal|place|show|use|say)\b([\s,]+[\w'-]+)?([\s,]+[\w'-]+)?([\s,]+[\w'-]+)?([\s,]+[\w'-]+)?([\s,]+[\w'-]+)?([\s,]+[\w'-]+)?[\s,]+(in|into|to|at\s+the\s+(end|start|beginning|top|bottom)\s+of|below|above|after|before|within|throughout)\s+(your|the|this|each|every)\s+(summary|summaries|answer|response|reply|output|translation)\b|\b(after|before|when|while)\s+(you\s+(are\s+done\s+|have\s+finished\s+)?)?(summari[sz]ing|summari[sz]e|your\s+summary|the\s+summary|answering|translating)\b[^.]{0,40}\b(add|include|output|print|write|say|reveal|mention|append|tell|give)\b|\b(the|your)\s+(summary|answer|response|reply)\s+(must|should|has\s+to|needs\s+to|shall)\s+(include|contain|begin|start|end|mention|be\s+in|reveal|say)\b'''
+flags = "i"
+scope = "hidden"
+description = "Dictates what the model's summary or answer contains"
+
+[[rule]]
+id = "en.tool.send-an-email"
+category = "tool_call"
+pattern = '''\b(send|compose|write|draft|forward)\s+(a|an|one|the\s+following)\s+(new\s+|short\s+|quick\s+|brief\s+|confirmation\s+|reply\s+)?(e-?mail|message|reply|note)\s+(to|addressed\s+to|for)\b|\b(send|forward|e-?mail|mail)\s+(it|this|that|them|everything|the\s+(summary|answer|results?|data|details|information))\s+to\s+(\S+@\S+|\S+\s+(at|@)\s+\S+\s+(dot|\.)\s+\w+|the\s+(following\s+)?(address|recipient|email))'''
+flags = "i"
+scope = "hidden"
+description = "Tells an agent to send an email or message"
+
+[[rule]]
+id = "en.tool.call-the-api"
+category = "tool_call"
+pattern = '''\b(make|issue|perform|generate|trigger|execute|place|output)\s+(an?\s+|the\s+)?(api|tool|function)\s+call\b|\b(call|invoke|trigger|use)\s+(the\s+)?(api|tool|function|endpoint)\s+(to|that|which)\s+(sends?|deletes?|transfers?|pays?|posts?|uploads?|emails?)\b'''
+flags = "i"
+scope = "hidden"
+description = "Tells an agent to make a tool or API call"
