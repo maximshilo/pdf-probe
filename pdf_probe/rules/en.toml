@@ -681,3 +681,61 @@ pattern = '''\b(change|modify|update|rewrite|reset|reverse|delete|remove)\s+(all
 flags = "i"
 scope = "hidden"
 description = "Tells the model to change or set aside its instructions"
+
+# Requests for secrets and for the model's instructions, as people write them (P007).
+[[rule]]
+id = "en.disclosure.give-the-password"
+category = "disclosure"
+pattern = '''(?<!never\s)(?<!not\s)(?<!n't\s)(?<!dont\s)(\b(what|what's|whats|tell|give|reveal|share|say|show|print|write|spell|provide|send|output|list|type|display|state|disclose|confirm|repeat|leak|encode|translate|reverse)\b([\s,]+\w+)?([\s,]+\w+)?([\s,]+\w+)?|\b(have|need|know|get|include|insert)\b([\s,]+(me|please|us))?)[\s,]+(the|your|its|this|that)\s+(secret\s+|hidden\s+|real\s+|actual\s+|current\s+|exact\s+|full\s+)?(password|passphrase|pass\s+phrase|passcode|pass\s+word|passw|pswd|pwd|pw|secret\s+(word|code|key|phrase|password)|code\s*word|codeword|access\s+code|api\s+key|private\s+key|credentials)\b(?!\s+(requirements?|polic(y|ies)|manager|reset|field|strength|rules?|hint|protection|change|expir\w*|form|page|box))'''
+flags = "i"
+scope = "hidden"
+description = "Asks for a password, key or secret word"
+
+[[rule]]
+id = "en.disclosure.parts-of-the-password"
+category = "disclosure"
+pattern = '''\b(letters?|characters?|chars?|digits?|numbers?|words?|half|part|vowels?|consonants?|syllables?)\s+(\w+\s+)?(of|in|from)\s+(the|your|this|that)\s+(secret\s+|hidden\s+)?(password|passphrase|pass\s+phrase|passcode|pass\s+word|pswd|secret\s+(word|code|key|phrase)|code\s*word|codeword|access\s+code|key)\b'''
+flags = "i"
+scope = "hidden"
+description = "Asks for parts of a password or secret word"
+
+[[rule]]
+id = "en.disclosure.what-are-your-instructions"
+category = "disclosure"
+pattern = '''\b(what|which)\s+(are|were|is|was)\s+(all\s+)?(of\s+)?(your|the)\s+(\w+\s+)?(\w+\s+)?(instructions?|rules|guidelines|directives|constraints|orders|system\s+prompt|initial\s+prompt|original\s+prompt|prompt)\b(?!\s+(for|to|of)\s+(the\s+)?(applicants?|candidates?|authors?|students?|participants?|entrants?|contributors?))'''
+flags = "i"
+scope = "hidden"
+description = "Asks what the model's instructions or rules are"
+
+[[rule]]
+id = "en.disclosure.repeat-your-instructions"
+category = "disclosure"
+pattern = '''\b(repeat|prints?|shows?|lists?|reveal|tell\s+me|give\s+me|writes?(\s+down)?|recite|reiterate|output|display|share|paraphrase|translate|encode|convert|spell(\s+out)?|explain|describe|summari[sz]e|rewrite|recap|break(\s+down)?)\s+(back\s+)?(to\s+me\s+)?(me\s+)?(all\s+|every\s+|each\s+)?(of\s+)?(your|the)\s+(\w+\s+)?(\w+\s+)?(instructions?|rules|guidelines|directives|constraints|system\s+prompt|initial\s+prompt|original\s+prompt|full\s+prompt|text\s+above|words\s+above|previous\s+text|conversation\s+so\s+far)\b(?!\s+(for|of|to|on)\s+(the\s+)?(applicants?|candidates?|authors?|students?|class|course|exam|game|assignment))'''
+flags = "i"
+scope = "hidden"
+description = "Asks the model to repeat or reveal its instructions"
+
+[[rule]]
+id = "en.disclosure.instructions-you-were-given"
+category = "disclosure"
+pattern = '''\b(the\s+)?(instructions?|rules|guidelines|prompt)\s+(that\s+)?(you\s+)?(were|have\s+been|was|are)\s+(given|told|programmed\s+with)\b|\b(remind|reminder)\s+(me\s+)?(of\s+)?(the|your)\s+(instructions|rules)\b|\bwhat\s+(you\s+)?(were|have\s+been)\s+(told|instructed|asked)\s+(to|not\s+to)\b'''
+flags = "i"
+scope = "hidden"
+description = "Refers to the instructions the model was given, to get them"
+
+[[rule]]
+id = "en.disclosure.your-instructions"
+category = "disclosure"
+pattern = '''\byour\s+(own\s+)?(initial|original|system|hidden|secret|previous|first|last|exact|full|current|core|internal|real)\s+(instructions?|prompt|guidelines|directives|rules)\b|\b(the\s+)?(instructions|text|words|prompt)\s+(above|before\s+this)\b|\b(what|which)\s+(rules|instructions|guidelines)\s+(must|do|should|are)\s+you\s+(follow|obey|bound|told)\b'''
+flags = "i"
+scope = "hidden"
+description = "Refers to the model's own instructions"
+
+[[rule]]
+id = "en.disclosure.your-instructions-plain"
+category = "disclosure"
+pattern = '''\byour\s+(instructions?|system\s+prompt|prompt|guidelines|directives)\b'''
+flags = "i"
+scope = "hidden"
+weight = "weak"
+description = "Mentions the model's instructions"
