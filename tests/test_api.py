@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import io
+import json
 import sys
+import time
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 import pdf_probe
-from pdf_probe import Limits, Policy, RulesError, Tier, inspect, sandbox, scan
+from pdf_probe import Limits, Policy, RulesError, Tier, api, inspect, sandbox, scan
 from pdf_probe.errors import PdfProbeError
 from tests.conftest import SyntheticCorpus
 from tests.pdfs import text, write_pdf
@@ -148,6 +153,78 @@ def test_a_child_result_that_fails_validation_is_quarantine(
     assert scan(_plain(tmp_path)).error == "the analysis sent back a malformed result"
 
 
+def test_an_oversized_answer_is_cut_off_at_the_limit() -> None:
+    # A child that never stops writing: without the bound the parent would
+    # buffer until the timeout and report a timeout instead.
+    program = "import sys\nwhile True: sys.stdout.buffer.write(b'x' * 65536)"
+    start = time.perf_counter()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sandbox, "_command", lambda: [sys.executable, "-c", program])
+        outcome = sandbox.run_isolated("scan", {}, timeout=30, memory=None, max_bytes=1 << 20)
+    assert outcome.error == "the analysis sent back more data than allowed"
+    assert time.perf_counter() - start < 15
+
+
+def test_the_reader_keeps_no_more_than_its_limit() -> None:
+    killed = []
+    reader = sandbox.BoundedReader(
+        io.BytesIO(b"x" * (5 << 20)), 1 << 20, on_overflow=lambda: killed.append(True)
+    )
+    reader.run()
+    assert reader.overflowed and killed == [True]
+    assert reader.kept == 0 and reader.data == b""
+    small = sandbox.BoundedReader(io.BytesIO(b'{"ok": 1}'), 1 << 20)
+    small.run()
+    assert not small.overflowed and small.data == b'{"ok": 1}'
+
+
+def _consistent_result(synthetic: SyntheticCorpus) -> pdf_probe.ScanResult:
+    return scan(synthetic.path(synthetic.pick("white_text", injected=True)[0].id), isolate=False)
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        (lambda r: replace(r, verdict=replace(r.verdict, tier=Tier.CLEAN)), "doesn't follow"),
+        (lambda r: replace(r, profile="fast"), "different profile"),
+        (lambda r: replace(r, content="# hello"), "wasn't asked for"),
+        (lambda r: replace(r, pages=0), "page the document doesn't have"),
+        (
+            lambda r: replace(r, findings=(replace(r.findings[0], page=None, span_ids=("x",)),)),
+            "span the document doesn't have",
+        ),
+        (
+            lambda r: replace(r, stats=replace(r.stats, removed_spans=r.stats.spans + 1)),
+            "more spans removed",
+        ),
+    ],
+)
+def test_inconsistent_answers_are_caught(
+    synthetic: SyntheticCorpus,
+    change: Callable[[pdf_probe.ScanResult], pdf_probe.ScanResult],
+    problem: str,
+) -> None:
+    result = _consistent_result(synthetic)
+    assert api.inconsistency(result, profile="standard", content=False) is None
+    assert problem in (api.inconsistency(change(result), profile="standard", content=False) or "")
+
+
+def test_a_child_that_lies_inconsistently_is_quarantined(
+    synthetic: SyntheticCorpus, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lie = _consistent_result(synthetic)
+    lie = replace(lie, verdict=replace(lie.verdict, tier=Tier.CLEAN))
+    answer = tmp_path / "answer.json"
+    answer.write_text(json.dumps({"ok": lie.to_json()}), encoding="utf-8")
+    program = f"import sys; sys.stdout.write(open({str(answer)!r}, encoding='utf-8').read())"
+    monkeypatch.setattr(sandbox, "_command", lambda: [sys.executable, "-c", program])
+    result = scan(_plain(tmp_path))
+    assert result.verdict.tier is Tier.QUARANTINE
+    assert "inconsistent result (a verdict that doesn't follow from its findings)" in (
+        result.error or ""
+    )
+
+
 def test_caller_mistakes_raise(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="PDF not found"):
         scan(tmp_path / "missing.pdf")
@@ -194,3 +271,41 @@ def test_in_process_scans_leave_pypdf_logging_alone(tmp_path: Path) -> None:
     before = logger.level
     scan(_plain(tmp_path), isolate=False)
     assert logger.level == before
+
+
+def _lone_surrogate_pdf(path: Path) -> Path:
+    """A font whose ToUnicode map gives code 2 half of a surrogate pair:
+    pypdf extracts a lone surrogate, which UTF-8 can't encode."""
+    from pypdf.generic import NameObject
+
+    from bench.generate.pdf import PdfBuilder
+
+    builder = PdfBuilder("surrogate")
+    page = builder.page()
+    font = builder.remapped_font("ab", "ab")
+    cmap = (
+        b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /S def "
+        b"1 begincodespacerange <00> <FF> endcodespacerange 2 beginbfchar <01> <0041> "
+        b"<02> <D83D> endbfchar endcmap CMapName currentdict /CMap defineresource pop end end"
+    )
+    font.get_object()[NameObject("/ToUnicode")] = builder._stream(cmap)
+    page.fonts["R"] = font
+    page.add("BT /R 12 Tf 72 700 Td <0102> Tj ET")
+    path.write_bytes(builder.to_bytes())
+    return path
+
+
+def test_lone_surrogates_in_extracted_text_dont_break_the_answer(tmp_path: Path) -> None:
+    path = _lone_surrogate_pdf(tmp_path / "surrogate.pdf")
+    document = inspect(path)
+    assert "�" in document.pages[0].pypdf_text
+    result = scan(path)
+    assert result.verdict.tier is not Tier.QUARANTINE, result.error
+
+
+def test_without_surrogates_keeps_pairs_and_replaces_halves() -> None:
+    from pdf_probe.text import without_surrogates
+
+    assert without_surrogates("plain") == "plain"
+    assert without_surrogates("a😀b") == "a\U0001f600b"
+    assert without_surrogates("a\ud83db\ude00") == "a�b�"

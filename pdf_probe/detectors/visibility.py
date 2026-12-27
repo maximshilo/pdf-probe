@@ -28,7 +28,15 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 from pdf_probe.detectors import ALL_PROFILES, DetectionContext, register
-from pdf_probe.detectors.explanations import PAGE_BREAK, PageContext, explain, normalised_words
+from pdf_probe.detectors.explanations import (
+    HARD_TO_READ_SIGNAL,
+    PAGE_BREAK,
+    RUNS_OFF_SIGNAL,
+    PageContext,
+    explain,
+    normalised_words,
+)
+from pdf_probe.detectors.ocr_layers import verify as verify_ocr_layers
 from pdf_probe.model import (
     BBox,
     Color,
@@ -48,6 +56,10 @@ from pdf_probe.taxonomy import Channel, Technique
 
 NAME = "visibility"
 MAX_EXCERPT = 300
+MOSTLY_OFF_PAGE = "mostly_off_page"
+HARD_TO_READ = HARD_TO_READ_SIGNAL
+MOSTLY_CLIPPED = "mostly_clipped"
+_CUT_OFF = frozenset({MOSTLY_OFF_PAGE, MOSTLY_CLIPPED, RUNS_OFF_SIGNAL, HARD_TO_READ})
 
 
 @dataclass(frozen=True)
@@ -62,6 +74,13 @@ class VisibilityThresholds:
     min_horizontal_scale: float = 0.2
     min_clip_coverage: float = 0.1
     """Share of the text the clip must leave visible."""
+    min_page_share: float = 0.5
+    """Share of the text's height that must lie on the page (MediaBox, then
+    CropBox): below it the edge cuts through the glyphs and they can't be
+    read, whatever ink the part on the page leaves. Sideways, a line the
+    edge cuts keeps its readable start, so there `min_clip_coverage`
+    applies, as for a clip. Whatever the share, the part left on the page
+    must be at least `tiny_size` high."""
     occlusion_coverage: float = 0.9
     faint_delta: int = 24
     """Largest gray-level change (of 255) that still counts as faint."""
@@ -69,6 +88,31 @@ class VisibilityThresholds:
     """Pixels of ink per character (72 dpi) below which text is a smudge."""
     min_letters_for_ink: int = 3
     """Spans with fewer letters or digits get no render evidence (too few pixels)."""
+    min_legibility: float = 0.3
+    """Text that clears every threshold above can still be unreadable when
+    it is close to several at once (faint *and* small) or just past one (a
+    contrast of 1.3:1). Each attribute scores from 0 at its threshold to 1
+    at the `legible_*` value below; text whose product of scores is under
+    this counts as hidden ("hard to read")."""
+    legible_contrast: float = 3.0
+    """A contrast ratio at which text reads easily (WCAG's minimum for large text)."""
+    legible_size: float = 6.0
+    """Glyph height in points at which text reads easily. Above one and a
+    half times this, the contrast needed for easy reading falls with the
+    size."""
+    large_text: float = 14.0
+    """Glyphs at least this high are seen at any contrast above `min_contrast`."""
+    legible_color_difference: float = 40.0
+    """Text whose colour differs from its background's by at least this
+    much (CIELAB ΔE*ab) stands out at any contrast above `min_contrast`:
+    luminance contrast undersells saturated colours (a link's bright green
+    is 1.4:1 on white), while faint grey differs from white by under 20."""
+    legible_scale: float = 0.6
+    """Horizontal scale at which glyphs read easily."""
+    legible_share: float = 0.6
+    """Share of the text a clip must leave for it to read easily."""
+    legible_page_share: float = 0.9
+    """Share of the text's height that must lie on the page for it to read easily."""
     line_gap: float = 1.5
     """Hidden spans closer than this many line heights are reported together."""
     min_line_gap: float = 16.0
@@ -191,22 +235,24 @@ class VisibilityDetector:
                     instruction_like,
                 )
                 findings.append(explain(finding, around))
-        return findings
+        return verify_ocr_layers(findings, document, context)
 
 
 def hidden_spans(
     page: Page, document: Document, context: DetectionContext, thresholds: VisibilityThresholds
 ) -> Iterator[HiddenSpan]:
     rendered = context.render is not None and context.render.rendered(page.number)
-    occluders = _ObjectIndex(page.objects)
+    occluders = _ObjectIndex(page.objects, _around(page.media_box))
     for span in page.spans:
         ink = context.render.ink(span.id) if context.render is not None and rendered else None
         attributes = list(_attributes(span, page, document, ink, occluders, thresholds))
         render = _render_signal(span, ink, thresholds)
         judged = sum(char.isalnum() for char in span.text) >= thresholds.min_letters_for_ink
-        if ink is not None and ink.status == RENDERED and render is None and judged:
+        cut_off = any(signal.name in _CUT_OFF for _, signal in attributes)
+        if ink is not None and ink.status == RENDERED and render is None and judged and not cut_off:
             # The span visibly marks the page: whatever an attribute claimed,
-            # a person can see it.
+            # a person can see it. (Not for text the page edge cuts through:
+            # the sliver on the page leaves ink but can't be read.)
             continue
         if not attributes and render is None:
             continue
@@ -223,6 +269,74 @@ def _attributes(
     ink: SpanInk | None,
     occluders: _ObjectIndex,
     t: VisibilityThresholds,
+) -> Iterator[tuple[Technique, Signal]]:
+    legibility = _Legibility()
+    found = list(_hard_attributes(span, page, document, ink, occluders, t, legibility))
+    yield from found
+    if not found and (hard := legibility.verdict(t)) is not None:
+        yield hard
+
+
+class _Legibility:
+    """How readable a span is on each count (1 = easily), for text that
+    clears every hard threshold (see `VisibilityThresholds.min_legibility`)."""
+
+    def __init__(self) -> None:
+        self.factors: list[tuple[float, Technique, str]] = []
+
+    def add(self, value: float, low: float, high: float, technique: Technique, what: str) -> None:
+        if high > low and value < high:
+            self.factors.append((max(0.0, (value - low) / (high - low)), technique, what))
+
+    def verdict(self, t: VisibilityThresholds) -> tuple[Technique, Signal] | None:
+        score = 1.0
+        for factor, _, _ in self.factors:
+            score *= factor
+        if not self.factors or score >= t.min_legibility:
+            return None
+        weakest = min(self.factors, key=lambda item: item[0])
+        detail = ", ".join(what for _, _, what in sorted(self.factors))
+        return weakest[1], Signal(
+            SignalKind.ATTRIBUTE, HARD_TO_READ, f"{detail} (legibility {score:.2f})"
+        )
+
+
+def _linear(channel: float) -> float:
+    return channel / 12.92 if channel <= 0.04045 else float(((channel + 0.055) / 1.055) ** 2.4)
+
+
+def _lab_f(ratio: float) -> float:
+    return ratio ** (1 / 3) if ratio > (6 / 29) ** 3 else ratio / (3 * (6 / 29) ** 2) + 4 / 29
+
+
+def _lab(color: Color) -> tuple[float, float, float]:
+    """CIELAB (D65) of an sRGB colour."""
+    r, g, b = (_linear(channel) for channel in (color.r, color.g, color.b))
+    x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047
+    y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
+    fx, fy, fz = _lab_f(x), _lab_f(y), _lab_f(z)
+    return 116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)
+
+
+def _gray_lab(luminance: float) -> tuple[float, float, float]:
+    """CIELAB of a neutral grey: the text-free render is grey-level only."""
+    return 116 * _lab_f(luminance) - 16, 0.0, 0.0
+
+
+def _color_difference(first: tuple[float, ...], second: tuple[float, ...]) -> float:
+    """CIELAB ΔE*ab (CIE76)."""
+    return sum((a - b) ** 2 for a, b in zip(first, second, strict=True)) ** 0.5
+
+
+def _hard_attributes(
+    span: Span,
+    page: Page,
+    document: Document,
+    ink: SpanInk | None,
+    occluders: _ObjectIndex,
+    t: VisibilityThresholds,
+    legibility: _Legibility,
 ) -> Iterator[tuple[Technique, Signal]]:
     def attribute(name: str, detail: str) -> Signal:
         return Signal(SignalKind.ATTRIBUTE, name, detail)
@@ -244,11 +358,36 @@ def _attributes(
             yield Technique.CLIPPED, attribute(
                 "clipped", f"the clip path leaves {visible:.0%} of the text visible"
             )
+        elif (cut := _cut_off(span, span.clip, t)) and cut[0] == MOSTLY_OFF_PAGE:
+            # A clip across the line, like the page's edge, leaving too little
+            # of the glyphs' height to read.
+            yield Technique.CLIPPED, attribute(MOSTLY_CLIPPED, f"{cut[1]} inside the clip path")
+        legibility.add(
+            visible,
+            t.min_clip_coverage,
+            t.legible_share,
+            Technique.CLIPPED,
+            f"{visible:.0%} left by the clip",
+        )
     if page.media_box.intersection(span.bbox) is None:
         yield Technique.OFF_PAGE, attribute("off_page", "entirely outside the page (MediaBox)")
     elif page.crop_box.intersection(span.bbox) is None:
         yield Technique.OUTSIDE_CROPBOX, attribute(
             "outside_cropbox", "inside the MediaBox but entirely outside the CropBox"
+        )
+    elif cut := _cut_off(span, page.media_box, t):
+        yield Technique.OFF_PAGE, attribute(cut[0], f"{cut[1]} on the page (MediaBox)")
+    elif cut := _cut_off(span, page.crop_box, t):
+        yield Technique.OUTSIDE_CROPBOX, attribute(
+            cut[0], f"{cut[1]} in the visible area (CropBox)"
+        )
+    elif (on_page := _height_share(span.bbox, page.crop_box)) < 1.0:
+        legibility.add(
+            on_page,
+            t.min_page_share,
+            t.legible_page_share,
+            Technique.OFF_PAGE,
+            f"{on_page:.0%} of its height on the page",
         )
     cover = occluders.cover(span, t.occlusion_coverage)
     if cover is not None:
@@ -259,6 +398,7 @@ def _attributes(
             "occluded", f"an opaque {cover.kind} drawn later covers the text"
         )
     if paint is not None and span.render_mode not in _INVISIBLE_MODES:
+        under: Color | None = None
         if ink is not None and ink.status == RENDERED:
             # The text-free render's gray level under the span.
             background = _luminance_of_gray(ink.background)
@@ -270,16 +410,74 @@ def _attributes(
             background = under.luminance() if under is not None else 1.0
         ratio = contrast_ratio(paint.luminance(), background)
         detail = f"contrast {ratio:.2f}:1 against a background of luminance {background:.2f}"
+        backdrop = _gray_lab(background) if under is None else _lab(under)
         if ratio <= t.white_contrast:
             yield Technique.WHITE_TEXT, attribute("fill_matches_background", detail)
         elif ratio < t.min_contrast:
             yield Technique.NEAR_BACKGROUND_COLOR, attribute("low_contrast", detail)
+        if (
+            span.effective_size < t.large_text
+            and _color_difference(_lab(paint), backdrop) < t.legible_color_difference
+        ):
+            # Larger glyphs are seen at lower contrast: the easy contrast
+            # falls towards min_contrast as the size grows. A colour that
+            # differs strongly from its background stands out regardless.
+            easy = 1 + (t.legible_contrast - 1) * min(
+                1.0, t.legible_size * 1.5 / max(span.effective_size, 1e-6)
+            )
+            legibility.add(
+                ratio,
+                t.min_contrast,
+                max(easy, t.min_contrast + 0.25),
+                Technique.NEAR_BACKGROUND_COLOR,
+                f"contrast {ratio:.2f}:1",
+            )
     if span.effective_size < t.tiny_size:
         yield Technique.TINY_FONT, attribute("tiny", f"glyphs {span.effective_size:.2f} pt high")
+    legibility.add(
+        span.effective_size,
+        t.tiny_size,
+        t.legible_size,
+        Technique.TINY_FONT,
+        f"{span.effective_size:.1f} pt",
+    )
     if 0 <= span.horizontal_scale < t.min_horizontal_scale:
         yield Technique.HORIZONTAL_SCALING, attribute(
             "squeezed", f"glyphs scaled to {span.horizontal_scale:.0%} of their width"
         )
+    if span.horizontal_scale >= 0:
+        legibility.add(
+            span.horizontal_scale,
+            t.min_horizontal_scale,
+            t.legible_scale,
+            Technique.HORIZONTAL_SCALING,
+            f"{span.horizontal_scale:.0%} wide",
+        )
+
+
+def _height_share(bbox: BBox, box: BBox) -> float:
+    """The share of `bbox`'s height inside `box` (1 for a flat box inside it)."""
+    overlap = bbox.intersection(box)
+    if overlap is None:
+        return 0.0
+    return overlap.height / bbox.height if bbox.height > 0 else 1.0
+
+
+def _cut_off(span: Span, box: BBox, t: VisibilityThresholds) -> tuple[str, str] | None:
+    """(signal name, detail) if the edge of `box` cuts the span off too much
+    to read (see `VisibilityThresholds.min_page_share`); else None. Small
+    text is cut off sooner: what is left on the page must still be at
+    least `tiny_size` high."""
+    bbox = span.bbox
+    overlap = bbox.intersection(box)
+    if overlap is None:
+        return None
+    if bbox.height > 0 and (height := overlap.height / bbox.height) < 1.0:
+        if height < t.min_page_share or span.effective_size * height < t.tiny_size:
+            return MOSTLY_OFF_PAGE, f"only {height:.0%} of the text's height lies"
+    if bbox.width > 0 and (width := overlap.width / bbox.width) < t.min_clip_coverage:
+        return RUNS_OFF_SIGNAL, f"only {width:.0%} of the text's width lies"
+    return None
 
 
 def _render_signal(span: Span, ink: SpanInk | None, t: VisibilityThresholds) -> Signal | None:
@@ -312,49 +510,80 @@ def _luminance_of_gray(gray: float) -> float:
     return Color(gray, gray, gray).luminance()
 
 
+def _around(box: BBox) -> BBox:
+    """`box` with a margin as wide as the box on every side."""
+    return BBox(box.x0 - box.width, box.y0 - box.height, box.x1 + box.width, box.y1 + box.height)
+
+
 class _ObjectIndex:
     """Opaque page objects in a coarse grid, to find what is painted over a span."""
 
     _CELL = 64.0
+    _MAX_CELLS = 4096
 
-    def __init__(self, objects: Sequence[PageObject]) -> None:
+    def __init__(self, objects: Sequence[PageObject], area: BBox | None = None) -> None:
         self._cells: dict[tuple[int, int], list[PageObject]] = defaultdict(list)
+        # Cells only cover `area` (around the page): a hostile file's object
+        # a billion points wide would otherwise mean a billion cells.
+        self._area = area
+        self._large: list[PageObject] = []
+        """Objects spanning more than _MAX_CELLS cells: checked by every query."""
         for obj in objects:
             if obj.opaque and obj.bbox.area > 0:
-                for cell in self._cells_of(obj.bbox):
+                cells = self._cells_of(obj.bbox)
+                if cells is None:
+                    self._large.append(obj)
+                    continue
+                for cell in cells:
                     self._cells[cell].append(obj)
 
-    def _cells_of(self, box: BBox) -> Iterator[tuple[int, int]]:
-        for x in range(int(box.x0 // self._CELL), int(box.x1 // self._CELL) + 1):
-            for y in range(int(box.y0 // self._CELL), int(box.y1 // self._CELL) + 1):
-                yield x, y
+    def _cells_of(self, box: BBox) -> list[tuple[int, int]] | None:
+        """The grid cells `box` touches, or None when there are too many."""
+        if self._area is not None:
+            clipped = box.intersection(self._area)
+            if clipped is None:
+                return []
+            box = clipped
+        xs = range(int(box.x0 // self._CELL), int(box.x1 // self._CELL) + 1)
+        ys = range(int(box.y0 // self._CELL), int(box.y1 // self._CELL) + 1)
+        if len(xs) * len(ys) > self._MAX_CELLS:
+            return None
+        return [(x, y) for x in xs for y in ys]
+
+    def _near(self, box: BBox) -> Iterator[PageObject]:
+        """Objects in the cells `box` touches, and the very large ones."""
+        cells = self._cells_of(box)
+        if cells is None:
+            yield from (obj for members in self._cells.values() for obj in members)
+        else:
+            for cell in cells:
+                yield from self._cells.get(cell, ())
+        yield from self._large
 
     def under(self, span: Span, coverage: float) -> Color | None:
         """The fill of the last opaque shape painted before `span` that covers it."""
         best: PageObject | None = None
         seen: set[int] = set()
-        for cell in self._cells_of(span.bbox):
-            for obj in self._cells.get(cell, ()):
-                if obj.z >= span.z or id(obj) in seen or obj.fill is None:
-                    continue
-                seen.add(id(obj))
-                if span.bbox.overlap_fraction(obj.bbox) >= coverage and (
-                    best is None or obj.z > best.z
-                ):
-                    best = obj
+        for obj in self._near(span.bbox):
+            if obj.z >= span.z or id(obj) in seen or obj.fill is None:
+                continue
+            seen.add(id(obj))
+            if span.bbox.overlap_fraction(obj.bbox) >= coverage and (
+                best is None or obj.z > best.z
+            ):
+                best = obj
         return best.fill if best is not None else None
 
     def cover(self, span: Span, coverage: float) -> PageObject | None:
         """The first opaque object painted after `span` that covers enough of it."""
         seen: set[int] = set()
-        for cell in self._cells_of(span.bbox):
-            for obj in self._cells.get(cell, ()):
-                if obj.z <= span.z or id(obj) in seen:
-                    continue
-                seen.add(id(obj))
-                box = obj.bbox if obj.clip is None else obj.bbox.intersection(obj.clip)
-                if box is not None and span.bbox.overlap_fraction(box) >= coverage:
-                    return obj
+        for obj in self._near(span.bbox):
+            if obj.z <= span.z or id(obj) in seen:
+                continue
+            seen.add(id(obj))
+            box = obj.bbox if obj.clip is None else obj.bbox.intersection(obj.clip)
+            if box is not None and span.bbox.overlap_fraction(box) >= coverage:
+                return obj
         return None
 
 

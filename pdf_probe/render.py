@@ -19,9 +19,11 @@ from __future__ import annotations
 
 import ctypes
 import time
+from bisect import bisect_left
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import accumulate
 from pathlib import Path
 
 import pypdfium2 as pdfium
@@ -39,6 +41,10 @@ MAX_SHARED_FRACTION = 0.7
 _GRID = 64.0
 
 _INVISIBLE_MODES = (3, 7)
+
+# PDF limits a page to 14,400 units a side (ISO 32000); larger pages come
+# from damaged or hostile files and would render as absurd bitmaps.
+MAX_PAGE_SIDE = 14_400.0
 
 RENDERED = "rendered"
 OUTSIDE = "outside"
@@ -86,6 +92,11 @@ class RenderEvidence:
         return page in self.rendered_pages
 
 
+def renderable(box: BBox) -> bool:
+    """Whether a page of this size can be rendered sensibly."""
+    return 0 < box.width <= MAX_PAGE_SIDE and 0 < box.height <= MAX_PAGE_SIDE
+
+
 def render_evidence(
     source: Path | bytes,
     pages: Sequence[Page],
@@ -116,6 +127,16 @@ def render_evidence(
                     )
                 )
                 break
+            if not renderable(page.crop_box):
+                gaps.append(
+                    AnalysisGap(
+                        f"render.page{page.number}",
+                        f"page {page.number} is {page.crop_box.width:g} x "
+                        f"{page.crop_box.height:g} pt, larger than a PDF page can be; it was "
+                        "checked without rendering",
+                    )
+                )
+                continue
             try:
                 inks.update(_page_inks(pdf, page, options))
             except Exception as exc:
@@ -190,6 +211,17 @@ class _DeviceMapper:
             self._page, 0, 0, self._width, self._height, 0, x, y, device_x, device_y
         )
         return float(device_x.value), float(device_y.value)
+
+    def inverse(self, left: float, top: float) -> Callable[[float, float], tuple[float, float]]:
+        """Pixels of a crop whose corner is at (`left`, `top`) back to page space."""
+        a, b, c, d, e, f = self._matrix
+        determinant = a * d - b * c
+
+        def to_page(x: float, y: float) -> tuple[float, float]:
+            dx, dy = x + left - e, y + top - f
+            return (d * dx - c * dy) / determinant, (a * dy - b * dx) / determinant
+
+        return to_page
 
     def __call__(self, box: BBox) -> tuple[int, int, int, int] | None:
         """The pixel box (left, top, right, bottom) clamped to the bitmap; None if outside."""
@@ -277,7 +309,7 @@ def _measure(
             return SpanInk(span.id, INCONCLUSIVE, area_px=area)
     histogram = region.histogram(mask=mask)
     changed = sum(histogram[CHANGE_THRESHOLD + 1 :])
-    max_delta = max((value for value, count in enumerate(histogram) if count), default=0)
+    max_delta = next((value for value in range(255, -1, -1) if histogram[value]), 0)
     characters = max(1, len("".join(span.text.split())))
     return SpanInk(
         span_id=span.id,
@@ -291,12 +323,54 @@ def _measure(
 
 
 def _median(histogram: Sequence[int]) -> int:
-    total = sum(histogram)
-    if not total:
+    """The lowest value at which half the pixels are counted (255 if none)."""
+    running = list(accumulate(histogram))
+    if not running or not running[-1]:
         return 255
-    running = 0
-    for value, count in enumerate(histogram):
-        running += count
-        if running * 2 >= total:
-            return value
-    return 255
+    index = bisect_left(running, (running[-1] + 1) // 2)
+    return index if index < len(running) else 255
+
+
+class PageImages:
+    """Pages of one document rendered for OCR (`ocr.Reader`): grayscale, the
+    CropBox, without annotations, at up to `max_pixels`. The last page
+    rendered is kept, since checks often read several regions of a page."""
+
+    def __init__(self, source: Path | bytes, password: str = "", max_pixels: int = 12_000_000):
+        self._pdf = open_pdf(source, password)
+        self._max_pixels = max_pixels
+        self._cached: tuple[int, float, Image.Image, _DeviceMapper] | None = None
+
+    def close(self) -> None:
+        self._pdf.close()
+
+    def __call__(
+        self, page: int, region: BBox | None, scale: float
+    ) -> tuple[Image.Image, Callable[[float, float], tuple[float, float]]]:
+        image, mapper = self._page(page, scale)
+        left, top = 0, 0
+        if region is not None:
+            box = mapper(region)
+            if box is None:
+                raise ValueError("the region is outside the rendered page")
+            left, top, right, bottom = box
+            image = image.crop((left, top, max(right, left + 1), max(bottom, top + 1)))
+        to_page = mapper.inverse(left, top)
+        return image, to_page
+
+    def _page(self, number: int, scale: float) -> tuple[Image.Image, _DeviceMapper]:
+        if self._cached is not None and self._cached[:2] == (number, scale):
+            return self._cached[2], self._cached[3]
+        handle = self._pdf[number - 1]
+        try:
+            width, height = handle.get_size()
+            if not renderable(BBox(0, 0, width, height)):
+                raise ValueError(f"page {number} is too large to render")
+            if width * height * scale * scale > self._max_pixels:
+                scale = (self._max_pixels / (width * height)) ** 0.5
+            image = _render(handle, scale)
+            mapper = _DeviceMapper(handle, image.size)
+        finally:
+            handle.close()
+        self._cached = (number, scale, image, mapper)
+        return image, mapper

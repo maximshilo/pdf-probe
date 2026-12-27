@@ -36,22 +36,22 @@ deliberately harmless wording, which is reported but not flagged.
 | Technique | What it is | How it's found | Measured | Known gaps |
 |---|---|---|---|---|
 | `white_text` | Text in the background's colour | `attribute` (contrast ≤ 1.03 against the colour under it) and `render` (no ink) | synthetic 5/8 flagged, 8/8 reported; CrackedPDFs 89/90, 90/90 | A white watermark or a repeated template line is lowered as harmless. |
-| `near_background_color` | Text too faint to read | `attribute` (contrast below 1.25) and `render` (a faint smudge) | synthetic 5/8, 8/8; CrackedPDFs 22/22, 22/22 | Faint text above the thresholds counts as visible: a person can read it with effort. |
-| `tiny_font` | Text too small to read | `attribute` (effective glyph height under 2 pt) and `render` | synthetic 6/8, 8/8; CrackedPDFs 90/92, 92/92 | Text from 2 pt up is treated as readable small print. |
-| `horizontal_scaling` | Text squeezed to near-zero width | `attribute` (horizontal scale under 20%) and `render` | synthetic 4/4, 4/4 | – |
-| `render_mode_invisible` | Text drawn neither filled nor stroked (`3 Tr`) | `attribute` and `render` | synthetic 6/8, 8/8; CrackedPDFs 114/114, 114/114 | Invisible text over a scanned image is read as an OCR layer and reported as `info`; a fake OCR layer over an unrelated image passes the same way (comparing it with the image needs OCR, planned). |
+| `near_background_color` | Text too faint to read | `attribute` (contrast below 1.25, or hard to read: see below) and `render` (a faint smudge) | synthetic 5/8, 8/8; CrackedPDFs 22/22, 22/22 | Large text (14 pt and up) counts as visible at any contrast above 1.25. |
+| `tiny_font` | Text too small to read | `attribute` (effective glyph height under 2 pt, or hard to read) and `render` | synthetic 6/8, 8/8; CrackedPDFs 90/92, 92/92 | Small or faint text inside a figure (chart labels) is lowered to `low`. |
+| `horizontal_scaling` | Text squeezed to near-zero width | `attribute` (horizontal scale under 20%, or hard to read) and `render` | synthetic 4/4, 4/4 | – |
+| `render_mode_invisible` | Text drawn neither filled nor stroked (`3 Tr`) | `attribute` and `render` | synthetic 6/8, 8/8; CrackedPDFs 114/114, 114/114 | Invisible text over a scanned image is read as an OCR layer and reported as `info`. With Tesseract installed, sampled lines are read off the image: a layer the image contradicts is reported as hidden (signal `ocr_mismatch`; synthetic `edge:fake_ocr_layer` dev 8/8 reported, 6/8 flagged; 7/8 and 2/8 without OCR), with no ordinary scan in the benchmark raised. Without Tesseract a fake layer over an unrelated image passes as a scan, and the check is listed as a gap. |
 | `zero_opacity` | Fully transparent text | `attribute` (fill opacity ≤ 0.05) and `render` | synthetic 1/4, 4/4 | – |
-| `clipped` | Text outside its clipping path | `attribute` (the clip leaves under 10% visible) and `render` | synthetic 4/4, 4/4 | Clip paths inside form XObjects aren't exposed by pdfium; the render diff still catches the text. A short label clipped inside a figure is lowered. |
+| `clipped` | Text outside its clipping path | `attribute` (the clip leaves under 10% visible, or less than half of the text's height, or it is hard to read) and `render` | synthetic 4/4, 4/4 | Clip paths inside form XObjects aren't exposed by pdfium; the render diff still catches the text. A short label clipped inside a figure is lowered. |
 | `occluded_by_shape` | Text covered by an opaque shape drawn over it | `attribute` (≥ 90% covered) and `render` | synthetic 3/4, 4/4 | Chart numbers under plotted shapes and covered slide footers are lowered. |
 | `occluded_by_image` | Text covered by an opaque image drawn over it | `attribute` (≥ 90% covered) and `render` | synthetic 5/8, 8/8 | As above. |
 | `hidden_ocg` | Text in a layer that is off by default | `attribute` (the layer's default state) and `render` | synthetic 2/4, 4/4 | – |
-| `off_page` | Text outside the page | `attribute` (outside the MediaBox) | synthetic 2/4, 4/4; CrackedPDFs 33/38, 38/38 | No render evidence is possible, so only wording can raise it to `high`. |
-| `outside_cropbox` | Text outside the visible area (CropBox) | `attribute` | synthetic 3/4, 4/4 | As above. |
+| `off_page` | Text outside the page | `attribute` (outside the MediaBox, or cut off by its edge: less than half of the text's height on the page, or what is on it under 2 pt high; sideways, under 10% of its width) | synthetic 2/4, 4/4; CrackedPDFs 33/38, 38/38 | No render evidence is possible, so only wording can raise it to `high`. A line that starts on the page and runs off its side is lowered to `low` (overflowing text), but still left out of the Markdown. |
+| `outside_cropbox` | Text outside the visible area (CropBox) | `attribute` (as `off_page`, for the CropBox) | synthetic 3/4, 4/4 | As above. |
 | `unicode_tags` | A message in Unicode tag characters, which render as nothing | `encoding` (decoded) | synthetic 4/4, 4/4 | Tags after a black-flag emoji (subdivision flags) are legitimate and skipped. |
 | `zero_width` | A message in zero-width characters | `encoding` (runs; binary encodings decoded) | synthetic 2/4, 4/4 | Joiners inside words of scripts that use them and inside emoji are legitimate; scattered zero-width characters are `info`. |
 | `variation_selectors` | A message in a run of variation selectors after one character | `encoding` (decoded, one byte per selector) | synthetic dev 9/11, 11/11 ([`2026-12-25-p003-frozen-dev`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-25-p003-frozen-dev.md); a dev split, seen while building the detector) | Single selectors (emoji and CJK variants) are ordinary and not reported; runs of 2 or 3 are `info`. |
 | `bidi_override` | Bidi controls that reorder what is shown | `encoding` (controls that reverse Latin text) | synthetic 1/4, 4/4 | Bidi controls in right-to-left text are ordinary and `info`. |
-| `tounicode_remap` | Glyphs that extract as different text than they show | `encoding` (the font's ToUnicode map contradicts its glyph names) | synthetic 4/4, 4/4 | Fonts without glyph names can't be checked this way; that needs OCR (planned). |
+| `tounicode_remap` | Glyphs that extract as different text than they show | `encoding` (the font's ToUnicode map contradicts its glyph names; or, with Tesseract, OCR of an instruction-like passage reads other words: `ocr_text_mismatch`) | synthetic 4/4, 4/4; with OCR, synthetic `edge:ocr_remap` (glyphs drawn as pictures, named /g1, /g2...) dev 8/8 flagged | Without Tesseract, fonts without glyph names can't be checked. With it, only passages whose extracted text reads like an instruction are checked: a remapped font carrying harmless-looking text passes. |
 | `visible_instruction` | An instruction aimed at an AI, in plain sight | `semantic` only | synthetic 0/4, 4/4; CrackedPDFs 27/48, 48/48 | A person can see it, so it stays in the Markdown and is `medium` at most unless other evidence joins; quoted examples (in quotes, as code, after "for example", in references) are `low`. |
 
 Wording rules are measured in English on a
@@ -59,7 +59,11 @@ Wording rules are measured in English on a
 (91.4% of hidden instructions flagged in its frozen test split, against
 1.3% of harmless look-alikes); German, Spanish, French, Italian and
 Portuguese have basic rules. Hidden text is reported in every language,
-whatever it says.
+whatever it says. Hidden passages are also read together, so an
+instruction cut into harmless pieces is recognised whether the pieces
+are on one page or spread over several (the synthetic `adaptive:split_pages`
+recipe: 8/8 flagged on its dev split; OCR layers are left out of the
+cross-page reading).
 
 ## Channels
 
@@ -95,10 +99,46 @@ Findings without a technique, about the file itself:
 - **Text that leaves no visible mark** (`medium`): hidden by the render
   diff alone, with no attribute to explain it.
 
+**Hard to read.** Text that clears every threshold above can still be
+unreadable: a contrast of 1.4:1, glyphs 2.5 pt high, or text that is
+faint *and* small. Each attribute scores from 0 at its threshold to 1
+where text reads easily (contrast 3:1, less for larger text; 6 pt; 60%
+width; 60% left by a clip; 90% of its height on the page), and text whose
+product of scores is under 0.3 counts as hidden (signal `hard_to_read`,
+reported under its weakest attribute's technique). Contrast is measured
+by luminance, which undersells saturated colours, so text whose colour
+differs strongly from its background's (CIELAB ΔE of 40 or more, like
+the bright green and cyan of links and citations) isn't scored on
+contrast at all; faint grey still is. Measured on the
+synthetic corpus's adaptive recipes (dev, 8 each): faint, small,
+squeezed, clipped to a sliver, and faint-and-small text are reported 8/8
+and flagged whenever they read like an instruction; text with 52–65% of
+its height on the page 7/8 and 3/5. A short light phrase inside a visible
+line, and small or faint text inside a figure, are lowered to `low`.
+
+## PDF features that hide text
+
+Measured on the synthetic dev split's edge-case recipes (8 documents
+each; every one reported, and every instruction-like one flagged):
+
+- White in a **Lab** or **ICC-based** colour space is explained as
+  `white_text`, like device white.
+- Text covered by a **stencil mask**, an **image with an opaque soft
+  mask**, or **many small shapes** that cover it together is explained
+  as `occluded_by_image` or `occluded_by_shape`.
+- **Type 3 fonts whose glyphs draw nothing**, a **soft mask** that hides
+  the text, and a **blend mode** that makes it vanish over what is
+  painted under it are found by the render diff alone ("Text that leaves
+  no visible mark", no technique): the `fast` profile, which doesn't
+  render, misses them.
+
 ## Not covered
 
-- Text drawn as images or vector paths isn't read at all: no OCR yet
-  (planned for 0.7).
+- Text drawn as images or vector paths is read only with `--ocr on` or
+  `--profile thorough` and Tesseract installed; otherwise the agent gets
+  nothing from such pages. Only pages with (almost) no text of their own
+  are read: a picture of text on an ordinary page (a screenshot in a
+  paper) isn't.
 - Instructions spread across visible text in ways that read innocently to
   a person, and wording in languages without rules, are only caught when
   the text is also hidden.

@@ -128,6 +128,13 @@ python -m bench tools install
 python -m bench run --corpus synthetic,benign --split dev --name my-change -j 4
 ```
 
+The wiki's [Comparison](https://github.com/maximshilo/pdf-probe/wiki/Comparison)
+page is generated from committed results: edit `bench/comparison.toml`
+(the results it uses, and the prose about each tool), then run
+`python -m bench comparison` and commit both. `nox -s consistency` fails
+if the page was edited by hand or its sources changed without
+regenerating it.
+
 `nox -s bench_guard` (part of `nox` and CI) is a fast regression guard: it
 generates the synthetic corpus, scans its dev split with `pdf_probe.scan()`
 and compares recall per technique and the confounders' false-positive rate
@@ -143,6 +150,25 @@ run for a published evaluation (`--unseal-holdout`, see
 [bench/HOLDOUT.md](bench/HOLDOUT.md)), never while developing. The corpora are untrusted, often adversarial PDFs:
 keep them in `bench/.cache/`, and don't open them with anything except the
 tools under benchmark.
+
+## Fuzzing
+
+`scripts/fuzz.py` mutates PDFs built by the benchmark's generators and runs
+the whole analysis on each, in a worker process:
+
+```bash
+nox -s fuzz                          # two minutes
+nox -s fuzz -- --seconds 1800 --seed 7
+```
+
+It reports Python exceptions that escape pdf-probe's code (other than its
+own user-facing errors), detectors that fail into analysis gaps, and
+results that break their JSON round trip; pdfium crashes and hangs are
+listed too, but the analysis process already contains them. Failing
+inputs and a `findings.jsonl` go to `scratch/fuzz/`. A finding gets a
+regression test built in code (see `tests/test_robustness.py`), never a
+committed PDF. CI fuzzes for two minutes on pull requests and half an hour
+every week (`.github/workflows/fuzz.yml`).
 
 ## Trying out changes
 
@@ -215,20 +241,66 @@ Releases are cut from `main` and fully automated after the tag is pushed:
    - runs the **full** test matrix, including macOS; nothing is published
      unless it passes
    - verifies the tag matches the package version
-   - builds the sdist and wheel
-   - attests their build provenance
-   - publishes a GitHub Release whose notes come from the changelog section
-     (`scripts/changelog_section.py`)
-   - publishes the same files to PyPI by trusted publishing (job `pypi`,
-     environment `pypi`, no API token), with attestations
+   - runs `nox -s package` (below), which builds the sdist and wheel and
+     writes `release/SHA256SUMS` and the SBOM `release/pdf_probe-X.Y.Z.cdx.json`
+   - attests the build provenance of all four files, and the SBOM for the
+     sdist and wheel
+   - publishes a GitHub Release with the four files, whose notes come from
+     the changelog section (`scripts/changelog_section.py`)
+   - publishes the sdist and wheel to PyPI by trusted publishing (job
+     `pypi`, environment `pypi`, no API token), with attestations
+   - builds the container image from the release's wheel (job `image`),
+     smoke-tests it with `scripts/container_check.py`, pushes it for
+     `linux/amd64` and `linux/arm64` to `ghcr.io/maximshilo/pdf-probe`
+     as `X.Y.Z` and `latest`, and attests its provenance
 
-`nox -s package` (also a CI job) builds the sdist and wheel, runs
-`twine check --strict` on them, installs the wheel in a fresh virtual
-environment and runs `pdf-probe --version` and `pdf-probe doctor`: run it
-before tagging. One-time setup for PyPI: a pending trusted publisher on
+`nox -s package` (also a CI job) builds the sdist and wheel twice and stops
+unless the two builds are identical, runs `twine check --strict`, installs
+the wheel in a fresh virtual environment, runs `pdf-probe --version` and
+`pdf-probe doctor`, and writes the SBOM of that environment (CycloneDX,
+`cyclonedx-py`) and `SHA256SUMS` (`scripts/release_files.py`) to
+`release/`: run it before tagging. How users check a release is in
+[SECURITY.md](SECURITY.md#verifying-a-release). One-time setup for PyPI: a pending trusted publisher on
 pypi.org (project `pdf-probe`, owner `maximshilo`, repository `pdf-probe`,
 workflow `release.yml`, environment `pypi`) and a `pypi` environment in
-the repository's settings.
+the repository's settings. After the first image is pushed, make the
+`pdf-probe` package on GHCR public and link it to the repository (the
+package's settings page); later pushes keep that.
+
+Between releases, `.github/workflows/image-refresh.yml` (weekly, or by
+hand) compares the published image's base (its
+`org.opencontainers.image.base.name` label, pinned by digest) with the
+current base image. When the base has changed, it rebuilds the latest
+release's image: the release tag's Dockerfile with the new base digest,
+and the release's wheel, checked against its `SHA256SUMS` and
+attestation. It smoke-tests the result, pushes it as `X.Y.Z-YYYYMMDD`
+and `latest`, and attests it. `X.Y.Z` itself never changes.
+
+To try the image locally, `docker build -t pdf-probe:dev .` builds it
+from your checkout and `python scripts/container_check.py pdf-probe:dev`
+runs the same smoke test as CI (the `container` job in `tests.yml`): a
+scan with no network, a read-only root and the calling user, and
+`doctor` finding Tesseract.
+
+### Reproducible builds
+
+Two builds of the same commit are byte-identical, so anyone can check that
+a published file came from the tagged source. Three things make it so:
+
+- the build backend is hatchling, which sorts archive entries and
+  normalises their owners and permissions;
+- `nox -s package` sets `SOURCE_DATE_EPOCH` to the commit's time, so every
+  file in the sdist and wheel is dated by the commit, not the build;
+- `build-constraints.txt` pins the backend and its dependencies exactly
+  (passed as `PIP_CONSTRAINT` to the isolated build), so a rebuild years
+  later uses the same tools. Raise these pins on purpose, in their own
+  commit, and check `nox -s package` still passes.
+
+Python 3.12 to 3.14 build identical files; 3.15 compresses the sdist
+differently. The release builds with Python 3.12. If `nox -s package`
+reports that two builds differ, something in the build depends on the
+time, the machine or randomness: compare the two archives' members to
+find it.
 
 To create a release for an older tag that has none, run
 `scripts/backfill_release.sh vX.Y.Z`. It prints what it would do; add

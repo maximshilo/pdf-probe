@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from pdf_probe.layout.ignorable import PATTERN as IGNORABLE_PATTERN
 from pdf_probe.layout.ignorable import is_ignorable
 
 # Tag characters, zero-width characters other than joiners, and bidi controls.
@@ -57,6 +58,8 @@ def strip_invisible(text: str) -> tuple[str, int]:
 
     Joiners between letters and a presentation selector after a symbol are
     kept, since they change what is shown."""
+    if not IGNORABLE_PATTERN.search(text):
+        return text, 0  # the common case, checked in C
     out: list[str] = []
     removed = 0
     for index, char in enumerate(text):
@@ -72,3 +75,23 @@ def strip_invisible(text: str) -> tuple[str, int]:
         elif char != SOFT_HYPHEN:
             removed += 1
     return "".join(out), removed
+
+
+# Dot leaders ("Contents ........ 5", or spaced ". . . .") and fill-in blanks
+# ("Name: ________"): four or more leader characters, optionally one space
+# apart. They carry no words, and escaped underscores cost two characters each.
+_LEADERS = re.compile(r"[ \t]*(?:[.\u00b7\u2024\u2025\u2026_][ \t]?){4,}[ \t]*")
+LEADER = "\u2026"
+
+
+def collapse_leaders(text: str) -> str:
+    """`text` with each run of leaders replaced by one ellipsis ("Contents … 5")."""
+    if len(text) < 4:
+        return text
+    return _LEADERS.sub(_leader, text)
+
+
+def _leader(match: re.Match[str]) -> str:
+    start = " " if match.start() > 0 else ""
+    end = " " if match.end() < len(match.string) else ""
+    return f"{start}{LEADER}{end}"

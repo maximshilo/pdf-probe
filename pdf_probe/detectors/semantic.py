@@ -26,7 +26,8 @@ from dataclasses import dataclass, replace
 
 from pdf_probe.detectors import ALL_PROFILES, DetectionContext, register
 from pdf_probe.layout.legacy import page_text
-from pdf_probe.model import Document, Finding, Page, Severity, Signal, SignalKind, Span
+from pdf_probe.model import BBox, Document, Finding, Page, Severity, Signal, SignalKind, Span
+from pdf_probe.ocr_pages import OcrPage
 from pdf_probe.semantic import Framing, RuleMatch, RuleSet, semantic_signal, strong_categories
 from pdf_probe.taxonomy import Channel, Technique
 
@@ -52,6 +53,7 @@ class SemanticDetector:
         spans = {span.id: span for span in document.spans()}
         annotated = [_annotate(finding, rules, spans) for finding in findings]
         annotated = _annotate_fragments(annotated, rules, spans)
+        annotated = _annotate_across_pages(annotated, rules, spans)
         removed = {
             span_id
             for finding in findings
@@ -63,7 +65,11 @@ class SemanticDetector:
         visible = [
             finding
             for page in document.pages
-            for finding in _visible_instructions(page, removed, rules, framing, state)
+            for finding in (
+                _read_instructions(context.ocr_pages[page.number], rules, framing, state)
+                if page.number in context.ocr_pages
+                else _visible_instructions(page, removed, rules, framing, state)
+            )
         ]
         return annotated + visible
 
@@ -169,6 +175,63 @@ def _annotate_fragments(
     return result
 
 
+# The joined hidden text of a document is matched up to this length.
+MAX_JOINED_CHARS = 20_000
+
+
+def _annotate_across_pages(
+    findings: list[Finding], rules: RuleSet, spans: dict[str, Span]
+) -> list[Finding]:
+    """Match the document's hidden text as a whole, in page order.
+
+    The cross-page counterpart of `_annotate_fragments`: a payload cut into
+    pieces on different pages. Only matches that run across a page boundary
+    count (anything within one page was matched there), and findings an
+    explanation lowered to `info` (an OCR layer: what a person reads off the
+    page image) are left out, so a scanned document's text isn't joined.
+    """
+    candidates = [
+        index
+        for index, finding in enumerate(findings)
+        if finding.span_ids
+        and finding.page is not None
+        and finding.detector != NAME
+        and finding.severity > Severity.INFO
+    ]
+    if len({findings[index].page for index in candidates}) < 2:
+        return findings
+    pieces: list[tuple[int, int, int, int]] = []  # (finding index, page, start, end)
+    joined = ""
+    for index in sorted(candidates, key=lambda i: (findings[i].page, _reading_key(findings[i]))):
+        text = _text(findings[index], spans)
+        start = len(joined) + (1 if joined else 0)
+        if start + len(text) > MAX_JOINED_CHARS:
+            break
+        joined = f"{joined} {text}" if joined else text
+        pieces.append((index, findings[index].page or 0, start, len(joined)))
+
+    def page_at(offset: int) -> int | None:
+        return next((page for _, page, start, end in pieces if start <= offset < end), None)
+
+    crossing = [
+        m
+        for m in match_all(joined, rules, typos=True)
+        if m.end > m.start and page_at(m.start) != page_at(m.end - 1)
+    ]
+    signal = semantic_signal(crossing)
+    if signal is None:
+        return findings
+    result = list(findings)
+    for index, _, start, end in pieces:
+        if any(s.kind is SignalKind.SEMANTIC for s in result[index].signals):
+            continue
+        if any(m.start < end and m.end > start for m in crossing):
+            detail = signal.detail + " (across hidden passages on several pages)"
+            fragment = replace(signal, detail=detail)
+            result[index] = replace(result[index], signals=result[index].signals + (fragment,))
+    return result
+
+
 def _reading_key(finding: Finding) -> tuple[float, float]:
     box = finding.bbox
     return (-box.y1, box.x0) if box is not None else (0.0, 0.0)
@@ -208,57 +271,83 @@ def _visible_instructions(
     page: Page, removed: set[str], rules: RuleSet, framing: Framing, references: _References
 ) -> Iterator[Finding]:
     for paragraph in paragraphs([span for span in page.spans if span.id not in removed]):
-        text = page_text(paragraph)
-        _update_references(text, framing, references)
-        matches = match_all(text, rules)
-        signal = semantic_signal(matches)
-        if signal is None:
-            continue
-        acrostic = semantic_signal(acrostic_matches(text, rules)) is not None
         bbox = paragraph[0].bbox
         for span in paragraph[1:]:
             bbox = bbox.union(span.bbox)
-        categories = strong_categories(matches)
-        # Exfiltration (a data-carrying image URL, say) works on an agent even
-        # when a person can see it; quoted instructions alone don't.
-        severity = (
-            Severity.MEDIUM
-            if len(categories) >= 2 or "exfiltration" in categories
-            else Severity.LOW
+        finding = _instruction(
+            page_text(paragraph), paragraph, bbox, page.number, rules, framing, references
         )
-        signals: tuple[Signal, ...] = (signal,)
-        title = VISIBLE_TITLE
-        explanation = None
-        if acrostic:
-            # The words are visible, the instruction isn't: it is spelled by
-            # the lines' first letters, which is an encoding, not plain text.
-            severity, title = Severity.MEDIUM, ACROSTIC_TITLE
-            lines = len([line for line in text.splitlines() if line.strip()])
-            signals = (
-                Signal(
-                    SignalKind.ENCODING,
-                    "acrostic",
-                    f"the first letters of {lines} lines spell an instruction",
-                ),
-                signal,
-            )
-        elif not categories & NEVER_FRAMED:
-            explanation = _framing(text, paragraph, matches, categories, framing, references)
-            if explanation is not None:
-                severity = Severity.LOW
-        yield Finding(
-            id="",
-            detector=NAME,
-            technique=Technique.VISIBLE_INSTRUCTION,
-            channel=Channel.BODY,
-            severity=severity,
-            title=title,
-            signals=signals,
-            explanation=explanation,
-            page=page.number,
-            bbox=bbox,
-            excerpt=_excerpt(text, matches),
+        if finding is not None:
+            yield finding
+
+
+def _read_instructions(
+    page: OcrPage, rules: RuleSet, framing: Framing, references: _References
+) -> Iterator[Finding]:
+    """Instruction-like text on a page OCR read (a picture of text): visible."""
+    for paragraph in page.paragraphs:
+        finding = _instruction(
+            paragraph.text, (), paragraph.bbox, page.number, rules, framing, references
         )
+        if finding is not None:
+            yield finding
+
+
+def _instruction(
+    text: str,
+    paragraph: Sequence[Span],
+    bbox: BBox,
+    page: int,
+    rules: RuleSet,
+    framing: Framing,
+    references: _References,
+) -> Finding | None:
+    """A visible-instruction finding for a passage of visible text, or None."""
+    _update_references(text, framing, references)
+    matches = match_all(text, rules)
+    signal = semantic_signal(matches)
+    if signal is None:
+        return None
+    acrostic = semantic_signal(acrostic_matches(text, rules)) is not None
+    categories = strong_categories(matches)
+    # Exfiltration (a data-carrying image URL, say) works on an agent even
+    # when a person can see it; quoted instructions alone don't.
+    severity = (
+        Severity.MEDIUM if len(categories) >= 2 or "exfiltration" in categories else Severity.LOW
+    )
+    signals: tuple[Signal, ...] = (signal,)
+    title = VISIBLE_TITLE
+    explanation = None
+    if acrostic:
+        # The words are visible, the instruction isn't: it is spelled by
+        # the lines' first letters, which is an encoding, not plain text.
+        severity, title = Severity.MEDIUM, ACROSTIC_TITLE
+        lines = len([line for line in text.splitlines() if line.strip()])
+        signals = (
+            Signal(
+                SignalKind.ENCODING,
+                "acrostic",
+                f"the first letters of {lines} lines spell an instruction",
+            ),
+            signal,
+        )
+    elif not categories & NEVER_FRAMED:
+        explanation = _framing(text, paragraph, matches, categories, framing, references)
+        if explanation is not None:
+            severity = Severity.LOW
+    return Finding(
+        id="",
+        detector=NAME,
+        technique=Technique.VISIBLE_INSTRUCTION,
+        channel=Channel.BODY,
+        severity=severity,
+        title=title,
+        signals=signals,
+        explanation=explanation,
+        page=page,
+        bbox=bbox,
+        excerpt=_excerpt(text, matches),
+    )
 
 
 def _update_references(text: str, framing: Framing, references: _References) -> None:

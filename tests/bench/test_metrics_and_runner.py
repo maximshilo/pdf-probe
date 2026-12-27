@@ -189,6 +189,19 @@ class TestRunner:
         assert len(results["documents"]) == 4
         assert any("Skipping missing" in line for line in logs)
 
+    def test_adapter_settings_are_recorded_and_reported(self, tmp_path):
+        class Configured(FakeTool):
+            def settings(self):
+                return {"profile": "standard", "ocr": "auto", "tesseract": "Tesseract 5.5.6"}
+
+        results = run([_corpus(tmp_path)], [Configured()], name="t", log=lambda m: None)
+
+        assert results["environment"]["tools"]["fake"]["tesseract"] == "Tesseract 5.5.6"
+        assert (
+            "fake ran with `--profile standard --ocr auto`; Tesseract: Tesseract 5.5.6."
+            in render(results)
+        )
+
     def test_split_filter(self, tmp_path):
         results = run([_corpus(tmp_path)], [FakeTool()], name="t", split="test", log=lambda m: None)
 

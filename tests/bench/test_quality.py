@@ -233,3 +233,34 @@ def test_converter_commands_run_in_their_own_venv_isolated(tmp_path: Path) -> No
         converter = quality.CONVERTERS[name]()
         command = converter.command(tmp_path / "x.pdf", tmp_path / "x.md")
         assert command[0].startswith(str(quality.TOOLS_DIR / name)) and command[1] == "-I"
+
+
+def test_pdf_probe_converts_with_the_ocr_mode_asked_for(tmp_path: Path) -> None:
+    command = quality.PdfProbeConverter(sys.executable, "off").command(
+        tmp_path / "x.pdf", tmp_path / "x.md"
+    )
+    assert command[command.index("--ocr") + 1] == "off"
+    # `auto` is the default: no option, so an older release (`--python`) still runs.
+    assert "--ocr" not in quality.PdfProbeConverter().command(tmp_path / "x.pdf", tmp_path / "x.md")
+
+
+def test_a_tool_that_converted_nothing_renders_as_dashes() -> None:
+    results = {
+        "corpus": "benign",
+        "split": "dev",
+        "created": "now",
+        "environment": {},
+        "tools": {"pdf-probe": {"version": "0.6.0", "documents": [{"doc": "a", "text_tokens": 5}]}},
+    }
+    assert "| pdf-probe | 0/1 | - | - | - |" in quality.render(results)
+
+
+def test_results_say_how_pdf_probe_ran_ocr() -> None:
+    results = {
+        "corpus": "benign",
+        "split": "dev",
+        "created": "now",
+        "environment": {"pdf_probe": {"ocr": "auto", "tesseract": "not installed"}},
+        "tools": {},
+    }
+    assert "pdf-probe ran with `--ocr auto`; Tesseract: not installed." in quality.render(results)

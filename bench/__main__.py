@@ -117,6 +117,7 @@ def _quality(args: argparse.Namespace) -> int:
         jobs=args.jobs,
         timeout=args.timeout,
         python=args.python,
+        ocr=args.pdf_probe_ocr,
         corpus=args.corpus,
     )
     print(quality.render(results), end="")
@@ -233,7 +234,11 @@ def _run(args: argparse.Namespace) -> int:
     try:
         results = run(
             [corpus(name) for name in args.corpus],
-            adapters_by_name(args.tools, pdf_probe_profile=args.pdf_probe_profile),
+            adapters_by_name(
+                args.tools,
+                pdf_probe_profile=args.pdf_probe_profile,
+                pdf_probe_ocr=args.pdf_probe_ocr,
+            ),
             name=args.name,
             split=args.split,
             jobs=args.jobs,
@@ -350,6 +355,19 @@ def _report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _comparison(args: argparse.Namespace) -> int:
+    from bench import BENCH_DIR
+    from bench.comparison import ComparisonError, write
+
+    try:
+        path = write(BENCH_DIR.parent)
+    except ComparisonError as exc:
+        print(f"bench comparison: {exc}", file=sys.stderr)
+        return 1
+    print(path.relative_to(BENCH_DIR.parent))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m bench",
@@ -370,6 +388,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("seal", "seal the holdout set: pin its manifests in bench/corpora/holdout.lock"),
         ("quality", "score converters' Markdown against the layout corpus's answer keys"),
         ("tokens", "measure pdf-probe's token estimate against o200k on ordinary documents"),
+        ("comparison", "write docs/wiki/Comparison.md from bench/comparison.toml and results"),
     ]:
         command = commands.add_parser(name, help=summary, description=summary)
         command.set_defaults(handler=_not_implemented(name))
@@ -465,6 +484,12 @@ def build_parser() -> argparse.ArgumentParser:
         default="standard",
         help="the profile pdf-probe scans with (default: standard)",
     )
+    run.add_argument(
+        "--pdf-probe-ocr",
+        choices=("auto", "on", "off"),
+        default="auto",
+        help="pdf-probe's --ocr; results record it and the Tesseract found (default: auto)",
+    )
     run.set_defaults(handler=_run)
 
     guard = subparsers["guard"]
@@ -528,6 +553,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=QUALITY_TIMEOUT,
         help=f"seconds per document and tool (default: {QUALITY_TIMEOUT:g})",
     )
+    quality.add_argument(
+        "--pdf-probe-ocr",
+        choices=("auto", "on", "off"),
+        default="auto",
+        help="pdf-probe's --ocr; results record it and the Tesseract found (default: auto)",
+    )
     quality.set_defaults(handler=_quality)
 
     tokens = subparsers["tokens"]
@@ -536,6 +567,8 @@ def build_parser() -> argparse.ArgumentParser:
     tokens.add_argument("--name", help="also write bench/results/<date>-<name>.{json,md}")
     tokens.add_argument("--out-dir", type=Path, default=RESULTS_DIR, help="where to write results")
     tokens.set_defaults(handler=_tokens)
+
+    subparsers["comparison"].set_defaults(handler=_comparison)
 
     report = subparsers["report"]
     report.add_argument("results", type=Path, help="a results JSON file from `run`")

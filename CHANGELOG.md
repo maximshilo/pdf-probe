@@ -6,6 +6,54 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-27
+
+Depth and hardening. With [Tesseract](https://github.com/tesseract-ocr/tesseract) installed (optional), pdf-probe checks invisible OCR layers against the image under them, catches fonts whose glyphs show other words than they extract as, and with `--ocr on` reads pages that are only pictures of text into the Markdown. Most text placed just past the detection thresholds (barely legible, cut by the page edge, spread over several pages) is now caught, and the known remaining gaps are documented. `pdf-probe flatten` writes an image-only copy of a document for people. The new container image runs pdf-probe without network access on a read-only filesystem. Releases come with checksums, an SBOM and reproducible builds. The JSON result stays schema 2 and the Markdown's page markers are unchanged (a page read with OCR starts with `<!-- page N (ocr) -->`); `pdf-probe doctor` shows whether OCR is available.
+
+### Added
+
+- Optional OCR with [Tesseract](https://github.com/tesseract-ocr/tesseract), if it is installed (`brew install tesseract`, `apt install tesseract-ocr`, `choco install tesseract`; or name it with `PDF_PROBE_TESSERACT`). `--ocr auto` (the default) uses it for targeted checks, `--ocr on` also for pages that are only images of text, `--ocr off` never; `scan(ocr=...)` in Python. It runs as a separate program on page regions pdf-probe renders itself, with time and size limits; when a check can't run, it is listed as an analysis gap. `pdf-probe doctor` shows whether Tesseract is found.
+- With Tesseract installed, an invisible text layer over a scanned image (an "OCR layer", lowered to `info`) is checked against the image: a few lines on up to five pages are read off the image and compared. A layer the image contradicts, such as an instruction drawn invisibly over a logo or over a scan of other text, is reported as hidden text (`ocr_mismatch`) and left out of the Markdown; a layer that can't be decided is listed as an analysis gap; layers that are OCR noise aren't checked. Without Tesseract nothing changes except an analysis gap saying the check didn't run.
+- With Tesseract installed, instruction-like text is also read off the page: when the glyphs show other words than the text extracts as (a font remapped without glyph names giving it away), it is reported as `tounicode_remap` (`ocr_text_mismatch`, with what the page shows as the decoded text) and left out of the Markdown.
+- `--ocr on` (and `--profile thorough`) reads pages that are only pictures of text (scans without a text layer, screenshots, text drawn as outlines) with Tesseract, so the agent gets their text: it goes into the Markdown after a `<!-- page N (ocr) -->` marker, escaped like all PDF text, and the wording check reads it like other visible text.
+- `pdf-probe flatten report.pdf -o copy.pdf` (and `pdf_probe.flatten()`) writes an image-only copy of a PDF: each page becomes a picture of itself and nothing else of the original survives (text, fonts, annotations, forms, scripts, attachments, metadata), so hidden content can't either. It is the last-resort safe copy for a person, of a document that was quarantined or that you don't trust. Pages are rendered in the isolated analysis process under the usual limits, annotations are drawn as a viewer shows them (`--no-annotations` to leave them out), `--dpi` and `--pages` choose resolution and pages, and the copy is deterministic.
+- A container image, `ghcr.io/maximshilo/pdf-probe` (`linux/amd64` and `linux/arm64`, tagged with the version and `latest`), with pdf-probe, the MCP server and Tesseract. It runs as a non-root user and works with `docker run --rm --network none --read-only --tmpfs /tmp -v "$PWD:/work" ghcr.io/maximshilo/pdf-probe report.pdf`: the stronger isolation option for the files you trust least ([Installation](https://github.com/maximshilo/pdf-probe/wiki/Installation#container)). The release builds it from the release's own wheel and attests it; a weekly job rebuilds the latest release's image when its Debian base gets updates (`X.Y.Z-YYYYMMDD`, and `latest` moves), while `X.Y.Z` stays what the release built.
+- Every GitHub Release carries `SHA256SUMS` and a CycloneDX SBOM of the runtime dependencies (`pdf_probe-X.Y.Z.cdx.json`), both attested like the sdist and wheel. Builds are reproducible: rebuilding a tag with `nox -s package` gives byte-identical files. [SECURITY.md](SECURITY.md#verifying-a-release) explains how to check a download.
+- A [Comparison](https://github.com/maximshilo/pdf-probe/wiki/Comparison) wiki page: pdf-probe against the other detectors and converters measured, on hidden instructions, false alarms, Markdown quality and tokens, with a generated list of every row where another tool does better and each tool's weaknesses. It is generated from the committed benchmark results (`python -m bench comparison`), and a consistency check keeps it from drifting. An [Evaluation](https://github.com/maximshilo/pdf-probe/wiki/Evaluation) page explains how the numbers are produced: the corpora, the dev/test splits and the sealed holdout, what each metric means, the known biases, and how to reproduce a run.
+
+### Changed
+
+Detection:
+
+- Text that only just clears the hidden-text thresholds is no longer treated as visible when it is hard to read: faint (a contrast of 1.3:1), tiny (2.5 pt), squeezed, clipped to a sliver, or close to several thresholds at once (faint *and* small). Saturated colours that stand out from the background, such as green citations and cyan links, are not counted as faint. It is reported (`hard_to_read`, under the closest technique) and left out of the Markdown; on the benchmark's ordinary documents nothing more is reported at `review`, because small or faint labels inside figures and short light phrases inside visible lines are lowered to `low`. The thresholds are in the policy file (`min_legibility`, `legible_color_difference` and the other `legible_*` values).
+- Text that the page's edge cuts through is treated as off the page when it can't be read: less than half of its height on the page, or what is on the page under 2 pt high (sideways: under 10% of its width). It is reported as `off_page` (or `outside_cropbox`) and left out of the Markdown, so a line drawn across the bottom edge no longer reaches the agent. A line that starts on the page and runs off its side, as overflowing slide text does, is lowered to `low` and also left out.
+- A clip path made of several pieces (one rectangle per line, say) is judged by the pieces that touch each line, not by the bounds of all of them, so a line showing only a sliver is reported.
+- Hidden passages on different pages are read together, so an instruction cut into harmless pieces spread over several pages is `flagged` like one on a single page. Only wording that runs across a page break counts, and invisible OCR layers are left out.
+
+Markdown:
+
+- More tables come through as tables: paper-style tables whose body runs long between the rule under the header and the bottom rule, tables set in smaller type than the text (their rows were merged), a header rule broken by a vertical rule, cells TeX draws in one piece between rules, and empty columns are dropped. Rules around a chart or diagram don't make a table, nor do axis labels beside running prose. On the olmOCR-bench subset, table checks pass 47.1% (41.0% in 0.6.0).
+- On one-page documents, running heads and footers that stand apart from the body (a journal's running head, "Downloaded from …", a copyright footer, a page number at the top) are left out of the Markdown and listed in `omissions`, as repeated ones already are on longer documents. Lines that give contact details (an email address or a phone number), as a letterhead or an invoice's footer does, stay. On the olmOCR-bench subset, header and footer checks pass 65.4% (45.1% in 0.6.0) with no other check lower.
+- A short caption under a figure that spans the columns is read between the columns above and below it, as a reader takes it, when it reaches into the gap between columns with nothing beside it; before, it was read as part of the first column. A caption inside one column stays in that column.
+- The Markdown spends fewer tokens on layout: dot leaders and fill-in blanks ("Contents ........ 5", "Name: ______") become one `…`, and list items that stand apart on the page make one tight list instead of a list per item with blank lines between. On the benchmark's ordinary documents the median Markdown is 96.8% of the plain text's tokens (98.1% in 0.6.0), 20% less on tax forms, with the same words kept.
+
+Elsewhere:
+
+- Scans are a little faster (about 4% on the benchmark's ordinary documents), with identical results: wording rules are only tried on text that contains words they need, and a few per-span steps are cheaper.
+- `pdf-probe doctor` no longer lists "ml signals" as planned: an optional prompt-injection classifier was measured for 0.7 and left out, because it flagged ordinary documents (chart numbers, watermarks, form scripts) far more often than it caught attacks the rules miss.
+- The package is built with hatchling instead of setuptools (pinned in `build-constraints.txt`), because setuptools' sdists change with every build. The wheel's files are unchanged; the sdist no longer carries a partial copy of the tests, which couldn't run without the repository (run them from a git checkout).
+
+### Fixed
+
+- Found by fuzzing: a page pdfium can't load now gives a one-line `quarantine` reason ("pdfium couldn't load page N") instead of a Python error message; a page tree pypdf can't read (a loop, no root) and fonts it can't parse are analysis gaps instead of stopping the analysis; an object with an enormous bounding box, or a page larger than PDF allows, can no longer stall the analysis until its time limit (such a page is checked without rendering, and the result says so); and overflowing sizes or matrices (infinite or undefined numbers) no longer break the detectors or the Markdown: such text counts as unreadable.
+- A PDF whose text pypdf extracts with half of a UTF-16 surrogate pair no longer makes the analysis fail ("the analyser stopped unexpectedly"): such characters become U+FFFD, and an answer the analysis can't write is reported as such.
+- Compounds such as "well-documented", "self-contained", "ill-posed" or "low-traffic" broken at a line end keep their hyphen, instead of becoming "welldocumented"; "selfish", "wellness" and "halfway" are still joined.
+
+### Security
+
+- The analysis process's answer is read as it arrives and the process is stopped as soon as it sends more than 256 MiB, instead of being read in full first. Answers that contradict themselves (a verdict that doesn't follow from the findings, findings on pages the document doesn't have, content that wasn't asked for) are rejected as `quarantine`.
+- The analysis is fuzzed with mutated PDFs on every pull request and every week (`nox -s fuzz`); what it found is fixed above.
+
 ## [0.6.0] - 2026-12-25
 
 The first release on PyPI (`pipx install pdf-probe`), and the first built for agents end to end. The Markdown now keeps the document's structure (headings, lists, tables, reading order) and leaves out running headers, footers and page numbers, at a median 98.1% of the plain text's tokens with 99.2% of its words kept on the benchmark's ordinary documents. Agents can read PDFs through an MCP server or a Claude Code hook, CI can scan them with a GitHub Action or a pre-commit hook, and every scan can also produce a JSON, Markdown, HTML or SARIF report. Two changes need attention when upgrading: the Markdown's page markers and the JSON result's schema (see Changed).
@@ -204,7 +252,8 @@ A project-setup release. pdf-probe's behaviour is unchanged.
 
 Initial release.
 
-[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/maximshilo/pdf-probe/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/maximshilo/pdf-probe/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/maximshilo/pdf-probe/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/maximshilo/pdf-probe/compare/v0.4.0...v0.5.0

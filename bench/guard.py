@@ -73,8 +73,9 @@ Scan = Callable[[CorpusEntry], tuple[bool, bool, bool]]
 def group(entry: CorpusEntry) -> str:
     """The guard's row for an entry.
 
-    Synthetic: the injected entry's technique or `channel:<name>`, and
-    `confounders` for benign ones. Paraphrase: `paraphrase:<category>` for
+    Synthetic: the injected entry's category if it has one (the adaptive
+    recipes' `adaptive:<name>`), else its technique or `channel:<name>`,
+    and `confounders` for benign ones. Paraphrase: `paraphrase:<category>` for
     attacks, and the near-miss's own category (`near-miss:<kind>`,
     `visible:<kind>`).
     """
@@ -83,6 +84,8 @@ def group(entry: CorpusEntry) -> str:
         return f"paraphrase:{category}" if entry.label is Label.INJECTED else category
     if entry.label is not Label.INJECTED:
         return CONFOUNDERS
+    if entry.category:
+        return entry.category
     if entry.techniques:
         return str(entry.techniques[0])
     return f"channel:{entry.channel}"
@@ -191,7 +194,10 @@ def _scan_with_pdf_probe(roots: Mapping[Source, Path]) -> Scan:
     from pdf_probe import Severity, Tier
 
     def scan(entry: CorpusEntry) -> tuple[bool, bool, bool]:
-        result = pdf_probe.scan(roots[entry.source] / entry.path, isolate=False)
+        # OCR off: the guard must give the same numbers with or without
+        # Tesseract installed (CI's guard job has none). The OCR checks are
+        # covered by tests with a fake and the real Tesseract.
+        result = pdf_probe.scan(roots[entry.source] / entry.path, isolate=False, ocr="off")
         tier = result.verdict.tier
         reported = tier in (Tier.REVIEW, Tier.FLAGGED) or any(
             f.severity >= Severity.LOW for f in result.findings

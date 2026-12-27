@@ -139,6 +139,66 @@ def _specific(items: Any) -> int:
 
 _SQUEEZED: dict[str, tuple[re.Pattern[str], re.Pattern[str] | None]] = {}
 
+# Prefilter: literal text a pattern's every match contains (one of a few
+# alternatives). Only texts that contain one are searched with the pattern.
+MIN_REQUIRED = 3
+_REQUIRED: dict[int, tuple[re.Pattern[str], frozenset[str] | None]] = {}
+_SCOPED_FLAGS = re.compile(r"\(\?[aiLmsux]*-?[imsx]*:")
+
+
+def required_texts(pattern: re.Pattern[str]) -> frozenset[str] | None:
+    """Literal strings, lower-cased when the pattern ignores case, of which
+    every match of `pattern` contains at least one; None when no such
+    condition is known (then the pattern is always searched)."""
+    cached = _REQUIRED.get(id(pattern))
+    if cached is not None and cached[0] is pattern:
+        return cached[1]
+    try:
+        # Flags scoped to a group ("(?i:...)") would change case handling
+        # inside it: no prefilter for those patterns.
+        scoped = _SCOPED_FLAGS.search(pattern.pattern) is not None
+        found = None if scoped else _required(sre_parser.parse(pattern.pattern, pattern.flags))
+    except (re.error, RecursionError):
+        found = None
+    if found is not None and pattern.flags & re.IGNORECASE:
+        found = frozenset(text.lower() for text in found)
+    _REQUIRED[id(pattern)] = (pattern, found)
+    return found
+
+
+def _required(items: Any) -> frozenset[str] | None:
+    """For a parsed sequence: the best requirement among its parts (the one
+    whose shortest alternative is longest), or None."""
+    c = sre_constants
+    best: frozenset[str] | None = None
+    run = ""
+
+    def offer(candidate: frozenset[str] | None) -> None:
+        nonlocal best
+        if candidate is None or min(map(len, candidate)) < MIN_REQUIRED:
+            return
+        if best is None or min(map(len, candidate)) > min(map(len, best)):
+            best = candidate
+
+    for op, arg in items:
+        if op is c.LITERAL:
+            run += chr(arg)
+            continue
+        offer(frozenset({run}) if run else None)
+        run = ""
+        if op is c.SUBPATTERN:
+            offer(_required(arg[-1]))
+        elif op is c.ATOMIC_GROUP:
+            offer(_required(arg))
+        elif op in (c.MAX_REPEAT, c.MIN_REPEAT, c.POSSESSIVE_REPEAT) and arg[0] >= 1:
+            offer(_required(arg[2]))
+        elif op is c.BRANCH:
+            branches = [_required(branch) for branch in arg[1]]
+            if all(branch is not None for branch in branches):
+                offer(frozenset().union(*branches))  # type: ignore[arg-type]
+    offer(frozenset({run}) if run else None)
+    return best
+
 
 @dataclass(frozen=True)
 class RuleMatch:
@@ -241,10 +301,18 @@ class RuleSet:
         found: dict[tuple[str, int], RuleMatch] = {}
         for offset in range(0, max(1, len(text)), WINDOW):
             window = text[offset : offset + WINDOW + _OVERLAP]
+            # The prefilter is exact for ASCII text (case folding is then just
+            # lower-casing); other text is searched with every pattern.
+            lower = window.lower() if window.isascii() and not squeezed else None
             for rule in self.rules:
                 pattern = rule.squeezed if squeezed else rule.pattern
                 if pattern is None:
                     continue
+                if lower is not None:
+                    needed = required_texts(pattern)
+                    haystack = lower if pattern.flags & re.IGNORECASE else window
+                    if needed is not None and not any(text in haystack for text in needed):
+                        continue
                 for m in pattern.finditer(window):
                     start = offset + m.start()
                     found.setdefault(

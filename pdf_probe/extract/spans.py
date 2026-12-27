@@ -23,7 +23,7 @@ from __future__ import annotations
 import ctypes
 import math
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -50,8 +50,16 @@ MONOSPACE_NAME = re.compile(
 # wide gaps (a table row drawn in one text object); gaps wider than
 # PIECE_GAP ems split it into pieces.
 SPREAD = 0.6
+# Between two horizontal rules (a ruled table), spans averaging more than
+# this are checked too: a row of long cells averages less, though its
+# columns are far apart.
+RULED_SPREAD = 0.4
+# ...and split only at gaps this wide (a column's gap, not justified spacing).
+RULED_PIECE_GAP = 1.2
 PIECE_GAP = 0.6
 MIN_PIECE_CHARS = 2
+# Coordinates beyond this (points) are clamped: far off any page.
+FAR = 1e9
 # A text matrix whose axes are this far from perpendicular slants the glyphs.
 SKEW_ITALIC = 0.15
 ROTATION_SNAP = 2.0
@@ -65,6 +73,8 @@ _OBJECT_KINDS = {
     pdfium_c.FPDF_PAGEOBJ_IMAGE: "image",
     pdfium_c.FPDF_PAGEOBJ_SHADING: "shading",
 }
+# A clip path segment that starts a new piece of the path.
+_MOVETO = pdfium_c.FPDF_SEGMENT_MOVETO
 
 
 def open_pdf(source: Path | bytes, password: str = "") -> pdfium.PdfDocument:
@@ -100,11 +110,16 @@ def extract_pages(pdf: pdfium.PdfDocument) -> tuple[Page, ...]:
 def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
     """The spans and painted objects of page `index` (0-based), in paint order."""
     number = index + 1
-    page = pdf[index]
-    textpage = page.get_textpage()
+    try:
+        page = pdf[index]
+        textpage = page.get_textpage()
+    except pdfium.PdfiumError as exc:
+        # What a viewer would show of this page is unknown: fail closed.
+        raise PdfProbeError(f"pdfium couldn't load page {number} ({exc})") from exc
     try:
         spans: list[Span] = []
         objects: list[PageObject] = []
+        handles: list[pdfium.PdfObject] = []
         for z, (obj, to_page) in enumerate(_walk(page)):
             if obj.type == pdfium_c.FPDF_PAGEOBJ_TEXT:
                 span = _span(obj, to_page, textpage, number, f"p{number}-s{len(spans):04d}", z)
@@ -112,8 +127,20 @@ def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
                     if _spread_out(span):
                         span = replace(span, pieces=_pieces(obj, span, textpage))
                     spans.append(span)
+                    handles.append(obj)
             elif obj.type in _OBJECT_KINDS:
                 objects.append(_page_object(obj, to_page, z))
+        rules = _horizontal_rules(objects)
+        if len(rules) >= 2:
+            for index, (span, obj) in enumerate(zip(spans, handles, strict=True)):
+                if (
+                    not span.pieces
+                    and not span.monospace
+                    and _spread_out(span, RULED_SPREAD)
+                    and _ruled(span, rules)
+                ):
+                    pieces = _pieces(obj, span, textpage, RULED_PIECE_GAP)
+                    spans[index] = replace(span, pieces=pieces)
         return Page(
             number=number,
             media_box=_box(page.get_mediabox()),
@@ -206,18 +233,18 @@ def _span(
         text=text,
         bbox=transform(_box(obj.get_bounds()), to_page),
         font=font,
-        size=round(size.value, 3),
-        effective_size=round(size.value * vertical, 3),
-        horizontal_scale=round(horizontal / vertical, 3) if vertical else 0.0,
+        size=round(_finite(size.value), 3),
+        effective_size=round(_finite(size.value * vertical), 3),
+        horizontal_scale=round(_finite(horizontal / vertical), 3) if vertical else 0.0,
         render_mode=render_mode,
         fill=fill,
         stroke=stroke,
-        clip=_clip(handle, to_page),
+        clip=_clip(handle, to_page, _box(obj.get_bounds())),
         layers=_layers(handle),
         z=z,
-        baseline=round(origin_y, 3),
+        baseline=round(_finite(origin_y, FAR), 3),
         bold=style.bold or _fake_bold(render_mode, fill, stroke),
-        italic=style.italic or skew > SKEW_ITALIC,
+        italic=style.italic or _finite(skew) > SKEW_ITALIC,
         monospace=style.monospace,
         rotation=_rotation(a, b),
     )
@@ -269,15 +296,32 @@ def _rotation(a: float, b: float) -> float:
     return round(angle, 1)
 
 
-def _spread_out(span: Span) -> bool:
+def _spread_out(span: Span, spread: float = SPREAD) -> bool:
     """Whether the span is much wider than its text needs: it may hold gaps."""
     text = span.text.strip()
     if span.rotation != 0 or len(text) < MIN_PIECE_CHARS or span.effective_size <= 0:
         return False
-    return span.bbox.width / len(text) > SPREAD * span.effective_size
+    return span.bbox.width / len(text) > spread * span.effective_size
 
 
-def _pieces(obj: pdfium.PdfObject, span: Span, textpage: pdfium.PdfTextPage) -> tuple[Piece, ...]:
+def _horizontal_rules(objects: list[PageObject]) -> list[BBox]:
+    return [
+        obj.bbox
+        for obj in objects
+        if obj.kind == "path" and obj.bbox.height <= 2.5 and obj.bbox.width >= 8
+    ]
+
+
+def _ruled(span: Span, rules: list[BBox]) -> bool:
+    """Whether a rule runs above and another below the span, both across it."""
+    box = span.bbox
+    across = [r for r in rules if r.x0 <= box.x0 + 1 and r.x1 >= box.x1 - 1]
+    return any(r.y0 >= box.y1 for r in across) and any(r.y1 <= box.y0 for r in across)
+
+
+def _pieces(
+    obj: pdfium.PdfObject, span: Span, textpage: pdfium.PdfTextPage, gap_em: float = PIECE_GAP
+) -> tuple[Piece, ...]:
     """The span's text split where its characters leave a wide gap.
 
     The text page knows each character's box and text object; the span's
@@ -304,7 +348,7 @@ def _pieces(obj: pdfium.PdfObject, span: Span, textpage: pdfium.PdfTextPage) -> 
     last = index
     while last + 1 < count and _object_of(raw, last + 1) in (target, None):
         last += 1
-    gap = PIECE_GAP * span.effective_size
+    gap = gap_em * span.effective_size
     left, right, bottom, top = (ctypes.c_double() for _ in range(4))
     pieces: list[tuple[list[str], float, float]] = []
     previous: float | None = None
@@ -403,33 +447,49 @@ def _color(getter: object, handle: object) -> Color | None:
     )
 
 
-def _clip(handle: object, to_page: Matrix) -> BBox | None:
+def _clip(handle: object, to_page: Matrix, near: BBox | None = None) -> BBox | None:
     """The bounds of the object's clip path: the intersection of its paths.
 
     Bezier control points are included in each path's bounds, which can
     only make the clip look larger, never hide text that is visible. An
-    empty intersection is a zero-size box at the origin.
+    empty intersection is a zero-size box at the origin. With `near` (the
+    object's own bounds), a path made of several pieces (rectangles one per
+    line, say) counts only the pieces that touch the object: the bounds of
+    all of them together would cover lines no piece shows.
     """
     clip = pdfium_c.FPDFPageObj_GetClipPath(handle)
     if not clip:
         return None
     result: BBox | None = None
     for path in range(pdfium_c.FPDFClipPath_CountPaths(clip)):
-        points = []
+        pieces: list[list[tuple[float, float]]] = []
         for index in range(pdfium_c.FPDFClipPath_CountPathSegments(clip, path)):
             segment = pdfium_c.FPDFClipPath_GetPathSegment(clip, path, index)
             x, y = ctypes.c_float(), ctypes.c_float()
-            if segment and pdfium_c.FPDFPathSegment_GetPoint(segment, x, y):
-                points.append((x.value, y.value))
-        if not points:
+            if not segment or not pdfium_c.FPDFPathSegment_GetPoint(segment, x, y):
+                continue
+            if not pieces or pdfium_c.FPDFPathSegment_GetType(segment) == _MOVETO:
+                pieces.append([])
+            pieces[-1].append((x.value, y.value))
+        boxes = [_bounds(points) for points in pieces if points]
+        if not boxes:
             continue
-        xs, ys = [p[0] for p in points], [p[1] for p in points]
-        bounds = BBox(min(xs), min(ys), max(xs), max(ys))
+        if near is not None and len(boxes) > 1:
+            touching = [box for box in boxes if box.intersection(near) is not None]
+            boxes = touching or [BBox(0.0, 0.0, 0.0, 0.0)]
+        bounds = boxes[0]
+        for box in boxes[1:]:
+            bounds = bounds.union(box)
         if result is None:
             result = bounds
         else:
             result = result.intersection(bounds) or BBox(0.0, 0.0, 0.0, 0.0)
     return transform(_rounded(result), to_page) if result is not None else None
+
+
+def _bounds(points: Sequence[tuple[float, float]]) -> BBox:
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    return BBox(min(xs), min(ys), max(xs), max(ys))
 
 
 def _layers(handle: object) -> tuple[str, ...]:
@@ -471,4 +531,29 @@ def _box(bounds: tuple[float, float, float, float]) -> BBox:
 
 
 def _rounded(box: BBox) -> BBox:
-    return BBox(*(round(value, 3) + 0.0 for value in (box.x0, box.y0, box.x1, box.y1)))
+    if all(-FAR <= value <= FAR for value in (box.x0, box.y0, box.x1, box.y1)):
+        # The common case (NaN fails every comparison, so it takes the long way).
+        return BBox(
+            round(box.x0, 3) + 0.0,
+            round(box.y0, 3) + 0.0,
+            round(box.x1, 3) + 0.0,
+            round(box.y1, 3) + 0.0,
+        )
+    values = [_finite(value, FAR) for value in (box.x0, box.y0, box.x1, box.y1)]
+    if box.x0 != box.x0 or box.x1 != box.x1:  # NaN: put the box far off the page
+        values[0] = values[2] = FAR
+    if box.y0 != box.y0 or box.y1 != box.y1:
+        values[1] = values[3] = FAR
+    x0, y0, x1, y1 = (round(value, 3) + 0.0 for value in values)
+    return BBox(min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+
+
+def _finite(value: float, default: float = 0.0) -> float:
+    """`value`, or for infinity ±FAR and for NaN `default`. A hostile matrix or
+    font size can overflow; a size of 0 counts as unreadable and a position
+    FAR away as off the page, so such text is never taken as visible."""
+    if math.isnan(value):
+        return default
+    if math.isinf(value):
+        return FAR if value > 0 else -FAR
+    return max(-FAR, min(FAR, value))

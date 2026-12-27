@@ -37,7 +37,13 @@ import unicodedata
 from collections import Counter
 from collections.abc import Iterable, Sequence
 
-from pdf_probe.layout.compounds import COMPOUND_HEADS, COMPOUND_TAILS
+from pdf_probe.layout.compounds import (
+    COMPOUND_HEADS,
+    COMPOUND_TAILS,
+    PARTICIPLE_ENDINGS,
+    PARTICIPLE_HEADS,
+    SELF_HEADS,
+)
 from pdf_probe.layout.lines import Line
 from pdf_probe.layout.text import PDFIUM_HYPHEN, is_rtl
 
@@ -248,6 +254,11 @@ def _keep_hyphen(head: str, tail: str, vocabulary: Vocabulary) -> bool:
         return False
     if vocabulary.words[head] >= 1 and vocabulary.words[continuation] >= 1:
         return True
+    if head in SELF_HEADS and len(continuation) >= SELF_HEADS[head]:
+        return True
+    if head in PARTICIPLE_HEADS and len(continuation) >= 4:
+        if continuation.endswith(PARTICIPLE_ENDINGS):
+            return True
     return continuation in COMPOUND_TAILS and (
         vocabulary.words[head] >= 1 or head in COMPOUND_HEADS
     )

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import re
 import sys
 from collections.abc import Callable
@@ -467,6 +468,126 @@ def check_holdout(repo: Repo) -> list[str]:
         if not re.search(rf"\b{re.escape(total)} (documents|entries)\b", text):
             problems.append(f"{relative} doesn't give the holdout's size ({total} documents)")
     return problems
+
+
+_SBOM = "pdf_probe-X.Y.Z.cdx.json"
+
+
+@check(
+    "release-files",
+    "SECURITY.md names the files a release publishes and the Python that rebuilds them",
+)
+def check_release_files(repo: Repo) -> list[str]:
+    release = repo.workflows.get("release.yml")
+    if release is None or "release/" not in release:
+        return []
+    security = " ".join(repo.text("SECURITY.md").split())
+    noxfile = repo.text("noxfile.py")
+    problems = []
+    if not re.search(r'release" ?\) ?/ ?f"pdf_probe-\{[^}]+\}\.cdx\.json"', noxfile):
+        problems.append(f"noxfile.py's package session doesn't write release/{_SBOM}")
+    if "release/SHA256SUMS" not in noxfile:
+        problems.append("noxfile.py's package session doesn't write release/SHA256SUMS")
+    if not re.search(r"sbom-path: release/pdf_probe-\$\{\{[^}]+\}\}\.cdx\.json", release):
+        problems.append(f"release.yml doesn't attest release/{_SBOM}")
+    if not re.search(r"gh release create .*\brelease/\*", release):
+        problems.append("release.yml doesn't upload release/* to the GitHub Release")
+    for name in ("SHA256SUMS", _SBOM):
+        if f"`{name}`" not in security:
+            problems.append(f"SECURITY.md doesn't name `{name}`, which every release publishes")
+    python = re.search(r"python-version: '(\d+\.\d+)'", release)
+    if python and f"Python {python.group(1)}" not in security:
+        problems.append(
+            f"SECURITY.md doesn't say a rebuild needs Python {python.group(1)}, "
+            "which release.yml builds with"
+        )
+    return problems
+
+
+_IMAGE_FILES = ("README.md", "SECURITY.md", "CHANGELOG.md", "CONTRIBUTING.md")
+
+
+@check(
+    "container",
+    "the container image's name, labels, Python and user agree with the repository and docs",
+)
+def check_container(repo: Repo) -> list[str]:
+    dockerfile = repo.path("Dockerfile")
+    if not dockerfile.exists():
+        return []
+    text = dockerfile.read_text(encoding="utf-8")
+    slug = str(repo.settings["repository"])
+    image = f"ghcr.io/{slug.lower()}"
+    problems = []
+    source = re.search(r'org\.opencontainers\.image\.source="([^"]*)"', text)
+    if not source or source.group(1) != f"https://github.com/{slug}":
+        problems.append(f"Dockerfile's image.source label isn't https://github.com/{slug}")
+    description = re.search(r'org\.opencontainers\.image\.description="([^"]*)"', text)
+    if not description or description.group(1) != repo.pyproject["description"]:
+        problems.append("Dockerfile's image.description label differs from pyproject's")
+    python = re.search(r"python:3\.(\d+)-", text)
+    classified = {
+        m.group(1)
+        for c in repo.pyproject.get("classifiers", [])
+        if (m := re.fullmatch(r"Programming Language :: Python :: 3\.(\d+)", c))
+    }
+    if not python or python.group(1) not in classified:
+        problems.append("Dockerfile's base image isn't a Python version pyproject classifies")
+    release = repo.workflows.get("release.yml", "")
+    if f"IMAGE: {image}\n" not in release:
+        problems.append(f"release.yml doesn't publish {image}")
+    for workflow, content in repo.workflows.items():
+        for named in re.findall(r"IMAGE: (\S+)", content):
+            if named != image:
+                problems.append(f".github/workflows/{workflow} publishes {named}, not {image}")
+    documents = [
+        *_IMAGE_FILES,
+        *(f"docs/wiki/{p.name}" for p in repo.path("docs/wiki").glob("*.md")),
+    ]
+    for relative in documents:
+        if not repo.path(relative).exists():
+            continue
+        for named in set(re.findall(r"ghcr\.io/[\w.-]+/[\w.-]+", repo.text(relative))):
+            if named != image:
+                problems.append(f"{relative} names the image {named}, not {image}")
+    if image not in repo.text("README.md"):
+        problems.append(f"README.md doesn't mention the container image {image}")
+    user = re.search(r"^USER (\d+)", text, re.MULTILINE)
+    installation = repo.path("docs/wiki/Installation.md")
+    if (
+        user
+        and installation.exists()
+        and f"uid {user.group(1)}" not in repo.text("docs/wiki/Installation.md")
+    ):
+        problems.append(f"docs/wiki/Installation.md doesn't give the image's uid ({user.group(1)})")
+    return problems
+
+
+@check("comparison", "docs/wiki/Comparison.md is what `python -m bench comparison` generates")
+def check_comparison(repo: Repo) -> list[str]:
+    generator = repo.path("bench/comparison.py")
+    if not generator.exists():
+        return []
+    spec = importlib.util.spec_from_file_location("_comparison", generator)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclasses look their module up by name
+    try:
+        spec.loader.exec_module(module)
+        expected = module.render(repo.root)
+    except module.ComparisonError as exc:
+        return [f"bench comparison can't render the page: {exc}"]
+    finally:
+        sys.modules.pop(spec.name, None)
+    page = repo.path("docs/wiki/Comparison.md")
+    if not page.exists():
+        return ["docs/wiki/Comparison.md is missing; run `python -m bench comparison`"]
+    if page.read_text(encoding="utf-8") != expected:
+        return [
+            "docs/wiki/Comparison.md differs from what its sources give; edit "
+            "bench/comparison.toml (not the page) and run `python -m bench comparison`"
+        ]
+    return []
 
 
 def run_checks(root: Path) -> dict[str, list[str]]:

@@ -1,0 +1,11 @@
+# An allowlist: the build needs the package and its build files, and the
+# release's wheel; corpora, caches and scratch output never enter the context.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!NOTICE
+!build-constraints.txt
+!pdf_probe/
+!dist/*.whl
+**/__pycache__

@@ -27,17 +27,27 @@ class PdfProbe(Adapter):
     causes: technique or channel, title and explanation. Those are
     pdf-probe's own labels; excerpts and other text from the document are
     never recorded (D-009).
+
+    The OCR mode is set explicitly (`auto` by default, as users get it,
+    which is pdf-probe's own default and so needs no option), and results
+    record it with the Tesseract version
+    `pdf-probe doctor` finds: with `auto`, the targeted OCR checks only run
+    where Tesseract is installed, so numbers from machines with and
+    without it differ.
     """
 
     name = "pdf-probe"
     license = "Apache-2.0"
 
-    def __init__(self, python: str = sys.executable, profile: str = "standard") -> None:
+    def __init__(
+        self, python: str = sys.executable, profile: str = "standard", ocr: str = "auto"
+    ) -> None:
         self.python = python
         self.profile = profile
+        self.ocr = ocr
         self.mapping = (
-            f"`scan --json --profile {profile}`: flagged = verdict flagged; any = verdict "
-            "review or flagged, or a low+ finding; exit code 3 (quarantine): error"
+            f"`scan --json --profile {profile} --ocr {ocr}`: flagged = verdict flagged; any = "
+            "verdict review or flagged, or a low+ finding; exit code 3 (quarantine): error"
         )
 
     def available(self) -> bool:
@@ -59,8 +69,12 @@ class PdfProbe(Adapter):
             "never",
             "--profile",
             self.profile,
+            *ocr_option(self.ocr),
             str(path),
         ]
+
+    def settings(self) -> dict[str, object]:
+        return {"profile": self.profile, "ocr": self.ocr, "tesseract": tesseract(self.python)}
 
     def parse(self, returncode: int, stdout: str, stderr: str) -> Verdict:
         try:
@@ -130,3 +144,33 @@ def _installed_version(python: str) -> str | None:
         check=False,
     )
     return completed.stdout.strip() or None if completed.returncode == 0 else None
+
+
+def ocr_option(mode: str) -> list[str]:
+    """`--ocr MODE`, left out for `auto` (pdf-probe's default), so releases
+    before 0.7, which have no `--ocr`, can still be run (`--python`)."""
+    return [] if mode == "auto" else ["--ocr", mode]
+
+
+@cache
+def tesseract(python: str) -> str:
+    """The Tesseract `pdf-probe doctor` finds for this Python ("Tesseract 5.5.6"),
+    or "not installed"."""
+    completed = subprocess.run(
+        [python, "-I", "-m", "pdf_probe", "doctor", "--json"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    try:
+        checks = json.loads(completed.stdout)
+    except ValueError:
+        return "unknown"
+    for check in checks if isinstance(checks, list) else []:
+        if isinstance(check, dict) and check.get("name") == "ocr":
+            if check.get("status") != "ok":
+                return "not installed"
+            return str(check.get("detail", "")).split(" (", 1)[0] or "unknown"
+    return "unknown"

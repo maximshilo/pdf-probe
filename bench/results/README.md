@@ -29,3 +29,12 @@ the run date.
 | `2026-12-25-p003-frozen-benign`, `-benign-test` | Tokens and word retention of pdf-probe 0.6.0 and the converters on the benign dev split (converters re-scored) and test split |
 | `2026-12-25-p003-frozen-tokens` | pdf-probe 0.6.0's token estimate against `o200k_base` on the benign dev split |
 | `2026-12-25-p003-frozen-dev` | pdf-probe 0.6.0 on every dev split: no detection regression after P003 |
+| `2026-12-27-p004-holdout` | P004's published evaluation: the sealed holdout, opened once, with pdf-probe 0.7.0 as installed by default (no Tesseract) and the three competitors |
+| `2026-12-27-p004-holdout-tesseract` | The same unsealing: pdf-probe 0.7.0 alone, with Tesseract installed |
+| `2026-12-27-p004-frozen-dev`, `-dev-tesseract` | pdf-probe 0.7.0 on every dev split (no detection regression), and on the synthetic and benign dev splits with Tesseract installed |
+| `2026-12-27-p004-frozen-layout-dev`, `-layout-test` | pdf-probe 0.7.0 on the layout corpus's dev split, and with the four converters (run fresh) on its test split |
+| `2026-12-27-p004-frozen-olmocr` | pdf-probe 0.7.0 on the olmOCR-bench subset, with the other converters' Markdown from `p003-converters-olmocr` re-scored (`--reuse`) |
+| `2026-12-27-p004-frozen-benign`, `-benign-test` | Tokens and word retention of pdf-probe 0.7.0 and the converters (re-scored) on the benign dev and test splits |
+| `2026-12-27-p004-baseline-060-benign` | pdf-probe 0.6.0 (from PyPI) on the benign dev split, scored on the same plain text as the 0.7.0 run |
+| `2026-12-27-p004-frozen-tokens` | pdf-probe 0.7.0's token estimate against `o200k_base` on the benign dev split |
+| `2026-12-27-p004-posthoc-olmocr` | **Post-hoc, not a frozen evaluation:** pdf-probe on the olmOCR-bench subset after the review's fix keeping contact details on one-page documents (P004-T032) |

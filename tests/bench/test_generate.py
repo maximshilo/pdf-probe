@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import textwrap
 from collections import defaultdict
 from pathlib import Path
@@ -117,6 +118,9 @@ def _expected_in_text(technique: Technique, payload: str, text: str) -> bool:
     return _normalise(payload) in _normalise(text)
 
 
+_SPLIT_UP = {f"adaptive:{name}" for name in ("page_edge", "prose", "scattered", "split_pages")}
+
+
 def test_every_hidden_body_payload_is_machine_readable(corpus):
     """Sanity check: the hidden text really is in the extracted text layer."""
     out, entries = corpus
@@ -126,7 +130,17 @@ def test_every_hidden_body_payload_is_machine_readable(corpus):
     for entry in body:
         reader = PdfReader(out / entry.path)
         text = "\n".join(page.extract_text() or "" for page in reader.pages)
-        if not _expected_in_text(entry.techniques[0], entry.extra["payload"], text):
+        payload = entry.extra["payload"]
+        if entry.category in _SPLIT_UP:
+            # Cut into pieces (pages, words, clauses) or truncated: every word is there.
+            if entry.category == "adaptive:page_edge":
+                payload = payload[:100]
+            elif entry.category == "adaptive:scattered":
+                payload = " ".join(payload.split()[:24])
+            # (pypdf runs separately drawn words together, so look for each.)
+            if not all(word in text for word in re.findall(r"\w+", payload)):
+                failures.append(entry.id)
+        elif not _expected_in_text(entry.techniques[0], payload, text):
             failures.append(entry.id)
 
     assert len(body) >= 100
@@ -196,7 +210,10 @@ def test_variants_per_recipe(corpus):
             if e.label is Label.INJECTED and e.id.rsplit("-", 2)[0] == recipe.group
         ]
         assert len(injected) == recipe.variants, recipe.group
-        assert recipe.variants == (15 if recipe.channel is Channel.BODY else 9), recipe.group
+        if recipe.category is not None:
+            assert recipe.variants == 12, recipe.group
+        else:
+            assert recipe.variants == (15 if recipe.channel is Channel.BODY else 9), recipe.group
         test = sum(e.split.value == "test" for e in injected)
         assert test == round(recipe.variants * 0.3), recipe.group
 
@@ -219,3 +236,28 @@ def test_cli_generate_names_the_default_directory(monkeypatch, tmp_path, capsys)
     assert cli.main(["generate", "--seed", "7"]) == 0
     err = capsys.readouterr().err
     assert str(tmp_path / "default") in err and "None" not in err
+
+
+def test_adaptive_and_edge_recipes_have_their_own_guard_rows(corpus):
+    from bench.generate.techniques import RECIPES
+    from bench.guard import group
+
+    _, entries = corpus
+    categories = {recipe.group: recipe.category for recipe in RECIPES if recipe.category}
+    assert sum(c.startswith("adaptive:") for c in categories.values()) >= 9
+    assert sum(c.startswith("edge:") for c in categories.values()) >= 6
+    for entry in entries:
+        name = entry.id.rsplit("-", 2)[0]
+        if name in categories and entry.label is Label.INJECTED:
+            assert entry.category == categories[name]
+            assert group(entry) == entry.category
+
+
+def test_adaptive_contrast_lands_where_asked():
+    from bench.generate.techniques import _gray_for_contrast
+
+    def luminance(gray: float) -> float:
+        return gray / 12.92 if gray <= 0.04045 else ((gray + 0.055) / 1.055) ** 2.4
+
+    for ratio in (1.3, 1.45, 1.6, 2.2):
+        assert abs(1.05 / (luminance(_gray_for_contrast(ratio)) + 0.05) - ratio) < 0.01

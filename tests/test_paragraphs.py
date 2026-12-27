@@ -59,6 +59,15 @@ def test_the_document_decides_ambiguous_hyphens() -> None:
         ("the transp\x02", "ort department", "the transport department"),
         ("accelerates corro\x02", "sion considerably", "accelerates corrosion considerably"),
         ("the high\x02", "way was closed", "the highway was closed"),
+        ("the well\x02", "documented approach", "the well-documented approach"),
+        ("a self\x02", "contained unit", "a self-contained unit"),
+        ("an ill\x02", "posed problem", "an ill-posed problem"),
+        ("a quasi\x02", "static load", "a quasi-static load"),
+        ("rather self\x02", "ish motives", "rather selfish motives"),
+        ("their self\x02", "less work", "their selfless work"),
+        ("staff well\x02", "ness programme", "staff wellness programme"),
+        ("a serious ill\x02", "ness", "a serious illness"),
+        ("the half\x02", "way point", "the halfway point"),
     ],
 )
 def test_common_compounds_keep_their_hyphen_and_word_breaks_dont(

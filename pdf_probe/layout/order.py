@@ -9,7 +9,11 @@ interleave them.
 A gutter is a vertical band, away from the region's edges, that few
 fragments cover compared with the busiest part of the region. Fragments
 that span a gutter completely (a title over both columns, a wide caption)
-split the columns into bands, read top to bottom. The text on each side
+split the columns into bands, read top to bottom. So does a short block
+(a caption narrower than the columns it sits under) that reaches into a
+gutter with nothing beside it in the other columns, while they have text
+above and below it: a reader takes it as a band, not as part of one
+column. The text on each side
 of a gutter must look like running text, so a table's or a form's aligned
 columns aren't read as page columns: several fragments, most of them
 long, side by side with the neighbouring column.
@@ -39,6 +43,10 @@ MIN_COLUMN_WIDTH = 6.0
 MIN_SIDE_BY_SIDE = 0.3
 # Rows are split at vertical gaps wider than this many times the body size.
 ROW_GAP = 0.9
+# A band block has at most this many lines and reaches at least this share
+# of the way into a gutter.
+MAX_BAND_LINES = 3
+BAND_REACH = 0.25
 MAX_DEPTH = 32
 
 Gutter = tuple[float, float]
@@ -175,9 +183,10 @@ def _by_columns(
     fragments: Sequence[Line], gutters: Sequence[Gutter], size: float, rtl: bool, depth: int
 ) -> list[list[Line]]:
     """Bands of columns between the fragments that cross a gutter, top to bottom."""
+    bands = _band_blocks(fragments, gutters, size)
     segments: list[tuple[bool, list[Line]]] = []
     for fragment in sorted(fragments, key=_top_down):
-        crossing = any(_crosses(fragment, gutter) for gutter in gutters)
+        crossing = id(fragment) in bands or any(_crosses(fragment, gutter) for gutter in gutters)
         if segments and segments[-1][0] == crossing:
             segments[-1][1].append(fragment)
         else:
@@ -191,3 +200,50 @@ def _by_columns(
         for column in reversed(columns) if rtl else columns:
             result += _cut(column, size, rtl, depth + 1)
     return result
+
+
+def _band_blocks(fragments: Sequence[Line], gutters: Sequence[Gutter], size: float) -> set[int]:
+    """The ids of fragments in short blocks that read as bands across the
+    columns (see the module docstring), though they cross no gutter."""
+    columns = _columns(fragments, gutters)
+    found: set[int] = set()
+    for index, column in enumerate(columns):
+        others = [f for other, members in enumerate(columns) if other != index for f in members]
+        for block in _blocks(column, size):
+            if len(block) > MAX_BAND_LINES:
+                continue
+            top = max(f.bbox.y1 for f in block)
+            bottom = min(f.bbox.y0 for f in block)
+            beside = any(
+                f.bbox.y0 < top + size / 2 and f.bbox.y1 > bottom - size / 2 for f in others
+            )
+            above = any(f.bbox.y0 >= top for f in others)
+            below = any(f.bbox.y1 <= bottom for f in others)
+            if beside or not (above and below) or not _reaches(block, index, gutters):
+                continue
+            found.update(id(f) for f in block)
+    return found
+
+
+def _blocks(column: Sequence[Line], size: float) -> list[list[Line]]:
+    """A column's fragments split at gaps wider than ROW_GAP times the body size."""
+    blocks: list[list[Line]] = []
+    for fragment in sorted(column, key=_top_down):
+        if blocks and min(f.bbox.y0 for f in blocks[-1]) - fragment.bbox.y1 <= ROW_GAP * size:
+            blocks[-1].append(fragment)
+        else:
+            blocks.append([fragment])
+    return blocks
+
+
+def _reaches(block: Sequence[Line], index: int, gutters: Sequence[Gutter]) -> bool:
+    """Whether the block in column `index` reaches into a gutter beside it."""
+    if index < len(gutters):
+        start, end = gutters[index]
+        if max(f.bbox.x1 for f in block) >= start + BAND_REACH * (end - start):
+            return True
+    if index > 0:
+        start, end = gutters[index - 1]
+        if min(f.bbox.x0 for f in block) <= end - BAND_REACH * (end - start):
+            return True
+    return False

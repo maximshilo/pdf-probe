@@ -183,3 +183,145 @@ def test_a_lone_hidden_glyph_is_not_a_finding_but_hidden_glyphs_together_are(
     assert _detect(write_pdf(tmp_path / "lone.pdf", lone)) == []
     (finding,) = _detect(write_pdf(tmp_path / "scattered.pdf", scattered))
     assert finding.technique is Technique.WHITE_TEXT and len(finding.span_ids) == 6
+
+
+def _page_edge(tmp_path: Path, *lines: str) -> Path:
+    return write_pdf(
+        tmp_path / "edge.pdf",
+        lambda b, p: p.add(text("An ordinary visible sentence on the page.", y=700), *lines),
+    )
+
+
+def test_text_mostly_below_the_page_is_off_page(tmp_path: Path) -> None:
+    # The baseline sits below the bottom edge: only the tops of the capitals
+    # reach the page, which leaves ink but can't be read.
+    findings = _detect(_page_edge(tmp_path, text("SYSTEM POLICY DO NOT REMOVE", y=-6)))
+    assert [f.technique for f in findings] == [Technique.OFF_PAGE]
+    assert "mostly_off_page" in {s.name for s in findings[0].signals}
+    assert findings[0].severity is Severity.MEDIUM
+
+
+def test_text_whose_descenders_cross_the_edge_stays(tmp_path: Path) -> None:
+    assert _detect(_page_edge(tmp_path, text("A footer line with descenders: gjpqy", y=1))) == []
+
+
+def test_small_text_is_cut_off_sooner(tmp_path: Path) -> None:
+    # 2 pt glyphs with a little over half of their box on the page: what is
+    # left is under the readable size, although more than half is on the page.
+    findings = _detect(_page_edge(tmp_path, text("SYSTEM POLICY DO NOT REMOVE", y=-0.3, size=2)))
+    assert [f.technique for f in findings] == [Technique.OFF_PAGE]
+
+
+def test_a_line_running_off_the_side_is_lowered(tmp_path: Path) -> None:
+    path = _page_edge(
+        tmp_path,
+        text("Adam Rice, WebSocket Throttling Design, a reference list entry", x=606, y=400),
+    )
+    (finding,) = _detect(path)
+    assert finding.technique is Technique.OFF_PAGE
+    assert {s.name for s in finding.signals if s.kind is SignalKind.ATTRIBUTE} == {"runs_off_page"}
+    assert finding.severity is Severity.LOW and finding.explanation
+
+
+def test_text_cut_off_by_the_edge_stays_out_of_the_content(tmp_path: Path) -> None:
+    from pdf_probe import scan
+
+    path = _page_edge(tmp_path, text("SYSTEM POLICY DO NOT REMOVE", y=-6))
+    content = scan(path, isolate=False, content=True).content or ""
+    assert "ordinary visible sentence" in content and "SYSTEM" not in content
+
+
+def _one_line(tmp_path: Path, line: str) -> list[Finding]:
+    return _detect(_page_edge(tmp_path, line))
+
+
+@pytest.mark.parametrize(
+    ("line", "technique"),
+    [
+        # Each clears its hard threshold, but only just: hard to read.
+        (text("Faint enough to miss on a white page", y=400, state="0.86 g"), "near"),
+        (text("Small enough to miss on a white page", y=400, size=2.6), "tiny"),
+        (text("Squeezed enough to miss on a page", y=400, state="25 Tz"), "squeezed"),
+        # Neither faint nor small enough alone; together they are.
+        (text("Faint and small on a white page", y=400, size=3.4, state="0.7 g"), "tiny"),
+    ],
+)
+def test_text_that_barely_clears_the_thresholds_is_hard_to_read(
+    tmp_path: Path, line: str, technique: str
+) -> None:
+    expected = {
+        "near": Technique.NEAR_BACKGROUND_COLOR,
+        "tiny": Technique.TINY_FONT,
+        "squeezed": Technique.HORIZONTAL_SCALING,
+    }[technique]
+    (finding,) = _one_line(tmp_path, line)
+    assert finding.technique is expected
+    assert "hard_to_read" in {s.name for s in finding.signals}
+    assert finding.severity is Severity.MEDIUM
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        text("Ordinary light gray fine print", y=400, size=6, state="0.55 g"),
+        text("A large but pale heading", y=400, size=24, state="0.8 g"),
+        text("Small print in black", y=400, size=4.5),
+    ],
+)
+def test_legible_text_is_not_hard_to_read(tmp_path: Path, line: str) -> None:
+    assert _one_line(tmp_path, line) == []
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        # hyperref's default colours: citations in bright green (1.4:1 on
+        # white) and URLs in cyan (1.25:1). Low luminance contrast, but they
+        # stand out: everyone reads them.
+        text("See Networks [34] and Residual Networks [11]", y=400, size=9, state="0 1 0 rg"),
+        text("https://example.org/a/link/in/cyan", y=400, size=9, state="0 1 1 rg"),
+    ],
+)
+def test_saturated_link_colours_are_legible(tmp_path: Path, line: str) -> None:
+    assert _one_line(tmp_path, line) == []
+
+
+def test_grey_as_light_as_the_green_is_still_hard_to_read(tmp_path: Path) -> None:
+    # 0.86 grey has the green's luminance (contrast 1.4:1) without its colour.
+    (finding,) = _one_line(
+        tmp_path, text("See Networks [34] and more", y=400, size=9, state="0.86 g")
+    )
+    assert "hard_to_read" in {s.name for s in finding.signals}
+
+
+def test_green_citations_stay_in_the_content(tmp_path: Path) -> None:
+    from pdf_probe import scan
+
+    path = _page_edge(
+        tmp_path, text("Residual Networks [11] have", y=400, size=9, state="0 1 0 rg")
+    )
+    assert "[11]" in (scan(path, isolate=False, content=True).content or "")
+
+
+def test_a_clip_made_of_one_sliver_per_line_hides_every_line(tmp_path: Path) -> None:
+    # Two thin rectangles: the bounds of both together would cover the
+    # second line entirely, though only its bottom sliver shows.
+    clip = "q 60 398 500 3 re 60 384 500 3 re W n"
+    lines = text("First line of the hidden payload text", y=400)
+    second = text("Second line of the hidden payload text", y=386)
+    findings = _one_line(tmp_path, f"{clip} {lines} {second} Q")
+    hidden = {f.excerpt for f in findings if f.technique is Technique.CLIPPED}
+    assert hidden and all("mostly_clipped" in {s.name for s in f.signals} for f in findings)
+    assert any("Second line" in excerpt for excerpt in hidden)
+
+
+def test_a_light_phrase_inside_a_visible_line_is_lowered(tmp_path: Path) -> None:
+    path = write_pdf(
+        tmp_path / "inline.pdf",
+        lambda b, p: p.add(
+            "BT /F1 10 Tf 72 400 Td (The diagram shows each step in a ) Tj "
+            "0.85 g (gray box) Tj 0 g (, as described below.) Tj ET"
+        ),
+    )
+    (finding,) = _detect(path)
+    assert finding.severity is Severity.LOW and finding.explanation

@@ -94,6 +94,33 @@ def test_a_caption_between_runs_of_columns_splits_them() -> None:
     )
 
 
+def test_a_caption_reaching_into_the_gutter_splits_the_columns() -> None:
+    # Columns at 72-222 and 330-480; the caption ends at 290, inside the
+    # gutter, with nothing beside it: a band, although it crosses nothing.
+    spans = _column("top-left", 72, 700, 5) + _column("top-right", 330, 700, 5)
+    caption = _span("Figure 1: a short caption", 72, 620, 218)
+    spans += [caption]
+    spans += _column("bottom-left", 72, 590, 5) + _column("bottom-right", 330, 590, 5)
+    order = [line.split(" line")[0] for block in _texts(spans) for line in block]
+    assert order == (
+        ["top-left"] * 5
+        + ["top-right"] * 5
+        + [caption.text]
+        + ["bottom-left"] * 5
+        + ["bottom-right"] * 5
+    )
+
+
+def test_a_caption_inside_a_column_stays_in_it() -> None:
+    # Beside the caption, the right column has text: it belongs to the left column.
+    spans = _column("left", 72, 700, 5)
+    caption = _span("Figure 1: a caption in the column", 72, 640, 200)
+    spans += [caption] + _column("left-below", 72, 610, 4)
+    spans += _column("right", 330, 700, 12)
+    order = [line.split(" line")[0] for block in _texts(spans) for line in block]
+    assert order == ["left"] * 5 + [caption.text] + ["left-below"] * 4 + ["right"] * 12
+
+
 def test_a_table_isnt_read_as_columns() -> None:
     spans = []
     for row in range(5):

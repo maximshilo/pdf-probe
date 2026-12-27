@@ -129,6 +129,10 @@ class Adapter(ABC):
         """Environment for the tool's process; None inherits the harness's."""
         return None
 
+    def settings(self) -> dict[str, object]:
+        """Facts about how the tool ran that results should record (beyond its version)."""
+        return {}
+
     def scan(self, path: Path, workdir: Path, *, timeout: float) -> DocResult:
         command = self.command(path.resolve(), workdir)
         start = time.perf_counter()

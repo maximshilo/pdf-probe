@@ -63,9 +63,17 @@ These hold by design and are tested.
 - **Isolation and limits.** Each file is analysed in a separate process
   with a time limit (120 s by default), a size limit (256 MiB), a page
   limit (5,000) and, on Linux, a memory limit (2 GiB). Its answer is
-  strict JSON, never unpickled.
+  strict JSON, never unpickled. The
+  [container image](Installation#container) adds no network access, a
+  read-only filesystem and a non-root user around all of it.
 - **Nothing leaves the machine.** pdf-probe makes no network requests and
   never runs the document's scripts.
+- **Flattened copies are only pictures.** `pdf-probe flatten` writes each
+  page as one image and nothing else (no text, fonts, annotations, forms,
+  scripts, attachments or the original's metadata). The writer is
+  pdf-probe's own, in the parent process, and it checks every image the
+  analysis process sends: a hijacked analysis can change what the
+  pictures show, but can't add anything else to the copy.
 - **Integrations fail closed too.** The MCP server reads only the
   directories you allow, refuses to hand over hidden text unmarked, and
   returns an error instead of content for a file it can't analyse. The
@@ -77,22 +85,48 @@ These hold by design and are tested.
   anything. Verdicts are risk levels, not certificates.
 - **Adaptive attacks.** Someone who knows the thresholds can make text
   just readable enough to count as visible, or phrase an instruction
-  none of the rules recognise. Hidden text is reported whatever it says,
+  none of the rules recognise. Most injection prompts written by people
+  already go unrecognised: on the sealed holdout, every hidden one was
+  reported but only a quarter were `flagged` ([[Comparison]]). Hidden text is reported whatever it says,
   so new wording lowers `flagged` to `review`, not to `clean`; text a
-  person can actually read passes as visible.
+  person can actually read passes as visible. Text placed just past one
+  threshold, or near several at once (faint *and* small), is scored for
+  legibility and counts as hidden when it is hard to read. Known limits,
+  measured on the synthetic corpus's adaptive recipes (see Coverage):
+  - text with 60% or more of its height on the page, cut by the edge, can
+    pass as visible: its upper part is often still readable;
+  - an instruction cut into clauses spread through ordinary visible
+    sentences isn't recognised;
+  - small or faint text inside a figure, and a short light phrase inside
+    a visible line, are lowered to `low` (left out of the Markdown, but
+    not `review`) unless they read like an instruction.
 - **Text a person sees only as pixels.** Text drawn as images or vector
-  paths isn't read (no OCR yet), so the agent doesn't get it either; an
-  "OCR layer" over an unrelated image looks like an ordinary scan; fonts
-  that remap glyphs without glyph names need OCR to catch.
+  paths is read only with Tesseract and `--ocr on`, and only on pages
+  that have almost no text of their own (scans, screenshots, slides
+  exported as pictures). A picture of text on an ordinary page isn't
+  read: the agent doesn't get it, and an instruction in it isn't
+  checked. An "OCR layer" over an unrelated image looks like an ordinary
+  scan unless Tesseract is installed (pdf-probe then reads sampled lines
+  off the image and compares); fonts that remap glyphs without glyph
+  names are caught only with Tesseract, and only when the extracted text
+  reads like an instruction.
 - **Languages.** The wording rules are measured in English; German,
   Spanish, French, Italian and Portuguese have basic rules. In other
   languages only the hidden-text checks apply.
 - **A compromised analysis process.** A PDF that exploits pdfium or pypdf
   could run code in the analysis process, which has your user's
   permissions (pdf-probe doesn't use an operating-system sandbox), and
-  could report any verdict: pdf-probe trusts a well-formed answer. Only
-  Linux enforces the memory limit. Run pdf-probe in a container or VM
-  when that matters.
+  could report a false verdict. pdf-probe reads at most 256 MiB of its
+  answer and rejects answers that contradict themselves (a verdict that
+  doesn't follow from the findings, findings on pages the document
+  doesn't have), but a self-consistent lie gets through. Only Linux
+  enforces the memory limit. When that matters, run the
+  [container image](Installation#container) with `--network none
+  --read-only` and only the PDF's folder mounted (read-only if you can):
+  code run by an exploit then has no network, can't change the image's
+  files, and sees nothing else of your machine. A false verdict is
+  still possible there, and a container is not a VM: a kernel or
+  container-runtime bug could let code out.
 - **Other ways to the PDF.** pdf-probe can't stop an agent from opening
   the original file another way. The Claude Code hook covers Claude
   Code's Read tool; elsewhere, give the agent the MCP server or the
@@ -102,7 +136,9 @@ These hold by design and are tested.
 
 ## Using it well
 
-- Give agents pdf-probe's Markdown, never the PDF.
+- Give agents pdf-probe's Markdown, never the PDF. When a person needs
+  a document pdf-probe quarantined or flagged, give them a flattened
+  copy (`pdf-probe flatten`).
 - Act on the verdict: the default `--fail-on flagged` stops the worst;
   `--fail-on review` sends anything unusual to a person.
 - Keep the agent's permissions narrow: what it can do is what an

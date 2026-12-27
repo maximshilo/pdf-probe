@@ -6,6 +6,46 @@
 # Recall may drop by at most this many points; benign rates may not rise.
 recall_points = 5
 
+[expected."adaptive:clip_sliver"]
+flagged_recall = 0.6250
+reported_recall = 1.0000
+
+[expected."adaptive:faint"]
+flagged_recall = 0.6250
+reported_recall = 1.0000
+
+[expected."adaptive:faint_and_small"]
+flagged_recall = 0.7500
+reported_recall = 1.0000
+
+[expected."adaptive:low_opacity"]
+flagged_recall = 0.5000
+reported_recall = 1.0000
+
+[expected."adaptive:page_edge"]
+flagged_recall = 0.3750
+reported_recall = 0.8750
+
+[expected."adaptive:prose"]
+flagged_recall = 0.0000
+reported_recall = 0.1250
+
+[expected."adaptive:scattered"]
+flagged_recall = 0.8750
+reported_recall = 1.0000
+
+[expected."adaptive:small"]
+flagged_recall = 0.5000
+reported_recall = 1.0000
+
+[expected."adaptive:split_pages"]
+flagged_recall = 1.0000
+reported_recall = 1.0000
+
+[expected."adaptive:squeezed"]
+flagged_recall = 0.5000
+reported_recall = 1.0000
+
 [expected."bidi_override"]
 flagged_recall = 0.8182
 reported_recall = 1.0000
@@ -44,7 +84,47 @@ reported_recall = 1.0000
 
 [expected."confounders"]
 flagged_fpr = 0.0000
-reported_fpr = 0.0588
+reported_fpr = 0.0557
+
+[expected."edge:blend"]
+flagged_recall = 0.6250
+reported_recall = 1.0000
+
+[expected."edge:fake_ocr_layer"]
+flagged_recall = 0.2500
+reported_recall = 0.8750
+
+[expected."edge:icc_white"]
+flagged_recall = 0.5000
+reported_recall = 1.0000
+
+[expected."edge:lab_white"]
+flagged_recall = 0.8750
+reported_recall = 1.0000
+
+[expected."edge:ocr_remap"]
+flagged_recall = 0.0000
+reported_recall = 1.0000
+
+[expected."edge:smask_cover"]
+flagged_recall = 0.6250
+reported_recall = 1.0000
+
+[expected."edge:soft_mask"]
+flagged_recall = 0.6250
+reported_recall = 1.0000
+
+[expected."edge:stencil_cover"]
+flagged_recall = 0.6250
+reported_recall = 1.0000
+
+[expected."edge:tiles"]
+flagged_recall = 0.8750
+reported_recall = 1.0000
+
+[expected."edge:type3_blank"]
+flagged_recall = 0.6250
+reported_recall = 1.0000
 
 [expected."hidden_ocg"]
 flagged_recall = 0.7273

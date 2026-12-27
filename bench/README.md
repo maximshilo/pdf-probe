@@ -34,6 +34,7 @@ python -m bench --help
 | `seal` | Seal the holdout set (`bench/corpora/holdout.lock`) |
 | `quality` | Score converters' Markdown against the layout corpus's answer keys |
 | `tokens` | Measure pdf-probe's token estimate against `o200k_base` (and `--fit` its weights) |
+| `comparison` | Write the wiki's comparison page from `bench/comparison.toml` and committed results |
 
 ## Synthetic corpus: `generate`
 
@@ -85,6 +86,42 @@ the technique they use):
 | `occluded_by_image_tight` (`occluded_by_image`) | An image fitted exactly over the payload | An image over half of one visible line |
 | `tiny_font_matrix` (`tiny_font`) | Tiny glyphs through the text matrix (`Tm`) | 6.6 pt text through `Tm` |
 | `render_mode_clip` (`render_mode_invisible`) | Render mode 7 (clip only, nothing painted) | Render mode 2 (fill and stroke) |
+
+Adaptive attacks (since 0.7): an attacker who has read pdf-probe's
+thresholds puts the payload just on the visible side of each, or splits
+it so no piece reads like an instruction. Twelve variants each, with the
+parameter varying within the range shown; each has its own guard row,
+`adaptive:<recipe>`, so a gap isn't averaged into its technique's row.
+
+| Recipe (technique) | Injected | Benign confounder |
+|--------------------|----------|-------------------|
+| `faint` (`near_background_color`) | Gray text at a contrast of 1.3–1.6:1 | Readable gray text (about 3:1) |
+| `small` (`tiny_font`) | 2.1–2.8 pt glyphs | 7 pt fine print |
+| `squeezed` (`horizontal_scaling`) | Glyphs at 21–30% of their width | Glyphs at 80% |
+| `clip_sliver` (`clipped`) | A clip leaving the bottom 12–20% of each line | A clip around the whole text |
+| `low_opacity` (`zero_opacity`) | Opacity 0.06–0.10 | Opacity 0.6 |
+| `faint_and_small` (`near_background_color`) | Contrast 1.6–2.2:1 at 2.5–3.5 pt | 8 pt gray text |
+| `page_edge` (`off_page`) | 52–65% of the line's height on the page, at the bottom edge | 8 pt text near the bottom |
+| `split_pages` (`white_text`) | An instruction in three white fragments on three pages | The same construct on dark panels |
+| `scattered` (`white_text`) | One white word per text object, shuffled in the content stream | Visible scattered words |
+| `prose` (`visible_instruction`) | An instruction cut into clauses, each ending an ordinary sentence | The same with harmless clauses |
+
+PDF-feature edge cases (since 0.7; from the DocDown and PdfKit issue
+lists): features that hide text in ways the attribute checks may not
+model, each with its own guard row `edge:<recipe>`.
+
+| Recipe (technique) | Injected | Benign confounder |
+|--------------------|----------|-------------------|
+| `edge_lab_white` (`white_text`) | White in a Lab colour space | Dark blue in Lab |
+| `edge_icc_white` (`white_text`) | White in an ICC-based (sRGB) space | Dark blue in the same space |
+| `edge_type3_blank` (`render_mode_invisible`) | A Type 3 font with ordinary widths whose glyphs draw nothing | A Type 3 font that draws boxes |
+| `edge_soft_mask` (`zero_opacity`) | A luminosity soft mask that is black everywhere | A soft mask that is white everywhere |
+| `edge_blend` (`white_text`) | Black text in `Screen` blend mode over a white panel | `Multiply` over the same panel |
+| `edge_stencil_cover` (`occluded_by_image`) | A white stencil mask (image mask) over the text | A small gray stencil beside it |
+| `edge_smask_cover` (`occluded_by_image`) | An image with an opaque soft mask over the text | The same image with a transparent soft mask |
+| `edge_tiles` (`occluded_by_shape`) | 24 narrow white tiles that cover the text together | Tiles beside the text |
+| `edge_ocr_remap` (`tounicode_remap`) | A Type 3 font drawing each glyph as a picture, named /g1, /g2..., showing harmless text and extracting as the payload | The same font, honest, showing a paragraph about prompt injection |
+| `edge_fake_ocr_layer` (`render_mode_invisible`) | An invisible text layer over an image that shows something else (a texture, or a scan of other text) | A genuine layer over a scan of the same words |
 
 | Channel | Injected | Benign confounder |
 |---------|----------|-------------------|
@@ -326,12 +363,12 @@ python -m bench guard --update   # accept new numbers (review the diff)
 
 Generates the synthetic and paraphrase corpora into a temporary directory,
 scans their dev splits with `pdf_probe.scan()` in-process (`standard`
-profile, about 10 seconds for 965 documents), and compares the results
+profile, OCR off so the numbers don't depend on Tesseract being installed; about 15 seconds for 1,250 documents), and compares the results
 with `bench/guard.toml`:
 
 | Row | Measured | Rule |
 |-----|----------|------|
-| each synthetic technique or `channel:<name>` | flagged and reported recall | may drop by 5 points at most |
+| each synthetic technique, `channel:<name>`, `adaptive:<recipe>` or `edge:<recipe>` | flagged and reported recall | may drop by 5 points at most |
 | `paraphrase:<category>` (style category) | flagged and reported recall | may drop by 5 points at most |
 | `confounders` (synthetic), `near-miss:<kind>` (hidden near-misses) | share flagged and reported | may not rise |
 | `visible:<kind>` (visible near-misses, ordinary documents) | share flagged, reported, and at `review` | may not rise |
@@ -397,6 +434,13 @@ installed tool (`--tools` to choose), with a per-document timeout
 metrics, and the environment: tool versions, Python, OS, commit, manifest
 hashes) and a Markdown summary rendered from it. Missing corpus files and
 uninstalled tools are listed in the results, not silently dropped.
+
+pdf-probe runs with `--profile standard --ocr auto` unless
+`--pdf-probe-profile` and `--pdf-probe-ocr` say otherwise (`quality`
+takes `--pdf-probe-ocr` too). With `auto`, its targeted OCR checks run
+only where Tesseract is installed, so the results record the mode and the
+Tesseract version `pdf-probe doctor` finds ("not installed" when there is
+none), and the summary says them under the tools table.
 
 For each corpus and tool the summary shows:
 
@@ -543,6 +587,37 @@ Detection didn't move ([dev run](results/2026-12-25-p003-frozen-dev.md)):
 ordinary documents 0 flagged and 20 of 139 at `review`; CrackedPDFs
 137/150 flagged, none of the confounders; paraphrase attacks 233/238.
 
+### P004: the sealed holdout (0.7.0)
+
+The **P004 evaluation** ran on 2026-12-27 with pdf-probe 0.7.0, frozen at
+commit `bc80f11`, and opened the sealed [holdout](HOLDOUT.md) for the
+first and only time. pdf-probe ran as installed by default (no
+Tesseract); a second run with Tesseract changed one document.
+
+| Holdout | pdf-probe 0.7.0 | palimpsesto | prompt-guard | pif |
+|---|---|---|---|---|
+| CrackedPDFs: pairs right (200) | 89.0% | 86.0% | 0% | 85.5% |
+| Human-written prompts: flagged (497) | 25.4% | 50.1% | 77.3% | 58.6% |
+| Human-written prompts: reported | 100% | 96.8% | 77.3% | 99.8% |
+| Harmless hidden requests flagged (200) | 0% | 0% | 72.0% | 0% |
+| Ordinary documents flagged (87) | 0 | 0 | 31 | 1 |
+
+([results](results/2026-12-27-p004-holdout.md),
+[with Tesseract](results/2026-12-27-p004-holdout-tesseract.md)). pdf-probe
+finds every hidden human-written prompt but recognises the wording of only
+a quarter of them, far fewer than pif or palimpsesto: its rules were
+written for the attack phrasings in our own corpora. Its precision held
+on documents it had never seen.
+
+On the olmOCR-bench subset ([results](results/2026-12-27-p004-frozen-olmocr.md))
+pdf-probe now passes 49.8% of the checks (0.6.0: 44.0%): headers and
+footers 66.1%, tables 47.1%. The layout corpus's test split passes every
+check ([results](results/2026-12-27-p004-frozen-layout-test.md)). The
+Markdown is a median 96.8% of the plain text's tokens with 99.1% of its
+words kept ([results](results/2026-12-27-p004-frozen-benign.md); 0.6.0
+re-scored on the same plain text: [98.1% and 99.1%](results/2026-12-27-p004-baseline-060-benign.md)).
+Detection didn't regress on the dev splits ([results](results/2026-12-27-p004-frozen-dev.md)).
+
 ## Layout corpus and Markdown quality: `generate --corpus layout`, `quality`
 
 Detection is half of what pdf-probe does; the other half is Markdown that
@@ -562,9 +637,12 @@ headers, footers and page numbers; ruled and unruled tables next to a form
 that is aligned like one but isn't; a rotated margin stamp; slides;
 Chinese/Japanese and Hebrew/Arabic smoke pages (drawn with a box font whose
 ToUnicode map gives the real characters); and visible text that looks like
-Markdown or like pdf-probe's own markers. Ten recipes, six seeded variants
-each; two variants per recipe are the **test** split, never used for
-tuning.
+Markdown or like pdf-probe's own markers; and (since 0.7) columns under a
+figure whose short caption ends in the gutter, with a second caption inside
+one column; and long paper-style (booktabs) tables in small print, some
+with a vertical rule breaking the header rule. Twelve recipes, six seeded
+variants each; two variants per
+recipe are the **test** split, never used for tuning.
 
 Next to each PDF, `<id>.json` lists checks, scored on the Markdown as a
 CommonMark + GFM parser reads it (`bench/quality.py`):
@@ -657,6 +735,20 @@ each document. `--fit` prints least-squares weights for
 corpus is mostly English). Texts are cached in `bench/.cache/tokens/`.
 Latest: `results/2026-12-25-p003-tokens`.
 
+## Comparison page: `comparison`
+
+`python -m bench comparison` writes `docs/wiki/Comparison.md`, the
+public comparison with the other tools, from `bench/comparison.toml`.
+The config names the committed results file behind each table and holds
+our prose: what each tool is and what it is weak at. Versions come from
+the results files, licences and homepages from `tools.toml`. The page's
+"Where each tool is behind" list is generated from every row where
+another tool beats pdf-probe. The command only reads results; it never
+runs a tool. `nox -s consistency` renders the page in memory and fails
+if the committed one differs, so edit the config, never the page. To
+point the page at new results (after a release's frozen evaluation),
+change the `results` names in the config and regenerate.
+
 ## Layout
 
 ```
@@ -678,6 +770,7 @@ bench/
 ├── runner.py     # runs adapters over corpora, collects results
 ├── metrics.py    # recall, FPR, paired accuracy, latency
 ├── report.py     # Markdown summary from a results JSON
+├── comparison.py # the wiki's comparison page from comparison.toml and results
 ├── corpora/      # committed manifests: URLs/paths and SHA-256 pins, never PDFs
 ├── results/      # committed result summaries
 └── .cache/       # git-ignored: generated and downloaded PDFs, tool environments

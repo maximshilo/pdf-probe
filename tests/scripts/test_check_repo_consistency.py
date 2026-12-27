@@ -379,3 +379,162 @@ def test_wiki_links_in_code_blocks_and_escaped_table_links_are_handled(consisten
 def test_real_repository_is_consistent(consistency):
     results = consistency.run_checks(Path(__file__).resolve().parents[2])
     assert {name: p for name, p in results.items() if p} == {}
+
+
+def _with_release_files(repo: Path) -> None:
+    write(
+        repo,
+        ".github/workflows/release.yml",
+        f"""
+        name: Release
+        on: push
+        permissions: {{}}
+        jobs:
+          release:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/setup-python@{SHA} # v1
+                with:
+                  python-version: '3.12'
+              - run: nox -s package
+              - uses: actions/attest-sbom@{SHA} # v1
+                with:
+                  subject-path: dist/*
+                  sbom-path: release/pdf_probe-${{{{ steps.version.outputs.version }}}}.cdx.json
+              - run: gh release create "$TAG" dist/* release/* --verify-tag
+    """,
+    )
+    write(
+        repo,
+        "noxfile.py",
+        """
+        sbom = Path("release") / f"pdf_probe-{project['version']}.cdx.json"
+        session.run("python", "checksums", "-o", "release/SHA256SUMS")
+    """,
+    )
+    _append(
+        repo,
+        "SECURITY.md",
+        "\nReleases carry `SHA256SUMS` and `pdf_probe-X.Y.Z.cdx.json`. Rebuild with\n"
+        "Python 3.12.\n",
+    )
+
+
+def test_release_files_agree(consistency, repo):
+    _with_release_files(repo)
+    assert failing(consistency, repo) == set()
+
+
+@pytest.mark.parametrize(
+    "relative, old, new",
+    [
+        ("SECURITY.md", "`SHA256SUMS`", "checksums"),
+        ("SECURITY.md", "`pdf_probe-X.Y.Z.cdx.json`", "an SBOM"),
+        ("SECURITY.md", "Python 3.12", "Python 3.11"),
+        (".github/workflows/release.yml", "dist/* release/*", "dist/*"),
+        (".github/workflows/release.yml", "release/pdf_probe-", "release/sbom-"),
+        ("noxfile.py", "release/SHA256SUMS", "release/sums.txt"),
+        ("noxfile.py", 'f"pdf_probe-', 'f"sbom-'),
+    ],
+)
+def test_release_file_drift_is_reported(consistency, repo, relative, old, new):
+    _with_release_files(repo)
+    replace(repo, relative, old, new)
+    assert failing(consistency, repo) == {"release-files"}
+
+
+def _with_container(repo: Path) -> None:
+    write(
+        repo,
+        "Dockerfile",
+        """
+        ARG PYTHON=python:3.12-slim-trixie@sha256:abc
+        FROM ${PYTHON}
+        USER 10001:10001
+        LABEL org.opencontainers.image.source="https://github.com/o/r" \\
+              org.opencontainers.image.description="A demo."
+        ENTRYPOINT ["demo"]
+    """,
+    )
+    write(
+        repo,
+        ".github/workflows/release.yml",
+        """
+        name: Release
+        on: push
+        permissions: {}
+        jobs:
+          image:
+            runs-on: ubuntu-latest
+            env:
+              IMAGE: ghcr.io/o/r
+            steps: []
+    """,
+    )
+    _append(repo, "README.md", "\nOr run the image `ghcr.io/o/r`.\n")
+    write(repo, "docs/wiki/Installation.md", "Run `ghcr.io/o/r` (uid 10001).\n")
+    _append(repo, "docs/wiki/_Sidebar.md", "- [[Installation]]\n")
+
+
+def test_container_facts_agree(consistency, repo):
+    _with_container(repo)
+    assert failing(consistency, repo) == set()
+
+
+@pytest.mark.parametrize(
+    "relative, old, new",
+    [
+        ("Dockerfile", "github.com/o/r", "github.com/o/other"),
+        ("Dockerfile", 'description="A demo."', 'description="Old."'),
+        ("Dockerfile", "python:3.12", "python:3.14"),
+        (".github/workflows/release.yml", "IMAGE: ghcr.io/o/r", "IMAGE: ghcr.io/o/other"),
+        ("README.md", "`ghcr.io/o/r`", "the image"),
+        ("docs/wiki/Installation.md", "`ghcr.io/o/r`", "`ghcr.io/o/old`"),
+        ("docs/wiki/Installation.md", "uid 10001", "uid 1000"),
+        (".github/workflows/tests.yml", "jobs:", "env:\n  IMAGE: ghcr.io/o/old\njobs:"),
+    ],
+)
+def test_container_drift_is_reported(consistency, repo, relative, old, new):
+    _with_container(repo)
+    replace(repo, relative, old, new)
+    assert failing(consistency, repo) == {"container"}
+
+
+def test_a_hand_edited_comparison_page_is_reported(consistency, repo):
+    import importlib.util
+    import shutil
+    import sys
+
+    root = Path(__file__).resolve().parents[2]
+    (repo / "bench").mkdir()
+    shutil.copy(root / "bench/comparison.py", repo / "bench/comparison.py")
+    write(repo, "bench/tools.toml", "[tools]\n")
+    write(
+        repo,
+        "bench/comparison.toml",
+        """
+        intro = "Intro."
+        behind_intro = "Behind:"
+
+        [[tools]]
+        name = "pdf-probe"
+        what = "Ours."
+        weaknesses = ["Weak."]
+    """,
+    )
+    replace(repo, "pyproject.toml", 'name = "demo"\n', 'name = "demo"\nlicense = "Apache-2.0"\n')
+    _append(repo, "docs/wiki/_Sidebar.md", "- [[Comparison]]\n")
+    assert "comparison" in failing(consistency, repo)  # no page yet
+
+    spec = importlib.util.spec_from_file_location("_generator", repo / "bench/comparison.py")
+    generator = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = generator
+    try:
+        spec.loader.exec_module(generator)
+        generator.write(repo)
+    finally:
+        sys.modules.pop(spec.name)
+    assert failing(consistency, repo) == set()
+
+    _append(repo, "docs/wiki/Comparison.md", "\nA hand-written claim.\n")
+    assert failing(consistency, repo) == {"comparison"}

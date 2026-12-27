@@ -19,7 +19,7 @@ invoice.pdf: flagged (5 findings: 4 high, 1 medium)
   high    p.1    Text drawn in invisible render mode (render + attribute + wording)
   high    -      Instruction-like text in the document metadata (wording + structure)
   medium  p.1    Text placed outside the page (attribute)
-Wrote invoice.md without 4 hidden passages.
+Wrote invoice.md: ≈61 tokens (plain text ≈65), without 4 hidden passages.
 invoice.md
 ```
 
@@ -45,6 +45,7 @@ path, the JSON result, or the Markdown itself.
 | `--pages RANGE` | Only these pages in the Markdown: `3`, `3-5`, `1,4-6`, `7-`. The verdict and findings still cover the whole document. Where pages are left out, a `> pdf-probe: …` line says so. |
 | `--max-tokens N` | Stop the Markdown at a block boundary before about `N` tokens (estimated), with a last line saying what is left and which pages to ask for next. The header and that line always come through, so a tiny budget can be exceeded. |
 | `--nfkc` | Apply Unicode NFKC normalisation to the Markdown (ligatures such as "ﬁ" become "fi", full-width letters become ordinary ones). Off by default, because it can change meaning (superscripts, some symbols). |
+| `--ocr {auto,on,off}` | OCR with Tesseract, if it is installed ([[Installation]]). `auto` (default): targeted checks of invisible text layers and remapped fonts. `on`: also reads pages that are only images of text (scans without a text layer, screenshots, outlined text) into the Markdown, after a `<!-- page N (ocr) -->` marker, and lists a gap if Tesseract is missing; `--profile thorough` does the same unless `--ocr off`. `off`: never runs it. |
 | `--profile {fast,standard,thorough}` | `fast`: no rendering, attributes only. `standard` (default): renders each page to check what is visible, within a 20-second budget. `thorough`: higher resolution and every page. |
 | `--policy FILE` | A policy file: fail-on threshold, profile, detection thresholds, allowlists. Every key is listed in [policy.example.toml](https://github.com/maximshilo/pdf-probe/blob/main/docs/policy.example.toml). |
 | `--rules FILE` | Extra wording rules (TOML), on top of the built-in ones. Repeat for several files. A rule with a built-in id replaces it; `enabled = false` turns it off. Acrostics and glyph-per-line text are matched only with rules that need at least 8 specific letters. |
@@ -126,6 +127,45 @@ text (metadata, annotations, form fields, bookmarks, attachments,
 alternate descriptions); and active content. Useful for understanding a
 finding, or for a [false-positive report](https://github.com/maximshilo/pdf-probe/issues/new?template=false_positive.yml).
 
+### `flatten`
+
+```bash
+pdf-probe flatten report.pdf -o report-flat.pdf             # every page, 150 dpi
+pdf-probe flatten report.pdf -o print.pdf --dpi 300 --pages 1-4
+```
+
+```console
+$ pdf-probe flatten invoice.pdf -o invoice-flat.pdf
+Wrote invoice-flat.pdf: 1 page as pictures at 150 dpi, 13 KB, with no text, scripts or metadata of the original.
+invoice-flat.pdf
+```
+
+Writes a copy in which each page is only a picture of itself, as a viewer
+shows it. No text, fonts, annotations, forms, scripts, attachments,
+bookmarks or metadata of the original survive (the copy's only metadata
+is `Producer: pdf-probe X.Y.Z`), so hidden text can't either: it leaves
+no ink. Use it for a document you don't trust, such as one that was
+quarantined, that a person still needs to read, print or pass on.
+
+- The pages are rendered in the isolated analysis process, under the
+  same limits as a scan (`--timeout`, size, pages, memory). The copy is
+  written only when every page rendered; on any failure nothing is
+  written and the exit code is `3`.
+- What annotations show on the page (a stamp, a filled-in form field) is
+  drawn, as a viewer draws it; `--no-annotations` leaves it out. Nothing
+  in the document runs: forms aren't started and there is no JavaScript
+  engine.
+- `--dpi` (36 to 600, default 150) sets the resolution; pages larger
+  than about A0 are drawn at a lower one. Page sizes stay those of the
+  original. Pages are stored losslessly (in gray when they are black and
+  white), except pages that are mostly photograph or scan, which are
+  stored as JPEG when that is under a third of the size. The copy is the
+  same bytes every time for the same input and options.
+- The copy has no text layer: it can't be searched, and agents get
+  nothing from it. Give agents the Markdown from `scan`; the MCP server
+  doesn't offer `flatten`.
+- `-o` is required and never the original.
+
 ### Writing rules
 
 ```toml
@@ -153,11 +193,11 @@ for finding in result.findings:
     print(finding.severity, finding.title, finding.page, finding.excerpt)
 result.content            # the Markdown, hidden passages removed
 result.gaps               # analysis steps that failed or were cut short
-result.to_json()          # the versioned JSON form ("schema": 1)
+result.to_json()          # the versioned JSON form ("schema": 2)
 ```
 
 `scan()` options mirror the command line: `policy=Policy.load(path)`,
-`profile="fast"`, `password=...`, `rules=[path, ...]`,
+`profile="fast"`, `ocr="on"`, `password=...`, `rules=[path, ...]`,
 `limits=Limits(timeout=..., max_bytes=..., max_pages=..., memory=...)`.
 A file that can't be analysed returns a result with tier `quarantine` and
 `error` set; it doesn't raise. Mistakes by the caller do raise: a missing
@@ -169,4 +209,8 @@ your application already sandboxes pdf-probe: it runs the analysis in
 your process, without the timeout and memory limit.
 
 `pdf_probe.inspect(path)` returns the document model (`Document`).
+`pdf_probe.flatten(path, out, dpi=150, pages=None, password="",
+annotations=True)` writes the image-only copy and returns a `Flattened`
+(`pages`, `page_count`, `dpi`, `bytes`); it raises `PdfProbeError` when
+the file can't be rendered or the copy written.
 `pdf_probe.__version__` gives the installed version.

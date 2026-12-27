@@ -19,7 +19,7 @@ from PIL import ImageDraw
 
 from pdf_probe.extract.spans import open_pdf
 from pdf_probe.model import BBox
-from pdf_probe.render import _DeviceMapper
+from pdf_probe.render import _DeviceMapper, renderable
 
 MAX_CROPS = 24
 MAX_SIDE = 900
@@ -51,6 +51,9 @@ def render_crops(
         for number, wanted in sorted(by_page.items()):
             handle = pdf[number - 1]
             try:
+                width, height = handle.get_size()
+                if not renderable(BBox(0, 0, width, height)):
+                    continue  # no crop for an absurdly large page
                 bitmap = handle.render(scale=scale, draw_annots=True, may_draw_forms=False)
                 image = bitmap.to_pil().convert("RGB")
                 bitmap.close()

@@ -220,3 +220,11 @@ def synthetic(tmp_path_factory: pytest.TempPathFactory) -> SyntheticCorpus:
 
     root = tmp_path_factory.mktemp("synthetic")
     return SyntheticCorpus(root, tuple(generate(DEFAULT_SEED, root)))
+
+
+@pytest.fixture(autouse=True)
+def _no_tesseract_unless_asked(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Every test sees no Tesseract, so results don't depend on the machine
+    (D-034's OCR is optional); OCR tests install a fake one or remove the
+    variable to use the real program."""
+    monkeypatch.setenv("PDF_PROBE_TESSERACT", str(tmp_path / "no-tesseract-in-tests"))

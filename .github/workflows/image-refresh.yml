@@ -1,0 +1,168 @@
+name: Image refresh
+
+# Rebuilds the latest release's container image when its Python/Debian base
+# image has changed (security fixes in Debian packages, Tesseract's libraries
+# among them), without a pdf-probe release. The image installs the release's
+# own wheel, checked against the release's SHA256SUMS and attestation, with the
+# Dockerfile at the release tag and only the base digest replaced. `X.Y.Z`
+# stays the image the release built; a rebuild is `X.Y.Z-YYYYMMDD` and moves
+# `latest` (see SECURITY.md).
+on:
+  schedule:
+    - cron: '41 5 * * 2'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: image-refresh
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Has the base image changed?
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # read the latest release
+      packages: read # read the published image's labels
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      base: ${{ steps.base.outputs.base }}
+      changed: ${{ steps.base.outputs.changed }}
+    env:
+      IMAGE: ghcr.io/maximshilo/pdf-probe
+
+    steps:
+      - name: Find the latest release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          tag=$(gh release view --repo "$REPO" --json tagName --jq .tagName)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to the GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compare the published image's base with the current one
+        id: base
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          version="${TAG#v}"
+          if ! docker pull --quiet --platform linux/amd64 "$IMAGE:latest" > /dev/null; then
+            echo "No published image yet: the release workflow publishes the first one."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          published=$(docker image inspect "$IMAGE:latest" \
+            --format '{{ index .Config.Labels "org.opencontainers.image.base.name" }}')
+          image_version=$(docker image inspect "$IMAGE:latest" \
+            --format '{{ index .Config.Labels "org.opencontainers.image.version" }}')
+          name="${published%@*}"
+          if [ -z "$published" ] || [ "$name" = "$published" ]; then
+            echo "::error::$IMAGE:latest has no pinned base label; rebuild it with a release"
+            exit 1
+          fi
+          current="$name@$(docker buildx imagetools inspect "$name" --format '{{ .Manifest.Digest }}')"
+          echo "Published ($image_version): $published"
+          echo "Current: $current"
+          echo "base=$current" >> "$GITHUB_OUTPUT"
+          if [ "$published" = "$current" ] && [ "$image_version" = "$version" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  rebuild:
+    name: Rebuild, test and publish
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # check out the release tag, download its files
+      packages: write # push to ghcr.io
+      id-token: write # sign the image's provenance attestation
+      attestations: write # store the image's provenance attestation
+    env:
+      IMAGE: ghcr.io/maximshilo/pdf-probe
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.tag }}
+          persist-credentials: false
+
+      - name: Download and verify the release's wheel
+        id: wheel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          mkdir dist
+          gh release download "$TAG" --repo "$REPO" --dir dist \
+            --pattern '*.whl' --pattern SHA256SUMS
+          (cd dist && sha256sum -c SHA256SUMS --ignore-missing)
+          wheel=$(ls dist/*.whl)
+          gh attestation verify "$wheel" --repo "$REPO"
+          {
+            echo "wheel=$wheel"
+            echo "version=${TAG#v}"
+            echo "date=$(date -u +%Y%m%d)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU (for the arm64 image)
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build the amd64 image for the smoke test
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          build-args: |
+            WHEEL=${{ steps.wheel.outputs.wheel }}
+            PYTHON=${{ needs.check.outputs.base }}
+          labels: org.opencontainers.image.version=${{ steps.wheel.outputs.version }}
+          load: true
+          tags: pdf-probe:check
+
+      - name: Scan offline, with a read-only root, as non-root
+        run: python3 scripts/container_check.py pdf-probe:check
+
+      - name: Log in to the GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push for amd64 and arm64
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          build-args: |
+            WHEEL=${{ steps.wheel.outputs.wheel }}
+            PYTHON=${{ needs.check.outputs.base }}
+          labels: org.opencontainers.image.version=${{ steps.wheel.outputs.version }}
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.wheel.outputs.version }}-${{ steps.wheel.outputs.date }}
+            ${{ env.IMAGE }}:latest
+
+      - name: Attest the image's provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

@@ -28,12 +28,15 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, TextIO
 
-from pdf_probe.api import Limits, inspect, page_crops, scan
+from pdf_probe.api import Limits, flatten, inspect, page_crops, scan
 from pdf_probe.batch import Input, collect, default_jobs, scan_many
 from pdf_probe.crops import Region
 from pdf_probe.detectors import PROFILES
 from pdf_probe.errors import PdfProbeError
 from pdf_probe.exit_codes import EXIT_FINDINGS, EXIT_NOT_ANALYSED, EXIT_OK, EXIT_USAGE
+from pdf_probe.flatten import DPI as FLATTEN_DPI
+from pdf_probe.flatten import MAX_DPI as FLATTEN_MAX_DPI
+from pdf_probe.flatten import MIN_DPI as FLATTEN_MIN_DPI
 from pdf_probe.io import write_atomic
 from pdf_probe.log import configure as configure_logging
 from pdf_probe.model import (
@@ -47,6 +50,7 @@ from pdf_probe.model import (
     Tier,
     page_ranges,
 )
+from pdf_probe.ocr import MODES as OCR_MODES
 from pdf_probe.policy import FAIL_ON_CHOICES, Policy, PolicyError, describe
 from pdf_probe.report import ReportItem
 from pdf_probe.report import format_for as report_format
@@ -54,7 +58,7 @@ from pdf_probe.report import render as render_report
 from pdf_probe.semantic import RulesError, RuleSet
 from pdf_probe.text import escape_format_characters, for_terminal, for_terminal_lines
 
-COMMANDS = ("scan", "inspect", "mcp", "hook", "doctor")
+COMMANDS = ("scan", "inspect", "flatten", "mcp", "hook", "doctor")
 MAX_SUMMARY_LINES = 5
 _COLOURS = {
     Tier.CLEAN: "32",
@@ -162,6 +166,16 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     scan_parser.add_argument(
+        "--ocr",
+        choices=OCR_MODES,
+        default="auto",
+        help=(
+            "OCR with Tesseract, if it is installed: auto (default) uses it to check invisible "
+            "text layers and remapped fonts; on also reads pages that are only images of text "
+            "into the Markdown, and notes when Tesseract is missing; off never runs it"
+        ),
+    )
+    scan_parser.add_argument(
         "--hidden",
         choices=HIDDEN_MODES,
         default="exclude",
@@ -239,6 +253,57 @@ def build_parser() -> argparse.ArgumentParser:
         "--page", type=int, metavar="N", help="only this page's spans (1-based)"
     )
     _verbosity(inspect_parser)
+
+    flatten_parser = commands.add_parser(
+        "flatten",
+        help="write an image-only copy of a PDF: what a person sees, and nothing else",
+        description=(
+            "Write a copy of a PDF in which every page is only a picture of itself: no text, "
+            "fonts, forms, scripts, attachments or metadata of the original survive, so "
+            "nothing hidden can either. The last-resort safe copy of a document you don't "
+            "trust (one that was quarantined, say) for a person to read or pass on; the copy "
+            "has no text layer, so give agents the Markdown from `pdf-probe scan` instead."
+        ),
+        epilog=(
+            f"Exit codes: {EXIT_OK} the copy was written; {EXIT_USAGE} usage error (including a "
+            f"missing input file); {EXIT_NOT_ANALYSED} the file couldn't be rendered or the copy "
+            "couldn't be written (nothing is written then)."
+        ),
+    )
+    flatten_parser.add_argument("pdf", help="the PDF to copy")
+    flatten_parser.add_argument(
+        "-o", "--output", required=True, metavar="FILE", help="where to write the copy (a PDF)"
+    )
+    flatten_parser.add_argument(
+        "--dpi",
+        type=_dpi,
+        default=FLATTEN_DPI,
+        metavar="N",
+        help=(
+            f"resolution of the pictures, {FLATTEN_MIN_DPI}-{FLATTEN_MAX_DPI} "
+            f"(default: {FLATTEN_DPI}; 300 for print, larger files)"
+        ),
+    )
+    flatten_parser.add_argument(
+        "--pages",
+        metavar="RANGE",
+        type=_page_range,
+        help="only these pages, e.g. 3, 3-5, 1,4-6 or 7-",
+    )
+    flatten_parser.add_argument(
+        "--no-annotations",
+        action="store_true",
+        help="leave out what annotations show (stamps, form fields, comments drawn on the page)",
+    )
+    flatten_parser.add_argument("--password", default="", help="password for an encrypted PDF")
+    flatten_parser.add_argument(
+        "--timeout",
+        type=_positive_float,
+        default=Limits().timeout,
+        metavar="SECONDS",
+        help=f"give up after this long (default: {Limits().timeout:g})",
+    )
+    _verbosity(flatten_parser)
 
     mcp_parser = commands.add_parser(
         "mcp",
@@ -354,6 +419,16 @@ def _page_range(value: str) -> str:
     return value
 
 
+def _dpi(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a whole number: {value!r}") from None
+    if not FLATTEN_MIN_DPI <= number <= FLATTEN_MAX_DPI:
+        raise argparse.ArgumentTypeError(f"must be between {FLATTEN_MIN_DPI} and {FLATTEN_MAX_DPI}")
+    return number
+
+
 def _positive_float(value: str) -> float:
     try:
         number = float(value)
@@ -379,6 +454,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.command == "inspect":
             return _inspect(args)
+        if args.command == "flatten":
+            return _flatten(args)
         if args.command == "mcp":
             return _mcp(args)
         if args.command == "hook":
@@ -528,6 +605,7 @@ def _options(args: argparse.Namespace, policy: Policy) -> dict[str, Any]:
         "password": args.password,
         "rules": [Path(rule) for rule in args.rules],
         "limits": replace(Limits(), timeout=args.timeout),
+        "ocr": args.ocr,
     }
 
 
@@ -753,6 +831,51 @@ def _inspect(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _flatten(args: argparse.Namespace) -> int:
+    pdf = Path(args.pdf).expanduser()
+    _check_input(pdf)
+    output = Path(args.output).expanduser()
+    if output.exists() and output.resolve() == pdf.resolve():
+        raise UsageError("-o would overwrite the original; choose another file for the copy")
+    if output.is_dir():
+        raise UsageError(f"{output} is a directory; give -o the path of the copy")
+    with _spinner(pdf, quiet=args.quiet or args.verbose, verb="Flattening"):
+        try:
+            done = flatten(
+                pdf,
+                output,
+                dpi=args.dpi,
+                pages=args.pages,
+                password=args.password,
+                annotations=not args.no_annotations,
+                limits=replace(Limits(), timeout=args.timeout),
+            )
+        except PdfProbeError as exc:
+            return _error(args, EXIT_NOT_ANALYSED, f"could not flatten {pdf.name}: {exc}")
+        except OSError as exc:
+            reason = exc.strerror or str(exc)
+            return _error(args, EXIT_NOT_ANALYSED, f"could not write {output}: {reason}", exc)
+    print(for_terminal(str(output)) if sys.stdout.isatty() else output)
+    if not args.quiet:
+        pages = (
+            f"{done.pages} of {done.page_count} pages"
+            if done.pages != done.page_count
+            else (f"{done.pages} page{'s' if done.pages != 1 else ''}")
+        )
+        print(
+            f"Wrote {for_terminal(str(output))}: {pages} as pictures at {done.dpi} dpi, "
+            f"{_size(done.bytes)}, with no text, scripts or metadata of the original.",
+            file=sys.stderr,
+        )
+    return EXIT_OK
+
+
+def _size(count: int) -> str:
+    if count < 1024 * 1024:
+        return f"{max(1, round(count / 1024)):,} KB"
+    return f"{count / (1024 * 1024):,.1f} MB"
+
+
 # ------------------------------------------------------------- stderr
 
 
@@ -824,8 +947,8 @@ def describe_short(finding: Finding) -> str:
 
 
 @contextmanager
-def _spinner(pdf: Path, *, quiet: bool) -> Iterator[None]:
-    """A one-line spinner on a terminal's stderr, shown only if the scan takes over 1 s."""
+def _spinner(pdf: Path, *, quiet: bool, verb: str = "Scanning") -> Iterator[None]:
+    """A one-line spinner on a terminal's stderr, shown only if the work takes over 1 s."""
     stream = sys.stderr
     if quiet or not stream.isatty():
         yield
@@ -838,7 +961,7 @@ def _spinner(pdf: Path, *, quiet: bool) -> Iterator[None]:
         frames = "|/-\\"
         index = 0
         while not done.wait(0.1):
-            stream.write(f"\r{frames[index % 4]} Scanning {for_terminal(pdf.name)}")
+            stream.write(f"\r{frames[index % 4]} {verb} {for_terminal(pdf.name)}")
             stream.flush()
             index += 1
         stream.write("\r\x1b[K")

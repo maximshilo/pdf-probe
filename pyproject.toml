@@ -1,10 +1,12 @@
 [build-system]
-requires = ["setuptools>=77.0", "wheel"]
-build-backend = "setuptools.build_meta"
+# hatchling builds byte-identical sdists and wheels from the same commit
+# (D-039); build-constraints.txt pins the exact build tools a release uses.
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
 
 [project]
 name = "pdf-probe"
-version = "0.6.0"
+version = "0.7.0"
 description = "Turn PDFs into token-efficient Markdown for AI agents, containing only what a person would see: hidden and injected content is detected, explained and removed."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -72,11 +74,13 @@ Issues = "https://github.com/maximshilo/pdf-probe/issues"
 Documentation = "https://github.com/maximshilo/pdf-probe/wiki"
 Changelog = "https://github.com/maximshilo/pdf-probe/blob/main/CHANGELOG.md"
 
-[tool.setuptools.packages.find]
-include = ["pdf_probe*"]
+[tool.hatch.build.targets.wheel]
+packages = ["pdf_probe"]
 
-[tool.setuptools.package-data]
-pdf_probe = ["rules/*.toml", "rules/framing/*.toml"]
+[tool.hatch.build.targets.sdist]
+# The package and its legal files only: the tests need bench/ and docs/, so
+# they run from a git checkout.
+include = ["/pdf_probe", "/README.md", "/LICENSE", "/NOTICE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

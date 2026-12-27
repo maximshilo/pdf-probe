@@ -6,10 +6,10 @@ This document describes how `pdf_probe` is put together internally. It's aimed a
 
 pdf-probe is a library with a thin command line on top. `pdf_probe.scan(path)` does all the work and returns a `ScanResult`; the CLI (`pdf_probe/cli.py`) only parses arguments and presents results. A scan:
 
-1. **Isolates.** `api.scan()` checks the file, hashes it, enforces the size limit, then starts a fresh child process (`python -P -m pdf_probe.sandbox`) and sends it a JSON request on stdin. Everything up to step 5 runs in that child, under a timeout and (on Linux) a memory limit. The child answers with JSON on stdout, which the parent parses strictly; it is never unpickled. A crash, hang, malformed answer or exceeded limit becomes a `quarantine` result with a one-line `error`, never an exception and never a clean result. Two limits of this design: the parent trusts a well-formed answer, so a child compromised by a malicious PDF could report a wrong verdict (it can't run code in the parent); and the child's stdout is read in full before its size is checked against `MAX_RESULT_BYTES`, so until the timeout such a child could make the parent buffer more than that.
+1. **Isolates.** `api.scan()` checks the file, hashes it, enforces the size limit, then starts a fresh child process (`python -P -m pdf_probe.sandbox`) and sends it a JSON request on stdin. Everything up to step 5 runs in that child, under a timeout and (on Linux) a memory limit. The child answers with JSON on stdout, which the parent parses strictly; it is never unpickled. A crash, hang, malformed answer or exceeded limit becomes a `quarantine` result with a one-line `error`, never an exception and never a clean result. The parent reads the child's stdout in a background thread as it arrives and kills the child as soon as it exceeds `MAX_RESULT_BYTES`, so it never buffers more than that; it then rejects answers that contradict themselves or the request (`api.inconsistency()`: a verdict that doesn't follow from the findings, findings on pages or spans the document doesn't have, content or a profile that wasn't asked for) as `quarantine`. What remains: a child compromised by a malicious PDF can't run code in the parent, but it can send a self-consistent false result (drop findings, change the content); only an operating-system sandbox around pdf-probe limits that.
 2. **Extracts** the document model (`extract/document.py: load()`): pdfium gives the pages' text spans with their rendering attributes and the painted objects; pypdf gives side-channel text, active content, each page's text as a second extractor sees it, font encodings, optional-content visibility and the file's structure. A failure in any pypdf part becomes an `AnalysisGap`; a file pdfium can't open is `quarantine`.
 3. **Renders** each page twice with pdfium, with and without its text (`render.py`), and measures each span's ink: changed pixels, the largest change, ink per character, the background under it. A per-document time budget bounds the cost; pages past it are a gap.
-4. **Detects** (`detectors/`): every registered detector reads the model (and the render evidence) and returns findings with typed evidence (`Signal`s). Then each detector's optional `refine()` runs; the semantic detector uses it to attach wording evidence to the other detectors' findings.
+4. **Detects** (`detectors/`): every registered detector reads the model (and the render evidence) and returns findings with typed evidence (`Signal`s). Checks the text layer can't settle may OCR a page region through `DetectionContext.ocr` (`ocr.py`): Tesseract, if installed, run as a subprocess on regions pdf-probe renders itself, under a timeout, a pixel cap and a per-document budget; anything that stops such a check is an analysis gap. Then each detector's optional `refine()` runs; the semantic detector uses it to attach wording evidence to the other detectors' findings.
 5. **Decides** (`policy.py: decide()`): the policy raises findings whose wording reads like an injection, caps `high` to findings with wording *and* another kind of evidence, applies allowlists, and picks the tier. With `content=True`, `content.py` renders the Markdown from the same span list, leaving out the spans of every `low`-or-higher finding; `layout/` puts the remaining spans in reading order (line fragments, then a recursive XY-cut into columns and rows, rotated margin text last) reflows each paragraph onto one line, and finds headings (from font statistics over the whole document), lists and tables (from rules and aligned columns, before the reading order), and leaves out running headers, footers and page numbers; pages are separated by `<!-- page N -->` markers.
 6. The CLI writes the Markdown and any `--report` (`report/`) atomically (`io.py`), prints the path or the JSON on stdout and a summary on stderr, and maps the tier to an exit code (`exit_codes.py`: `0` ok, `1` the verdict reached `--fail-on`, `2` usage, `3` could not analyse).
 
@@ -17,9 +17,10 @@ pdf-probe is a library with a thin command line on top. `pdf_probe.scan(path)` d
 
 ```
 pdf_probe/
-├── __init__.py                  # Public API: scan, inspect, ScanResult, Policy, Limits, ...
+├── __init__.py                  # Public API: scan, inspect, flatten, ScanResult, Policy, Limits, ...
 ├── __main__.py                  # `python -m pdf_probe`
-├── api.py                       # scan(), inspect(), page_crops(): profiles, limits, quarantine
+├── api.py                       # scan(), inspect(), flatten(), page_crops(): profiles, limits,
+│                                #   quarantine
 ├── sandbox.py                   # The analysis child: python -P -m pdf_probe.sandbox, JSON over pipes
 ├── batch.py                     # Many files: collect PDFs from directories, scan in parallel, in order
 ├── cli.py                       # argparse, stdout/stderr presentation, exit codes. No detection logic
@@ -36,8 +37,13 @@ pdf_probe/
 │   ├── fonts.py                 # pypdf: fonts whose ToUnicode map contradicts their glyph names
 │   ├── structure.py             # Revisions, signatures, unreferenced objects (bounded walk)
 │   └── pdfobjects.py            # Defensive, bounded access to pypdf objects from untrusted files
-├── render.py                    # Render diff: each span's ink, page rendered with vs without text
+├── render.py                    # Render diff: each span's ink, page rendered with vs without text;
+│                                #   PageImages: page regions rendered for OCR
+├── ocr.py                       # Optional Tesseract OCR (D-034): subprocess, budget, gaps
+├── ocr_pages.py                 # Pages that are only pictures of text, read for the content
 ├── crops.py                     # Page crops around findings for the HTML report (in the child)
+├── flatten.py                   # Image-only copies: pages rendered in the child, checked and
+│                                #   written by the parent's own minimal PDF writer
 ├── detectors/
 │   ├── __init__.py              # Detector protocol, @register, run_all() with refine(), finding ids
 │   ├── builtin.py               # The built-in detector modules, in registration order
@@ -47,6 +53,8 @@ pdf_probe/
 │   ├── unicode.py               # Invisible Unicode: tags, zero-width runs, variation-selector
 │                                #   messages, bidi overrides, look-alikes
 │   ├── glyphs.py                # ToUnicode remapping: text that shows one thing and extracts another
+│   ├── glyph_ocr.py             # refine(): OCR of instruction-like passages; other words shown = remap
+│   ├── ocr_layers.py            # Invisible OCR layers checked against the image under them (OCR)
 │   ├── channels.py              # Side-channel payloads, hidden annotations, active content
 │   ├── structure.py             # Changed after signing, unreferenced text streams, extractor disagreement
 │   └── semantic.py              # refine(): attaches wording evidence (with a typo-tolerant reading
@@ -122,7 +130,7 @@ The analysis child isn't measured by `pytest-cov` (it is a separate process); th
 
 ## Benchmark harness
 
-`bench/` measures detection quality (D-011): per-technique recall, document-level false-positive rate on benign documents, and latency, for pdf-probe and competing tools. It is a separate top-level package, excluded from the wheel (`[tool.setuptools.packages.find]` only includes `pdf_probe*`). It runs pdf-probe through its CLI like any other tool and imports only pdf-probe's public modules (`pdf_probe.taxonomy`, and `pdf_probe.scan` in the regression guard), never its internals. Its code is linted, formatted and type-checked like the package. Its tests live in `tests/bench/`.
+`bench/` measures detection quality (D-011): per-technique recall, document-level false-positive rate on benign documents, and latency, for pdf-probe and competing tools. It is a separate top-level package, excluded from the sdist and wheel (`[tool.hatch.build.targets.*]` in pyproject only include `pdf_probe`). It runs pdf-probe through its CLI like any other tool and imports only pdf-probe's public modules (`pdf_probe.taxonomy`, and `pdf_probe.scan` in the regression guard), never its internals. Its code is linted, formatted and type-checked like the package. Its tests live in `tests/bench/`.
 
 - `bench/taxonomy.py`: re-exports `Technique` (how a payload is hidden) and `Channel` (where it lives) from `pdf_probe.taxonomy`, so corpora and results use exactly the labels the scanner reports.
 - `bench/manifest.py`: `CorpusEntry`, one line of a corpus's JSONL manifest, with validation that names the offending line.
@@ -146,7 +154,9 @@ Outside the `pdf_probe` package, the repository carries tooling that keeps
 it healthy and its public face accurate. None of it ships in the wheel.
 At its root, `action.yml` (a composite GitHub Action) and
 `.pre-commit-hooks.yaml` (a pre-commit hook) let other repositories run
-pdf-probe in CI.
+pdf-probe in CI; `Dockerfile` builds the container image (from the
+release's wheel, or from the checkout), and `build-constraints.txt` pins
+the build backend so builds are reproducible.
 
 ```
 scripts/
@@ -155,12 +165,15 @@ scripts/
 ├── changelog_section.py        # extracts a version's CHANGELOG section (release notes)
 ├── backfill_release.sh         # notes-only GitHub Release for an old tag (dry run unless --yes)
 ├── github_settings.py          # diff/apply .github/repository.toml against GitHub
+├── fuzz.py                     # mutated PDFs through the whole analysis (nox -s fuzz)
+├── release_files.py            # SHA256SUMS, and the two-builds-identical check (nox -s package)
+├── container_check.py          # smoke test of the container image (CI and release)
 └── render_brand_assets.sh      # docs/brand/*.svg -> PNGs + assets.lock
 
 .github/
 ├── repository.toml             # GitHub settings as code: About, topics, labels, rulesets, security
-├── workflows/                  # tests+lint, CodeQL, Scorecard, links, release (GitHub + PyPI),
-│                               #   wiki-sync, action test
+├── workflows/                  # tests+lint, CodeQL, Scorecard, links, release (GitHub, PyPI,
+│                               #   GHCR), image refresh, wiki-sync, action test, fuzz
 ├── scripts/sync_wiki.sh        # mirrors docs/wiki/ into the GitHub wiki
 ├── scripts/make_action_test_pdfs.py  # PDFs for the action's self-test (action-test.yml)
 ├── ISSUE_TEMPLATE/             # issue forms (bug, detection gap, false positive, ...)

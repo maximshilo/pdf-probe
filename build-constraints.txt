@@ -1,0 +1,10 @@
+# The exact build backend and its dependencies a release is built with (D-039).
+# `nox -s package` and the release workflow pass this to the isolated build
+# environment (PIP_CONSTRAINT), so rebuilding a tagged commit gives the same
+# bytes years later. Raise the pins deliberately, in their own commit.
+hatchling==1.33.0
+packaging==26.4
+pathspec==1.1.1
+pluggy==1.7.0
+tomlkit==0.15.3
+trove-classifiers==2026.9.21.13

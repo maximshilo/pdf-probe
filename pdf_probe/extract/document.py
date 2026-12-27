@@ -32,6 +32,7 @@ from pdf_probe.model import (
     Page,
     StructureInfo,
 )
+from pdf_probe.text import without_surrogates
 
 
 def load(
@@ -42,18 +43,39 @@ def load(
     text_budget: float | None = None,
 ) -> tuple[Document, tuple[AnalysisGap, ...]]:
     """The document model of `path`, and the analysis steps that failed."""
+    pages, encrypted, version = load_pages(path, password, max_pages=max_pages)
+    return load_structure(path, password, pages, encrypted, version, text_budget=text_budget)
+
+
+def load_pages(
+    path: Path, password: str = "", *, max_pages: int | None = None
+) -> tuple[tuple[Page, ...], bool, str | None]:
+    """pdfium's part of the model: the pages with their spans and objects,
+    whether the file is encrypted, and its PDF version."""
     pdf = open_pdf(path, password)
     try:
         if max_pages is not None and len(pdf) > max_pages:
             raise PdfProbeError(
                 f"the PDF has more pages than the limit ({len(pdf):,} > {max_pages:,})"
             )
-        pages = extract_pages(pdf)
-        encrypted = is_encrypted(pdf)
-        version = pdf_version(pdf)
+        return extract_pages(pdf), is_encrypted(pdf), pdf_version(pdf)
     finally:
         pdf.close()
 
+
+def load_structure(
+    path: Path,
+    password: str,
+    pages: tuple[Page, ...],
+    encrypted: bool,
+    version: str | None,
+    *,
+    text_budget: float | None = None,
+) -> tuple[Document, tuple[AnalysisGap, ...]]:
+    """pypdf's part of the model (side channels, active content, each page's
+    text as a second extractor reads it, layers, fonts, structure) added to
+    pdfium's `pages`. It touches nothing pdfium uses, so it can run on a
+    thread while pdfium renders."""
     gaps: list[AnalysisGap] = []
     channels: list[ChannelText] = []
     active: list[ActiveItem] = []
@@ -114,11 +136,16 @@ def _with_pypdf_text(
     """
     gaps: list[AnalysisGap] = []
     start = time.perf_counter()
-    if len(reader.pages) != len(pages):
+    try:
+        pypdf_pages = len(reader.pages)
+    except Exception as exc:
+        # pypdf can't read the page tree (a loop, no root): no second reading.
+        return pages, [AnalysisGap("pypdf_text", f"pypdf couldn't read the pages: {_reason(exc)}")]
+    if pypdf_pages != len(pages):
         gaps.append(
             AnalysisGap(
                 "pypdf_text",
-                f"pypdf sees {len(reader.pages)} pages and pdfium {len(pages)}; text compared"
+                f"pypdf sees {pypdf_pages} pages and pdfium {len(pages)}; text compared"
                 " for the pages both see",
             )
         )
@@ -135,12 +162,13 @@ def _with_pypdf_text(
                     f"(budget {budget:g} s); invisible Unicode wasn't checked on later pages",
                 )
             )
-        if not stopped and index < len(reader.pages):
+        if not stopped and index < pypdf_pages:
             try:
                 text = reader.pages[index].extract_text() or ""
             except Exception as exc:
                 gaps.append(AnalysisGap(f"pypdf_text.page{page.number}", _reason(exc)))
-        updated.append(_replace_text(page, text.replace("\r\n", "\n").replace("\r", "\n")))
+        text = without_surrogates(text.replace("\r\n", "\n").replace("\r", "\n"))
+        updated.append(_replace_text(page, text))
     return tuple(updated), gaps
 
 

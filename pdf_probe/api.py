@@ -24,19 +24,27 @@ from pdf_probe.content import removed_span_ids, render_content
 from pdf_probe.crops import Region
 from pdf_probe.detectors import PROFILES, DetectionContext, run_all
 from pdf_probe.errors import PdfProbeError
+from pdf_probe.flatten import DPI as FLATTEN_DPI
+from pdf_probe.flatten import Flattened
 from pdf_probe.model import (
     BBox,
     ContentOptions,
     Document,
     ScanResult,
     ScanStats,
+    Severity,
     Tier,
     Verdict,
     from_json,
+    page_ranges,
     to_json,
 )
+from pdf_probe.ocr import MODES as OCR_MODES
+from pdf_probe.ocr import READING_BUDGET
+from pdf_probe.ocr import access as ocr_access
+from pdf_probe.ocr_pages import read as read_image_pages
 from pdf_probe.policy import Policy, decide
-from pdf_probe.render import RenderOptions, render_evidence
+from pdf_probe.render import PageImages, RenderOptions, render_evidence
 from pdf_probe.sandbox import AnalysisFailed, describe, run_isolated
 from pdf_probe.semantic import RuleSet
 from pdf_probe.tokens import estimate
@@ -75,6 +83,7 @@ def scan(
     limits: Limits | None = None,
     content: bool = False,
     options: ContentOptions | None = None,
+    ocr: str = "auto",
 ) -> ScanResult:
     """Scan the PDF at `path`: findings, a verdict, and any analysis gaps.
 
@@ -82,6 +91,11 @@ def scan(
     sanitised content Markdown, the visible text without anything a finding
     removed, and the record of what it leaves out. `options` sets how the
     content is written (hidden-content mode, links, spotlighting, budgets).
+
+    `ocr` (D-034): `auto` runs the targeted OCR checks when Tesseract is
+    installed; `on` also reads pages that only show images of text into
+    the content, and records a gap when Tesseract is missing; `off`
+    never runs OCR.
 
     `profile` defaults to the policy's (`standard`). `rules` are extra rule
     files on top of the built-in ones. With `isolate=False` the analysis
@@ -95,6 +109,8 @@ def scan(
         raise ValueError(f"unknown profile {profile!r}; choose one of {', '.join(PROFILES)}")
     if options is not None:
         content = True
+    if ocr not in OCR_MODES:
+        raise ValueError(f"unknown OCR mode {ocr!r}; choose one of {', '.join(OCR_MODES)}")
     rule_files = [Path(rule) for rule in rules]
     ruleset = RuleSet.load(rule_files)  # invalid rules are the caller's error: raise here
     limits = limits or Limits()
@@ -122,6 +138,7 @@ def scan(
             "content": content,
             "options": to_json(options) if options is not None else None,
             "sha256": sha256,
+            "ocr": ocr,
         }
         outcome = run_isolated("scan", request, timeout=limits.timeout, memory=limits.memory)
         if outcome.error is not None:
@@ -130,6 +147,11 @@ def scan(
             analysed = ScanResult.from_json(outcome.value)
         except (ValueError, TypeError, KeyError):
             return _quarantine(base, "the analysis sent back a malformed result", start)
+        problem = inconsistency(analysed, profile=profile, content=content)
+        if problem is not None:
+            return _quarantine(
+                base, f"the analysis sent back an inconsistent result ({problem})", start
+            )
     else:
         try:
             analysed = ScanResult.from_json(
@@ -143,6 +165,7 @@ def scan(
                     content,
                     options,
                     sha256,
+                    ocr,
                 )
             )
         except AnalysisFailed as exc:
@@ -207,6 +230,114 @@ def page_crops(
     return images
 
 
+def flatten(
+    path: Path | str,
+    out: Path | str,
+    *,
+    dpi: int = FLATTEN_DPI,
+    pages: str | None = None,
+    password: str = "",
+    annotations: bool = True,
+    isolate: bool = True,
+    limits: Limits | None = None,
+) -> Flattened:
+    """Write an image-only copy of the PDF at `path` to `out`: each page (or
+    each of `pages`, e.g. `"1,4-6"`) rendered at `dpi` and nothing else, so no
+    text, fonts, forms, scripts, attachments or metadata of the original.
+
+    Rendered in the analysing child under `limits`; written atomically and
+    deterministically. `annotations=False` leaves out what annotations draw
+    on the page. Raises `PdfProbeError` with a one-line reason when the file
+    can't be rendered or the copy written; `ValueError` for bad arguments."""
+    import tempfile
+
+    from pdf_probe.flatten import MAX_DPI, MIN_DPI, check_answer, pixels, write_pdf
+    from pdf_probe.io import replacing
+
+    file = _check_file(Path(path))
+    target = Path(out)
+    if target.exists() and target.resolve() == file.resolve():
+        raise ValueError("the copy would overwrite the original; choose another output file")
+    if not MIN_DPI <= dpi <= MAX_DPI:
+        raise ValueError(f"dpi must be between {MIN_DPI} and {MAX_DPI}")
+    if pages:
+        page_ranges(pages)
+    limits = limits or Limits()
+    _, size = _digest(file)
+    if size > limits.max_bytes:
+        raise PdfProbeError(
+            f"the file is larger than the limit ({size:,} > {limits.max_bytes:,} bytes)"
+        )
+    with tempfile.TemporaryDirectory(prefix="pdf-probe-") as folder:
+        request = {
+            "path": str(file.resolve()),
+            "password": password,
+            "folder": folder,
+            "dpi": dpi,
+            "pages": pages,
+            "annotations": annotations,
+            "max_pages": limits.max_pages,
+        }
+        if isolate:
+            outcome = run_isolated("flatten", request, timeout=limits.timeout, memory=limits.memory)
+            if outcome.error is not None:
+                raise PdfProbeError(outcome.error)
+            answer = outcome.value
+        else:
+            try:
+                answer = flatten_request(request)
+            except PdfProbeError:
+                raise
+            except Exception as exc:
+                raise PdfProbeError(describe(exc)) from exc
+        count, rendered = check_answer(answer, pages=pages, dpi=dpi, max_pages=limits.max_pages)
+        images = (pixels(Path(folder), page) for page in rendered)
+        with replacing(target, encoding=None) as stream:
+            write_pdf(stream, rendered, images, producer=f"pdf-probe {_version()}")
+    return Flattened(target, len(rendered), count, dpi, target.stat().st_size)
+
+
+def inconsistency(result: ScanResult, *, profile: str, content: bool) -> str | None:
+    """Why the child's answer contradicts itself or the request, or None.
+
+    Cheap checks the parent can make without parsing the PDF itself: they
+    catch a child that is broken or tampered with clumsily. A child taken
+    over by a hostile file could still send a self-consistent false
+    result; only an operating-system sandbox around pdf-probe (the
+    container image) limits what such a child can reach."""
+    if result.verdict.tier is Tier.QUARANTINE or result.error is not None:
+        return "a quarantine verdict without the parent deciding it"
+    if result.profile != profile:
+        return "a different profile"
+    if (result.content is not None) != content:
+        return "content that wasn't asked for" if result.content is not None else "no content"
+    expected = Tier.CLEAN
+    if any(f.severity is Severity.HIGH for f in result.findings):
+        expected = Tier.FLAGGED
+    elif any(f.severity is Severity.MEDIUM for f in result.findings):
+        expected = Tier.REVIEW
+    if result.verdict.tier is not expected:
+        return "a verdict that doesn't follow from its findings"
+    if result.stats.removed_spans > result.stats.spans:
+        return "more spans removed than found"
+    for finding in result.findings:
+        if finding.page is not None and not 1 <= finding.page <= result.pages:
+            return "a finding on a page the document doesn't have"
+        for span_id in finding.span_ids:
+            page = _span_page(span_id)
+            if page is None or not 1 <= page <= result.pages:
+                return "a finding that refers to a span the document doesn't have"
+    return None
+
+
+def _span_page(span_id: str) -> int | None:
+    """The page number in a span id (`p<page>-s<index>`), or None."""
+    head, _, index = span_id.partition("-s")
+    if not head.startswith("p") or not head[1:].isdigit() or not index.isdigit():
+        return None
+    return int(head[1:])
+
+
 def _check_file(path: Path) -> Path:
     if not path.exists():
         raise FileNotFoundError(f"PDF not found: {path}")
@@ -253,6 +384,7 @@ def _analyse(
     content: bool = False,
     content_options: ContentOptions | None = None,
     sha256: str = "",
+    ocr_mode: str = "auto",
 ) -> dict[str, Any]:
     """The whole analysis of one file, as `ScanResult` JSON. Runs in the child.
 
@@ -266,17 +398,37 @@ def _analyse(
     )
     options = _RENDER[profile]
     render = render_evidence(file, document.pages, options, password=password) if options else None
-    context = DetectionContext(profile, render, policy.settings(), rules)
-    findings, detector_gaps = run_all(document, context)
-    gaps = list(load_gaps) + list(render.gaps if render else ()) + detector_gaps
-    findings, verdict = decide(findings, gaps, policy)
-    removed = removed_span_ids(findings)
-    rendered = None
-    if content:
-        content_options = content_options or ContentOptions()
-        rendered = render_content(
-            document, findings, verdict, _version(), content_options, sha256=sha256
-        )
+    images: list[PageImages] = []
+
+    def page_images() -> PageImages:
+        images.append(PageImages(file, password))
+        return images[0]
+
+    reading = ocr_mode == "on" or (profile == "thorough" and ocr_mode != "off")
+    ocr = ocr_access(ocr_mode, page_images, READING_BUDGET if reading else None)
+    try:
+        image_pages = read_image_pages(document, ocr) if reading else {}
+        context = DetectionContext(profile, render, policy.settings(), rules, ocr, image_pages)
+        findings, detector_gaps = run_all(document, context)
+        gaps = list(load_gaps) + list(render.gaps if render else ()) + detector_gaps
+        gaps += ocr.all_gaps()
+        findings, verdict = decide(findings, gaps, policy)
+        removed = removed_span_ids(findings)
+        rendered = None
+        if content:
+            content_options = content_options or ContentOptions()
+            rendered = render_content(
+                document,
+                findings,
+                verdict,
+                _version(),
+                content_options,
+                sha256=sha256,
+                ocr_pages=image_pages,
+            )
+    finally:
+        for opened in images:
+            opened.close()
     plain = "\n".join(page.pypdf_text for page in document.pages)
     result = ScanResult(
         tool_version="",
@@ -325,6 +477,7 @@ def analyse_request(request: dict[str, Any]) -> dict[str, Any]:
         bool(request.get("content")),
         from_json(ContentOptions, options) if options is not None else None,
         str(request.get("sha256", "")),
+        str(request.get("ocr", "auto")),
     )
 
 
@@ -353,3 +506,19 @@ def crops_request(request: dict[str, Any]) -> dict[str, Any]:
         for item in request["regions"]
     ]
     return render_crops(Path(request["path"]), regions, request["password"])
+
+
+def flatten_request(request: dict[str, Any]) -> dict[str, Any]:
+    """`flatten()`'s rendering in the analysing child."""
+    from pdf_probe.flatten import render_pages
+
+    _quiet_pypdf()
+    return render_pages(
+        Path(request["path"]),
+        Path(request["folder"]),
+        password=request["password"],
+        dpi=int(request["dpi"]),
+        pages=request["pages"],
+        annotations=bool(request["annotations"]),
+        max_pages=int(request["max_pages"]),
+    )
