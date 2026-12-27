@@ -206,3 +206,26 @@ def test_doctor_reports_tesseract(fake, monkeypatch: pytest.MonkeyPatch) -> None
     (missing,) = [c for c in doctor.checks() if c.name == "ocr"]
     assert missing.status == doctor.MISSING and ocr.ENV_VAR in missing.detail
     assert doctor.healthy(doctor.checks())
+
+
+def test_tesseract_gets_only_the_environment_it_needs(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, str] = {}
+
+    class Process:
+        stdin = None
+        stdout = None
+        returncode = 0
+
+        def __init__(self, command: list[str], **kwargs: object) -> None:
+            seen.update(kwargs["env"])  # type: ignore[arg-type]
+            raise OSError("not started")
+
+    monkeypatch.setenv("TESSDATA_PREFIX", "/opt/tessdata")
+    monkeypatch.setenv("SECRET_TOKEN", "do-not-pass")
+    monkeypatch.setattr(ocr.subprocess, "Popen", Process)
+    with pytest.raises(ocr.OcrError):
+        ocr._run(["tesseract", "--version"], b"", timeout=1)
+    assert seen["TESSDATA_PREFIX"] == "/opt/tessdata"
+    assert seen["OMP_THREAD_LIMIT"] == "1" and "PATH" in seen
+    assert "SECRET_TOKEN" not in seen
+    assert set(seen) <= {"OMP_THREAD_LIMIT", "PATH", "TESSDATA_PREFIX", "SYSTEMROOT", "LANG"}
