@@ -34,6 +34,7 @@ python -m bench --help
 | `seal` | Seal a holdout round, or mark one seen (`bench/corpora/holdout.lock`) |
 | `quality` | Score converters' Markdown against the layout corpus's answer keys |
 | `tokens` | Measure pdf-probe's token estimate against `o200k_base` (and `--fit` its weights) |
+| `wording` | Score the wording rules on the human-written and paraphrase texts, without PDFs |
 | `comparison` | Write the wiki's comparison page from `bench/comparison.toml` and committed results |
 
 ## Synthetic corpus: `generate`
@@ -242,6 +243,33 @@ and SHA-256) into `bench/.cache/human-datasets/`.
 - **Kept apart from the holdout:** none of these datasets is in a holdout
   round, and the generator refuses any dataset that is (a test checks
   it).
+
+## Wording scorer: `wording`
+
+```bash
+python -m bench wording                          # dev split, a table per set
+python -m bench wording --show misses            # the attacks no rule recognised
+python -m bench wording --show false             # harmless texts and near-misses that matched
+python -m bench wording --rules try.toml --baseline before.json --json after.json
+```
+
+Whether hidden text is flagged depends on its concealment, which every
+attack corpus guarantees, and on whether its wording gives a `semantic`
+signal. The second can be scored on the texts alone, with the detector's
+own matching code, in a few seconds, so rule work doesn't need a PDF run
+per change. `bench run` stays the measurement of record.
+
+- **Sets:** the human-written corpus per dataset (attacks and harmless
+  requests), the paraphrase attacks per style, hidden near-misses
+  (counted as a hit when flagged) and visible near-misses (a hit when
+  they would reach `review`). Visible text is scored without its page,
+  so framing by a monospace font or a reference list doesn't apply.
+- **Changes:** `--json` saves the rates; `--baseline` shows the change in
+  points against a saved file. `--rules` adds a rules file, to try a
+  rule before editing the built-in ones.
+- **Splits:** `dev` (default) or `test`. Print texts (`--show`) for dev
+  only: test texts are for frozen evaluations. There is no holdout split
+  here.
 
 ## Benign corpus: `fetch benign`
 
