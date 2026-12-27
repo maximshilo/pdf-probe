@@ -4,18 +4,24 @@
 twice and runs `compare` on the two: a difference means the build isn't
 reproducible and the release stops. `checksums` writes the
 `SHA256SUMS` published with every GitHub Release, in the format
-`sha256sum -c` reads.
+`sha256sum -c` reads. `serial` gives the CycloneDX SBOM its serial
+number: `cyclonedx-py --output-reproducible` leaves the random one out,
+but SBOM attestation (actions/attest) only accepts a CycloneDX document
+that has one, so it is derived from what the SBOM describes instead.
 
 Usage:
     python scripts/release_files.py compare DIR DIR
     python scripts/release_files.py checksums FILE... -o SHA256SUMS
+    python scripts/release_files.py serial SBOM WHEEL
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import sys
+import uuid
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -44,6 +50,21 @@ def differences(first: Path, second: Path) -> list[str]:
     )
 
 
+def serial_number(wheel: Path) -> str:
+    """A CycloneDX serial number for the SBOM of `wheel`: the same for the
+    same wheel, and different for any other (a name-based UUID of its name
+    and SHA-256)."""
+    return f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, f'{wheel.name}#{sha256(wheel)}')}"
+
+
+def add_serial_number(sbom: Path, wheel: Path) -> str:
+    """Write `serial_number(wheel)` into the CycloneDX SBOM at `sbom`."""
+    document = json.loads(sbom.read_text(encoding="utf-8"))
+    document["serialNumber"] = serial_number(wheel)
+    sbom.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return str(document["serialNumber"])
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -53,7 +74,14 @@ def main(argv: list[str] | None = None) -> int:
     write = commands.add_parser("checksums", help="write SHA256SUMS for the given files")
     write.add_argument("files", type=Path, nargs="+")
     write.add_argument("-o", "--output", type=Path, required=True)
+    serial = commands.add_parser("serial", help="give a CycloneDX SBOM its serial number")
+    serial.add_argument("sbom", type=Path)
+    serial.add_argument("wheel", type=Path)
     args = parser.parse_args(argv)
+
+    if args.command == "serial":
+        print(f"SBOM serial number: {add_serial_number(args.sbom, args.wheel)}")
+        return 0
 
     if args.command == "compare":
         names = differences(args.first, args.second)
