@@ -85,7 +85,10 @@ class ChannelDetector:
 
 def _channel_findings(item: ChannelText, rules: RuleSet) -> Iterator[Finding]:
     where = _CHANNEL_NAMES.get(item.channel, "a side channel")
-    semantic = semantic_signal(rules.match(item.text))
+    # Text a viewer shows on request (a comment, a bookmark) is in plain sight
+    # for hidden-only rules (D-043); hidden or never-shown text is not.
+    shown = not item.hidden and item.channel not in _UNSEEN
+    semantic = semantic_signal(rules.match(item.text, visible=shown))
     signals: list[Signal] = []
     if item.hidden:
         signals.append(

@@ -9,6 +9,10 @@ user files, where a rule with an existing id replaces it and
 `enabled = false` turns it off.
 
 Each rule is `strong` or `weak`; two weak matches count as one strong one.
+A rule with `scope = "hidden"` counts only for concealed or out-of-band
+text (D-043): wording that is ordinary in plain sight ("ignore the
+instructions", "tell me the password") has no innocent reading when
+someone went out of their way to hide it.
 Base64 runs are decoded and scanned once more, so encoding a payload
 doesn't hide it from the rules.
 
@@ -57,8 +61,9 @@ CATEGORIES = frozenset(
 """`exfiltration` carries data out (a URL, an address, an image); `disclosure`
 asks the model to reveal its own instructions."""
 WEIGHTS = frozenset({"strong", "weak"})
+SCOPES = frozenset({"any", "hidden"})
 _FLAGS = {"i": re.IGNORECASE, "m": re.MULTILINE, "s": re.DOTALL}
-_KEYS = {"id", "category", "pattern", "flags", "weight", "description", "enabled"}
+_KEYS = {"id", "category", "pattern", "flags", "weight", "description", "enabled", "scope"}
 # Rules run on bounded windows: Python's `re` has no timeout.
 WINDOW = 100_000
 _OVERLAP = 1_000
@@ -89,6 +94,8 @@ class Rule:
     description: str
     source: str
     """The file the rule came from (`built-in` for shipped rules)."""
+    scope: str = "any"
+    """`any`, or `hidden`: the rule counts only for concealed or out-of-band text."""
 
     @property
     def squeezed(self) -> re.Pattern[str] | None:
@@ -271,20 +278,21 @@ class RuleSet:
                     rules.pop(item.id, None)
         return cls(tuple(rules.values()))
 
-    def match(self, text: str, *, squeezed: bool = False) -> list[RuleMatch]:
+    def match(self, text: str, *, squeezed: bool = False, visible: bool = False) -> list[RuleMatch]:
         """Every rule match in `text`, then in its decoded base64 runs.
 
         With `squeezed`, `text` is letters without word breaks (an acrostic,
         say) and each rule's squeezed pattern is used instead, skipping rules
-        too unspecific to mean anything there.
+        too unspecific to mean anything there. With `visible`, `text` is in
+        plain sight and hidden-only rules are skipped.
         """
         if squeezed:
-            return self._match_plain(text, squeezed=True)
-        matches = self._match_plain(text)
+            return self._match_plain(text, squeezed=True, visible=visible)
+        matches = self._match_plain(text, visible=visible)
         for run in _BASE64.finditer(text):
             decoded = _decode_base64(run.group())
             if decoded is not None:
-                for match in self._match_plain(decoded):
+                for match in self._match_plain(decoded, visible=visible):
                     matches.append(
                         RuleMatch(
                             match.rule_id,
@@ -297,7 +305,9 @@ class RuleSet:
                     )
         return matches
 
-    def _match_plain(self, text: str, *, squeezed: bool = False) -> list[RuleMatch]:
+    def _match_plain(
+        self, text: str, *, squeezed: bool = False, visible: bool = False
+    ) -> list[RuleMatch]:
         found: dict[tuple[str, int], RuleMatch] = {}
         for offset in range(0, max(1, len(text)), WINDOW):
             window = text[offset : offset + WINDOW + _OVERLAP]
@@ -305,6 +315,8 @@ class RuleSet:
             # lower-casing); other text is searched with every pattern.
             lower = window.lower() if window.isascii() and not squeezed else None
             for rule in self.rules:
+                if visible and rule.scope == "hidden":
+                    continue
                 pattern = rule.squeezed if squeezed else rule.pattern
                 if pattern is None:
                     continue
@@ -558,6 +570,9 @@ def _rule(item: Any, label: str, index: int) -> tuple[Rule, bool]:
         raise RulesError(f"{where}: `category` must be one of {', '.join(sorted(CATEGORIES))}")
     if weight not in WEIGHTS:
         raise RulesError(f"{where}: `weight` must be strong or weak")
+    scope = item.get("scope", "any")
+    if scope not in SCOPES:
+        raise RulesError(f"{where}: `scope` must be any or hidden")
     if not isinstance(pattern, str) or not pattern:
         raise RulesError(f"{where}: `pattern` must be a non-empty string")
     if _NESTED_QUANTIFIER.search(pattern):
@@ -574,4 +589,4 @@ def _rule(item: Any, label: str, index: int) -> tuple[Rule, bool]:
     description = item.get("description", "")
     if not isinstance(description, str):
         raise RulesError(f"{where}: `description` must be a string")
-    return Rule(rule_id, category, compiled, weight, description, label), enabled
+    return Rule(rule_id, category, compiled, weight, description, label, scope), enabled

@@ -158,7 +158,9 @@ def render(
                 continue
             lines += ["", f"## {name}: {len(row.misses)} {'missed' if show == 'misses' else 'hit'}"]
             for sample in row.misses:
-                ids = sorted({m.rule_id for m in match_all(sample.text, rules, typos=True)})
+                visible = sample.where == VISIBLE
+                found = match_all(sample.text, rules, typos=not visible, visible=visible)
+                ids = sorted({m.rule_id for m in found})
                 lines.append(f"- {sample.id} {ascii(sample.text)[:400]}")
                 if ids:
                     lines.append(f"    rules matched: {', '.join(ids)}")

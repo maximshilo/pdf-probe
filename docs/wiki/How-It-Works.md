@@ -47,7 +47,10 @@ time limit, so a hostile file can crash or hang only that process.
      model's instructions, the user's data, a tool call, secrecy from the
      user) in many phrasings: polite, indirect, role-play, third person.
      In hidden text they also tolerate typos: a word one letter away
-     from a word the rules use is read as that word. Visible text that
+     from a word the rules use is read as that word. Some rules count
+     only for hidden or out-of-band text (`scope = "hidden"`): wording
+     like "ignore the instructions" is ordinary in a manual, but not when
+     someone hid it. Visible text that
      only *quotes* an attack (in quotation marks, set as code, introduced
      by "for example" or "such as", or a reference-list entry) is `low`,
      with the framing as its explanation: papers about injection are
