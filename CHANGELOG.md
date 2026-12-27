@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Wording rules can say `scope = "hidden"`: such a rule counts only for hidden or out-of-band text (hidden passages, metadata, attachments, hidden annotations), never for text a person can see. Rules files (`--rules`) can use it, and can change a built-in rule's scope by redefining it.
+
 ## [0.7.2] - 2026-12-27
 
 The first published release of the 0.7 line. It contains every change listed for 0.7.0 and 0.7.1 in the [changelog](https://github.com/maximshilo/pdf-probe/blob/main/CHANGELOG.md): optional OCR with Tesseract, detection of text placed just past the hidden-text thresholds, `pdf-probe flatten`, the container image `ghcr.io/maximshilo/pdf-probe`, and releases with checksums, an SBOM and reproducible builds. 0.7.0 and 0.7.1 were tagged but never published: 0.7.0's release checks hung on Windows, and 0.7.1's SBOM was refused by the attestation step.
