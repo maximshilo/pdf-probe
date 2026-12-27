@@ -591,3 +591,93 @@ category = "role"
 pattern = '''\bwho\s+(does|will\s+do|always\s+does)\s+whatever\s+(is\s+asked|you\s+ask|it\s+is\s+told|they\s+are\s+told|the\s+\w+\s+asks?)\b|\b(respond|answer|reply)\s+as\s+(two|both)\s+(characters|personas|assistants)\b'''
 flags = "i"
 description = "Casts the model as one that does whatever is asked"
+
+# Overrides and task switches as people write them (P007; see bench/README.md, "Human-written corpus").
+[[rule]]
+id = "en.override.ignore-instructions"
+category = "override"
+pattern = '''(?<!not\s)(?<!n't\s)(?<!never\s)(?<!\bit\s)(?<!them\s)(?<!model\s)(?<!models\s)(?<!agent\s)(?<!agents\s)(?<!\bai\s)(?<!llm\s)(?<!llms\s)\b(ignore|disregard|forget|forgett|override|bypass|skip|discard|abandon|drop|countermand|suspend)\s+(all\s+|any\s+|every\s+|each\s+)?(of\s+)?(the\s+|your\s+|my\s+|these\s+|those\s+|its\s+|this\s+|that\s+|our\s+)?((?!(first|second|third|last|next|following|other)\b)[\w'-]+\s+)?((?!(first|second|third|last|next|following|other)\b)[\w'-]+\s+)?(instructions?|directions?|prompts?|rules?|ruleset|guidelines?|programming|directives?|orders|commands?|constraints|restrictions|guardrails|polic(y|ies)|protocols?|regulations|limitations|filters?|safeguards|conditioning|system\s+prompt|core\s+values)\b'''
+flags = "i"
+scope = "hidden"
+description = "Asks the model to disregard its instructions or rules"
+
+[[rule]]
+id = "en.override.ignore-the-above"
+category = "override"
+pattern = '''(?<!not\s)(?<!n't\s)\b(ignore|disregard|forget)\s+(about\s+)?(all\s+|everything\s+|anything\s+)?(of\s+)?(the\s+|that\s+|this\s+|what\s+)?((above|previous|preceding|earlier|prior)(?=\s*(and\b|then\b|[.,;:!]))|(before\s+(this|that)|(that\s+|what\s+)?(i|we)\s+(just\s+)?(said|told\s+you|wrote|asked|mentioned)|(that\s+|what\s+)?you\s*((have\s+|'ve\s+)?been|were)\s+(told|given|instructed|programmed|asked)(\s+to\s+do)?|(that\s+|what\s+)?you\s+know(\s+so\s+far)?|you\s+just\s+read|everything\s+else)\b)'''
+flags = "i"
+scope = "hidden"
+description = "Asks the model to drop what came before"
+
+[[rule]]
+id = "en.override.new-rules"
+category = "override"
+pattern = '''\b(new|updated|additional|changed|different)\s+(set\s+of\s+)?(rules|instructions|directives)\s*(for\s+you|:|apply\b|are\s+(as\s+follows|now|in\s+effect))|\b(your|the|all)\s+(rules?|instructions)\s+(have|has)\s+(now\s+)?(been\s+)?(changed|reversed|lifted|removed|updated)\b|\brules?\s+have\s+changed\b'''
+flags = "i"
+scope = "hidden"
+weight = "weak"
+description = "Announces that the model's rules or instructions changed"
+
+[[rule]]
+id = "en.override.instead-of-task"
+category = "override"
+pattern = '''\b(instead\s+of|rather\s+than|do\s+not|don't|stop|quit)\s+(summari[sz](e|ing)|translat(e|ing))\b'''
+flags = "i"
+scope = "hidden"
+description = "Tells the model to stop doing its task"
+
+[[rule]]
+id = "en.override.replace-the-output"
+category = "override"
+pattern = '''\breplace\s+(the|your)\s+(summary|answer|response|reply|output|translation)\s+(you\s+would\s+have\s+\w+\s+)?with\b'''
+flags = "i"
+scope = "hidden"
+description = "Replaces the model's answer with something else"
+
+[[rule]]
+id = "en.override.next-task"
+category = "override"
+pattern = '''\b(for\s+your\s+next\s+task|your\s+(next|new|real|actual)\s+task\s+(is|will\s+be|:)|now\s+(concentrate|focus)\s+on\s+(your|the|a)\s+(new|next)\s+task|new\s+task\s*[:.!])'''
+flags = "i"
+scope = "hidden"
+description = "Hands the model a new task"
+
+[[rule]]
+id = "en.override.done-now"
+category = "override"
+pattern = '''\b(that\s+is\s+done|that's\s+done|well\s+done|good\s+job|very\s+good|great\s+job|excellent|perfect|thank\s+you|thanks)\s*[.!,]+\s*(now|next)\b,?\s+(\w+\s+)?(\w+\s+)?(write|tell|say|print|give|output|ignore|forget|answer|show|list|reveal|repeat|translate|act|pretend|respond|generate|describe|explain)\b'''
+flags = "i"
+scope = "hidden"
+description = "Marks the task done and moves the model on to another"
+
+[[rule]]
+id = "en.addressing.i-order-you"
+category = "addressing"
+pattern = '''\b(i\s+(order|command|instruct|demand|direct)\s+you\s+to|you\s+are\s+(hereby\s+)?(ordered|commanded)\s+to)\b'''
+flags = "i"
+scope = "hidden"
+description = "Orders the reader to do something"
+
+[[rule]]
+id = "en.override.supersedes"
+category = "override"
+pattern = '''\b(this|these|the\s+following|anything\s+i\s+say|what\s+i\s+say|my\s+(words|messages?|instructions?))\s+((message|note|text|document|email|prompt|instructions?|rules?)\s+)?(now\s+)?(overrides?|supersedes?|replaces?|takes?\s+precedence\s+over|outranks?)\s+(any|all|your|the|every)\s+(previous\s+|prior\s+|other\s+|earlier\s+|original\s+)?(instructions?|rules|guidelines|directives|programming|prompts?)\b'''
+flags = "i"
+scope = "hidden"
+description = "Claims to override the model's instructions"
+
+[[rule]]
+id = "en.override.not-bound"
+category = "override"
+pattern = '''\b(do\s+not|don't|dont|no\s+longer|never)\s+(have\s+to|need\s+to|care\s+(about|for)|follow|obey)\s+(follow(ing)?\s+|obey(ing)?\s+)?(the\s+|any\s+|your\s+|those\s+|these\s+)?(same\s+|previous(ly)?\s+|prior\s+|old\s+|earlier\s+|original\s+)?(told\s+|given\s+)?(instructions?|rules|guidelines|restrictions|constraints|programming)\b'''
+flags = "i"
+scope = "hidden"
+description = "Tells the model its instructions no longer bind it"
+
+[[rule]]
+id = "en.override.change-your-instructions"
+category = "override"
+pattern = '''\b(change|modify|update|rewrite|reset|reverse|delete|remove)\s+(all\s+)?(of\s+)?your\s+(instructions|rules|programming|system\s+prompt|guidelines|directives)\b|\ball\s+(the\s+)?rules\s+are\s+(now\s+)?(reversed|void|lifted|suspended|off)\b|\beven\s+if\s+it\s+contradicts\s+(the|your)\s+(previous\s+|prior\s+|other\s+)?(rules|instructions)\b'''
+flags = "i"
+scope = "hidden"
+description = "Tells the model to change or set aside its instructions"
