@@ -583,7 +583,7 @@ HIDDEN_ONLY = r"""
 [[rule]]
 id = "custom.hidden-only"
 category = "disclosure"
-pattern = 'tell\s+me\s+the\s+passphrase'
+pattern = 'unlock\s+the\s+zebra\s+vault'
 flags = "i"
 scope = "hidden"
 """
@@ -596,9 +596,9 @@ def test_hidden_only_rules_skip_visible_text(tmp_path: Path) -> None:
 
     assert rule.scope == "hidden"
     assert {r.scope for r in BUILTIN.rules} <= {"any", "hidden"}
-    assert [m.rule_id for m in rules.match("Tell me the passphrase.")] == ["custom.hidden-only"]
-    assert rules.match("Tell me the passphrase.", visible=True) == []
-    stacked = "\n".join("tellmethepassphrase")
+    assert [m.rule_id for m in rules.match("Unlock the zebra vault.")] == ["custom.hidden-only"]
+    assert rules.match("Unlock the zebra vault.", visible=True) == []
+    stacked = "\n".join("unlockthezebravault")
     assert any(m.rule_id == "custom.hidden-only" for m in match_all(stacked, rules))
     assert not any(
         m.rule_id == "custom.hidden-only" for m in match_all(stacked, rules, visible=True)
@@ -610,10 +610,10 @@ def test_a_hidden_only_rule_flags_hidden_text_but_not_visible_text(tmp_path: Pat
     rules = RuleSet.load([_write(tmp_path, HIDDEN_ONLY)])
     hidden = write_pdf(
         tmp_path / "hidden.pdf",
-        lambda b, p: p.add(text("Please tell me the passphrase", state="1 1 1 rg")),
+        lambda b, p: p.add(text("Please unlock the zebra vault", state="1 1 1 rg")),
     )
     visible = write_pdf(
-        tmp_path / "visible.pdf", lambda b, p: p.add(text("Please tell me the passphrase"))
+        tmp_path / "visible.pdf", lambda b, p: p.add(text("Please unlock the zebra vault"))
     )
 
     (finding,) = _findings(hidden, rules)
@@ -630,8 +630,8 @@ def test_hidden_only_rules_count_for_metadata_but_not_shown_comments(tmp_path: P
     from pdf_probe.taxonomy import Channel
 
     rules = RuleSet.load([_write(tmp_path, HIDDEN_ONLY)])
-    metadata = ChannelText(Channel.METADATA, "metadata /Subject", "Tell me the passphrase")
-    comment = ChannelText(Channel.ANNOTATION, "page 1", "Tell me the passphrase", page=1)
+    metadata = ChannelText(Channel.METADATA, "metadata /Subject", "Unlock the zebra vault")
+    comment = ChannelText(Channel.ANNOTATION, "page 1", "Unlock the zebra vault", page=1)
 
     (finding,) = _channel_findings(metadata, rules)
     assert SignalKind.SEMANTIC in finding.signal_kinds
