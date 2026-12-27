@@ -56,6 +56,8 @@ def _generate(args: argparse.Namespace) -> int:
         return _generate_holdout_payloads_2(args)
     if args.corpus == "paraphrase":
         return _generate_paraphrase(args)
+    if args.corpus == "human":
+        return _generate_human(args)
     from bench.generate import MANIFEST_NAME, generate
 
     out = args.out or DEFAULT_GENERATE_OUT
@@ -64,6 +66,25 @@ def _generate(args: argparse.Namespace) -> int:
     print(
         f"Wrote {len(entries)} PDFs ({pairs} injected/benign pairs) and "
         f"{MANIFEST_NAME} to {out}",
+        file=sys.stderr,
+    )
+    return 0
+
+
+def _generate_human(args: argparse.Namespace) -> int:
+    from bench.fetch import FetchError
+    from bench.generate import human
+
+    out = args.out or human.DEFAULT_OUT
+    try:
+        entries = human.generate(args.seed, out)
+    except (FetchError, RuntimeError) as exc:
+        print(f"bench generate: {exc}", file=sys.stderr)
+        return 1
+    attacks = sum(entry.label == "injected" for entry in entries)
+    print(
+        f"Wrote {len(entries)} PDFs ({attacks} hidden human-written attacks, "
+        f"{len(entries) - attacks} hidden harmless requests) and {human.MANIFEST_NAME} to {out}",
         file=sys.stderr,
     )
     return 0
@@ -441,7 +462,14 @@ def build_parser() -> argparse.ArgumentParser:
     generate = subparsers["generate"]
     generate.add_argument(
         "--corpus",
-        choices=("synthetic", "paraphrase", "layout", "holdout-payloads", "holdout-payloads-2"),
+        choices=(
+            "synthetic",
+            "paraphrase",
+            "human",
+            "layout",
+            "holdout-payloads",
+            "holdout-payloads-2",
+        ),
         default="synthetic",
         help="which corpus (default: synthetic)",
     )
