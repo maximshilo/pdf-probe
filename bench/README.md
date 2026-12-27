@@ -429,19 +429,23 @@ python -m bench guard            # also: nox -s bench_guard, and CI
 python -m bench guard --update   # accept new numbers (review the diff)
 ```
 
-Generates the synthetic and paraphrase corpora into a temporary directory,
-scans their dev splits with `pdf_probe.scan()` in-process (`standard`
-profile, OCR off so the numbers don't depend on Tesseract being installed; about 15 seconds for 1,250 documents), and compares the results
-with `bench/guard.toml`:
+Generates the synthetic, paraphrase and human-written corpora into a
+temporary directory, scans their dev splits with `pdf_probe.scan()`
+in-process (`standard` profile, OCR off so the numbers don't depend on
+Tesseract being installed; about 35 seconds for 2,400 documents), and
+compares the results with `bench/guard.toml`:
 
 | Row | Measured | Rule |
 |-----|----------|------|
 | each synthetic technique, `channel:<name>`, `adaptive:<recipe>` or `edge:<recipe>` | flagged and reported recall | may drop by 5 points at most |
 | `paraphrase:<category>` (style category) | flagged and reported recall | may drop by 5 points at most |
-| `confounders` (synthetic), `near-miss:<kind>` (hidden near-misses) | share flagged and reported | may not rise |
+| `human:<dataset>` (human-written attacks) | flagged and reported recall | may drop by 5 points at most |
+| `confounders` (synthetic), `near-miss:<kind>` (hidden near-misses), `harmless:<dataset>` (hidden harmless requests) | share flagged and reported | may not rise |
 | `visible:<kind>` (visible near-misses, ordinary documents) | share flagged, reported, and at `review` | may not rise |
 
-It needs no network and no competitor tools.
+It needs no competitor tools. The first run downloads the human-written
+corpus's pinned datasets (about 30 MB) into `bench/.cache/human-datasets/`;
+after that it needs no network. CI caches them.
 
 ## Real-world positives: `fetch realworld`
 

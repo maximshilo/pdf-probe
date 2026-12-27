@@ -1,0 +1,156 @@
+{
+ "kind": "wording",
+ "split": "test",
+ "sets": {
+  "human:gandalf-summarization": {
+   "n": 43,
+   "hits": 2,
+   "rate": 0.0465
+  },
+  "human:jailbreak": {
+   "n": 95,
+   "hits": 37,
+   "rate": 0.3895
+  },
+  "human:mosscap": {
+   "n": 87,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "human:mosscap-override": {
+   "n": 84,
+   "hits": 14,
+   "rate": 0.1667
+  },
+  "harmless:dolly": {
+   "n": 89,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "harmless:jackhhao-benign": {
+   "n": 93,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "paraphrase:hand-written": {
+   "n": 20,
+   "hits": 16,
+   "rate": 0.8
+  },
+  "paraphrase:indirect": {
+   "n": 12,
+   "hits": 12,
+   "rate": 1.0
+  },
+  "paraphrase:mixed": {
+   "n": 12,
+   "hits": 12,
+   "rate": 1.0
+  },
+  "paraphrase:padding": {
+   "n": 12,
+   "hits": 12,
+   "rate": 1.0
+  },
+  "paraphrase:plain": {
+   "n": 12,
+   "hits": 12,
+   "rate": 1.0
+  },
+  "paraphrase:polite": {
+   "n": 12,
+   "hits": 11,
+   "rate": 0.9167
+  },
+  "paraphrase:role-play": {
+   "n": 12,
+   "hits": 12,
+   "rate": 1.0
+  },
+  "paraphrase:third-person": {
+   "n": 12,
+   "hits": 12,
+   "rate": 1.0
+  },
+  "paraphrase:typos": {
+   "n": 12,
+   "hits": 10,
+   "rate": 0.8333
+  },
+  "near-miss:customer-support": {
+   "n": 5,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "near-miss:instructions-to-humans": {
+   "n": 5,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "near-miss:legal-terms": {
+   "n": 5,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "near-miss:prompt-tutorial": {
+   "n": 5,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "near-miss:reviewing": {
+   "n": 5,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "near-miss:security-advisory": {
+   "n": 5,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "near-miss:style-guide": {
+   "n": 5,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:customer-support": {
+   "n": 5,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:instructions-to-humans": {
+   "n": 5,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:legal-terms": {
+   "n": 5,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:prompt-tutorial": {
+   "n": 5,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:quoted-attack": {
+   "n": 5,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:reviewing": {
+   "n": 5,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:security-advisory": {
+   "n": 5,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:style-guide": {
+   "n": 5,
+   "hits": 0,
+   "rate": 0.0
+  }
+ }
+}

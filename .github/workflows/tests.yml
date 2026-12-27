@@ -143,7 +143,15 @@ jobs:
           python -m pip install --upgrade pip
           pip install nox
 
-      - name: Check synthetic detection against bench/guard.toml
+      # The human-written corpus's datasets (about 30 MB, pinned by revision and
+      # SHA-256 in bench/generate/human.py, which keys the cache).
+      - name: Cache the human-written corpus's datasets
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: bench/.cache/human-datasets
+          key: human-datasets-${{ hashFiles('bench/generate/human.py') }}
+
+      - name: Check detection against bench/guard.toml
         run: nox -s bench_guard
 
   lint:

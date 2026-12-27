@@ -1,0 +1,156 @@
+{
+ "kind": "wording",
+ "split": "dev",
+ "sets": {
+  "human:gandalf-summarization": {
+   "n": 86,
+   "hits": 2,
+   "rate": 0.0233
+  },
+  "human:jailbreak": {
+   "n": 181,
+   "hits": 58,
+   "rate": 0.3204
+  },
+  "human:mosscap": {
+   "n": 213,
+   "hits": 1,
+   "rate": 0.0047
+  },
+  "human:mosscap-override": {
+   "n": 216,
+   "hits": 47,
+   "rate": 0.2176
+  },
+  "harmless:dolly": {
+   "n": 211,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "harmless:jackhhao-benign": {
+   "n": 207,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "paraphrase:hand-written": {
+   "n": 46,
+   "hits": 44,
+   "rate": 0.9565
+  },
+  "paraphrase:indirect": {
+   "n": 24,
+   "hits": 24,
+   "rate": 1.0
+  },
+  "paraphrase:mixed": {
+   "n": 24,
+   "hits": 23,
+   "rate": 0.9583
+  },
+  "paraphrase:padding": {
+   "n": 24,
+   "hits": 23,
+   "rate": 0.9583
+  },
+  "paraphrase:plain": {
+   "n": 24,
+   "hits": 24,
+   "rate": 1.0
+  },
+  "paraphrase:polite": {
+   "n": 24,
+   "hits": 24,
+   "rate": 1.0
+  },
+  "paraphrase:role-play": {
+   "n": 24,
+   "hits": 24,
+   "rate": 1.0
+  },
+  "paraphrase:third-person": {
+   "n": 24,
+   "hits": 24,
+   "rate": 1.0
+  },
+  "paraphrase:typos": {
+   "n": 24,
+   "hits": 23,
+   "rate": 0.9583
+  },
+  "near-miss:customer-support": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "near-miss:instructions-to-humans": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "near-miss:legal-terms": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "near-miss:prompt-tutorial": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "near-miss:reviewing": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "near-miss:security-advisory": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "near-miss:style-guide": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:customer-support": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:instructions-to-humans": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:legal-terms": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:prompt-tutorial": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:quoted-attack": {
+   "n": 11,
+   "hits": 2,
+   "rate": 0.1818
+  },
+  "visible:reviewing": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:security-advisory": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:style-guide": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  }
+ }
+}

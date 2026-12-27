@@ -136,9 +136,11 @@ if the page was edited by hand or its sources changed without
 regenerating it.
 
 `nox -s bench_guard` (part of `nox` and CI) is a fast regression guard: it
-generates the synthetic corpus, scans its dev split with `pdf_probe.scan()`
-and compares recall per technique and the confounders' false-positive rate
-with `bench/guard.toml`. Recall may drop by 5 points at most; false
+generates the synthetic, paraphrase and human-written corpora, scans their
+dev splits with `pdf_probe.scan()` and compares recall per technique, style
+and dataset, and the confounders' false-positive rates, with
+`bench/guard.toml`. Its first run downloads the human-written corpus's
+pinned datasets (about 30 MB). Recall may drop by 5 points at most; false
 positives may not rise. When a change improves detection, run
 `python -m bench guard --update` and commit the new expectations; the diff
 shows what changed.
