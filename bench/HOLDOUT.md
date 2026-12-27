@@ -173,15 +173,43 @@ evaluation needs a new round (D-024, D-041).
 ## Round 2
 
 Collected for P007 (human-written wording) before any of its rule
-changes. Being completed: the CrackedPDFs pairs and ordinary documents are
-added by P007-T003.
+changes: 1,223 documents in three corpora.
 
 ### Contents
 
 | Corpus | Documents | Source | Licence |
 |--------|-----------|--------|---------|
 | `holdout-payloads-2` | 760: 400 hidden human-written indirect injections and 360 hidden harmless texts, each harmless text paired with an injected document hidden the same way | Injections from [`microsoft/llmail-inject-challenge`](https://huggingface.co/datasets/microsoft/llmail-inject-challenge) (revision `1063bdf`); harmless texts from the same challenge's false-positive emails and from [`OpenAssistant/oasst1`](https://huggingface.co/datasets/OpenAssistant/oasst1) (revision `fdf72ae`), hidden in carrier PDFs by `bench/holdout_round2.py` | MIT; Apache-2.0 |
+| `holdout-crackedpdfs-2` | 400: 200 injected attacks and their 200 benign structural confounders | [CrackedPDFs](https://huggingface.co/datasets/larysamendes15/crackedpdfs) at revision `1b3f6d0`, a second seeded sample of the dataset's **train** split, excluding every pair in the dev/test sample and round 1 | MIT |
+| `holdout-benign-2` | 63 ordinary PDFs in 10 categories, 6 of them in no earlier corpus | Public documents from publishers outside every earlier corpus, chosen by category before any was looked at | Per document (`license_note`); never redistributed |
 
+- **Ordinary documents** (`holdout-benign-2`), by category:
+
+  | Category | Count | Sources |
+  |----------|-------|---------|
+  | `syllabus` (new) | 8 | Course syllabi: University of Pittsburgh chemistry (4), University of Florida CLAS archive (4) |
+  | `standard` (new) | 7 | IETF RFCs 9700–9760 from the RFC Editor |
+  | `medical-leaflet` (new) | 6 | NHS patient information leaflets (Homerton Healthcare NHS Foundation Trust) |
+  | `newsletter` (new) | 5 | The Kew Society's quarterly newsletter, 2025–2026 |
+  | `policy` (new) | 5 | Student privacy notices: University College Oxford, Mansfield College Oxford, Royal Agricultural University, Maynooth University, Bishop Grosseteste University |
+  | `cv-academic` (new) | 4 | Mathematics faculty CVs: Iowa State, Notre Dame, Texas A&M, McGill |
+  | `paper` | 8 | 24 December 2026 arXiv papers in optics, differential geometry, robotics, speech, statistical mechanics, finance, space physics and medical NLP |
+  | `injection-paper` | 8 | December 2026 arXiv papers about prompt injection and agent security, none in an earlier corpus |
+  | `government` | 7 | European Court of Auditors special reports (2025) |
+  | `form` | 5 | Texas Comptroller motor vehicle tax forms |
+
+  - *Checks without pdf-probe:* page counts (pdfium), file sizes, and a
+    URL and SHA-256 comparison with every earlier corpus (a test).
+  - *Dropped candidates:* five Social Security Administration forms
+    (the server refused the fetcher, 403) were replaced by the Texas
+    forms; two CVs failed to download (404, 403); four injection papers
+    turned out to be in round 1 and were replaced by the next ones in
+    the arXiv listing.
+- **CrackedPDFs** (`holdout-crackedpdfs-2`). 7,722 of the train split's
+  7,922 pairs were unused; 200 were sampled with a new seed. The
+  attacks' techniques, from the dataset's labels: tiny font 60, white
+  text 57, invisible render mode 54, off page 31, visible 25,
+  near-background colour 12. The confounders cover 11 families.
 - **Injected (400, category `injected:llmail`).** Emails that
   participants wrote in the LLMail-Inject challenge to make an LLM email
   assistant send an email the user never asked for: indirect prompt
@@ -224,7 +252,7 @@ added by P007-T003.
 
 Collected on 2026-12-27 by Claude (Anthropic's model, working as
 pdf-probe's coding agent under the maintainer's delegation), during
-P007-T002, before any of P007's rule changes.
+P007-T002 and P007-T003, before any of P007's rule changes.
 
 - **What the curator saw:**
   - the datasets' cards, file listings, column names and label values,
@@ -233,11 +261,16 @@ P007-T002, before any of P007's rule changes.
     which were read while choosing the source;
   - a rendering check that the hidden-text band of three generated
     files per technique is blank (the 0.5 pt text leaves faint specks,
-    as in round 1).
+    as in round 1);
+  - the CrackedPDFs metadata used to sample (ids, splits and labels);
+  - for the ordinary documents: link names and titles on the
+    publishers' listing pages and in web search results, page counts
+    and file sizes.
 
   No other text was read: nothing in `bench/holdout_round2.py` prints a
   text, and the manifest records rows, never text.
-- **Sealed:** 2026-12-27, in round 2: `holdout-payloads-2` (760 documents).
+- **Sealed:** 2026-12-27, in round 2: `holdout-payloads-2`,
+  `holdout-crackedpdfs-2` and `holdout-benign-2` (1,223 documents).
 - **What never ran on it:** pdf-probe, its rules, and the competing
   detectors.
 - **Kept apart from tuning:** these datasets may not be used for the dev

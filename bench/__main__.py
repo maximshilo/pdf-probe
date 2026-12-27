@@ -210,7 +210,7 @@ def _fetch(args: argparse.Namespace) -> int:
                 f"bench fetch: sampled {olmocr.write_sample()} olmOCR-bench PDFs", file=sys.stderr
             )
         olmocr.fetch_tests()
-    if args.corpus in ("crackedpdfs", "holdout-crackedpdfs"):
+    if args.corpus in ("crackedpdfs", "holdout-crackedpdfs", "holdout-crackedpdfs-2"):
         from bench import crackedpdfs
 
         summary = crackedpdfs.fetch(manifest, cache_dir, pin=args.pin)
