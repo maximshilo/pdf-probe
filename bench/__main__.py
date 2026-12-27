@@ -384,6 +384,27 @@ def _guard(args: argparse.Namespace) -> int:
     return run_guard(update=args.update)
 
 
+def _wording(args: argparse.Namespace) -> int:
+    from bench import wording
+    from bench.fetch import FetchError
+    from pdf_probe.semantic import RulesError
+
+    try:
+        print(
+            wording.run(
+                args.split,
+                rules_files=args.rules,
+                baseline=args.baseline,
+                json_out=args.json,
+                show=args.show,
+            )
+        )
+    except (FetchError, RulesError, RuntimeError, OSError, ValueError) as exc:
+        print(f"bench wording: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def _report(args: argparse.Namespace) -> int:
     from bench.report import render
 
@@ -451,6 +472,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("seal", "seal a holdout round, or mark one seen (bench/corpora/holdout.lock)"),
         ("quality", "score converters' Markdown against the layout corpus's answer keys"),
         ("tokens", "measure pdf-probe's token estimate against o200k on ordinary documents"),
+        ("wording", "score the wording rules on the human-written and paraphrase texts (no PDFs)"),
         ("comparison", "write docs/wiki/Comparison.md from bench/comparison.toml and results"),
     ]:
         command = commands.add_parser(name, help=summary, description=summary)
@@ -566,6 +588,23 @@ def build_parser() -> argparse.ArgumentParser:
         "--update", action="store_true", help="rewrite bench/guard.toml from this run"
     )
     guard.set_defaults(handler=_guard)
+
+    wording = subparsers["wording"]
+    wording.add_argument("--split", choices=("dev", "test"), default="dev")
+    wording.add_argument(
+        "--rules", type=Path, action="append", default=[], help="extra rules file (repeatable)"
+    )
+    wording.add_argument(
+        "--baseline", type=Path, help="a summary written by --json, to show changes against"
+    )
+    wording.add_argument("--json", type=Path, help="write the per-set rates to this file")
+    wording.add_argument(
+        "--show",
+        choices=("none", "misses", "false"),
+        default="none",
+        help="list the attacks missed, or the harmless texts and near-misses hit (dev only)",
+    )
+    wording.set_defaults(handler=_wording)
 
     seal = subparsers["seal"]
     seal.add_argument(

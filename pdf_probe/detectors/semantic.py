@@ -122,13 +122,31 @@ def match_all(text: str, rules: RuleSet, *, typos: bool = False) -> list[RuleMat
     return matches
 
 
+def hidden_signal(text: str, rules: RuleSet) -> Signal | None:
+    """The `semantic` signal hidden or out-of-band `text` gets, if any: what makes
+    such a finding `high` (D-022). The benchmark's wording scorer uses it too."""
+    return semantic_signal(match_all(text, rules, typos=True))
+
+
+def visible_finding(text: str, rules: RuleSet, framing: Framing | None = None) -> Finding | None:
+    """The finding a passage of visible text gets on its own, if any.
+
+    Without its page there are no fonts or neighbouring passages, so framing
+    by a monospace font or a reference list can't apply; quotation marks and
+    cue phrases do.
+    """
+    return _instruction(
+        text, (), BBox(0, 0, 0, 0), 1, rules, framing or Framing.builtin(), _References()
+    )
+
+
 def _annotate(finding: Finding, rules: RuleSet, spans: dict[str, Span]) -> Finding:
     if any(signal.kind is SignalKind.SEMANTIC for signal in finding.signals):
         return finding
     text = _text(finding, spans)
     if finding.decoded:
         text = f"{text}\n{finding.decoded}"
-    signal = semantic_signal(match_all(text, rules, typos=True))
+    signal = hidden_signal(text, rules)
     return replace(finding, signals=finding.signals + (signal,)) if signal else finding
 
 
