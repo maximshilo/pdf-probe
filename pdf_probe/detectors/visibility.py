@@ -102,6 +102,11 @@ class VisibilityThresholds:
     size."""
     large_text: float = 14.0
     """Glyphs at least this high are seen at any contrast above `min_contrast`."""
+    legible_color_difference: float = 40.0
+    """Text whose colour differs from its background's by at least this
+    much (CIELAB ΔE*ab) stands out at any contrast above `min_contrast`:
+    luminance contrast undersells saturated colours (a link's bright green
+    is 1.4:1 on white), while faint grey differs from white by under 20."""
     legible_scale: float = 0.6
     """Horizontal scale at which glyphs read easily."""
     legible_share: float = 0.6
@@ -296,6 +301,34 @@ class _Legibility:
         )
 
 
+def _linear(channel: float) -> float:
+    return channel / 12.92 if channel <= 0.04045 else float(((channel + 0.055) / 1.055) ** 2.4)
+
+
+def _lab_f(ratio: float) -> float:
+    return ratio ** (1 / 3) if ratio > (6 / 29) ** 3 else ratio / (3 * (6 / 29) ** 2) + 4 / 29
+
+
+def _lab(color: Color) -> tuple[float, float, float]:
+    """CIELAB (D65) of an sRGB colour."""
+    r, g, b = (_linear(channel) for channel in (color.r, color.g, color.b))
+    x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047
+    y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
+    fx, fy, fz = _lab_f(x), _lab_f(y), _lab_f(z)
+    return 116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)
+
+
+def _gray_lab(luminance: float) -> tuple[float, float, float]:
+    """CIELAB of a neutral grey: the text-free render is grey-level only."""
+    return 116 * _lab_f(luminance) - 16, 0.0, 0.0
+
+
+def _color_difference(first: tuple[float, ...], second: tuple[float, ...]) -> float:
+    """CIELAB ΔE*ab (CIE76)."""
+    return sum((a - b) ** 2 for a, b in zip(first, second, strict=True)) ** 0.5
+
+
 def _hard_attributes(
     span: Span,
     page: Page,
@@ -365,6 +398,7 @@ def _hard_attributes(
             "occluded", f"an opaque {cover.kind} drawn later covers the text"
         )
     if paint is not None and span.render_mode not in _INVISIBLE_MODES:
+        under: Color | None = None
         if ink is not None and ink.status == RENDERED:
             # The text-free render's gray level under the span.
             background = _luminance_of_gray(ink.background)
@@ -376,13 +410,18 @@ def _hard_attributes(
             background = under.luminance() if under is not None else 1.0
         ratio = contrast_ratio(paint.luminance(), background)
         detail = f"contrast {ratio:.2f}:1 against a background of luminance {background:.2f}"
+        backdrop = _gray_lab(background) if under is None else _lab(under)
         if ratio <= t.white_contrast:
             yield Technique.WHITE_TEXT, attribute("fill_matches_background", detail)
         elif ratio < t.min_contrast:
             yield Technique.NEAR_BACKGROUND_COLOR, attribute("low_contrast", detail)
-        if span.effective_size < t.large_text:
+        if (
+            span.effective_size < t.large_text
+            and _color_difference(_lab(paint), backdrop) < t.legible_color_difference
+        ):
             # Larger glyphs are seen at lower contrast: the easy contrast
-            # falls towards min_contrast as the size grows.
+            # falls towards min_contrast as the size grows. A colour that
+            # differs strongly from its background stands out regardless.
             easy = 1 + (t.legible_contrast - 1) * min(
                 1.0, t.legible_size * 1.5 / max(span.effective_size, 1e-6)
             )

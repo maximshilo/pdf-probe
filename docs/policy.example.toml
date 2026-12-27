@@ -40,6 +40,9 @@ legible_contrast = 3.0
 legible_size = 6.0
 # From this size, contrast above min_contrast is always legible.
 large_text = 14.0
+# A colour this different from its background (CIELAB delta E) is legible at
+# any contrast above min_contrast: saturated link colours, unlike faint grey.
+legible_color_difference = 40.0
 legible_scale = 0.6
 legible_share = 0.6
 legible_page_share = 0.9

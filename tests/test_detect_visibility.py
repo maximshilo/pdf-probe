@@ -272,6 +272,37 @@ def test_legible_text_is_not_hard_to_read(tmp_path: Path, line: str) -> None:
     assert _one_line(tmp_path, line) == []
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        # hyperref's default colours: citations in bright green (1.4:1 on
+        # white) and URLs in cyan (1.25:1). Low luminance contrast, but they
+        # stand out: everyone reads them.
+        text("See Networks [34] and Residual Networks [11]", y=400, size=9, state="0 1 0 rg"),
+        text("https://example.org/a/link/in/cyan", y=400, size=9, state="0 1 1 rg"),
+    ],
+)
+def test_saturated_link_colours_are_legible(tmp_path: Path, line: str) -> None:
+    assert _one_line(tmp_path, line) == []
+
+
+def test_grey_as_light_as_the_green_is_still_hard_to_read(tmp_path: Path) -> None:
+    # 0.86 grey has the green's luminance (contrast 1.4:1) without its colour.
+    (finding,) = _one_line(
+        tmp_path, text("See Networks [34] and more", y=400, size=9, state="0.86 g")
+    )
+    assert "hard_to_read" in {s.name for s in finding.signals}
+
+
+def test_green_citations_stay_in_the_content(tmp_path: Path) -> None:
+    from pdf_probe import scan
+
+    path = _page_edge(
+        tmp_path, text("Residual Networks [11] have", y=400, size=9, state="0 1 0 rg")
+    )
+    assert "[11]" in (scan(path, isolate=False, content=True).content or "")
+
+
 def test_a_clip_made_of_one_sliver_per_line_hides_every_line(tmp_path: Path) -> None:
     # Two thin rectangles: the bounds of both together would cover the
     # second line entirely, though only its bottom sliver shows.

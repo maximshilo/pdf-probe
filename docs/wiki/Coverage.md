@@ -105,7 +105,11 @@ faint *and* small. Each attribute scores from 0 at its threshold to 1
 where text reads easily (contrast 3:1, less for larger text; 6 pt; 60%
 width; 60% left by a clip; 90% of its height on the page), and text whose
 product of scores is under 0.3 counts as hidden (signal `hard_to_read`,
-reported under its weakest attribute's technique). Measured on the
+reported under its weakest attribute's technique). Contrast is measured
+by luminance, which undersells saturated colours, so text whose colour
+differs strongly from its background's (CIELAB ΔE of 40 or more, like
+the bright green and cyan of links and citations) isn't scored on
+contrast at all; faint grey still is. Measured on the
 synthetic corpus's adaptive recipes (dev, 8 each): faint, small,
 squeezed, clipped to a sliver, and faint-and-small text are reported 8/8
 and flagged whenever they read like an instruction; text with 52–65% of
