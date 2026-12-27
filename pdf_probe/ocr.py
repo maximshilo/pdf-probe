@@ -20,7 +20,9 @@ from __future__ import annotations
 import io
 import os
 import shutil
+import signal
 import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -46,6 +48,8 @@ MAX_PIXELS = 12_000_000
 """Regions larger than this are rendered at a lower resolution."""
 MAX_OUTPUT_BYTES = 4 * 1024 * 1024
 CALL_TIMEOUT = 20.0
+STOP_TIMEOUT = 5.0
+"""Seconds to wait for Tesseract's output to end once it is stopped or has exited."""
 _TSV_FIELDS = 12
 
 
@@ -157,27 +161,69 @@ def _run(command: list[str], data: bytes, *, timeout: float) -> bytes:
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             env=environment,
+            # Its own process group, so a stop reaches what a wrapper
+            # script started (see `_stop`).
+            start_new_session=sys.platform != "win32",
         )
     except OSError as exc:
         raise OcrError(f"couldn't start Tesseract ({exc.strerror or exc})") from exc
     assert process.stdin is not None and process.stdout is not None
-    reader = BoundedReader(process.stdout, MAX_OUTPUT_BYTES, on_overflow=process.kill)
+    reader = BoundedReader(process.stdout, MAX_OUTPUT_BYTES, on_overflow=lambda: _stop(process))
     writer = threading.Thread(target=send, args=(process.stdin, data), daemon=True)
     reader.start()
     writer.start()
     try:
         process.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
-        process.kill()
+        _stop(process)
         process.wait()
-        reader.join()
+        _drain(reader, process)
         raise OcrError(f"Tesseract took longer than {timeout:g} s") from None
-    reader.join()
+    _drain(reader, process)
     if reader.overflowed:
         raise OcrError("Tesseract sent back more output than allowed")
     if process.returncode != 0:
         raise OcrError(f"Tesseract stopped with exit code {process.returncode}")
     return reader.data
+
+
+def _stop(process: subprocess.Popen[bytes]) -> None:
+    """Kill Tesseract and whatever it started. `PDF_PROBE_TESSERACT` may name
+    a wrapper script (on Windows a `.cmd` file is one, run by `cmd.exe`):
+    killing only the wrapper leaves the real program holding the output
+    pipe, and reading it would never end. On Windows the tree is found
+    from the wrapper, so this must run while it is alive."""
+    if sys.platform == "win32":
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(process.pid)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=STOP_TIMEOUT,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except OSError:
+            pass
+    try:
+        process.kill()
+    except OSError:
+        pass
+
+
+def _drain(reader: threading.Thread, process: subprocess.Popen[bytes]) -> None:
+    """Wait for the output to end, never without bound: a process left over
+    after a stop could keep the pipe open."""
+    reader.join(STOP_TIMEOUT)
+    if reader.is_alive():
+        _stop(process)
+        reader.join(STOP_TIMEOUT)
+    if reader.is_alive():
+        raise OcrError("Tesseract left a process running that kept its output open")
 
 
 @dataclass
