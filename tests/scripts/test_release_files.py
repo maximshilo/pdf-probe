@@ -81,3 +81,21 @@ def test_checksums_command_writes_the_file(release_files, tmp_path):
     assert (
         output.read_text(encoding="utf-8") == f"{hashlib.sha256(b'sdist').hexdigest()}  a.tar.gz\n"
     )
+
+
+def test_the_sbom_gets_a_serial_number_of_its_wheel(release_files, tmp_path):
+    import json
+    import re
+
+    folder = _folder(tmp_path / "dist", {"a-1.0-py3-none-any.whl": b"wheel"})
+    other = _folder(tmp_path / "other", {"a-1.0-py3-none-any.whl": b"another wheel"})
+    sbom = tmp_path / "a.cdx.json"
+    sbom.write_text('{"bomFormat": "CycloneDX", "specVersion": "1.6"}', encoding="utf-8")
+    wheel = folder / "a-1.0-py3-none-any.whl"
+    assert release_files.main(["serial", str(sbom), str(wheel)]) == 0
+    document = json.loads(sbom.read_text(encoding="utf-8"))
+    # What SBOM attestation needs to accept it as CycloneDX (actions/attest).
+    assert document["bomFormat"] and document["specVersion"] and document["serialNumber"]
+    assert re.fullmatch(r"urn:uuid:[0-9a-f-]{36}", document["serialNumber"])
+    assert release_files.serial_number(wheel) == document["serialNumber"]
+    assert release_files.serial_number(other / "a-1.0-py3-none-any.whl") != document["serialNumber"]

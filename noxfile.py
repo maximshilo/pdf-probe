@@ -108,6 +108,7 @@ def package(session):
             "--mc-type", "application", "--output-reproducible", "--of", "JSON",
             "-o", str(sbom), str(python),
         )  # fmt: skip
+    session.run("python", "scripts/release_files.py", "serial", str(sbom), str(wheel))
     session.run(
         "python", "scripts/release_files.py", "checksums", *built, str(sbom),
         "-o", "release/SHA256SUMS",
