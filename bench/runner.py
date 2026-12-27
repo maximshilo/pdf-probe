@@ -38,8 +38,8 @@ SCHEMA = 2
 """Version of the results JSON. 2 added `recall_by_category` and `review_causes`
 to the metrics, per-document `causes`, and the report's tables for them;
 schema-1 results render as they always did."""
-CORPORA = ("synthetic", "paraphrase", "benign", "crackedpdfs", "realworld")
-GENERATED = ("synthetic", "paraphrase")
+CORPORA = ("synthetic", "paraphrase", "human", "benign", "crackedpdfs", "realworld")
+GENERATED = ("synthetic", "paraphrase", "human")
 Log = Callable[[str], None]
 
 

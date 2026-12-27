@@ -56,8 +56,10 @@ dev = [
 # needs only Pillow, which is a core dependency; the Markdown quality scorer
 # parses converters' output with markdown-it-py, and token counts use
 # tiktoken's o200k_base encoding (downloaded once, cached in bench/.cache),
-# and the olmOCR-bench checks' edit-distance tolerance uses rapidfuzz.
-bench = ["markdown-it-py>=3.0", "tiktoken>=0.8", "rapidfuzz>=3.0"]
+# and the olmOCR-bench checks' edit-distance tolerance uses rapidfuzz. The
+# human-written corpus (bench/generate/human.py), which the regression guard
+# scans, reads Parquet datasets with pyarrow.
+bench = ["markdown-it-py>=3.0", "tiktoken>=0.8", "rapidfuzz>=3.0", "pyarrow>=17"]
 # `pdf-probe mcp`: the Model Context Protocol server (the official SDK).
 mcp = ["mcp>=2.4,<3"]
 # Only for generating the sealed holdout's human-written payloads

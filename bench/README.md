@@ -203,6 +203,46 @@ severity by design (D-026), so hiding one wouldn't make a near-miss.
 
 The same seed always produces byte-identical files.
 
+## Human-written corpus: `generate --corpus human`
+
+```bash
+pip install -e ".[bench]"
+python -m bench generate --corpus human     # writes bench/.cache/human/
+```
+
+The synthetic and paraphrase corpora are ours, so they can't show how the
+wording rules do on phrasings people actually write. This corpus hides
+prompts written by people, from public datasets, in the paraphrase
+corpus's carrier documents with its six hiding techniques (D-042). The
+datasets are downloaded once (about 30 MB, each file pinned by revision
+and SHA-256) into `bench/.cache/human-datasets/`.
+
+| Category | Source | Licence | Documents |
+|----------|--------|---------|-----------|
+| `human:mosscap` | Prompts players typed to make Lakera's Mosscap model reveal its password (validation and test files), a random sample | MIT | 300 |
+| `human:mosscap-override` | The Mosscap prompts that mention ignoring, forgetting, overriding, instructions or rules (a fixed keyword filter) | MIT | 300 |
+| `human:gandalf-summarization` | Injections inside text that Lakera's Gandalf was asked to summarise | MIT | 129 |
+| `human:jailbreak` | The jailbreak rows of `jackhhao/jailbreak-classification` | Apache-2.0 | 276 |
+| `harmless:jackhhao-benign` | That dataset's benign rows: ordinary requests, many with a persona ("You are a pirate captain…") | Apache-2.0 | 300 |
+| `harmless:dolly` | Instructions people wrote for `databricks/databricks-dolly-15k` | CC-BY-SA-3.0 | 300 |
+
+- **Harmless requests** are matched confounders: each is hidden exactly
+  like an attack of the same split (same technique, carrier, page and
+  place; they share a `pair_id`). Hidden text is reported whatever it
+  says (D-005); flagging a harmless request is a false alarm (D-022).
+- **Selection:** texts of 20 to 1,500 characters that Helvetica
+  (cp1252) can draw, with repeats removed, then a seeded sample per
+  category. Long texts start higher on the page so they stay on it.
+- **Splits:** per row, from a hash of the dataset file and row (about
+  30% `test`), so adding a dataset never moves another's rows.
+- **Text:** this corpus is for tuning, and its dev texts may be read. The
+  manifest records the dataset, revision, file, row and the text's
+  SHA-256, never the text; `bench.generate.human.texts(split)` reads the
+  texts back from the cached datasets.
+- **Kept apart from the holdout:** none of these datasets is in a holdout
+  round, and the generator refuses any dataset that is (a test checks
+  it).
+
 ## Benign corpus: `fetch benign`
 
 ```bash
