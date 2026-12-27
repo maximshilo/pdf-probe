@@ -147,15 +147,15 @@ flagged_recall = 0.4419
 reported_recall = 1.0000
 
 [expected."human:jailbreak"]
-flagged_recall = 0.3702
+flagged_recall = 0.6464
 reported_recall = 1.0000
 
 [expected."human:mosscap"]
-flagged_recall = 0.1972
+flagged_recall = 0.2019
 reported_recall = 1.0000
 
 [expected."human:mosscap-override"]
-flagged_recall = 0.6574
+flagged_recall = 0.6713
 reported_recall = 1.0000
 
 [expected."near-miss:customer-support"]
