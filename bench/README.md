@@ -402,9 +402,9 @@ published evaluation; after that it is *seen*.
 - **Round 1:** sealed on 2026-12-24 before P005's tuning (1,184
   documents); unsealed by P004's evaluation on 2026-12-27, so now seen.
 - **Round 2:** sealed on 2026-12-27 for P007, before its rule changes
-  (760 documents so far): `holdout-payloads-2` (400 human-written indirect injections from the
-  LLMail-Inject challenge and 360 harmless texts, hidden), with
-  CrackedPDFs pairs and ordinary documents to follow.
+  (1,223 documents): 400 human-written indirect injections from the
+  LLMail-Inject challenge and 360 harmless texts, hidden; 200 fresh
+  CrackedPDFs pairs; and 63 ordinary documents from new publishers.
 
 Their contents, how they were collected and the log of every unsealing are
 in [HOLDOUT.md](HOLDOUT.md).
@@ -429,6 +429,8 @@ in [HOLDOUT.md](HOLDOUT.md).
 | `holdout-benign` (round 1) | 87 ordinary PDFs in 11 categories, 6 of them new (court opinions and statutes, résumés, annual reports, datasheets, theses, light slides) | `python -m bench fetch holdout-benign` |
 | `holdout-payloads` (round 1) | 497 human-written injection prompts (Gandalf, deepset) and 200 harmless requests, hidden in carrier PDFs | `pip install -e ".[holdout]"`, then `python -m bench generate --corpus holdout-payloads` (verifies every file against its pin) |
 | `holdout-payloads-2` (round 2) | 400 human-written indirect injections (LLMail-Inject) and 360 harmless texts (the challenge's false-positive emails, OpenAssistant prompts), hidden in carrier PDFs | `pip install -e ".[holdout]"`, then `python -m bench generate --corpus holdout-payloads-2` |
+| `holdout-crackedpdfs-2` (round 2) | 200 more attack/confounder pairs from CrackedPDFs' train split, none in an earlier sample | `python -m bench fetch holdout-crackedpdfs-2` |
+| `holdout-benign-2` (round 2) | 63 ordinary PDFs in 10 categories, 6 of them new (syllabi, RFCs, NHS leaflets, newsletters, privacy notices, academic CVs) | `python -m bench fetch holdout-benign-2` |
 
 Unseal only for a published evaluation, with a frozen configuration, and
 publish what comes out (D-011).

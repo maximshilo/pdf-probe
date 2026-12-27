@@ -12,10 +12,20 @@ results = ["results/2026-12-27-p004-holdout", "results/2026-12-27-p004-holdout-t
 sealed = "2026-12-27"
 status = "sealed"
 
+[manifest."holdout-benign-2.jsonl"]
+round = 2
+sha256 = "90d6dcd81cd9996914d30ae69da5aed4b31d6d71765433bdcddc653128480c84"
+entries = 63
+
 [manifest."holdout-benign.jsonl"]
 round = 1
 sha256 = "a6ee0da1cffc84b289f3116273691fec9f29dd58834a39e33e62cad9622ccd2a"
 entries = 87
+
+[manifest."holdout-crackedpdfs-2.jsonl"]
+round = 2
+sha256 = "6f32cf09c219b68c99e08b77b4d41c742e43c129444436e999784c0a01a19576"
+entries = 400
 
 [manifest."holdout-crackedpdfs.jsonl"]
 round = 1

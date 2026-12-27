@@ -349,3 +349,60 @@ def test_repository_paths_use_forward_slashes_on_every_os():
     assert repo_path(windows / "bench" / "HOLDOUT.md", windows) == "bench/HOLDOUT.md"
     posix = PurePosixPath("/work/pdf-probe")
     assert repo_path(posix / "bench" / "HOLDOUT.md", posix) == "bench/HOLDOUT.md"
+
+
+class TestCommittedRoundTwo:
+    """Round 2's ordinary documents and CrackedPDFs pairs: fresh, pinned and apart from
+    every earlier corpus (D-041)."""
+
+    @pytest.fixture
+    def benign(self):
+        from bench import CORPORA_DIR
+
+        return load(CORPORA_DIR / "holdout-benign-2.jsonl")
+
+    def test_size_categories_and_publishers(self, benign):
+        from collections import Counter
+        from urllib.parse import urlparse
+
+        from bench import CORPORA_DIR
+
+        categories = Counter(e.category for e in benign)
+        earlier = {e.category for e in load(CORPORA_DIR / "holdout-benign.jsonl")}
+        assert len(benign) >= 60
+        assert len(categories) >= 6
+        assert len(set(categories) - DEV_TEST_CATEGORIES - earlier) >= 3
+        hosts = Counter(urlparse(e.url or "").netloc for e in benign if "arxiv.org" not in e.url)
+        assert max(hosts.values()) <= 10
+
+    def test_every_entry_is_pinned_benign_and_holdout(self, benign):
+        assert all(e.sha256 and e.url for e in benign)
+        assert all(e.label is Label.BENIGN and e.split is Split.HOLDOUT for e in benign)
+        assert all(e.id.startswith(f"holdout2-{e.category}-") for e in benign)
+
+    def test_no_document_is_in_an_earlier_corpus(self, benign):
+        from bench import CORPORA_DIR
+
+        earlier = load(CORPORA_DIR / "benign.jsonl") + load(CORPORA_DIR / "holdout-benign.jsonl")
+        assert not {e.url for e in benign} & {e.url for e in earlier}
+        assert not {e.sha256 for e in benign} & {e.sha256 for e in earlier}
+
+    def test_crackedpdfs_pairs_are_fresh(self):
+        from bench import CORPORA_DIR
+
+        fresh = load(CORPORA_DIR / "holdout-crackedpdfs-2.jsonl")
+        earlier = load(CORPORA_DIR / "crackedpdfs.jsonl") + load(
+            CORPORA_DIR / "holdout-crackedpdfs.jsonl"
+        )
+        assert len(fresh) >= 300 and all(e.sha256 for e in fresh)
+        assert not {e.pair_id for e in fresh} & {e.pair_id for e in earlier}
+        assert not {e.sha256 for e in fresh} & {e.sha256 for e in earlier}
+
+    def test_round_two_is_sealed_with_all_four_manifests(self):
+        lock = holdout.read_lock()
+        assert lock.rounds[2].status == "sealed"
+        assert {name for name, pin in lock.manifests.items() if pin.round == 2} == {
+            "holdout-payloads-2.jsonl",
+            "holdout-crackedpdfs-2.jsonl",
+            "holdout-benign-2.jsonl",
+        }
