@@ -60,7 +60,7 @@ No. Everything runs locally, and pdf-probe makes no network requests.
 
 ### Can I run it in a container?
 
-Yes, from 0.7.0: `ghcr.io/maximshilo/pdf-probe` has pdf-probe, the MCP
+Yes, from 0.7.1: `ghcr.io/maximshilo/pdf-probe` has pdf-probe, the MCP
 server and Tesseract, runs as a non-root user, and works without network
 access on a read-only filesystem. It is the stronger isolation option
 for the files you trust least; the command is in
