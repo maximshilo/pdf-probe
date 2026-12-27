@@ -14,7 +14,7 @@ fixes.
 | 0.7.x   | ✅        |
 | < 0.7   | ❌        |
 
-This covers the PyPI package and, from 0.7.1, the container image
+This covers the PyPI package and, from 0.7.2, the container image
 `ghcr.io/maximshilo/pdf-probe`. Its Debian base (Tesseract and the
 libraries under it) gets security fixes without a pdf-probe release: a
 weekly job rebuilds the latest release's image when the base image has
