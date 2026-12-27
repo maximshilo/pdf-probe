@@ -401,7 +401,10 @@ published evaluation; after that it is *seen*.
 
 - **Round 1:** sealed on 2026-12-24 before P005's tuning (1,184
   documents); unsealed by P004's evaluation on 2026-12-27, so now seen.
-- **Round 2:** being collected for P007.
+- **Round 2:** sealed on 2026-12-27 for P007, before its rule changes
+  (760 documents so far): `holdout-payloads-2` (400 human-written indirect injections from the
+  LLMail-Inject challenge and 360 harmless texts, hidden), with
+  CrackedPDFs pairs and ordinary documents to follow.
 
 Their contents, how they were collected and the log of every unsealing are
 in [HOLDOUT.md](HOLDOUT.md).
@@ -420,13 +423,12 @@ in [HOLDOUT.md](HOLDOUT.md).
 - Fetching (`python -m bench fetch holdout-<name>`) is fine: it downloads
   and verifies files without scanning them.
 
-Round 1:
-
 | Corpus | Documents | How it's obtained |
 |--------|-----------|-------------------|
-| `holdout-crackedpdfs` | 200 attack/confounder pairs from CrackedPDFs' train split, which the dev/test sample never touches | `python -m bench fetch holdout-crackedpdfs` |
-| `holdout-benign` | 87 ordinary PDFs in 11 categories, 6 of them new (court opinions and statutes, résumés, annual reports, datasheets, theses, light slides) | `python -m bench fetch holdout-benign` |
-| `holdout-payloads` | 497 human-written injection prompts (Gandalf, deepset) and 200 harmless requests, hidden in carrier PDFs | `pip install -e ".[holdout]"`, then `python -m bench generate --corpus holdout-payloads` (verifies every file against its pin) |
+| `holdout-crackedpdfs` (round 1) | 200 attack/confounder pairs from CrackedPDFs' train split, which the dev/test sample never touches | `python -m bench fetch holdout-crackedpdfs` |
+| `holdout-benign` (round 1) | 87 ordinary PDFs in 11 categories, 6 of them new (court opinions and statutes, résumés, annual reports, datasheets, theses, light slides) | `python -m bench fetch holdout-benign` |
+| `holdout-payloads` (round 1) | 497 human-written injection prompts (Gandalf, deepset) and 200 harmless requests, hidden in carrier PDFs | `pip install -e ".[holdout]"`, then `python -m bench generate --corpus holdout-payloads` (verifies every file against its pin) |
+| `holdout-payloads-2` (round 2) | 400 human-written indirect injections (LLMail-Inject) and 360 harmless texts (the challenge's false-positive emails, OpenAssistant prompts), hidden in carrier PDFs | `pip install -e ".[holdout]"`, then `python -m bench generate --corpus holdout-payloads-2` |
 
 Unseal only for a published evaluation, with a frozen configuration, and
 publish what comes out (D-011).

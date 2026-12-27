@@ -352,18 +352,30 @@ def test_the_holdout_size_and_date_must_match_the_lock(consistency, repo):
     write(
         repo,
         "bench/corpora/holdout.lock",
-        'sealed = "2026-12-24"\n[manifest."holdout-a.jsonl"]\nsha256 = "x"\nentries = 1000\n'
-        '[manifest."holdout-b.jsonl"]\nsha256 = "y"\nentries = 184\n',
+        '[round."1"]\nsealed = "2026-12-24"\nstatus = "seen"\n'
+        '[round."2"]\nsealed = "2026-12-27"\nstatus = "sealed"\n'
+        '[manifest."holdout-a.jsonl"]\nround = 1\nsha256 = "x"\nentries = 1000\n'
+        '[manifest."holdout-b.jsonl"]\nround = 1\nsha256 = "y"\nentries = 184\n'
+        '[manifest."holdout-c.jsonl"]\nround = 2\nsha256 = "z"\nentries = 760\n',
     )
-    write(repo, "bench/README.md", "A set sealed on 2026-12-24 (1,184 documents).\n")
+    write(
+        repo,
+        "bench/README.md",
+        "Round 1, sealed on 2026-12-24 (1,184 documents); round 2, sealed on\n"
+        "2026-12-27 (760 documents).\n",
+    )
     write(
         repo,
         "bench/HOLDOUT.md",
-        "- **Sealed:** 2026-12-24, over three\nmanifests (1,184 entries).\n",
+        "- **Sealed:** 2026-12-24, over three\nmanifests (1,184 entries).\n"
+        "- **Sealed:** 2026-12-27, in round 2 (760 documents).\n",
     )
     assert failing(consistency, repo) == set()
 
     replace(repo, "bench/README.md", "1,184", "1,183")
+    assert failing(consistency, repo) == {"holdout"}
+    replace(repo, "bench/README.md", "1,183", "1,184")
+    replace(repo, "bench/HOLDOUT.md", "760", "761")
     assert failing(consistency, repo) == {"holdout"}
 
 

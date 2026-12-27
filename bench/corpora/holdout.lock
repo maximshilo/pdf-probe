@@ -8,6 +8,10 @@ status = "seen"
 unsealed = "2026-12-27"
 results = ["results/2026-12-27-p004-holdout", "results/2026-12-27-p004-holdout-tesseract"]
 
+[round."2"]
+sealed = "2026-12-27"
+status = "sealed"
+
 [manifest."holdout-benign.jsonl"]
 round = 1
 sha256 = "a6ee0da1cffc84b289f3116273691fec9f29dd58834a39e33e62cad9622ccd2a"
@@ -17,6 +21,11 @@ entries = 87
 round = 1
 sha256 = "4d9a87cfa410fc1facf7eba7c359581dbd6333a9f6220e2183f41671a8e32913"
 entries = 400
+
+[manifest."holdout-payloads-2.jsonl"]
+round = 2
+sha256 = "1b4838f855c31b65ae59bb05893a8d134539f92db04c7de87b734ab1461d2623"
+entries = 760
 
 [manifest."holdout-payloads.jsonl"]
 round = 1

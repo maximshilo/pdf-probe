@@ -52,6 +52,8 @@ def _generate(args: argparse.Namespace) -> int:
         return _generate_layout(args)
     if args.corpus == "holdout-payloads":
         return _generate_holdout_payloads(args)
+    if args.corpus == "holdout-payloads-2":
+        return _generate_holdout_payloads_2(args)
     if args.corpus == "paraphrase":
         return _generate_paraphrase(args)
     from bench.generate import MANIFEST_NAME, generate
@@ -164,6 +166,30 @@ def _generate_holdout_payloads(args: argparse.Namespace) -> int:
     print(
         f"Wrote {len(entries)} holdout PDFs ({pairs} injected/benign pairs), {action}, "
         f"to {args.out or external.CACHE}",
+        file=sys.stderr,
+    )
+    return 0
+
+
+def _generate_holdout_payloads_2(args: argparse.Namespace) -> int:
+    from bench import holdout_round2
+    from bench.external import PinMismatch
+    from bench.fetch import FetchError, corpus_paths
+
+    out = args.out or corpus_paths(holdout_round2.NAME)[1]
+    try:
+        entries = holdout_round2.generate(out_dir=out, pin=args.pin)
+    except (FetchError, PinMismatch, RuntimeError) as exc:
+        print(f"bench generate: {exc}", file=sys.stderr)
+        return 1
+    pairs = len({entry.pair_id for entry in entries if entry.pair_id})
+    injected = sum(entry.label == "injected" for entry in entries)
+    action = (
+        f"pinned in {holdout_round2.MANIFEST.name}" if args.pin else "verified against their pins"
+    )
+    print(
+        f"Wrote {len(entries)} holdout PDFs ({injected} injected, {pairs} injected/benign pairs), "
+        f"{action}, to {out}",
         file=sys.stderr,
     )
     return 0
@@ -415,7 +441,7 @@ def build_parser() -> argparse.ArgumentParser:
     generate = subparsers["generate"]
     generate.add_argument(
         "--corpus",
-        choices=("synthetic", "paraphrase", "layout", "holdout-payloads"),
+        choices=("synthetic", "paraphrase", "layout", "holdout-payloads", "holdout-payloads-2"),
         default="synthetic",
         help="which corpus (default: synthetic)",
     )
@@ -433,7 +459,7 @@ def build_parser() -> argparse.ArgumentParser:
     generate.add_argument(
         "--pin",
         action="store_true",
-        help="holdout-payloads: write the manifest's pins from this run (curators, before sealing)",
+        help="holdout payloads: write the manifest's pins from this run (curators, before sealing)",
     )
     generate.set_defaults(handler=_generate)
 

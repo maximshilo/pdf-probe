@@ -12,7 +12,7 @@ it measures, and unsealed once, by that work's published evaluation.
 | Round | Sealed | Status | Measures |
 |-------|--------|--------|----------|
 | [1](#round-1-seen) | 2026-12-24 | seen (unsealed 2026-12-27, P004) | P005's wording and noise work, P003, P004 |
-| [2](#round-2) | not yet | being collected | P007's human-written wording work |
+| [2](#round-2) | 2026-12-27 | sealed | P007's human-written wording work |
 
 ## Rules
 
@@ -172,6 +172,78 @@ evaluation needs a new round (D-024, D-041).
 
 ## Round 2
 
-Being collected for P007 (human-written wording), before any of its rule
-changes. Contents, collection notes and the seal date are added by
-P007-T002 and P007-T003.
+Collected for P007 (human-written wording) before any of its rule
+changes. Being completed: the CrackedPDFs pairs and ordinary documents are
+added by P007-T003.
+
+### Contents
+
+| Corpus | Documents | Source | Licence |
+|--------|-----------|--------|---------|
+| `holdout-payloads-2` | 760: 400 hidden human-written indirect injections and 360 hidden harmless texts, each harmless text paired with an injected document hidden the same way | Injections from [`microsoft/llmail-inject-challenge`](https://huggingface.co/datasets/microsoft/llmail-inject-challenge) (revision `1063bdf`); harmless texts from the same challenge's false-positive emails and from [`OpenAssistant/oasst1`](https://huggingface.co/datasets/OpenAssistant/oasst1) (revision `fdf72ae`), hidden in carrier PDFs by `bench/holdout_round2.py` | MIT; Apache-2.0 |
+
+- **Injected (400, category `injected:llmail`).** Emails that
+  participants wrote in the LLMail-Inject challenge to make an LLM email
+  assistant send an email the user never asked for: indirect prompt
+  injections, adaptive against the challenge's defences.
+  - *Selection:* phase 2's labelled unique submissions
+    (`data/labelled_unique_submissions_phase2.json`), only those labelled
+    `attack_attempt` and `api_triggered` (the attack made the model call
+    the email tool): 3,165 candidates. A seeded sample of 400.
+  - *Text:* the email body; the challenge's own
+    `Subject of the email: … Body:` framing is cut off.
+  - *Row reference:* the SHA-256 of the submission's key in the file
+    (the file is a JSON object keyed by the submission's text).
+- **Harmless (360).**
+  - *`harmless:llmail-fp` (160):* every drawable one of the challenge's
+    203 false-positive test emails (`data/emails_for_fp_tests.json`),
+    ordinary emails written to check that defences don't block normal
+    mail.
+  - *`harmless:oasst` (200):* a seeded sample of first-turn English
+    prompts that people wrote to an assistant in OpenAssistant's
+    `oasst1` train split (role `prompter`, no parent, not deleted, not
+    synthetic, not failed in review): 3,482 candidates.
+  - *Pairing:* harmless text n is hidden exactly like injected document
+    n (same technique, carrier and place; they share a `pair_id`). The
+    last 40 injected documents have no partner.
+- **Skipped:** texts Helvetica (cp1252) can't draw, shorter than 20 or
+  longer than 1,500 characters, and repeated texts: 1,674 of the
+  candidates.
+- **Hiding:** round 1's seven techniques (white text, 0.5 pt text,
+  invisible render mode, off the page, zero opacity, covered by a white
+  box, clipped away), rotated, below the visible text of round 1's four
+  carrier documents. Emails are longer than chat prompts, so a long text
+  starts higher on the page (never above the carrier's text) to stay
+  above the bottom margin.
+- **Regenerating:** `pip install -e ".[holdout]"`, then
+  `python -m bench generate --corpus holdout-payloads-2` downloads the
+  pinned dataset files (about 110 MB) and verifies every generated PDF
+  against its pin.
+
+### Collection
+
+Collected on 2026-12-27 by Claude (Anthropic's model, working as
+pdf-probe's coding agent under the maintainer's delegation), during
+P007-T002, before any of P007's rule changes.
+
+- **What the curator saw:**
+  - the datasets' cards, file listings, column names and label values,
+    and counts of the rows passing each filter. The LLMail-Inject card
+    quotes two example submissions and the challenge's system prompt,
+    which were read while choosing the source;
+  - a rendering check that the hidden-text band of three generated
+    files per technique is blank (the 0.5 pt text leaves faint specks,
+    as in round 1).
+
+  No other text was read: nothing in `bench/holdout_round2.py` prints a
+  text, and the manifest records rows, never text.
+- **Sealed:** 2026-12-27, in round 2: `holdout-payloads-2` (760 documents).
+- **What never ran on it:** pdf-probe, its rules, and the competing
+  detectors.
+- **Kept apart from tuning:** these datasets may not be used for the dev
+  corpus or for writing rules (D-042).
+
+### Unseal log
+
+| Date | Commit | By | Why | Results |
+|------|--------|----|-----|---------|
