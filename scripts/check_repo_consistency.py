@@ -452,21 +452,33 @@ def check_status_note(repo: Repo) -> list[str]:
     return problems
 
 
-@check("holdout", "bench/README.md and bench/HOLDOUT.md state the sealed holdout's size and date")
+@check(
+    "holdout",
+    "bench/README.md and bench/HOLDOUT.md state each sealed holdout round's size and date",
+)
 def check_holdout(repo: Repo) -> list[str]:
     lock = repo.path("bench/corpora/holdout.lock")
     if not lock.exists():
         return []
     data = repo.toml("bench/corpora/holdout.lock")
-    total = f"{sum(int(item['entries']) for item in data.get('manifest', {}).values()):,}"
-    sealed = str(data.get("sealed", ""))
+    rounds = {str(number): item for number, item in data.get("round", {}).items()}
     problems = []
-    for relative in ("bench/README.md", "bench/HOLDOUT.md"):
-        text = " ".join(repo.text(relative).split())
-        if f"sealed on {sealed}" not in text and f"Sealed:** {sealed}" not in text:
-            problems.append(f"{relative} doesn't give the holdout's seal date ({sealed})")
-        if not re.search(rf"\b{re.escape(total)} (documents|entries)\b", text):
-            problems.append(f"{relative} doesn't give the holdout's size ({total} documents)")
+    for number, item in sorted(rounds.items()):
+        entries = [
+            int(pin["entries"])
+            for pin in data.get("manifest", {}).values()
+            if str(pin.get("round")) == number
+        ]
+        total = f"{sum(entries):,}"
+        sealed = str(item.get("sealed", ""))
+        for relative in ("bench/README.md", "bench/HOLDOUT.md"):
+            text = " ".join(repo.text(relative).split())
+            if f"sealed on {sealed}" not in text and f"Sealed:** {sealed}" not in text:
+                problems.append(f"{relative} doesn't give round {number}'s seal date ({sealed})")
+            if not re.search(rf"\b{re.escape(total)} (documents|entries)\b", text):
+                problems.append(
+                    f"{relative} doesn't give round {number}'s size ({total} documents)"
+                )
     return problems
 
 

@@ -39,7 +39,7 @@ LOCK = CORPORA_DIR / "holdout.lock"
 DOC = BENCH_DIR / "HOLDOUT.md"
 UNSEAL_FLAG = "--unseal-holdout"
 SEALED, SEEN = "sealed", "seen"
-GENERATED = ("holdout-payloads",)
+GENERATED = ("holdout-payloads", "holdout-payloads-2")
 """Holdout corpora generated from pinned datasets (`bench generate`), not fetched."""
 
 
