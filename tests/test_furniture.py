@@ -136,6 +136,38 @@ def test_lines_standing_apart_on_a_single_page() -> None:
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(
+    "footer",
+    [
+        "NETPRESSE 16 rue Mollien 92100 BOULOGNE - Tel : 01 71 17 61 67",
+        "Questions? Write to billing@example.com",
+        "Example Ltd, 1 High Street, London | +44 20 7946 0958",
+    ],
+)
+def test_contact_details_on_a_single_page_stay(footer: str) -> None:
+    # An invoice's or a letter's footer says who sent it: not furniture.
+    page = _page(
+        1,
+        *_column(72, 700, 30),
+        _line(footer, 40),
+        _line("Company no. 530 848 134 - VAT FR63530848134", 28),
+    )
+    assert _found([page]) == set()
+
+
+@pytest.mark.unit
+def test_page_ranges_and_issns_are_not_phone_numbers() -> None:
+    page = _page(
+        1,
+        *_column(72, 700, 30),
+        _line("Journal of Examples 3 (2014) pp. 1234-1256, ISSN 1234-5678", 40),
+    )
+    assert {text for _, _, text in _found([page])} == {
+        "Journal of Examples 3 (2014) pp. 1234-1256, ISSN 1234-5678"
+    }
+
+
+@pytest.mark.unit
 def test_body_text_reaching_into_the_band_stays() -> None:
     # Two columns start high on the page: the lines in the band run on into
     # the body with ordinary leading, so nothing stands apart.
@@ -157,3 +189,24 @@ def test_standing_apart_needs_a_single_page() -> None:
     notes = ("A note about the survey", "Prepared for the committee")
     pages = [_page(n, _line(note, 770), *_column(72, 700, 30)) for n, note in enumerate(notes, 1)]
     assert _found(pages) == set()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "text, contact",
+    [
+        ("Tel : 01 71 17 61 67", True),
+        ("Tél : 01.71.17.61.67", True),
+        ("+1 (555) 123-4567", True),
+        ("write to billing@example.com", True),
+        ("Journal of Examples, Vol. 3 (2014) 81-95", False),
+        ("pp. 1234-1256, ISSN 1234-5678", False),
+        ("doi:10.1016/j.cell.2014.01.001", False),
+        ("https://doi.org/10.6028/NIST.SP.800-207", False),
+        ("Downloaded from example.org on 1 May 2020", False),
+    ],
+)
+def test_what_counts_as_contact_details(text: str, contact: bool) -> None:
+    from pdf_probe.layout.furniture import _contact
+
+    assert _contact(text) is contact

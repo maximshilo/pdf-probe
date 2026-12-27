@@ -37,3 +37,4 @@ the run date.
 | `2026-12-27-p004-frozen-benign`, `-benign-test` | Tokens and word retention of pdf-probe 0.7.0 and the converters (re-scored) on the benign dev and test splits |
 | `2026-12-27-p004-baseline-060-benign` | pdf-probe 0.6.0 (from PyPI) on the benign dev split, scored on the same plain text as the 0.7.0 run |
 | `2026-12-27-p004-frozen-tokens` | pdf-probe 0.7.0's token estimate against `o200k_base` on the benign dev split |
+| `2026-12-27-p004-posthoc-olmocr` | **Post-hoc, not a frozen evaluation:** pdf-probe on the olmOCR-bench subset after the review's fix keeping contact details on one-page documents (P004-T032) |
