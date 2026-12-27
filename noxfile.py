@@ -57,7 +57,8 @@ def consistency(session):
 
 @nox.session
 def bench_guard(session):
-    """Check synthetic dev-split detection against bench/guard.toml (D-011)."""
+    """Check dev-split detection (synthetic, paraphrase, human-written) against bench/guard.toml
+    (D-011). Downloads the human-written corpus's pinned datasets once."""
     session.install("-e", ".[dev,bench]")
     session.env["PYTHONWARNDEFAULTENCODING"] = "1"
     session.run("python", "-m", "bench", "guard")

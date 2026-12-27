@@ -169,6 +169,24 @@ def _is_attack_set(name: str) -> bool:
     return name.startswith(("human:", "paraphrase:"))
 
 
+def render_summary(data: dict[str, object]) -> str:
+    """A saved summary (`--json`) as Markdown, committed next to it."""
+    sets = data["sets"]
+    assert isinstance(sets, dict)
+    lines = [
+        f"# Wording scorer: {data['split']} split",
+        "",
+        "Share of texts the rules hit: hidden sets are flagged, visible near-misses reach "
+        "`review` (`python -m bench wording`).",
+        "",
+        "| Set | Texts | Hits | Rate |",
+        "|-----|------:|-----:|-----:|",
+    ]
+    for name, row in sets.items():
+        lines.append(f"| `{name}` | {row['n']} | {row['hits']} | {float(row['rate']):.1%} |")
+    return "\n".join(lines) + "\n"
+
+
 def run(
     split: str = "dev",
     *,
@@ -180,8 +198,8 @@ def run(
     rules = RuleSet.load(rules_files)
     rows = score(samples(split), rules)
     if json_out is not None:
-        json_out.write_text(
-            json.dumps({"split": split, "sets": summary(rows)}, indent=1) + "\n", "utf-8"
-        )
+        data: dict[str, object] = {"kind": "wording", "split": split, "sets": summary(rows)}
+        json_out.write_text(json.dumps(data, indent=1) + "\n", "utf-8")
+        json_out.with_suffix(".md").write_text(render_summary(data), "utf-8")
     base = json.loads(baseline.read_text("utf-8"))["sets"] if baseline else None
     return render(rows, rules, baseline=base, show=show)

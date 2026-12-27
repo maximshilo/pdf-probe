@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from bench import quality, tokens
+from bench import quality, tokens, wording
 from bench.adapters.base import Adapter, DocResult, ParseError, Verdict
 from bench.manifest import CorpusEntry, Label, Source, Split, dump
 from bench.metrics import Row, compute, percentile
@@ -557,5 +557,7 @@ class TestTiers:
                 assert quality.render(data) == expected, path.name
             elif data.get("kind") == "tokens":
                 assert tokens.render(data) == expected, path.name
+            elif data.get("kind") == "wording":
+                assert wording.render_summary(data) == expected, path.name
             else:
                 assert render(data) == expected, path.name

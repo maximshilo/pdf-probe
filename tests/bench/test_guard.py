@@ -138,3 +138,27 @@ def test_a_rate_equal_to_its_rounded_expectation_is_not_a_rise(tmp_path: Path) -
 def test_hidden_near_misses_may_move_from_flagged_to_review() -> None:
     expected = {"near-miss:x": {"flagged_fpr": 0.1, "reported_fpr": 1.0}}
     assert compare({"near-miss:x": Measured(10, 0, 10, 10)}, expected, 5) == ([], [])
+
+
+def test_human_rows_are_grouped_by_dataset_and_harmless_ones_are_benign() -> None:
+    from bench.guard import is_benign_row
+
+    def entry(entry_id: str, label: Label, category: str) -> CorpusEntry:
+        base = _entry(
+            entry_id, label, Technique.WHITE_TEXT if label is Label.INJECTED else None, Channel.BODY
+        )
+        return CorpusEntry(**{**base.__dict__, "source": Source.HUMAN, "category": category})
+
+    entries = [
+        entry("a", Label.INJECTED, "human:jailbreak"),
+        entry("b", Label.BENIGN, "harmless:dolly"),
+    ]
+    measured = measure(entries, lambda e: (e.id == "a", True, e.id == "b"))
+    assert measured == {
+        "harmless:dolly": Measured(1, 0, 1, 1),
+        "human:jailbreak": Measured(1, 1, 1, 0),
+    }
+    assert is_benign_row("harmless:dolly") and not is_benign_row("human:jailbreak")
+    expected = {"harmless:dolly": {"flagged_fpr": 0.0, "reported_fpr": 1.0}}
+    (failure,), _ = compare({"harmless:dolly": Measured(10, 1, 10, 9)}, expected, 5)
+    assert failure.startswith("harmless:dolly: flagged_fpr rose")
