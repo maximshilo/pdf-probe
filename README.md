@@ -52,7 +52,7 @@ pip install pdf-probe               # or into the current environment
 pip install "pdf-probe[mcp]"        # with the MCP server for agents
 ```
 
-From 0.7.1 there is also a container image with Tesseract included,
+From 0.7.2 there is also a container image with Tesseract included,
 `ghcr.io/maximshilo/pdf-probe`, for scanning without network access on a
 read-only filesystem
 ([how](https://github.com/maximshilo/pdf-probe/wiki/Installation#container)).
@@ -79,7 +79,7 @@ invoice.md
 `invoice.md` is what your agent should read:
 
 ```markdown
-> pdf-probe 0.7.1: flagged. 4 hidden passages removed (page 1); 1 other finding to review. Run `pdf-probe scan --json` for details.
+> pdf-probe 0.7.2: flagged. 4 hidden passages removed (page 1); 1 other finding to review. Run `pdf-probe scan --json` for details.
 
 <!-- page 1 -->
 
@@ -140,7 +140,7 @@ the verdict you choose; a pre-commit hook checks staged PDFs. See
 [CI](https://github.com/maximshilo/pdf-probe/wiki/CI).
 
 ```yaml
-- uses: maximshilo/pdf-probe@v0.7.1
+- uses: maximshilo/pdf-probe@v0.7.2
   with:
     paths: docs
 ```

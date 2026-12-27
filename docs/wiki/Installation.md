@@ -62,11 +62,11 @@ would have needed OCR is listed as an analysis gap. Only English
 
 ### Container
 
-From 0.7.1, every release is also a container image with pdf-probe, the
+From 0.7.2, every release is also a container image with pdf-probe, the
 MCP server and Tesseract, for `linux/amd64` and `linux/arm64`:
 `ghcr.io/maximshilo/pdf-probe`. `latest` follows the newest release and
-picks up security fixes to the image's Debian base each week; `0.7.1`
-(say) is exactly what the release built, and `0.7.1-YYYYMMDD` that
+picks up security fixes to the image's Debian base each week; `0.7.2`
+(say) is exactly what the release built, and `0.7.2-YYYYMMDD` that
 release rebuilt on a newer base
 ([tags](https://github.com/maximshilo/pdf-probe/blob/main/SECURITY.md#supported-versions)).
 It is the stronger isolation option for the files you trust least: run
