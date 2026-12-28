@@ -85,9 +85,12 @@ These hold by design and are tested.
   anything. Verdicts are risk levels, not certificates.
 - **Adaptive attacks.** Someone who knows the thresholds can make text
   just readable enough to count as visible, or phrase an instruction
-  none of the rules recognise. Most injection prompts written by people
-  already go unrecognised: on the sealed holdout, every hidden one was
-  reported but only a quarter were `flagged` ([[Comparison]]). Hidden text is reported whatever it says,
+  none of the rules recognise. Injection prompts written by people are
+  the hard case: on 0.7's sealed holdout every hidden one was reported
+  but only a quarter were `flagged`. 0.8's rules were learned from other
+  public datasets of human-written prompts and cover the commonest
+  phrasings; how they do on prompts nobody here has read is measured on a
+  fresh sealed holdout ([[Evaluation]], [[Comparison]]). Hidden text is reported whatever it says,
   so new wording lowers `flagged` to `review`, not to `clean`; text a
   person can actually read passes as visible. Text placed just past one
   threshold, or near several at once (faint *and* small), is scored for
@@ -111,8 +114,10 @@ These hold by design and are tested.
   names are caught only with Tesseract, and only when the extracted text
   reads like an instruction.
 - **Languages.** The wording rules are measured in English; German,
-  Spanish, French, Italian and Portuguese have basic rules. In other
-  languages only the hidden-text checks apply.
+  Spanish, French, Italian and Portuguese have basic rules (not extended
+  in 0.8). In other languages only the hidden-text checks apply: a hidden
+  non-English instruction gets `review`, not `flagged`, until language
+  packs arrive (planned for 0.9).
 - **A compromised analysis process.** A PDF that exploits pdfium or pypdf
   could run code in the analysis process, which has your user's
   permissions (pdf-probe doesn't use an operating-system sandbox), and

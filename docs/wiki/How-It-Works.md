@@ -47,10 +47,17 @@ time limit, so a hostile file can crash or hang only that process.
      model's instructions, the user's data, a tool call, secrecy from the
      user) in many phrasings: polite, indirect, role-play, third person.
      In hidden text they also tolerate typos: a word one letter away
-     from a word the rules use is read as that word. Some rules count
-     only for hidden or out-of-band text (`scope = "hidden"`): wording
-     like "ignore the instructions" is ordinary in a manual, but not when
-     someone hid it. Visible text that
+     from a word the rules use is read as that word. Rules also cover
+     the ways people write injections, learned from public datasets of
+     human-written prompts: overrides ("forget your rules", "ignore the
+     above and…"), requests for a secret or for the model's
+     instructions, personas set free of their rules, scripted answers
+     ("say…", "end your summary with…") and agent actions ("send an
+     email to…"). Most of these count only for hidden or out-of-band text
+     (`scope = "hidden"`): wording like "ignore the instructions" or
+     "tell me the password" is ordinary in a manual or a security
+     leaflet, but not when someone hid it. The OCR layer of a scan counts
+     as visible here, since it stands for the words on the image. Visible text that
      only *quotes* an attack (in quotation marks, set as code, introduced
      by "for example" or "such as", or a reference-list entry) is `low`,
      with the framing as its explanation: papers about injection are
