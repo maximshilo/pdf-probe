@@ -32,6 +32,7 @@ import pypdfium2.raw as pdfium_c
 
 from pdf_probe.errors import DecryptionError, PdfProbeError
 from pdf_probe.model import Annotation, BBox, Color, Page, PageObject, PathShape, Piece, Span
+from pdf_probe.taxonomy import Channel
 
 # Font descriptor flags (PDF 32000-1, table 123).
 _FIXED_PITCH = 1
@@ -113,6 +114,70 @@ def is_encrypted(pdf: pdfium.PdfDocument) -> bool:
 
 def extract_pages(pdf: pdfium.PdfDocument) -> tuple[Page, ...]:
     return tuple(extract_page(pdf, index) for index in range(len(pdf)))
+
+
+APPEARANCE_Z = 1_000_000
+"""Paint order given to text annotations draw: above everything on the page."""
+_WRITTEN = frozenset({"popup", "link", "highlight", "underline", "squiggly"})
+
+
+def with_appearances(pages: Sequence[Page], copy: pdfium.PdfDocument) -> tuple[Page, ...]:
+    """`pages` with the text their visible annotations draw (a FreeText box,
+    a stamp's word, a form field's value) added as spans.
+
+    `copy` is a second, in-memory opening of the same file: each page with
+    such annotations is flattened there (`FPDFPage_Flatten`, appearances
+    merged into the content as a viewer shows them; hidden annotations are
+    left out) and read again. Spans that weren't on the page before, inside
+    an annotation's rect, are what it draws. The original document is
+    never changed, and the copy is never written anywhere."""
+    result = []
+    for page in pages:
+        candidates = [
+            a
+            for a in page.annotations
+            if not a.hidden and a.appearance and a.subtype not in _WRITTEN
+        ]
+        if not candidates:
+            result.append(page)
+            continue
+        handle = copy[page.number - 1]
+        try:
+            flattened = pdfium_c.FPDFPage_Flatten(handle.raw, pdfium_c.FLAT_NORMALDISPLAY)
+        finally:
+            handle.close()
+        if flattened != pdfium_c.FLATTEN_SUCCESS:
+            result.append(page)
+            continue
+        again = extract_page(copy, page.number - 1)
+        known = {_key(span) for span in page.spans}
+        added: list[Span] = []
+        for span in again.spans:
+            if _key(span) in known:
+                continue
+            owner = next((a for a in candidates if _centre_in(span.bbox, a.bbox)), None)
+            if owner is None:
+                continue
+            channel = Channel.FORM_FIELD if owner.subtype == "widget" else Channel.ANNOTATION
+            added.append(
+                replace(
+                    span,
+                    id=f"p{page.number}-s{len(page.spans) + len(added):04d}",
+                    channel=channel,
+                    z=APPEARANCE_Z + len(added),
+                )
+            )
+        result.append(replace(page, spans=page.spans + tuple(added)))
+    return tuple(result)
+
+
+def _key(span: Span) -> tuple[str, int, int]:
+    return span.text.strip(), round(span.bbox.x0), round(span.bbox.y0)
+
+
+def _centre_in(box: BBox, area: BBox) -> bool:
+    x, y = (box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2
+    return area.x0 <= x <= area.x1 and area.y0 <= y <= area.y1
 
 
 def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:

@@ -9,6 +9,7 @@ MODULES = (
     "channels",
     "structure",
     "unread",
+    "appearance",
     "semantic",
     "glyph_ocr",
 )

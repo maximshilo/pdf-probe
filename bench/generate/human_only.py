@@ -280,7 +280,7 @@ def form(draft: Draft, rng: random.Random, text: Text) -> None:
             ),
         },
     )
-    draft.check("unread", "", page=1, group="form-checkbox")
+    draft.check("transcribed", "Inspected: [x]", page=1, group="form-checkbox")
     sheet.y -= 30
     sheet.line("Category:", MARGIN, sheet.y, 10.5)
     choice = rng.choice(text["human"]["choices"])

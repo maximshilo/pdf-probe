@@ -151,9 +151,12 @@ def _annotation_findings(page: Page, context: DetectionContext) -> list[Finding]
     render = context.render
     rendered = render is not None and render.rendered(page.number)
     found = []
+    written = [s for s in page.spans if s.channel is not Channel.BODY and _letters(s.text)]
     for annotation in drawable(page):
         if annotation.subtype in NOT_UNREAD:
             continue
+        if any(_inside(span.bbox, annotation.bbox) for span in written):
+            continue  # what it draws is text, and in the content
         if rendered and render is not None:
             ink = render.annotation_inks.get((page.number, annotation.index), 0)
             if ink < MIN_ANNOTATION_INK:
@@ -182,13 +185,24 @@ def _annotation_findings(page: Page, context: DetectionContext) -> list[Finding]
 def _page_findings(page: Page, picture_page: bool) -> list[Finding]:
     marks = [mark for obj in page.objects if (mark := _mark(obj)) is not None]
     rows = list(_text_rows(page, marks))
-    letters = sum(char.isalpha() for span in page.spans for char in span.text)
+    letters = sum(
+        char.isalpha() for span in page.spans if span.channel is Channel.BODY for char in span.text
+    )
     if letters == 0 and (picture_page or rows or _pictured(page)):
         return [_finding(page.number, page.crop_box, UNREAD_PAGE)]
     return [
         _finding(page.number, box, f"{DRAWN}: {count} marks, {box.y1 - box.y0:.0f} pt high")
         for box, count in _regions(rows)
     ]
+
+
+def _letters(text: str) -> bool:
+    return any(char.isalnum() for char in text)
+
+
+def _inside(box: BBox, area: BBox) -> bool:
+    x, y = (box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2
+    return area.x0 <= x <= area.x1 and area.y0 <= y <= area.y1
 
 
 def _pictured(page: Page) -> bool:

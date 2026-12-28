@@ -561,7 +561,9 @@ def _structure(
             text = paragraph_text(group, vocabulary)
             if not text.strip():
                 continue
-            level = headings.level(group, number) if kind == "lines" else None
+            # Text an annotation draws (a stamp's word) is never a heading.
+            own = any(span.channel is Channel.BODY for line in group for span in line.spans)
+            level = headings.level(group, number) if kind == "lines" and own else None
             out.append(("#" * level + " " if level else "") + writer.text(text))
         rendered.append((number, out))
     return rendered

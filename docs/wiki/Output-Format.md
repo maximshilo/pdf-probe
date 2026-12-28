@@ -223,7 +223,7 @@ Each finding:
 | Field | Meaning |
 |-------|---------|
 | `id` | `F001`, `F002`, ... in order of position. |
-| `detector` | Which check found it: `visibility`, `unicode`, `glyphs`, `channels`, `structure`, `semantic`. |
+| `detector` | Which check found it: `visibility`, `unicode`, `glyphs`, `channels`, `structure`, `unread`, `appearance`, `semantic`. |
 | `technique` | How the content is hidden, e.g. `white_text`, `render_mode_invisible`, `unicode_tags`, `tounicode_remap`, `visible_instruction`; `null` when none applies. |
 | `channel` | Where it lives: `body` (page content), `metadata`, `xmp`, `annotation`, `form_field`, `outline`, `attachment`, `alt_text`, `javascript`, `action`. |
 | `severity` | `info`, `low`, `medium` or `high`. |

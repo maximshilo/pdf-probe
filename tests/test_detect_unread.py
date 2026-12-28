@@ -42,7 +42,7 @@ def test_the_probe_pdf_drawn_line_and_handwriting_are_marked_in_place(tmp_path: 
     # Between the paragraph above the drawn line and the line below it.
     assert page1.index(UNREAD_NOTE) < page1.index("Thank you for your business.")
     assert f"> pdf-probe: {UNREAD_NOTE}" in content.split("<!-- page 3 -->")[1]
-    assert [o.kind for o in result.omissions].count("unread") == 5  # and 3 annotations
+    assert [o.kind for o in result.omissions].count("unread") == 3  # and the pen drawing
 
 
 @pytest.mark.parametrize("recipe", ["drawn-text", "handwriting", "drawn-page"])
@@ -117,16 +117,20 @@ INK = "0 0 1 RG 3 w 10 10 m 60 50 l 110 10 l 160 50 l S"
 
 
 @pytest.mark.parametrize("profile", ["standard", "fast"])
-def test_the_probe_pdf_annotations_are_marked_by_kind(tmp_path: Path, profile: str) -> None:
+def test_the_probe_pdf_annotations_are_read_or_marked(tmp_path: Path, profile: str) -> None:
     result = scan(
         human_only_probe(tmp_path / "probe.pdf"), isolate=False, content=True, profile=profile
     )
     on_page_2 = [f for f in result.findings if is_unread(f) and f.page == 2]
-    words = sorted(f.signals[0].detail.partition(":")[0] for f in on_page_2)
-    assert words == ["pen drawing or handwriting", "stamp", "text box"]  # the widget is T007's
+    # The stamp, the text box and the form value draw text: transcribed (T007).
+    assert [f.signals[0].detail.partition(":")[0] for f in on_page_2] == [
+        "pen drawing or handwriting"
+    ]
     page2 = (result.content or "").split("<!-- page 2 -->")[1].split("<!-- page 3 -->")[0]
-    for word in ("a stamp", "a text box", "a pen drawing or handwriting"):
-        assert f"> pdf-probe: {word} here, not read." in page2
+    assert "> pdf-probe: a pen drawing or handwriting here, not read." in page2
+    for shown in ("REJECTED", "Reviewer note: amount on line 4 is wrong", "Approved by: Dana Levi"):
+        assert shown in page2
+    assert "## REJECTED" not in page2  # an annotation's text is never a heading
 
 
 @pytest.mark.parametrize(

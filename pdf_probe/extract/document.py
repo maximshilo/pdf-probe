@@ -19,27 +19,33 @@ from pypdf import PdfReader
 
 from pdf_probe.errors import PdfProbeError
 from pdf_probe.extract.active import extract_active
-from pdf_probe.extract.channels import extract_channels
+from pdf_probe.extract.channels import drawn_by_viewers, extract_channels
 from pdf_probe.extract.fonts import check_fonts
 from pdf_probe.extract.pdfobjects import as_array, as_dict, as_name, as_text, get, identity
 from pdf_probe.extract.spans import (
+    APPEARANCE_Z,
     MAX_SHAPED_PATHS,
     extract_pages,
     is_encrypted,
     open_pdf,
     pdf_version,
+    with_appearances,
 )
 from pdf_probe.extract.structure import analyse_structure
 from pdf_probe.model import (
     ActiveItem,
     AnalysisGap,
+    BBox,
     ChannelText,
+    Color,
     Document,
     FontCheck,
     Page,
+    Span,
     StructureInfo,
     page_list,
 )
+from pdf_probe.taxonomy import Channel
 from pdf_probe.text import exception_reason, without_surrogates
 
 
@@ -81,7 +87,14 @@ def load_pages(
             raise PdfProbeError(
                 f"the PDF has more pages than the limit ({len(pdf):,} > {max_pages:,})"
             )
-        return extract_pages(pdf), is_encrypted(pdf), pdf_version(pdf)
+        pages = extract_pages(pdf)
+        if any(page.annotations for page in pages):
+            copy = open_pdf(path, password)
+            try:
+                pages = with_appearances(pages, copy)
+            finally:
+                copy.close()
+        return pages, is_encrypted(pdf), pdf_version(pdf)
     finally:
         pdf.close()
 
@@ -116,6 +129,10 @@ def load_structure(
         gaps += channel_gaps + active_gaps
         pages, text_gaps = _with_pypdf_text(pages, reader, text_budget)
         gaps += text_gaps
+        try:
+            pages = _with_viewer_text(pages, drawn_by_viewers(reader))
+        except Exception as exc:
+            gaps.append(AnalysisGap("form_values", exception_reason(exc)))
         try:
             hidden_layers = _hidden_layers(reader)
         except Exception as exc:
@@ -195,6 +212,58 @@ def _with_pypdf_text(
         text = without_surrogates(text.replace("\r\n", "\n").replace("\r", "\n"))
         updated.append(_replace_text(page, text))
     return tuple(updated), gaps
+
+
+def _with_viewer_text(
+    pages: tuple[Page, ...], drawn: dict[int, list[tuple[BBox, str, bool]]]
+) -> tuple[Page, ...]:
+    """Pages with what viewers draw for form widgets (D-053) as generated
+    spans. Where the form asks viewers to regenerate appearances, the value
+    replaces the text the stale appearance draws."""
+    updated = []
+    for page in pages:
+        widgets = drawn.get(page.number)
+        if not widgets:
+            updated.append(page)
+            continue
+        spans = list(page.spans)
+        for rect, _, replaces in widgets:
+            if replaces:
+                spans = [
+                    s
+                    for s in spans
+                    if not (s.channel is Channel.FORM_FIELD and _centre_in(s.bbox, rect))
+                ]
+        for rect, text, _ in widgets:
+            size = min(max(rect.y1 - rect.y0, 4.0) * 0.7, 12.0)
+            spans.append(
+                Span(
+                    id=f"p{page.number}-s{len(spans):04d}",
+                    page=page.number,
+                    text=text,
+                    bbox=rect,
+                    font="",
+                    size=size,
+                    effective_size=size,
+                    horizontal_scale=1.0,
+                    render_mode=0,
+                    fill=Color(0.0, 0.0, 0.0),
+                    stroke=None,
+                    clip=None,
+                    layers=(),
+                    z=APPEARANCE_Z + len(spans),
+                    channel=Channel.FORM_FIELD,
+                    baseline=rect.y0 + (rect.y1 - rect.y0 - size) / 2,
+                    generated=True,
+                )
+            )
+        updated.append(dataclasses.replace(page, spans=tuple(spans)))
+    return tuple(updated)
+
+
+def _centre_in(box: BBox, area: BBox) -> bool:
+    x, y = (box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2
+    return area.x0 <= x <= area.x1 and area.y0 <= y <= area.y1
 
 
 def _replace_text(page: Page, text: str) -> Page:

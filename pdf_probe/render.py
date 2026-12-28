@@ -24,7 +24,7 @@ import time
 from bisect import bisect_left
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import accumulate
 from pathlib import Path
 
@@ -32,7 +32,7 @@ import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 from PIL import Image, ImageChops, ImageDraw
 
-from pdf_probe.extract.spans import MAX_FORM_DEPTH, open_pdf
+from pdf_probe.extract.spans import APPEARANCE_Z, MAX_FORM_DEPTH, open_pdf
 from pdf_probe.model import AnalysisGap, Annotation, BBox, Page, Span
 from pdf_probe.text import exception_reason
 
@@ -117,6 +117,7 @@ def render_evidence(
     gaps: list[AnalysisGap] = []
     annotation_inks: dict[tuple[int, int], int] = {}
     pdf = open_pdf(source, password)
+    copy: pdfium.PdfDocument | None = None
     start = clock()
     try:
         for page in pages:
@@ -149,15 +150,37 @@ def render_evidence(
                 )
                 continue
             try:
-                inks.update(_page_inks(pdf, page, options))
+                own = [s for s in page.spans if s.z < APPEARANCE_Z and not s.generated]
+                inks.update(_page_inks(pdf, replace(page, spans=tuple(own)), options))
                 annotation_inks.update(_annotation_inks(pdf, page, options))
+                drawn = [s for s in page.spans if s.z >= APPEARANCE_Z and not s.generated]
+                if drawn:
+                    if copy is None:
+                        copy = open_pdf(source, password)
+                    inks.update(_appearance_inks(copy, replace(page, spans=tuple(drawn)), options))
             except Exception as exc:
                 gaps.append(AnalysisGap(f"render.page{page.number}", exception_reason(exc)))
                 continue
             rendered.append(page.number)
     finally:
         pdf.close()
+        if copy is not None:
+            copy.close()
     return RenderEvidence(inks, tuple(rendered), tuple(gaps), annotation_inks)
+
+
+def _appearance_inks(
+    copy: pdfium.PdfDocument, page: Page, options: RenderOptions
+) -> dict[str, SpanInk]:
+    """The ink of text annotations draw, measured on `copy`'s page with its
+    annotations flattened into it (as `extract.spans.with_appearances` read
+    them), so white or tiny text inside an appearance is caught like any."""
+    handle = copy[page.number - 1]
+    try:
+        pdfium_c.FPDFPage_Flatten(handle.raw, pdfium_c.FLAT_NORMALDISPLAY)
+    finally:
+        handle.close()
+    return _page_inks(copy, page, options)
 
 
 def drawable(page: Page) -> list[Annotation]:
