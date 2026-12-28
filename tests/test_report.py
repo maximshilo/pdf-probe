@@ -155,7 +155,8 @@ def test_sarif_has_what_code_scanning_requires() -> None:
     assert len(result["partialFingerprints"]["pdfProbe/v1"]) == 64
     assert result["properties"]["page"] == 1 and result["properties"]["excerpt"] == HOSTILE
     notifications = run["invocations"][0]["toolExecutionNotifications"]
-    assert notifications[0]["message"]["text"] == "render: # budget | exhausted"
+    assert notifications[0]["message"]["text"].startswith("Analysis gap in render:")
+    assert notifications[0]["properties"] == {"step": "render", "reason": "# budget | exhausted"}
 
 
 def test_sarif_messages_hold_no_pdf_text_and_fingerprints_are_stable() -> None:

@@ -223,6 +223,7 @@ def main() -> None:
     except Exception as exc:
         answer = {"error": describe(exc)}
     try:
+        # The parent parses this strictly and never shows it: not an output (D-045).
         data = json.dumps(answer, ensure_ascii=False).encode("utf-8")
     except (UnicodeEncodeError, ValueError, TypeError) as exc:
         error = f"the analysis couldn't write its answer ({describe(exc)})"

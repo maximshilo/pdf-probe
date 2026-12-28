@@ -6,8 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- In the SARIF report, an analysis gap's notification no longer quotes the gap's reason in its message, which code-scanning tools show as pdf-probe's words; the reason, which can quote a parser's message about the PDF, is in the notification's `properties.reason`.
+
+### Fixed
+
+- JSON output (`--json`, `inspect`, the JSON and SARIF reports, the MCP server) garbled characters outside the Basic Multilingual Plane when it escaped them: an invisible tag character such as U+E0069 came out as `\ue0069`, which reads back as U+E006 followed by `9`. They are now written as surrogate pairs, so `unicode_tags` excerpts read back exactly.
+
 ### Security
 
+- All JSON output escapes DEL and the C1 control characters (U+0080–U+009F). `json.dumps` escapes only U+0000–U+001F, so a C1 CSI (U+009B) from a PDF, which some terminals treat as the start of an escape sequence, reached `pdf-probe --json`, `inspect`, the JSON and SARIF reports and the MCP server's `scan_pdf` raw. The Claude Code hook's answer now escapes invisible and bidi characters too.
 - Nothing pdf-probe prints on stderr can carry a terminal control sequence from a PDF. The summary's note about an analysis gap printed the gap's reason, which quotes a parser's message and so can quote the PDF, without making it terminal-safe; command-line errors, which quote the arguments (a file name from a glob can hold escape sequences), weren't either. Every stderr line now goes through one sanitiser, and analysis-gap reasons and errors are made one clean line where they are created, so the JSON and the reports get them clean too.
 
 ## [0.8.0] - 2026-12-28

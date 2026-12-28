@@ -17,7 +17,6 @@ Exit codes follow `pdf_probe.exit_codes` (D-008).
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 import threading
@@ -56,7 +55,7 @@ from pdf_probe.report import ReportItem
 from pdf_probe.report import format_for as report_format
 from pdf_probe.report import render as render_report
 from pdf_probe.semantic import RulesError, RuleSet
-from pdf_probe.text import escape_format_characters, for_terminal, for_terminal_lines
+from pdf_probe.text import dump_json, for_terminal, for_terminal_lines
 
 if TYPE_CHECKING:
     from _typeshed import SupportsWrite
@@ -781,10 +780,10 @@ def _print_json(result: ScanResult) -> None:
 
 
 def safe_json(data: object) -> str:
-    """Compact JSON on one line, with format characters (bidi controls,
-    zero-width characters) and line separators escaped, so text from a PDF
-    can't reorder or split a line in a terminal that displays it."""
-    return escape_format_characters(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    """Compact JSON on one line, with every control and format character
+    escaped, so text from a PDF can't act on, reorder or split a line in a
+    terminal that displays it."""
+    return dump_json(data)
 
 
 # ------------------------------------------------------------------ mcp

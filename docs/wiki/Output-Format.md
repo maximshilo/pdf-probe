@@ -245,11 +245,16 @@ for a person or a pipeline:
   runs. The message is pdf-probe's words only; the text concerned is in
   `properties.excerpt` (and `decoded`). A file that couldn't be analysed
   is an `analysis-failed` error and makes the run unsuccessful; gaps are
-  notifications. Upload it with GitHub's `upload-sarif` action (the
+  notifications, with the reason in `properties.reason` (it can quote a
+  parser's message). Upload it with GitHub's `upload-sarif` action (the
   calling workflow needs `security-events: write`).
 
 Text from the PDF and file names are escaped or fenced in every report,
 so a document can't add a heading, a table row or a verdict to it.
+
+All JSON (`--json`, `inspect`, the `.json` and `.sarif` reports, the MCP
+server's `scan_pdf`) escapes every control and invisible character as
+`\uXXXX`, so a document's text can't act on a terminal that shows it.
 
 ## Verdicts and severities
 

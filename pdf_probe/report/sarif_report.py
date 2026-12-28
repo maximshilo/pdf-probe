@@ -16,14 +16,14 @@ One run per invocation, one result per finding:
 - `message.text` is pdf-probe's own words only. Text from the PDF
   (excerpt, decoded payload) goes in `properties`, where viewers show it
   as data, never as a rendered message.
-- Analysis gaps become tool notifications; `executionSuccessful` is false
-  when a file couldn't be analysed.
+- Analysis gaps become tool notifications, with the reason in
+  `properties` (it quotes a parser); `executionSuccessful` is false when
+  a file couldn't be analysed.
 """
 
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 from collections.abc import Sequence
 from pathlib import PurePath
@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING, Any
 
 from pdf_probe.model import Finding, Severity, Tier, to_json
 from pdf_probe.policy import describe
-from pdf_probe.text import escape_format_characters
+from pdf_probe.text import dump_json
 
 if TYPE_CHECKING:
     from pdf_probe.report import ReportItem
@@ -78,11 +78,16 @@ def render(items: Sequence[ReportItem]) -> str:
                 worst[rule] = finding.severity
             results.append(_result(finding, rule, uri, result.sha256, result.verdict.tier))
         for gap in result.gaps:
+            # The reason quotes a parser, which can quote the PDF: data, not message.
             notifications.append(
                 {
                     "level": "warning",
-                    "message": {"text": f"{gap.step}: {gap.reason}"},
+                    "message": {
+                        "text": f"Analysis gap in {gap.step}: some evidence is missing "
+                        "(the reason is in the properties)."
+                    },
                     "locations": [_location(uri)],
+                    "properties": {"step": gap.step, "reason": gap.reason},
                 }
             )
     results.sort(key=lambda r: -_rank(r["level"]))
@@ -127,7 +132,7 @@ def render(items: Sequence[ReportItem]) -> str:
             }
         ],
     }
-    return escape_format_characters(json.dumps(log, ensure_ascii=False, indent=2)) + "\n"
+    return dump_json(log, indent=2) + "\n"
 
 
 def _rule_id(finding: Finding) -> str:

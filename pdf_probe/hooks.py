@@ -39,6 +39,7 @@ from typing import Any
 
 from pdf_probe.api import Limits, scan
 from pdf_probe.model import ContentOptions, ScanResult, Severity, Tier, page_ranges
+from pdf_probe.text import dump_json
 
 EVENT = "PreToolUse"
 _UNSAFE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
@@ -186,4 +187,4 @@ def run_claude_code(stdin: str, *, deny_on: Tier | None, timeout: float) -> tupl
     if not isinstance(payload, dict):
         return 2, "", "pdf-probe hook: the hook input isn't a JSON object; blocking the call"
     answer = claude_code(payload, deny_on=deny_on, timeout=timeout)
-    return 0, json.dumps(answer, ensure_ascii=False) if answer else "", ""
+    return 0, dump_json(answer) if answer else "", ""

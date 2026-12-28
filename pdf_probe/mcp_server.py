@@ -28,7 +28,6 @@ The `mcp` SDK is an optional extra (`pip install "pdf-probe[mcp]"`).
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,7 +35,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from pdf_probe.api import Limits, scan
 from pdf_probe.model import ContentOptions, ScanResult, Tier, page_ranges
-from pdf_probe.text import escape_format_characters
+from pdf_probe.text import dump_json
 
 if TYPE_CHECKING:
     from mcp.server import MCPServer
@@ -146,7 +145,7 @@ def check(config: ServerConfig, path: str) -> str:
         "gaps": [{"step": gap.step, "reason": gap.reason} for gap in result.gaps],
         "text_tokens": result.stats.text_tokens,
     }
-    return escape_format_characters(json.dumps(data, ensure_ascii=False, indent=1))
+    return dump_json(data, indent=1)
 
 
 def _scan(file: Path, config: ServerConfig, options: ContentOptions | None) -> ScanResult:

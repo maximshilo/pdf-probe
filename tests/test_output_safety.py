@@ -22,6 +22,7 @@ the marker. A new output joins this module.
 
 from __future__ import annotations
 
+import ast
 import html.parser
 import io
 import json
@@ -399,13 +400,11 @@ def test_flatten_messages_are_terminal_safe(named: Path, tmp_path: Path) -> None
 # ------------------------------------------------------------------ machine JSON
 
 
-@hole("T004", "json.dumps leaves DEL and C1 controls raw")
 def test_json_output_is_safe(result: ScanResult) -> None:
     data = assert_json_safe(safe_json(replace(result, content=None).to_json()))
     assert data["file"] == HOSTILE_NAME
 
 
-@hole("T004", "json.dumps leaves DEL and C1 controls raw")
 def test_inspect_is_safe(pdf: Path) -> None:
     assert_json_safe(safe_json(to_json(inspect(pdf, isolate=False))))
 
@@ -417,13 +416,11 @@ def report_item(request: pytest.FixtureRequest) -> ReportItem:
     )
 
 
-@hole("T004", "json.dumps leaves DEL and C1 controls raw")
 @pytest.mark.parametrize("suffix", [".json", ".sarif"])
 def test_json_reports_are_safe(report_item: ReportItem, suffix: str) -> None:
     assert_json_safe(render([report_item], f"r{suffix}"))
 
 
-@hole("T004", "SARIF notifications quote the gap reason in message.text")
 def test_sarif_messages_are_pdf_probe_words_only(result: ScanResult) -> None:
     run_ = json.loads(render([ReportItem(HOSTILE_NAME, result)], "r.sarif"))["runs"][0]
     messages = [r["message"]["text"] for r in run_["results"]]
@@ -433,12 +430,46 @@ def test_sarif_messages_are_pdf_probe_words_only(result: ScanResult) -> None:
         assert not re.search(r"PWNED|evil\.example|<script|\x1b|\x9b", text), text
 
 
-@hole("T004", "json.dumps leaves DEL and C1 controls raw")
 @POSIX_ONLY
 def test_json_on_stdout_is_safe(named: Path, run: Callable[..., Any]) -> None:
     code, out, _ = run("scan", str(named), "--json", "--fail-on", "never")
     assert code == 0
     assert_json_safe(out)
+
+
+def test_only_dump_json_writes_json() -> None:
+    """Every JSON output goes through `text.dump_json` (the sandbox's internal protocol aside)."""
+    offenders = []
+    for path in (REPO / "pdf_probe").rglob("*.py"):
+        if path.name == "sandbox.py":
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.FunctionDef) and node.name == "dump_json":
+                continue
+            if isinstance(node, ast.Call) and ast.unparse(node.func) == "json.dumps":
+                offenders.append(f"{path.name}:{node.lineno}")
+    allowed = {f"text.py:{n.lineno}" for n in _dump_json_calls()}
+    assert set(offenders) <= allowed, offenders
+
+
+def _dump_json_calls() -> list[ast.Call]:
+    tree = ast.parse((REPO / "pdf_probe" / "text.py").read_text(encoding="utf-8"))
+    function = next(
+        n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "dump_json"
+    )
+    return [
+        n
+        for n in ast.walk(function)
+        if isinstance(n, ast.Call) and ast.unparse(n.func) == "json.dumps"
+    ]
+
+
+@pytest.mark.parametrize("suffix", [".json", ".sarif"])
+def test_json_keeps_tag_characters_intact(result: ScanResult, suffix: str) -> None:
+    # Astral characters must be surrogate pairs: `\ue0069` would read as U+E006 + "9".
+    report = json.loads(render([ReportItem(HOSTILE_NAME, result)], f"r{suffix}"))
+    excerpts = json.dumps(report, ensure_ascii=False)
+    assert HOSTILE["tags"] in excerpts
 
 
 # ------------------------------------------------------------------ human reports
@@ -533,7 +564,6 @@ def test_scan_pdf_withholds_hidden_text(server: mcp_server.ServerConfig, pdf: Pa
     assert_no_hidden_payload(mcp_server.check(server, pdf.name))
 
 
-@hole("T004", "json.dumps leaves DEL and C1 controls raw")
 def test_scan_pdf_json_is_safe(server: mcp_server.ServerConfig, pdf: Path) -> None:
     assert_json_safe(mcp_server.check(server, pdf.name))
 
@@ -584,7 +614,6 @@ def test_the_hook_hands_over_no_hidden_payload(named: Path, tmp_path: Path) -> N
     assert_content_structure(markdown)
 
 
-@hole("T004", "the hook's JSON escapes neither C1 nor format characters")
 @POSIX_ONLY
 def test_the_hook_json_is_safe(named: Path, tmp_path: Path) -> None:
     assert_json_safe(_hook(named, tmp_path)["raw"])

@@ -9,6 +9,7 @@ characters with U+FFFD, so they are visibly there but inert.
 
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 
@@ -158,13 +159,13 @@ def _json_escape(char: str) -> str:
     return f"\\u{0xD800 + (code >> 10):04x}\\u{0xDC00 + (code & 0x3FF):04x}"
 
 
-def escape_format_characters(text: str) -> str:
-    """`text` (JSON, say) with format characters (bidi controls, zero-width
-    characters) and line separators written as `\\uXXXX` escapes, so text
-    from a PDF can't reorder or split a line in a viewer that shows it."""
-    return "".join(
-        f"\\u{ord(char):04x}" if unicodedata.category(char) in ("Cf", "Zl", "Zp") else char
-        for char in text
+def dump_json(data: object, *, indent: int | None = None) -> str:
+    """`data` as JSON for output: UTF-8 text with every control and format
+    character escaped (`escape_control_characters`), on one line (compact)
+    or indented. Every JSON pdf-probe writes goes through here (D-045)."""
+    separators = (",", ":") if indent is None else None
+    return escape_control_characters(
+        json.dumps(data, ensure_ascii=False, indent=indent, separators=separators)
     )
 
 
