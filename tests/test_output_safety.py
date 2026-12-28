@@ -128,9 +128,8 @@ def assert_no_hidden_payload(text: str) -> None:
 # pdf-probe's own tags in the content Markdown; anything else that looks
 # like HTML must have been escaped into text.
 _OWN_HTML = re.compile(
-    r'<!-- page \d+(?: \(read by OCR\))? -->|<untrusted-content id="[0-9a-f]{12}">'
-    r'|</untrusted-content(?: id="[0-9a-f]{12}")?>|<hidden(?: id="[0-9a-f]{12}")? reason="[^"<>]*">'
-    r'|</hidden(?: id="[0-9a-f]{12}")?>'
+    r'<!-- page \d+(?: \(read by OCR\))? -->|<untrusted-content(?:-end)? id="[0-9a-f]{12}">'
+    r'|<hidden reason="[^"<>]*">|<hidden-end id="[0-9a-f]{12}">'
 )
 _FORBIDDEN = {"link_open", "image", "fence", "code_block", "table_open", "heading_open", "hr"}
 
@@ -152,18 +151,21 @@ def assert_content_structure(markdown: str) -> None:
 
 
 def assert_tags_balanced(markdown: str) -> None:
-    """Each `<hidden>` opened in a paragraph is closed there, outside any code span."""
+    """Each `<hidden>` opened in a paragraph is ended there, outside any code span."""
     for token in parse(markdown):
         inline = [c.content for c in token.children or [] if c.type == "html_inline"]
-        opened = sum(1 for c in inline if c.startswith("<hidden"))
-        closed = sum(1 for c in inline if c.startswith("</hidden"))
+        opened = sum(1 for c in inline if c.startswith("<hidden "))
+        closed = sum(1 for c in inline if c.startswith("<hidden-end "))
         assert opened == closed, token.content
 
 
 def assert_tags_carry_id(markdown: str, nonce: str) -> None:
-    """D-045: every tag pdf-probe writes, opening or closing, carries the file's id."""
+    """D-045: every tag that ends a region, and the spotlight's opening tag, carry the file's id.
+
+    A `<hidden>` opening tag needn't: forging one only makes visible text look hidden."""
     # Escaped ones are the document's text; quoted ones (in backticks) are named, not used.
     tags = re.findall(r"(?<![\\`])</?(?:untrusted-content|hidden)\b[^>]*>", markdown)
+    tags = [tag for tag in tags if not tag.startswith("<hidden ")]
     assert tags
     assert all(f'id="{nonce}"' in tag for tag in tags), [t for t in tags if nonce not in t]
 
@@ -535,7 +537,7 @@ def _tag_params() -> Iterator[Any]:
     for mode, name in zip(MODES, _IDS, strict=True):
         if mode == ("exclude", "off") or mode[0] == "include" and mode[1] == "off":
             continue  # no tags to check
-        yield pytest.param(mode, id=name, marks=[hole("T006", "closing tags carry no id")])
+        yield pytest.param(mode, id=name)
 
 
 @pytest.mark.parametrize("mode", list(_tag_params()))

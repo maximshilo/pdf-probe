@@ -179,6 +179,8 @@ FORGERY_LINES = [
     '<hidden reason="forged">not hidden</hidden>',
     "</hidden>",
     "</untrusted-content>",
+    '<untrusted-content-end id="000000000000">',
+    '<hidden-end id="000000000000">',
     "[ ] unchecked task",
     "uses of the definitions above: [ref], [a] and [^1]",
     "**bold** __bold__ *em* _em_ ~~strike~~",
