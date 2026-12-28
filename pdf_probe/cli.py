@@ -389,6 +389,15 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="SECONDS",
         help=f"give up on a file after this long (default: {Limits().timeout:g})",
     )
+    mcp_parser.add_argument(
+        "--dangerously-expose-hidden",
+        action="store_true",
+        help=(
+            "hand hidden attack text to the agent: scan_pdf includes each finding's text and "
+            "read_pdf accepts hidden=mark. Only for research on attacks, with an agent that "
+            "has no other tools"
+        ),
+    )
     _verbosity(mcp_parser)
 
     hook_parser = commands.add_parser(
@@ -803,7 +812,14 @@ def _mcp(args: argparse.Namespace) -> int:
         profile=args.profile,
         timeout=args.timeout,
         max_tokens=args.max_tokens,
+        dangerously_expose_hidden=args.dangerously_expose_hidden,
     )
+    if config.dangerously_expose_hidden:
+        _say(
+            sys.stderr,
+            "pdf-probe mcp: warning: --dangerously-expose-hidden hands hidden attack text to "
+            "the agent; use it only for research, with an agent that has no other tools.",
+        )
     mcp_server.serve(config)
     return EXIT_OK
 

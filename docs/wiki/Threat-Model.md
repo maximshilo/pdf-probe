@@ -75,8 +75,10 @@ These hold by design and are tested.
   analysis process sends: a hijacked analysis can change what the
   pictures show, but can't add anything else to the copy.
 - **Integrations fail closed too.** The MCP server reads only the
-  directories you allow, refuses to hand over hidden text unmarked, and
-  returns an error instead of content for a file it can't analyse. The
+  directories you allow, hands agents no hidden text (no finding's text,
+  no `hidden=mark`) unless the person running it starts it with
+  `--dangerously-expose-hidden`, and returns an error instead of content
+  for a file it can't analyse. The
   Claude Code hook blocks the read when it can't check a PDF.
 
 ## What it doesn't guarantee

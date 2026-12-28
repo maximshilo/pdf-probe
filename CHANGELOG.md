@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The MCP server hands agents no hidden text by default. `scan_pdf` no longer returns each finding's `excerpt` (it gives `excerpt_chars` and `"hidden_text": "withheld"`) or a side channel's full location label, which quotes names the PDF chose, such as a metadata key or an attachment's file name (it gives the channel, e.g. `metadata`), and `read_pdf` refuses `hidden=mark`. Only agents call MCP tools, and an agent a document has steered would pass the hidden instructions to itself; with `--refuse-on`, the error even told it to call `scan_pdf`, which then returned them. `pdf-probe mcp --dangerously-expose-hidden` restores both for research on attacks, with the text fenced in `<untrusted-content>` tags carrying the file's id, tool descriptions that say so, and a warning on stderr. No tool argument can turn it on.
 - With `--spotlight`, the document's text now ends at `<untrusted-content-end id="…">` instead of `</untrusted-content>`, and `--hidden mark` ends each passage with `<hidden-end id="…">` instead of `</hidden>`. Every tag that ends a region now carries the file's id, so text in a PDF that imitates one is recognisably the document's own: before, only a backslash told a forged `</untrusted-content>` from the real one. Markdown doesn't allow attributes on closing tags, hence the `-end` forms.
 - In the SARIF report, an analysis gap's notification no longer quotes the gap's reason in its message, which code-scanning tools show as pdf-probe's words; the reason, which can quote a parser's message about the PDF, is in the notification's `properties.reason`.
 
@@ -17,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Security
 
+- File names in the MCP server's and the Claude Code hook's messages to the agent are made terminal-safe and cut to 120 characters: whoever sent a file chose its name.
 - All JSON output escapes DEL and the C1 control characters (U+0080–U+009F). `json.dumps` escapes only U+0000–U+001F, so a C1 CSI (U+009B) from a PDF, which some terminals treat as the start of an escape sequence, reached `pdf-probe --json`, `inspect`, the JSON and SARIF reports and the MCP server's `scan_pdf` raw. The Claude Code hook's answer now escapes invisible and bidi characters too.
 - Nothing pdf-probe prints on stderr can carry a terminal control sequence from a PDF. The summary's note about an analysis gap printed the gap's reason, which quotes a parser's message and so can quote the PDF, without making it terminal-safe; command-line errors, which quote the arguments (a file name from a glob can hold escape sequences), weren't either. Every stderr line now goes through one sanitiser, and analysis-gap reasons and errors are made one clean line where they are created, so the JSON and the reports get them clean too.
 
