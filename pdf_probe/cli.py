@@ -1004,7 +1004,9 @@ _TEXT_INDENT = " " * 17  # under the finding's title
 def _quoted(finding: Finding, stream: TextIO, colour: bool) -> Sequence[str | _Code]:
     """One line with the text a finding is about, as visible-escaped evidence (D-045)."""
     bar = "\u2502 " if _can_encode(stream, "\u2502") else "| "
-    label, text = ("decoded: ", finding.decoded) if finding.decoded else ("", finding.excerpt)
+    label, text = "", finding.excerpt
+    if finding.decoded and not finding.decoded_is_shown:
+        label, text = "decoded: ", finding.decoded
     room = shutil.get_terminal_size(fallback=(100, 24)).columns - len(_TEXT_INDENT + bar + label)
     quoted = for_terminal_excerpt(text, max(room, 20))
     if not colour:

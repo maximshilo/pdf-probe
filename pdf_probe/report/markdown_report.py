@@ -137,7 +137,8 @@ def _findings(findings: Sequence[Finding], heading: str) -> list[str]:
                 "",
             ]
         if finding.decoded:
-            out += ["Decoded:", "", *_fenced(finding.decoded), ""]
+            label = "What a person sees:" if finding.decoded_is_shown else "Decoded:"
+            out += [label, "", *_fenced(finding.decoded), ""]
     return out
 
 

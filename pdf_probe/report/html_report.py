@@ -201,7 +201,8 @@ def _finding(path: str, finding: Finding, image: bytes | None) -> str:
             f"<pre>{_shown(finding.excerpt)}</pre>"
         )
     if finding.decoded:
-        text.append(f'<p class="muted">Decoded:</p><pre>{_shown(finding.decoded)}</pre>')
+        label = "What a person sees:" if finding.decoded_is_shown else "Decoded:"
+        text.append(f'<p class="muted">{label}</p><pre>{_shown(finding.decoded)}</pre>')
     figure = ""
     if image is not None:
         hidden = finding.span_ids and finding.severity >= Severity.LOW

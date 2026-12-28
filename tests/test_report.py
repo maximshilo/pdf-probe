@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -302,3 +303,17 @@ def _contrast(a: str, b: str) -> float:
 
     high, low = sorted((luminance(a), luminance(b)), reverse=True)
     return (high + 0.05) / (low + 0.05)
+
+
+def test_reports_label_a_remapped_font_s_shown_text() -> None:
+    remapped = replace(
+        _result().findings[0],
+        technique=Technique.TOUNICODE_REMAP,
+        excerpt="extracted",
+        decoded="aaaa",
+    )
+    item = ReportItem("doc.pdf", replace(_result(), findings=(remapped,)))
+    for suffix in (".md", ".html"):
+        report = render([item], f"r{suffix}")
+        assert "What a person sees:" in report and "Decoded:" not in report
+    assert "Decoded:" in render([ReportItem("doc.pdf", _result())], "r.md")
