@@ -27,6 +27,7 @@ from enum import StrEnum
 from typing import Any, TypeVar, get_type_hints
 
 from pdf_probe.taxonomy import Channel, Technique
+from pdf_probe.text import one_line
 
 SCHEMA = 2
 """Version of the JSON form of `ScanResult`. Changes only with a release.
@@ -396,6 +397,11 @@ class AnalysisGap:
     step: str
     reason: str
 
+    def __post_init__(self) -> None:
+        # Reasons quote library messages, which can quote the PDF (D-045).
+        object.__setattr__(self, "step", one_line(self.step))
+        object.__setattr__(self, "reason", one_line(self.reason))
+
 
 @dataclass(frozen=True, slots=True)
 class Verdict:
@@ -525,6 +531,10 @@ class ScanResult:
     options: ContentOptions | None = None
     """How the content was written (None when it wasn't asked for)."""
     schema: int = SCHEMA
+
+    def __post_init__(self) -> None:
+        if self.error is not None:
+            object.__setattr__(self, "error", one_line(self.error))
 
     def to_json(self) -> dict[str, Any]:
         return to_json(self)

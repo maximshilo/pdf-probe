@@ -327,7 +327,6 @@ def run(capsys: pytest.CaptureFixture[str]) -> Callable[..., tuple[int, str, str
 # ------------------------------------------------------------------ terminal
 
 
-@hole("T003", "the analysis-gap note prints the gap reason raw")
 @pytest.mark.parametrize("stream", [io.StringIO, _Terminal], ids=["pipe", "terminal"])
 def test_the_summary_is_terminal_safe(result: ScanResult, stream: type[io.StringIO]) -> None:
     out = stream()

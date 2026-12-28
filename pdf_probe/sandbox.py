@@ -173,11 +173,11 @@ def _died(returncode: int) -> str:
 def describe(exc: BaseException) -> str:
     """`exc` as one line: pdf-probe's own messages as they are, others with their type."""
     from pdf_probe.errors import PdfProbeError
+    from pdf_probe.text import exception_reason, one_line
 
-    message = " ".join(str(exc).split())
     if isinstance(exc, PdfProbeError | AnalysisFailed):
-        return message or type(exc).__name__
-    return f"{type(exc).__name__}: {message}" if message else type(exc).__name__
+        return one_line(str(exc)) or type(exc).__name__
+    return exception_reason(exc)
 
 
 def _limit_memory(memory: int | None) -> None:

@@ -24,9 +24,9 @@ import threading
 import traceback
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, TextIO
+from typing import TYPE_CHECKING, Any, TextIO
 
 from pdf_probe.api import Limits, flatten, inspect, page_crops, scan
 from pdf_probe.batch import Input, collect, default_jobs, scan_many
@@ -58,6 +58,9 @@ from pdf_probe.report import render as render_report
 from pdf_probe.semantic import RulesError, RuleSet
 from pdf_probe.text import escape_format_characters, for_terminal, for_terminal_lines
 
+if TYPE_CHECKING:
+    from _typeshed import SupportsWrite
+
 COMMANDS = ("scan", "inspect", "flatten", "mcp", "hook", "doctor")
 MAX_SUMMARY_LINES = 5
 _COLOURS = {
@@ -72,10 +75,46 @@ class UsageError(Exception):
     """A mistake in how pdf-probe was called (exit code 2)."""
 
 
+class _Parser(argparse.ArgumentParser):
+    """argparse with terminal-safe messages: an error quotes the arguments,
+    and a file name matched by a glob can hold escape sequences (D-045)."""
+
+    def _print_message(self, message: str, file: SupportsWrite[str] | None = None) -> None:
+        if message:
+            super()._print_message(for_terminal_lines(message), file)
+
+
+@dataclass(frozen=True)
+class _Code:
+    """An escape sequence pdf-probe writes itself: a colour, or clearing the line."""
+
+    text: str
+
+
+_CLEAR_LINE = _Code("\r\x1b[K")
+_RESET = _Code("\x1b[0m")
+
+
+def _say(stream: TextIO, *lines: str | Sequence[str | _Code], end: str = "\n") -> None:
+    """Write `lines` for a person on `stream` (stderr), each made terminal-safe.
+
+    Every human-facing stderr write goes through here (D-045; a test checks
+    it), so no call site can forget to sanitise. A line given as a sequence
+    mixes text, which is sanitised, with pdf-probe's own `_Code`s, which
+    are written as they are."""
+    rendered = []
+    for line in lines:
+        parts = (line,) if isinstance(line, str) else line
+        rendered.append(
+            "".join(part.text if isinstance(part, _Code) else for_terminal(part) for part in parts)
+        )
+    stream.write("\n".join(rendered) + end)
+
+
 def build_parser() -> argparse.ArgumentParser:
     from pdf_probe import __version__
 
-    parser = argparse.ArgumentParser(
+    parser = _Parser(
         prog="pdf-probe",
         description=(
             "Find hidden and injected content in PDFs before an AI agent reads them, "
@@ -627,8 +666,10 @@ def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> 
     def started(index: int, item: Input) -> None:
         if progress:
             with lock:
-                sys.stderr.write(
-                    f"\r\x1b[K[{index + 1}/{total}] Scanning {for_terminal(str(item.relative))}"
+                _say(
+                    sys.stderr,
+                    (_CLEAR_LINE, f"[{index + 1}/{total}] Scanning {item.relative}"),
+                    end="",
                 )
                 sys.stderr.flush()
 
@@ -646,13 +687,10 @@ def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> 
         shown = for_terminal(str(item.path))
         tiers[result.verdict.tier].append(shown)
         if progress:
-            sys.stderr.write("\r\x1b[K")
+            _say(sys.stderr, (_CLEAR_LINE,), end="")
         if result.verdict.tier is Tier.QUARANTINE:
             code = EXIT_NOT_ANALYSED
-            print(
-                f"pdf-probe: error: could not analyse {shown}: {for_terminal(result.error or '')}",
-                file=sys.stderr,
-            )
+            _say(sys.stderr, f"pdf-probe: error: could not analyse {shown}: {result.error or ''}")
         elif policy.fails(result.verdict.tier) and code == EXIT_OK:
             code = EXIT_FINDINGS
         written = None
@@ -665,10 +703,7 @@ def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> 
             except OSError as exc:
                 code = EXIT_NOT_ANALYSED
                 reason = exc.strerror or str(exc)
-                print(
-                    f"pdf-probe: error: could not write {for_terminal(str(target))}: {reason}",
-                    file=sys.stderr,
-                )
+                _say(sys.stderr, f"pdf-probe: error: could not write {target}: {reason}")
         if args.report:
             reported.append(ReportItem(str(item.path), replace(result, content=None)))
         if args.json:
@@ -697,7 +732,7 @@ def _batch_summary(tiers: dict[Tier, list[str]], skipped: int, stream: TextIO) -
         lines.append(
             f"  Skipped {skipped} symbolic link{'s' if skipped != 1 else ''} (not followed)."
         )
-    stream.write("\n".join(lines) + "\n")
+    _say(stream, *lines)
 
 
 def _check_input(pdf: Path) -> None:
@@ -806,7 +841,7 @@ def _hook(args: argparse.Namespace) -> int:
     if out:
         sys.stdout.write(out + "\n")
     if err:
-        print(for_terminal(err), file=sys.stderr)
+        _say(sys.stderr, err)
     return code
 
 
@@ -862,10 +897,10 @@ def _flatten(args: argparse.Namespace) -> int:
             if done.pages != done.page_count
             else (f"{done.pages} page{'s' if done.pages != 1 else ''}")
         )
-        print(
-            f"Wrote {for_terminal(str(output))}: {pages} as pictures at {done.dpi} dpi, "
+        _say(
+            sys.stderr,
+            f"Wrote {output}: {pages} as pictures at {done.dpi} dpi, "
             f"{_size(done.bytes)}, with no text, scripts or metadata of the original.",
-            file=sys.stderr,
         )
     return EXIT_OK
 
@@ -883,7 +918,7 @@ def _summary(result: ScanResult, pdf: Path, output: str | None, stream: TextIO) 
     """The verdict for a person: one line, then the findings that matter."""
     colour = stream.isatty() and "NO_COLOR" not in os.environ
     tier = result.verdict.tier
-    tier_text = f"\x1b[{_COLOURS[tier]}m{tier.value}\x1b[0m" if colour else tier.value
+    tier_text = (_Code(f"\x1b[{_COLOURS[tier]}m"), tier.value, _RESET) if colour else (tier.value,)
     serious = sorted(
         (f for f in result.findings if f.severity >= Severity.MEDIUM),
         key=lambda f: (-f.severity.rank, f.id),
@@ -896,7 +931,7 @@ def _summary(result: ScanResult, pdf: Path, output: str | None, stream: TextIO) 
     )
     noun = "finding" if len(result.findings) == 1 else "findings"
     details = f" ({len(result.findings)} {noun}: {counts})" if result.findings else ""
-    lines = [f"{for_terminal(pdf.name)}: {tier_text}{details}"]
+    lines: list[str | Sequence[str | _Code]] = [(f"{pdf.name}: ", *tier_text, details)]
     for finding in serious[:MAX_SUMMARY_LINES]:
         lines.append(
             f"  {finding.severity.value:<6}  {_where(finding):<5}  {describe_short(finding)}"
@@ -911,7 +946,7 @@ def _summary(result: ScanResult, pdf: Path, output: str | None, stream: TextIO) 
         lines.append(f"  Note: {len(result.gaps)} {noun}: {result.gaps[0].reason}")
     if output not in (None, "-"):
         lines.append(_wrote(result, str(output)))
-    stream.write("\n".join(lines) + "\n")
+    _say(stream, *lines)
 
 
 def _wrote(result: ScanResult, output: str) -> str:
@@ -961,10 +996,10 @@ def _spinner(pdf: Path, *, quiet: bool, verb: str = "Scanning") -> Iterator[None
         frames = "|/-\\"
         index = 0
         while not done.wait(0.1):
-            stream.write(f"\r{frames[index % 4]} {verb} {for_terminal(pdf.name)}")
+            _say(stream, (_Code("\r"), f"{frames[index % 4]} {verb} {pdf.name}"), end="")
             stream.flush()
             index += 1
-        stream.write("\r\x1b[K")
+        _say(stream, (_CLEAR_LINE,), end="")
         stream.flush()
 
     thread = threading.Thread(target=spin, daemon=True)
@@ -981,7 +1016,7 @@ def _error(
 ) -> int:
     verbose = getattr(args, "verbose", False)
     if exc is not None and verbose:
-        sys.stderr.write(for_terminal_lines("".join(traceback.format_exception(exc))))
+        _say(sys.stderr, *"".join(traceback.format_exception(exc)).rstrip("\n").split("\n"))
     hint = " (run with --verbose for details)" if exc is not None and not verbose else ""
-    print(f"pdf-probe: error: {for_terminal(message)}{hint}", file=sys.stderr)
+    _say(sys.stderr, f"pdf-probe: error: {message}{hint}")
     return code

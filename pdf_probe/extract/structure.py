@@ -33,6 +33,7 @@ from pdf_probe.extract.pdfobjects import (
     get,
 )
 from pdf_probe.model import AnalysisGap, StructureInfo
+from pdf_probe.text import exception_reason
 
 MAX_OBJECTS = 200_000
 TIME_BUDGET = 2.0
@@ -54,7 +55,7 @@ def analyse_structure(
         after_signature = _modified_after_signing(reader, len(data))
     except Exception as exc:
         after_signature = 0
-        gaps.append(AnalysisGap("structure.signatures", _reason(exc)))
+        gaps.append(AnalysisGap("structure.signatures", exception_reason(exc)))
     try:
         unreferenced, streams, text_streams, complete = _unreferenced(reader, clock)
         if not complete:
@@ -67,7 +68,7 @@ def analyse_structure(
             )
     except Exception as exc:
         unreferenced = streams = text_streams = 0
-        gaps.append(AnalysisGap("structure.objects", _reason(exc)))
+        gaps.append(AnalysisGap("structure.objects", exception_reason(exc)))
     info = StructureInfo(
         incremental_updates=updates,
         linearized=linearized,
@@ -150,8 +151,3 @@ def _unreferenced(reader: PdfReader, clock: Callable[[], float]) -> tuple[int, i
         if peek is not None and _TEXT_OPERATORS.search(peek):
             text_streams += 1
     return len(orphans), streams, text_streams, True
-
-
-def _reason(exc: Exception) -> str:
-    message = " ".join(str(exc).split())
-    return f"{type(exc).__name__}: {message}" if message else type(exc).__name__
