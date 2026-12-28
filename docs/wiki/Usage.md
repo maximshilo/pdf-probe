@@ -187,7 +187,8 @@ has no innocent reading when someone hid it, such as "tell me the
 password" or "ignore the instructions". Such a rule counts for hidden
 text, text outside the page (metadata, attachments, hidden annotations)
 and the readings hidden in a layout, but never for text a person can see
-on the page or in a comment the viewer shows. To change a built-in rule's
+on the page, in a comment the viewer shows, or in the OCR layer of a scanned
+page (it stands for the words on the image). To change a built-in rule's
 scope, redefine it with the same `id`.
 
 ## Python API
