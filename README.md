@@ -165,6 +165,7 @@ report covers a whole folder):
 | `-o`, `--output PATH` | Where to write the Markdown. Defaults to `<pdf>.md`; `-` for stdout. |
 | `--output-dir DIR`, `-j N` | With several PDFs or a directory: where to write the Markdown files, and how many to scan at once. |
 | `--json` | Print the result as JSON on stdout; no Markdown unless `-o` is given. |
+| `--show-untrusted-text` | On a terminal, show each finding's text under it in the summary (escaped; never for an agent). |
 | `--report PATH` | Also write a report: `.json`, `.md`, `.html` or `.sarif`. |
 | `--fail-on {review,flagged,never}` | Exit with `1` at or above this verdict. Default: `flagged`. |
 | `--pages RANGE`, `--max-tokens N` | Only some pages in the Markdown, or stop before about `N` tokens; either way it says what is left out. |

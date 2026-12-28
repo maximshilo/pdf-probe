@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `pdf-probe scan --show-untrusted-text` shows, under each finding in the stderr summary, the text it is about: one line per finding, cut to the terminal's width, after a line saying the text is quoted from the document and may be written to manipulate AI tools. Any character a terminal could act on or would show as nothing (escape sequences, bidi controls, zero-width and tag characters) is written as a visible escape such as `\x1b`. The text is shown only when stderr is a terminal, because an AI agent running pdf-probe captures stderr; on a pipe or a file a one-line note says so and nothing else changes. It works with one PDF; for several, use `--report report.html`.
+
 ### Changed
 
 - The MCP server hands agents no hidden text by default. `scan_pdf` no longer returns each finding's `excerpt` (it gives `excerpt_chars` and `"hidden_text": "withheld"`) or a side channel's full location label, which quotes names the PDF chose, such as a metadata key or an attachment's file name (it gives the channel, e.g. `metadata`), and `read_pdf` refuses `hidden=mark`. Only agents call MCP tools, and an agent a document has steered would pass the hidden instructions to itself; with `--refuse-on`, the error even told it to call `scan_pdf`, which then returned them. `pdf-probe mcp --dangerously-expose-hidden` restores both for research on attacks, with the text fenced in `<untrusted-content>` tags carrying the file's id, tool descriptions that say so, and a warning on stderr. No tool argument can turn it on.

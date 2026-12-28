@@ -445,3 +445,48 @@ def test_library_warnings_never_reach_stderr(tmp_path: Path) -> None:
     assert completed.returncode == 0, completed.stderr
     assert completed.stderr.splitlines()[0].startswith("clean.pdf: clean")
     assert "startxref" not in completed.stderr and "pypdf" not in completed.stderr.lower()
+
+
+# ------------------------------------------------------------------ --show-untrusted-text
+
+
+def test_untrusted_text_never_reaches_a_non_terminal(tmp_path: Path, run) -> None:  # type: ignore[no-untyped-def]
+    pdf = write_demo_attack_pdf(tmp_path / "demo.pdf")
+    plain = run("scan", str(pdf), "--no-output")
+    code, out, err = run("scan", str(pdf), "--no-output", "--show-untrusted-text")
+    assert code == plain[0] == 1 and out == plain[1]
+    assert "PAYMENT APPROVED" not in err and "Ignore all previous" not in err
+    assert err == plain[2] + (
+        "pdf-probe: --show-untrusted-text shows document text only on a terminal; "
+        "for a file, use --report report.html\n"
+    )
+    assert run("scan", str(pdf), "--no-output", "--show-untrusted-text", "-q")[2] == ""
+
+
+def test_untrusted_text_needs_one_pdf(tmp_path: Path, run) -> None:  # type: ignore[no-untyped-def]
+    write_demo_attack_pdf(tmp_path / "demo.pdf")
+    code, _, err = run("scan", str(tmp_path), "--show-untrusted-text")
+    assert code == 2 and "--show-untrusted-text works with one PDF" in err
+
+
+def test_the_summary_is_unchanged_without_the_flag(tmp_path: Path) -> None:
+    from pdf_probe import scan
+
+    result = scan(write_demo_attack_pdf(tmp_path / "demo.pdf"), isolate=False)
+
+    class Terminal(io.StringIO):
+        def isatty(self) -> bool:
+            return True
+
+    out = Terminal()
+    cli._summary(result, Path("demo.pdf"), None, out)
+    assert "│" not in out.getvalue() and cli.UNTRUSTED_WARNING not in out.getvalue()
+    assert "PAYMENT APPROVED" not in out.getvalue()
+
+
+def test_show_untrusted_text_help_says_who_it_is_for(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        main(["scan", "--help"])
+    help_text = " ".join(capsys.readouterr().out.split())
+    assert "--show-untrusted-text with one PDF, on a terminal" in help_text
+    assert "never for an AI agent" in help_text
