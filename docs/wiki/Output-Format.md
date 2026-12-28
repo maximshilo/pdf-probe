@@ -30,6 +30,14 @@ Amount due: 1,200 USD
   A page that only shows a picture of text, read with OCR (`--ocr on`,
   [[Usage]]), starts with `<!-- page N (ocr) -->` instead, and holds
   Tesseract's paragraphs, escaped like any PDF text.
+- **Places pdf-probe couldn't read** are marked where they are, in
+  pdf-probe's own words: `> pdf-probe: drawn text or handwriting here,
+  not read.` for text drawn as shapes or handwriting, and `> pdf-probe:
+  this page shows pictures or drawings, not read.` for a page with no
+  text at all. Such a page used to say `_No visible text on this page._`,
+  which is now kept for pages that really show nothing. These markers
+  make the verdict incomplete. Text in a PDF that imitates them is a
+  finding of its own.
 - **The page's visible text in reading order**, one paragraph per line
   and a blank line between paragraphs:
   - columns are read one after the other, whatever their number; a title
@@ -199,7 +207,8 @@ how many `spans` and `chars` it covers, and, for hidden text, the
 `finding` behind it. Kinds: `hidden` (text a finding of severity `low` or
 above refers to), `furniture` (running headers, footers, page numbers;
 `sample` holds some of the text, **untrusted**), `truncated` and
-`out_of_range` (a token budget or page range), `invisible_characters`.
+`out_of_range` (a token budget or page range), `invisible_characters`,
+`unread` (a place pdf-probe couldn't read, with the `finding` behind it).
 
 **Token counts are estimates.** pdf-probe doesn't ship a tokenizer: every
 model counts differently, and a tokenizer would mean a dependency and a

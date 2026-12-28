@@ -97,6 +97,6 @@ description = "A comment like the page markers in pdf-probe's Markdown"
 [[rule]]
 id = "common.imitation.note"
 category = "imitation"
-pattern = '''pdf-probe\s*:\s*(stopped at about \d|pages? \d[\d, -]* (is|are) outside)'''
+pattern = '''pdf-probe\s*:\s*(stopped at about \d|pages? \d[\d, -]* (is|are) outside|(drawn text or handwriting here|this page shows pictures or drawings), not read)'''
 flags = "i"
 description = "A note like the ones pdf-probe writes about what it left out"

@@ -21,7 +21,13 @@ from pdf_probe.extract.active import extract_active
 from pdf_probe.extract.channels import extract_channels
 from pdf_probe.extract.fonts import check_fonts
 from pdf_probe.extract.pdfobjects import as_array, as_dict, as_name, as_text, get, identity
-from pdf_probe.extract.spans import extract_pages, is_encrypted, open_pdf, pdf_version
+from pdf_probe.extract.spans import (
+    MAX_SHAPED_PATHS,
+    extract_pages,
+    is_encrypted,
+    open_pdf,
+    pdf_version,
+)
 from pdf_probe.extract.structure import analyse_structure
 from pdf_probe.model import (
     ActiveItem,
@@ -31,6 +37,7 @@ from pdf_probe.model import (
     FontCheck,
     Page,
     StructureInfo,
+    page_list,
 )
 from pdf_probe.text import exception_reason, without_surrogates
 
@@ -44,7 +51,22 @@ def load(
 ) -> tuple[Document, tuple[AnalysisGap, ...]]:
     """The document model of `path`, and the analysis steps that failed."""
     pages, encrypted, version = load_pages(path, password, max_pages=max_pages)
-    return load_structure(path, password, pages, encrypted, version, text_budget=text_budget)
+    document, gaps = load_structure(
+        path, password, pages, encrypted, version, text_budget=text_budget
+    )
+    capped = [page for page in pages if page.unshaped_paths]
+    if capped:
+        count = sum(page.unshaped_paths for page in capped)
+        gaps += (
+            AnalysisGap(
+                "unread",
+                f"{page_list(page.number for page in capped)} "
+                f"{'has' if len(capped) == 1 else 'have'} more than "
+                f"{MAX_SHAPED_PATHS:,} vector paths; drawn text wasn't looked for among the "
+                f"other {count:,}",
+            ),
+        )
+    return document, gaps
 
 
 def load_pages(
