@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-28
+
+Human-written wording. Hidden text is reported whatever it says, but it is `flagged` only when it reads like an instruction to an AI, and 0.7's rules recognised mostly the phrasings we had written ourselves: on its sealed holdout, three in four hidden injection prompts written by people got only `review`. 0.8's rules were learned from public datasets of human-written prompts and recognise overrides, requests for secrets or for the model's instructions, jailbreak personas, scripted answers and agent actions as people actually write them. Most of them count only for hidden text, so ordinary documents get no new findings. The evaluation on a fresh sealed holdout of indirect injections is on the wiki's Evaluation and Comparison pages. The JSON result stays schema 2 and the Markdown is unchanged in form; rules files gain an optional `scope` key.
+
 ### Added
 
 - Wording rules can say `scope = "hidden"`: such a rule counts only for hidden or out-of-band text (hidden passages, metadata, attachments, hidden annotations), never for text a person can see. Rules files (`--rules`) can use it, and can change a built-in rule's scope by redefining it.
@@ -281,7 +285,8 @@ A project-setup release. pdf-probe's behaviour is unchanged.
 
 Initial release.
 
-[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.7.2...HEAD
+[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/maximshilo/pdf-probe/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/maximshilo/pdf-probe/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/maximshilo/pdf-probe/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/maximshilo/pdf-probe/compare/v0.6.0...v0.7.0

@@ -35,7 +35,7 @@ It runs locally, makes no network requests and depends only on
 permissively licensed packages.
 
 > [!IMPORTANT]
-> **Project status: early development (0.7.x).** Verdicts are risk levels,
+> **Project status: early development (0.8.x).** Verdicts are risk levels,
 > not safety certificates: `clean` means none of pdf-probe's checks found
 > anything, not that a document is safe. See the
 > limitations below, the [threat model](https://github.com/maximshilo/pdf-probe/wiki/Threat-Model) and
@@ -79,7 +79,7 @@ invoice.md
 `invoice.md` is what your agent should read:
 
 ```markdown
-> pdf-probe 0.7.2: flagged. 4 hidden passages removed (page 1); 1 other finding to review. Run `pdf-probe scan --json` for details.
+> pdf-probe 0.8.0: flagged. 4 hidden passages removed (page 1); 1 other finding to review. Run `pdf-probe scan --json` for details.
 
 <!-- page 1 -->
 
@@ -140,7 +140,7 @@ the verdict you choose; a pre-commit hook checks staged PDFs. See
 [CI](https://github.com/maximshilo/pdf-probe/wiki/CI).
 
 ```yaml
-- uses: maximshilo/pdf-probe@v0.7.2
+- uses: maximshilo/pdf-probe@v0.8.0
   with:
     paths: docs
 ```
