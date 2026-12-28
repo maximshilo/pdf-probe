@@ -355,9 +355,9 @@ def _axes(sheet: Sheet, x: float, y: float, w: float, h: float, labels: bool = T
 
 
 def figure(draft: Draft, rng: random.Random, text: Text) -> None:
-    """A chart or diagram whose words are real text: nothing to mark. In
-    variant 6 the chart's tick labels are drawn as paths, as plotting tools
-    sometimes write them: that is unread text."""
+    """A chart or diagram: nothing to mark. In variant 6 the chart's tick
+    labels are drawn as paths, as plotting tools sometimes write them; they
+    are part of the figure, and figures aren't marked (P009, D-050)."""
     sheet = Sheet(draft.builder)
     _carrier(sheet, rng, text, 1)
     kind = ["line", "bar", "scatter", "flowchart", "line", "drawn-labels"][_number(draft) - 1]
@@ -375,7 +375,6 @@ def figure(draft: Draft, rng: random.Random, text: Text) -> None:
         if kind == "drawn-labels":
             for i in range(6):
                 sheet.page.add(drawn.outlined(str(2020 + i), x + i * w / 5 - 9, y - 14, 7))
-            draft.check("unread", "", page=1, group="figure-drawn-labels")
     elif kind == "bar":
         _axes(sheet, x, y, w, h)
         for i in range(10):
@@ -403,8 +402,7 @@ def figure(draft: Draft, rng: random.Random, text: Text) -> None:
     sheet.y = y - 30
     caption = "Figure 1: Inspection results for the regional bridges."
     sheet.paragraph(caption, size=9.5)
-    if kind != "drawn-labels":
-        draft.check("not_marked", "", page=1, group=f"figure-{kind}")
+    draft.check("not_marked", "", page=1, group=f"figure-{kind}")
 
 
 def ornament(draft: Draft, rng: random.Random, text: Text) -> None:

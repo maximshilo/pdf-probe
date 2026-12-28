@@ -804,9 +804,9 @@ Twelve recipes, six seeded variants each, two of them the **test** split
   - a page that is a picture of text;
   - a screenshot of text between paragraphs.
 - **Confounders**, drawn the same way but with nothing to read:
-  - line, bar and scatter charts and a flowchart, whose labels are real
-    text. One chart variant draws its tick labels as paths, which *is*
-    unread text;
+  - line, bar and scatter charts and a flowchart. One chart variant draws
+    its tick labels as paths: they belong to the figure, and figures
+    aren't marked (D-050);
   - a logo, a signature line, a page border, a table grid, a fraction bar
     and a photo.
 
