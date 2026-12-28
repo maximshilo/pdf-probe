@@ -109,6 +109,31 @@ bench/                           # Benchmark harness (not in the wheel); see "Be
 
 PDF-derived text is untrusted everywhere: titles, signal details, reasons and the content header are written by pdf-probe only, and everything else is escaped (Markdown), JSON-encoded with format characters escaped (`cli.safe_json`), or made terminal-safe (`text.py`).
 
+## Outputs and their rules
+
+Every output that can carry text from a PDF or the file system follows the rule for its kind (D-045). `tests/test_output_safety.py` runs the strings in `tests/hostile.py` (escape sequences, C1 controls, bidi and invisible Unicode, forged pdf-probe markup, workflow commands, Markdown and HTML) through each of them, by every route a document has: visible and hidden page text, a ToUnicode map that yields any character, metadata, the file name, and library exception text. A new output joins that test.
+
+| Output | Writer | Kind |
+|---|---|---|
+| Content Markdown (every `--hidden` and `--spotlight` mode) | `content.render`, escaping in `markdown.py` | agent Markdown |
+| stderr: summary, batch summary, errors, spinner, progress, flatten messages | `cli._summary`, `_batch_summary`, `_error`, `_spinner`; the batch progress line | terminal |
+| Log records (`-v`) | `log.TerminalSafeFormatter` | terminal |
+| stdout: output paths (a terminal only), `--json`, JSONL, `inspect` | `cli`, `cli.safe_json` | terminal; machine JSON |
+| `.json` and `.sarif` reports | `report/json_report.py`, `report/sarif_report.py` | machine JSON |
+| `.md` and `.html` reports | `report/markdown_report.py`, `report/html_report.py` | human reports |
+| MCP `read_pdf`, `scan_pdf` and their errors | `mcp_server.read`, `check` | agent Markdown; agent tool results |
+| Claude Code hook answer and its Markdown | `hooks.run_claude_code` | agent tool results; agent Markdown |
+| The Action's log | `action.yml` | CI log |
+
+The rules, in short:
+
+- **Terminal:** no control character except the newline between pdf-probe's own lines, no bidi control or line separator (`text.for_terminal`).
+- **Agent Markdown:** D-009 escaping; every tag pdf-probe writes carries the file's id; no hidden text unless the caller asked and is allowed (D-046).
+- **Agent tool results:** no hidden text by default (D-046); messages are pdf-probe's words, with file names made terminal-safe.
+- **Machine JSON:** every control and format character `\u`-escaped; PDF text only in data fields, never in a SARIF `message`.
+- **Human reports:** D-009 escaping; invisible characters shown as visible escapes; a warning that the report quotes document text.
+- **CI log:** workflow commands are off while pdf-probe runs.
+
 ## Detectors
 
 A detector is a class with a `name`, the `profiles` it runs in, and `detect(document, context) -> list[Finding]`; decorating it with `@register` adds it to the registry, and listing its module in `detectors/builtin.py` loads it. `DetectionContext` carries the profile, the render evidence (None in `fast`), per-detector thresholds from the policy, and the rule set. `run_all()` runs every detector for the profile, turns a raising detector into an `AnalysisGap` (the others still run), then calls each detector's optional `refine(findings, document, context)`, and numbers the findings by position.
