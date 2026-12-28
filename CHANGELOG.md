@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- With `--spotlight`, the document's text now ends at `<untrusted-content-end id="…">` instead of `</untrusted-content>`, and `--hidden mark` ends each passage with `<hidden-end id="…">` instead of `</hidden>`. Every tag that ends a region now carries the file's id, so text in a PDF that imitates one is recognisably the document's own: before, only a backslash told a forged `</untrusted-content>` from the real one. Markdown doesn't allow attributes on closing tags, hence the `-end` forms.
 - In the SARIF report, an analysis gap's notification no longer quotes the gap's reason in its message, which code-scanning tools show as pdf-probe's words; the reason, which can quote a parser's message about the PDF, is in the notification's `properties.reason`.
 
 ### Fixed
