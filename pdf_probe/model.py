@@ -286,6 +286,22 @@ class PageObject:
 
 
 @dataclass(frozen=True, slots=True)
+class Annotation:
+    """An annotation on a page, as a viewer would draw it (D-048): what it
+    is and where, not what it stores (`ChannelText` reads that)."""
+
+    index: int
+    """Its position in the page's annotation list."""
+    subtype: str
+    """The annotation's `/Subtype` as pdfium names it (`stamp`, `ink`, ...)."""
+    bbox: BBox
+    hidden: bool
+    """Hidden or not viewable by its flags."""
+    appearance: bool
+    """It has a normal appearance stream (something to draw)."""
+
+
+@dataclass(frozen=True, slots=True)
 class Page:
     number: int
     media_box: BBox
@@ -295,6 +311,7 @@ class Page:
     objects: tuple[PageObject, ...]
     pypdf_text: str = ""
     """The page's text as pypdf extracts it; keeps characters pdfium drops."""
+    annotations: tuple[Annotation, ...] = ()
     unshaped_paths: int = 0
     """Paths past the cap whose shapes weren't read (drawn text isn't looked
     for among them: an analysis gap)."""
@@ -443,6 +460,35 @@ marked in the Markdown, and it makes the verdict incomplete (D-048)."""
 
 UNREAD_PAGE = "a page of pictures or drawings with no text of its own"
 """The `unread` signal's detail for a whole page (marked at its top)."""
+
+
+ANNOTATION_WORDS = {
+    "stamp": "stamp",
+    "ink": "pen drawing or handwriting",
+    "freetext": "text box",
+    "text": "comment icon",
+    "square": "shape",
+    "circle": "shape",
+    "polygon": "shape",
+    "polyline": "shape",
+    "line": "line",
+    "strikeout": "strike-out mark",
+    "caret": "insertion mark",
+    "redact": "redaction",
+    "watermark": "watermark",
+    "fileattachment": "attachment icon",
+}
+"""pdf-probe's words for what an annotation draws, by pdfium's subtype name.
+Highlights, underlines, squiggles and link borders mark text that is in the
+text layer, so they aren't unread; any other subtype is an "annotation"."""
+NOT_UNREAD = frozenset(
+    {"highlight", "underline", "squiggly", "link", "popup", "widget", "xfawidget"}
+)
+
+
+def annotation_word(subtype: str) -> str:
+    """pdf-probe's word for an annotation of `subtype` (never the PDF's)."""
+    return ANNOTATION_WORDS.get(subtype, "annotation")
 
 
 def is_unread(finding: Finding) -> bool:

@@ -31,7 +31,7 @@ import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 
 from pdf_probe.errors import DecryptionError, PdfProbeError
-from pdf_probe.model import BBox, Color, Page, PageObject, PathShape, Piece, Span
+from pdf_probe.model import Annotation, BBox, Color, Page, PageObject, PathShape, Piece, Span
 
 # Font descriptor flags (PDF 32000-1, table 123).
 _FIXED_PITCH = 1
@@ -164,6 +164,7 @@ def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
             rotation=page.get_rotation(),
             spans=tuple(spans),
             objects=tuple(objects),
+            annotations=_annotations(page),
             unshaped_paths=max(0, paths - MAX_SHAPED_PATHS),
         )
     finally:
@@ -535,6 +536,75 @@ def _page_object(
         clip=_clip(handle, to_page),
         shape=_shape(handle, to_page) if kind == "path" and shaped else None,
     )
+
+
+_ANNOTATION_KINDS = {
+    getattr(pdfium_c, f"FPDF_ANNOT_{name.upper()}"): name
+    for name in (
+        "text",
+        "link",
+        "freetext",
+        "line",
+        "square",
+        "circle",
+        "polygon",
+        "polyline",
+        "highlight",
+        "underline",
+        "squiggly",
+        "strikeout",
+        "stamp",
+        "caret",
+        "ink",
+        "popup",
+        "fileattachment",
+        "sound",
+        "movie",
+        "widget",
+        "screen",
+        "printermark",
+        "trapnet",
+        "watermark",
+        "threed",
+        "richmedia",
+        "xfawidget",
+        "redact",
+    )
+}
+_HIDING_FLAGS = pdfium_c.FPDF_ANNOT_FLAG_HIDDEN | pdfium_c.FPDF_ANNOT_FLAG_NOVIEW
+MAX_ANNOTATIONS = 2_000
+"""Per page; more are a damaged or hostile file, and the rest aren't read."""
+
+
+def _annotations(page: pdfium.PdfPage) -> tuple[Annotation, ...]:
+    """The page's annotations: kind, place, visibility, whether they draw."""
+    found = []
+    count = min(max(pdfium_c.FPDFPage_GetAnnotCount(page.raw), 0), MAX_ANNOTATIONS)
+    for index in range(count):
+        handle = pdfium_c.FPDFPage_GetAnnot(page.raw, index)
+        if not handle:
+            continue
+        try:
+            rect = pdfium_c.FS_RECTF()
+            if not pdfium_c.FPDFAnnot_GetRect(handle, rect):
+                continue
+            kind = _ANNOTATION_KINDS.get(pdfium_c.FPDFAnnot_GetSubtype(handle), "unknown")
+            flags = pdfium_c.FPDFAnnot_GetFlags(handle)
+            appearance = pdfium_c.FPDFAnnot_GetAP(
+                handle, pdfium_c.FPDF_ANNOT_APPEARANCEMODE_NORMAL, None, 0
+            )
+            box = _rounded(
+                BBox(
+                    _finite(min(rect.left, rect.right)),
+                    _finite(min(rect.bottom, rect.top)),
+                    _finite(max(rect.left, rect.right)),
+                    _finite(max(rect.bottom, rect.top)),
+                )
+            )
+            found.append(Annotation(index, kind, box, bool(flags & _HIDING_FLAGS), appearance > 2))
+        finally:
+            pdfium_c.FPDFPage_CloseAnnot(handle)
+    return tuple(found)
 
 
 def _shape(handle: object, to_page: Matrix) -> PathShape:

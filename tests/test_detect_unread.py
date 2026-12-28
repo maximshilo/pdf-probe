@@ -34,7 +34,7 @@ def _unread_pages(path: Path) -> list[int]:
 
 def test_the_probe_pdf_drawn_line_and_handwriting_are_marked_in_place(tmp_path: Path) -> None:
     result = scan(human_only_probe(tmp_path / "probe.pdf"), isolate=False, content=True)
-    unread = [f for f in result.findings if is_unread(f)]
+    unread = [f for f in result.findings if is_unread(f) and f.channel.value == "body"]
     assert [f.page for f in unread] == [1, 3]
     assert result.verdict.tier.value == "clean" and result.verdict.incomplete
     content = result.content or ""
@@ -42,7 +42,7 @@ def test_the_probe_pdf_drawn_line_and_handwriting_are_marked_in_place(tmp_path: 
     # Between the paragraph above the drawn line and the line below it.
     assert page1.index(UNREAD_NOTE) < page1.index("Thank you for your business.")
     assert f"> pdf-probe: {UNREAD_NOTE}" in content.split("<!-- page 3 -->")[1]
-    assert [o.kind for o in result.omissions].count("unread") == 2
+    assert [o.kind for o in result.omissions].count("unread") == 5  # and 3 annotations
 
 
 @pytest.mark.parametrize("recipe", ["drawn-text", "handwriting", "drawn-page"])
@@ -100,3 +100,65 @@ def test_text_imitating_the_marker_is_recognised() -> None:
     for note in (UNREAD_NOTE, UNREAD_PAGE_NOTE):
         matches = RuleSet.load().match(f"> pdf-probe: {note}")
         assert any(match.rule_id == "common.imitation.note" for match in matches)
+
+
+def _annotated(tmp_path: Path, subtype: str, appearance: str | None, **extra: object) -> Path:
+    builder = human_only.PdfBuilder("annotated")
+    page = builder.page()
+    page.add(text("An ordinary page with an annotation on it."))
+    flags = int(extra.pop("flags", 4))  # type: ignore[call-overload]
+    builder.annotation(0, subtype, (100, 500, 300, 560), appearance, flags=flags)
+    path = tmp_path / f"{subtype[1:]}.pdf"
+    path.write_bytes(builder.to_bytes())
+    return path
+
+
+INK = "0 0 1 RG 3 w 10 10 m 60 50 l 110 10 l 160 50 l S"
+
+
+@pytest.mark.parametrize("profile", ["standard", "fast"])
+def test_the_probe_pdf_annotations_are_marked_by_kind(tmp_path: Path, profile: str) -> None:
+    result = scan(
+        human_only_probe(tmp_path / "probe.pdf"), isolate=False, content=True, profile=profile
+    )
+    on_page_2 = [f for f in result.findings if is_unread(f) and f.page == 2]
+    words = sorted(f.signals[0].detail.partition(":")[0] for f in on_page_2)
+    assert words == ["pen drawing or handwriting", "stamp", "text box"]  # the widget is T007's
+    page2 = (result.content or "").split("<!-- page 2 -->")[1].split("<!-- page 3 -->")[0]
+    for word in ("a stamp", "a text box", "a pen drawing or handwriting"):
+        assert f"> pdf-probe: {word} here, not read." in page2
+
+
+@pytest.mark.parametrize(
+    ("subtype", "appearance", "flags", "marked"),
+    [
+        ("/Ink", INK, 4, True),
+        ("/Ink", INK, 2, False),  # hidden: the channels detector's
+        ("/Ink", "", 4, False),  # draws nothing
+        ("/Highlight", "1 1 0 rg 0 0 200 60 re f", 4, False),  # text stays in the text layer
+        ("/Link", "1 0 0 RG 1 w 0 0 200 60 re S", 4, False),
+        ("/Evil", INK, 4, True),
+    ],
+)
+def test_which_annotations_are_marked(
+    tmp_path: Path, subtype: str, appearance: str, flags: int, marked: bool
+) -> None:
+    path = _annotated(tmp_path, subtype, appearance, flags=flags)
+    result = scan(path, isolate=False, content=True)
+    found = [f for f in result.findings if is_unread(f)]
+    assert bool(found) is marked
+    if subtype == "/Evil":
+        assert "> pdf-probe: an annotation here, not read." in (result.content or "")
+        assert "Evil" not in (result.content or "") and "Evil" not in found[0].signals[0].detail
+
+
+def test_loading_keeps_every_page_field(tmp_path: Path) -> None:
+    from pdf_probe.extract.document import load
+
+    document, _ = load(human_only_probe(tmp_path / "probe.pdf"))
+    assert [a.subtype for a in document.pages[1].annotations] == [
+        "freetext",
+        "stamp",
+        "ink",
+        "widget",
+    ]

@@ -41,8 +41,10 @@ from pdf_probe.layout.paragraphs import (
 from pdf_probe.layout.text import collapse_leaders, strip_invisible
 from pdf_probe.markdown import escape_inline, escape_inline_links, escape_line_start
 from pdf_probe.model import (
+    ANNOTATION_WORDS,
     UNREAD_PAGE,
     BBox,
+    Channel,
     ContentOptions,
     Document,
     Finding,
@@ -195,6 +197,11 @@ def _unread_notes(findings: Sequence[Finding]) -> dict[int, list[tuple[BBox, str
             continue
         whole = any(signal.detail == UNREAD_PAGE for signal in finding.signals)
         text = UNREAD_PAGE_NOTE if whole else UNREAD_NOTE
+        if finding.channel is Channel.ANNOTATION:
+            word = finding.signals[0].detail.partition(":")[0]
+            if word not in ANNOTATION_WORDS.values():
+                word = "annotation"
+            text = f"{'an' if word[0] in 'aeiou' else 'a'} {word} here, not read."
         notes.setdefault(finding.page, []).append((finding.bbox, text))
     return notes
 

@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from pdf_probe.detectors import ALL_PROFILES, DetectionContext, register
 from pdf_probe.layout.lines import body_size
 from pdf_probe.model import (
+    NOT_UNREAD,
     UNREAD,
     UNREAD_PAGE,
     BBox,
@@ -46,8 +47,10 @@ from pdf_probe.model import (
     Severity,
     Signal,
     SignalKind,
+    annotation_word,
 )
 from pdf_probe.ocr_pages import candidates
+from pdf_probe.render import drawable
 from pdf_probe.taxonomy import Channel
 
 NAME = "unread"
@@ -79,6 +82,8 @@ MIN_LETTER = 0.7
 """Share of marks shaped like a letter (width 0.08 to 2.5 times the height)."""
 MAX_DUPLICATES = 0.8
 """Share of marks whose size repeats exactly (markers in a plot)."""
+MIN_ANNOTATION_INK = 6
+"""Pixels an annotation's appearance must change to count as drawing something."""
 MAX_PAINTS = 1
 """A line of drawn text is in one ink; icons, pie charts and heatmaps use many."""
 MAX_CLUTTER = 4.0
@@ -132,10 +137,46 @@ class UnreadDetector:
         pictures = {page.number for page in candidates(document)}
         findings: list[Finding] = []
         for page in document.pages:
+            findings += _annotation_findings(page, context)
             if page.number in context.ocr_pages:
                 continue  # read into the content by OCR
             findings += _page_findings(page, page.number in pictures)
         return findings
+
+
+def _annotation_findings(page: Page, context: DetectionContext) -> list[Finding]:
+    """Annotations that visibly draw something on the page: a stamp, pen
+    strokes, a text box, a shape. With a render, an appearance that changes
+    no pixels isn't reported; in `fast`, having one is enough."""
+    render = context.render
+    rendered = render is not None and render.rendered(page.number)
+    found = []
+    for annotation in drawable(page):
+        if annotation.subtype in NOT_UNREAD:
+            continue
+        if rendered and render is not None:
+            ink = render.annotation_inks.get((page.number, annotation.index), 0)
+            if ink < MIN_ANNOTATION_INK:
+                continue
+            evidence = f"{ink} pixels drawn"
+        else:
+            evidence = "has an appearance (not rendered)"
+        word = annotation_word(annotation.subtype)
+        found.append(
+            Finding(
+                id="",
+                detector=NAME,
+                technique=None,
+                channel=Channel.ANNOTATION,
+                severity=Severity.INFO,
+                title=TITLE,
+                signals=(Signal(SignalKind.STRUCTURE, UNREAD, f"{word}: {evidence}"),),
+                page=page.number,
+                location=f"{word} annotation on page {page.number}",
+                bbox=annotation.bbox,
+            )
+        )
+    return found
 
 
 def _page_findings(page: Page, picture_page: bool) -> list[Finding]:
