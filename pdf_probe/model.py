@@ -251,6 +251,10 @@ class Span:
     """For a text object whose characters have wide gaps between them (a
     table row drawn in one go): its text split at the gaps, with each part's
     horizontal extent. Empty for ordinary text."""
+    generated: bool = False
+    """Text a viewer draws from form data rather than from the PDF's drawing
+    (a field's value without an appearance, a checkbox's state): pdf-probe
+    wrote the span, so there is no ink to measure (D-053)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -312,6 +316,9 @@ class Page:
     pypdf_text: str = ""
     """The page's text as pypdf extracts it; keeps characters pdfium drops."""
     annotations: tuple[Annotation, ...] = ()
+    """Annotations on the page. The text their appearances draw (and form
+    values viewers draw) is in `spans`, with channel `annotation` or
+    `form_field`, after the page's own text."""
     unshaped_paths: int = 0
     """Paths past the cap whose shapes weren't read (drawn text isn't looked
     for among them: an analysis gap)."""

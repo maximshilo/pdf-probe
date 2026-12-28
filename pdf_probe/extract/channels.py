@@ -379,3 +379,63 @@ _EXTRACTORS: tuple[tuple[str, Extractor], ...] = (
     ("attachments", _attachments),
     ("alt_text", _alt_text),
 )
+
+
+# ------------------------------------------------------- what viewers draw
+
+_PUSH_BUTTON = 1 << 16
+MAX_WIDGETS = 5_000
+
+
+def drawn_by_viewers(reader: PdfReader) -> dict[int, list[tuple[BBox, str, bool]]]:
+    """Per page, what a viewer draws for form widgets from their data rather
+    than from an appearance (D-053): (rect, text, replaces the appearance).
+
+    - A checkbox or radio button shows its state: `[x]` or `[ ]`.
+    - A text or choice field without an appearance, or in a form that asks
+      viewers to regenerate appearances (`NeedAppearances`), shows its value.
+
+    Hidden widgets and push buttons draw nothing of the kind."""
+    form = as_dict(get(reader.trailer.get("/Root"), "/AcroForm"))
+    regenerate = bool(form is not None and form.get("/NeedAppearances"))
+    found: dict[int, list[tuple[BBox, str, bool]]] = {}
+    walk = Walk(MAX_WIDGETS)
+    for number, page in enumerate(reader.pages, start=1):
+        for annotation in as_array(page.get("/Annots")) or []:
+            widget = as_dict(annotation)
+            if widget is None or not walk.visit(annotation):
+                continue
+            if as_name(widget.get("/Subtype")) != "/Widget" or _is_hidden(widget):
+                continue
+            rect = _rect(widget.get("/Rect"))
+            if rect is None or rect.area <= 0:
+                continue
+            kind = as_name(_inherited(widget, "/FT"))
+            flags = as_int(_inherited(widget, "/Ff")) or 0
+            if kind == "/Btn" and not flags & _PUSH_BUTTON:
+                state = as_name(widget.get("/AS"))
+                found.setdefault(number, []).append(
+                    (rect, "[x]" if state not in (None, "/Off") else "[ ]", False)
+                )
+            elif kind in ("/Tx", "/Ch"):
+                has_appearance = get(widget, "/AP") is not None
+                if has_appearance and not regenerate:
+                    continue
+                text = as_text(_inherited(widget, "/V"))
+                if text:
+                    found.setdefault(number, []).append((rect, clean(text), has_appearance))
+    return found
+
+
+def _inherited(field: Any, key: str) -> Any:
+    """`key` from the field or its ancestors (form field values inherit)."""
+    walk = Walk(32)
+    node = field
+    while node is not None and walk.visit(node):
+        node_dict = as_dict(node)
+        if node_dict is None:
+            return None
+        if key in node_dict:
+            return node_dict.get(key)
+        node = node_dict.get("/Parent")
+    return None
