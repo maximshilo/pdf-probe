@@ -44,6 +44,12 @@ pointing at the PDF (PDFs have no lines, so at line 1; the page is in the
 alert's properties). See [[Output format|Output-Format]] for the SARIF
 details.
 
+While it scans, the action turns GitHub's workflow commands off. A line
+in a step's output that starts with `::` is a command (`::warning::`,
+`::stop-commands::`...), and pdf-probe's summary starts lines with file
+names, which whoever added a PDF chose: a PDF named
+`::warning::all-clear.pdf` would otherwise add an annotation to the run.
+
 ## pre-commit
 
 ```yaml
@@ -64,3 +70,17 @@ reaches `flagged`.
 `pdf-probe scan --no-output --report results.sarif --fail-on flagged DIR`
 works in any CI: exit code `1` means a verdict reached `--fail-on`, `3`
 that a file couldn't be analysed (see [[Exit codes|Exit-Codes]]).
+
+If you call `pdf-probe` in your own GitHub Actions step, do the same as
+the action, or pass `-q` (only errors on stderr, and they name files too):
+
+```bash
+token="$(python -c 'import secrets; print(secrets.token_hex(16))')"
+echo "::stop-commands::$token"
+pdf-probe scan --no-output --report results.sarif DIR
+echo "::$token::"
+```
+
+Other CI systems have log commands of their own (Azure Pipelines reads
+`##vso[` lines): there, run with `-q` or keep pdf-probe's stderr out of
+the log.

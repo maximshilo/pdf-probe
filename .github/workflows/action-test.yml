@@ -57,12 +57,26 @@ jobs:
           upload-sarif: 'false'
           sarif-file: ${{ runner.temp }}/pdf-probe.sarif
 
+      # One file, so the summary on stderr starts with its name, which is a
+      # workflow command: the action must turn commands off around the scan.
+      # Its run shows no "injected-by-file-name" annotation when that works.
+      - name: Scan a file whose name is a workflow command
+        id: named
+        uses: ./ # zizmor: ignore[self-repository]
+        with:
+          paths: ${{ runner.temp }}/pdfs-single/::warning::injected-by-file-name.pdf
+          fail-on: never
+          upload-sarif: 'false'
+          sarif-file: ${{ runner.temp }}/pdf-probe-single.sarif
+
       - name: Check the outputs
         env:
+          NAMED_VERDICT: ${{ steps.named.outputs.verdict }}
           VERDICT: ${{ steps.probe.outputs.verdict }}
           SARIF: ${{ steps.probe.outputs.sarif-file }}
         run: |
           test "$VERDICT" = flagged
+          test "$NAMED_VERDICT" = flagged
           python - "$SARIF" <<'PY'
           import json, sys
           log = json.load(open(sys.argv[1], encoding="utf-8"))
