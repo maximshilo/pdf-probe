@@ -35,6 +35,21 @@ def neutralise_controls(text: str) -> str:
     return _CONTROL.sub(REPLACEMENT, text)
 
 
+def one_line(text: str) -> str:
+    """`text` as one line: whitespace runs collapsed, control characters replaced."""
+    return neutralise_controls(" ".join(text.split()))
+
+
+def exception_reason(exc: BaseException) -> str:
+    """`exc` as one line for an analysis gap: its type, then its message.
+
+    Library messages can quote names and values from the PDF, so the
+    message is made one line and control-free (`AnalysisGap` does it
+    again, for reasons built elsewhere)."""
+    message = one_line(str(exc))
+    return f"{type(exc).__name__}: {message}" if message else type(exc).__name__
+
+
 def for_terminal(text: str) -> str:
     """`text` made safe to print as (part of) one terminal line."""
     return _TERMINAL_UNSAFE.sub(REPLACEMENT, text)

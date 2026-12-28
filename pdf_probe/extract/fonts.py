@@ -35,6 +35,7 @@ from pdf_probe.extract.pdfobjects import (
     identity,
 )
 from pdf_probe.model import AnalysisGap, FontCheck
+from pdf_probe.text import exception_reason
 
 MAX_CMAP_BYTES = 256 * 1024
 MAX_CONTENT_BYTES = 4 * 1024 * 1024
@@ -112,10 +113,7 @@ def check_fonts(reader: PdfReader) -> tuple[list[FontCheck], list[AnalysisGap]]:
                     try:
                         cache[key] = _compare(font_ref)
                     except Exception as exc:
-                        message = " ".join(str(exc).split())
-                        gaps.append(
-                            AnalysisGap(f"fonts.page{number}", f"{type(exc).__name__}: {message}")
-                        )
+                        gaps.append(AnalysisGap(f"fonts.page{number}", exception_reason(exc)))
                         cache[key] = None
                 result = cache[key]
                 if result is None:
@@ -126,10 +124,7 @@ def check_fonts(reader: PdfReader) -> tuple[list[FontCheck], list[AnalysisGap]]:
                 try:
                     extracted, shown = _drawn_text(page, resource, font_ref)
                 except Exception as exc:
-                    message = " ".join(str(exc).split())
-                    gaps.append(
-                        AnalysisGap(f"fonts.page{number}", f"{type(exc).__name__}: {message}")
-                    )
+                    gaps.append(AnalysisGap(f"fonts.page{number}", exception_reason(exc)))
                     continue
                 checks.append(
                     FontCheck(
@@ -146,8 +141,7 @@ def check_fonts(reader: PdfReader) -> tuple[list[FontCheck], list[AnalysisGap]]:
         gaps.append(AnalysisGap("fonts", f"stopped after {exc}"))
     except Exception as exc:
         # pypdf couldn't read the page tree (a loop, a missing root...).
-        message = " ".join(str(exc).split())
-        gaps.append(AnalysisGap("fonts", f"{type(exc).__name__}: {message}"))
+        gaps.append(AnalysisGap("fonts", exception_reason(exc)))
     return checks, gaps
 
 

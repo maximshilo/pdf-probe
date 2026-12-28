@@ -39,6 +39,7 @@ from pdf_probe.extract.pdfobjects import (
 )
 from pdf_probe.model import AnalysisGap, BBox, ChannelText
 from pdf_probe.taxonomy import Channel
+from pdf_probe.text import exception_reason
 
 MAX_ATTACHMENT_TEXT = 64 * 1024
 MAX_XMP_BYTES = 4 * 1024 * 1024
@@ -74,7 +75,7 @@ def extract_channels(reader: PdfReader) -> tuple[list[ChannelText], list[Analysi
         except LimitReached as exc:
             gaps.append(AnalysisGap(f"channels.{step}", f"stopped after {exc}"))
         except Exception as exc:
-            gaps.append(AnalysisGap(f"channels.{step}", _reason(exc)))
+            gaps.append(AnalysisGap(f"channels.{step}", exception_reason(exc)))
         channels.extend(item for item in found if item.text)
     return channels, gaps
 
@@ -95,11 +96,6 @@ def clean(text: str, *, single_line: bool = True) -> str:
     """NFC-normalised, truncated text; whitespace collapsed for one-line values."""
     text = unicodedata.normalize("NFC", text)[:MAX_TEXT]
     return _SPACE.sub(" ", text).strip() if single_line else text.strip()
-
-
-def _reason(exc: Exception) -> str:
-    message = " ".join(str(exc).split())
-    return f"{type(exc).__name__}: {message}" if message else type(exc).__name__
 
 
 # ------------------------------------------------------------- metadata

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Security
+
+- Nothing pdf-probe prints on stderr can carry a terminal control sequence from a PDF. The summary's note about an analysis gap printed the gap's reason, which quotes a parser's message and so can quote the PDF, without making it terminal-safe; command-line errors, which quote the arguments (a file name from a glob can hold escape sequences), weren't either. Every stderr line now goes through one sanitiser, and analysis-gap reasons and errors are made one clean line where they are created, so the JSON and the reports get them clean too.
+
 ## [0.8.0] - 2026-12-28
 
 Human-written wording. Hidden text is reported whatever it says, but it is `flagged` only when it reads like an instruction to an AI, and 0.7's rules recognised mostly the phrasings we had written ourselves: on its sealed holdout, three in four hidden injection prompts written by people got only `review`. 0.8's rules were learned from public datasets of human-written prompts and recognise overrides, requests for secrets or for the model's instructions, jailbreak personas, scripted answers and agent actions as people actually write them. Most of them count only for hidden text, so ordinary documents get no new findings. The evaluation on a fresh sealed holdout of indirect injections is on the wiki's Evaluation and Comparison pages. The JSON result stays schema 2 and the Markdown is unchanged in form; rules files gain an optional `scope` key.
