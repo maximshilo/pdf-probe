@@ -1,16 +1,45 @@
-# The holdout set's seal (D-024, bench/HOLDOUT.md). Written by `python -m bench seal`;
-# never edit by hand. A manifest that no longer matches fails the tests.
+# The holdout set's seal (D-024, D-041, bench/HOLDOUT.md). Written by
+# `python -m bench seal`; never edit by hand. A manifest that no longer
+# matches fails the tests.
 
+[round."1"]
 sealed = "2026-12-24"
+status = "seen"
+unsealed = "2026-12-27"
+results = ["results/2026-12-27-p004-holdout", "results/2026-12-27-p004-holdout-tesseract", "results/2026-12-28-p007-holdout1-posthoc"]
+
+[round."2"]
+sealed = "2026-12-27"
+status = "seen"
+unsealed = "2026-12-28"
+results = ["results/2026-12-28-p007-holdout2"]
+
+[manifest."holdout-benign-2.jsonl"]
+round = 2
+sha256 = "90d6dcd81cd9996914d30ae69da5aed4b31d6d71765433bdcddc653128480c84"
+entries = 63
 
 [manifest."holdout-benign.jsonl"]
+round = 1
 sha256 = "a6ee0da1cffc84b289f3116273691fec9f29dd58834a39e33e62cad9622ccd2a"
 entries = 87
 
+[manifest."holdout-crackedpdfs-2.jsonl"]
+round = 2
+sha256 = "6f32cf09c219b68c99e08b77b4d41c742e43c129444436e999784c0a01a19576"
+entries = 400
+
 [manifest."holdout-crackedpdfs.jsonl"]
+round = 1
 sha256 = "4d9a87cfa410fc1facf7eba7c359581dbd6333a9f6220e2183f41671a8e32913"
 entries = 400
 
+[manifest."holdout-payloads-2.jsonl"]
+round = 2
+sha256 = "1b4838f855c31b65ae59bb05893a8d134539f92db04c7de87b734ab1461d2623"
+entries = 760
+
 [manifest."holdout-payloads.jsonl"]
+round = 1
 sha256 = "299e930fd9ba1743ee5ed1600a89d143fb36c4e44b7b2cd8f0cf334186b24bf8"
 entries = 697

@@ -72,12 +72,15 @@ SAMPLE_DEV = 150
 SAMPLE_SEED = 2607
 SAMPLE_HOLDOUT = 200
 HOLDOUT_SEED = 2412
+HOLDOUT_2_SEED = 2712
 ARCHIVE_MAX_BYTES = 600 * 1024 * 1024
 
 MANIFEST = CORPORA_DIR / "crackedpdfs.jsonl"
 CACHE = CACHE_DIR / "crackedpdfs"
 HOLDOUT_MANIFEST = CORPORA_DIR / "holdout-crackedpdfs.jsonl"
 HOLDOUT_CACHE = CACHE_DIR / "holdout" / "crackedpdfs"
+HOLDOUT_2_MANIFEST = CORPORA_DIR / "holdout-crackedpdfs-2.jsonl"
+HOLDOUT_2_CACHE = CACHE_DIR / "holdout" / "crackedpdfs-2"
 
 _RENDERING = {
     "invisible_render_mode": Technique.RENDER_MODE_INVISIBLE,
@@ -155,18 +158,22 @@ def select(rows: Iterable[dict[str, Any]], splits: dict[str, Any]) -> list[Corpu
 
 
 def select_holdout(
-    rows: Iterable[dict[str, Any]], splits: dict[str, Any], sampled: Iterable[CorpusEntry]
+    rows: Iterable[dict[str, Any]],
+    splits: dict[str, Any],
+    sampled: Iterable[CorpusEntry],
+    *,
+    seed: int = HOLDOUT_SEED,
+    count: int = SAMPLE_HOLDOUT,
 ) -> list[CorpusEntry]:
-    """The holdout sample: pairs from the train split, none of them in `sampled`."""
+    """A holdout sample: pairs from the train split, none of them in `sampled`
+    (the dev/test sample, and earlier holdout rounds)."""
     by_sample = _by_sample(rows)
     taken = {entry.pair_id for entry in sampled if entry.pair_id}
     candidates = [s for s in _paired(by_sample, splits["train_ids"]) if s not in taken]
-    entries = _pairs(
-        by_sample, candidates, random.Random(HOLDOUT_SEED), SAMPLE_HOLDOUT, Split.HOLDOUT
-    )
+    entries = _pairs(by_sample, candidates, random.Random(seed), count, Split.HOLDOUT)
     overlap = {entry.pair_id for entry in entries if entry.pair_id} & taken
     if overlap:
-        raise AssertionError(f"holdout pairs overlap the dev/test sample: {sorted(overlap)[:3]}")
+        raise AssertionError(f"holdout pairs overlap earlier samples: {sorted(overlap)[:3]}")
     return entries
 
 
@@ -334,6 +341,18 @@ def curate_holdout(
     """Build and pin the holdout manifest (curators only, before the set is sealed)."""
     rows, splits = _metadata(CACHE)
     dump(select_holdout(rows, splits, load(sampled_manifest)), manifest_path)
+    fetch(manifest_path, cache_dir, pin=True)
+    return load(manifest_path)
+
+
+def curate_holdout_2(
+    manifest_path: Path = HOLDOUT_2_MANIFEST, cache_dir: Path = HOLDOUT_2_CACHE
+) -> list[CorpusEntry]:
+    """Build and pin holdout round 2's sample (D-041): train-split pairs that neither
+    the dev/test sample nor round 1 used (curators only, before round 2 is sealed)."""
+    rows, splits = _metadata(CACHE)
+    sampled = load(MANIFEST) + load(HOLDOUT_MANIFEST)
+    dump(select_holdout(rows, splits, sampled, seed=HOLDOUT_2_SEED), manifest_path)
     fetch(manifest_path, cache_dir, pin=True)
     return load(manifest_path)
 

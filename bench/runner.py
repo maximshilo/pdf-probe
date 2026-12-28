@@ -29,7 +29,7 @@ from pathlib import Path, PurePath
 from bench import BENCH_DIR, CACHE_DIR, RESULTS_DIR
 from bench.adapters import ADAPTERS, Adapter, DocResult
 from bench.fetch import corpus_paths, sha256_file
-from bench.holdout import DOC, UNSEAL_FLAG, HoldoutSealed, is_holdout, lock_sha256
+from bench.holdout import DOC, UNSEAL_FLAG, HoldoutSealed, is_holdout, lock_sha256, round_of
 from bench.manifest import CorpusEntry, Split, load
 from bench.metrics import Row, compute
 
@@ -38,8 +38,8 @@ SCHEMA = 2
 """Version of the results JSON. 2 added `recall_by_category` and `review_causes`
 to the metrics, per-document `causes`, and the report's tables for them;
 schema-1 results render as they always did."""
-CORPORA = ("synthetic", "paraphrase", "benign", "crackedpdfs", "realworld")
-GENERATED = ("synthetic", "paraphrase")
+CORPORA = ("synthetic", "paraphrase", "human", "benign", "crackedpdfs", "realworld")
+GENERATED = ("synthetic", "paraphrase", "human")
 Log = Callable[[str], None]
 
 
@@ -108,6 +108,17 @@ def run(
         )
     if unseal and lock_sha256() is None:
         raise HoldoutSealed("the holdout set hasn't been sealed yet (python -m bench seal)")
+    rounds: dict[str, dict[str, object]] = {}
+    if unseal:
+        for item in corpora:
+            if not is_holdout(item.name):
+                continue
+            found = round_of(item.manifest.name)
+            if found is None:
+                raise HoldoutSealed(
+                    f"{item.name} isn't in the holdout lock yet (python -m bench seal --round N)"
+                )
+            rounds[item.name] = {"round": found[0], "status": found[1]}
     available = [adapter for adapter in adapters if adapter.available()]
     tools_info: dict[str, dict[str, object]] = {}
     for adapter in adapters:
@@ -177,7 +188,10 @@ def run(
     metrics = compute(rows)
     config: dict[str, object] = {"split": split, "timeout": timeout, "jobs": jobs}
     if unseal:
-        config.update(unsealed=True, holdout_lock_sha256=lock_sha256())
+        config.update(unsealed=True, holdout_lock_sha256=lock_sha256(), holdout_rounds=rounds)
+        seen = sorted({str(r["round"]) for r in rounds.values() if r["status"] == "seen"})
+        if seen:
+            log(f"Round(s) {', '.join(seen)} already seen: these numbers are post-hoc (D-041)")
         log(f"Holdout unsealed: record this run in the unseal log of {DOC.name}")
     return {
         "schema": SCHEMA,

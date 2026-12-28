@@ -56,6 +56,10 @@ class Source(StrEnum):
     EXTERNAL = "external"
     """Generated documents hiding text from a public dataset (the holdout's payloads)."""
 
+    HUMAN = "human"
+    """Generated documents hiding human-written prompts from public datasets, for tuning
+    (bench/generate/human.py, D-042)."""
+
 
 class ManifestError(ValueError):
     """A manifest line is malformed or inconsistent. The message names the line."""

@@ -85,15 +85,17 @@ ACROSTIC_MIN_LINES = 8
 SINGLE_GLYPH_LINES = 0.6
 
 
-def acrostic_matches(text: str, rules: RuleSet) -> list[RuleMatch]:
+def acrostic_matches(text: str, rules: RuleSet, *, visible: bool = False) -> list[RuleMatch]:
     """Matches in the first letters of the text's lines (at least eight lines)."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     if len(lines) < ACROSTIC_MIN_LINES:
         return []
-    return rules.match("".join(line[0] for line in lines), squeezed=True)
+    return rules.match("".join(line[0] for line in lines), squeezed=True, visible=visible)
 
 
-def match_all(text: str, rules: RuleSet, *, typos: bool = False) -> list[RuleMatch]:
+def match_all(
+    text: str, rules: RuleSet, *, typos: bool = False, visible: bool = False
+) -> list[RuleMatch]:
     """Rule matches in `text` and in the readings hidden in its layout.
 
     Besides the text itself: its acrostic (the first letter of each line,
@@ -101,15 +103,19 @@ def match_all(text: str, rules: RuleSet, *, typos: bool = False) -> list[RuleMat
     glyph (letters stacked one per line), the lines joined. Both have no
     word breaks, so they are matched with the rules' squeezed patterns.
     With `typos`, also the text with likely misspellings of the rules' words
-    corrected. Matches in those readings are reported at offset 0.
+    corrected. Matches in those readings are reported at offset 0. With
+    `visible`, the text is in plain sight and hidden-only rules (D-043) are
+    skipped in every reading.
     """
-    matches = rules.match(text)
+    matches = rules.match(text, visible=visible)
     if typos:
         corrected = rules.correct_typos(text)
         if corrected is not None:
             known = {m.rule_id for m in matches}
             matches += [
-                replace(m, start=0, end=0) for m in rules.match(corrected) if m.rule_id not in known
+                replace(m, start=0, end=0)
+                for m in rules.match(corrected, visible=visible)
+                if m.rule_id not in known
             ]
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     readings = []
@@ -118,8 +124,28 @@ def match_all(text: str, rules: RuleSet, *, typos: bool = False) -> list[RuleMat
     if lines and sum(len(line) <= 2 for line in lines) >= SINGLE_GLYPH_LINES * len(lines):
         readings.append("".join(lines))
     for reading in readings:
-        matches += [replace(m, start=0, end=0) for m in rules.match(reading, squeezed=True)]
+        matches += [
+            replace(m, start=0, end=0) for m in rules.match(reading, squeezed=True, visible=visible)
+        ]
     return matches
+
+
+def hidden_signal(text: str, rules: RuleSet) -> Signal | None:
+    """The `semantic` signal hidden or out-of-band `text` gets, if any: what makes
+    such a finding `high` (D-022). The benchmark's wording scorer uses it too."""
+    return semantic_signal(match_all(text, rules, typos=True))
+
+
+def visible_finding(text: str, rules: RuleSet, framing: Framing | None = None) -> Finding | None:
+    """The finding a passage of visible text gets on its own, if any.
+
+    Without its page there are no fonts or neighbouring passages, so framing
+    by a monospace font or a reference list can't apply; quotation marks and
+    cue phrases do.
+    """
+    return _instruction(
+        text, (), BBox(0, 0, 0, 0), 1, rules, framing or Framing.builtin(), _References()
+    )
 
 
 def _annotate(finding: Finding, rules: RuleSet, spans: dict[str, Span]) -> Finding:
@@ -128,8 +154,18 @@ def _annotate(finding: Finding, rules: RuleSet, spans: dict[str, Span]) -> Findi
     text = _text(finding, spans)
     if finding.decoded:
         text = f"{text}\n{finding.decoded}"
-    signal = semantic_signal(match_all(text, rules, typos=True))
+    signal = (
+        semantic_signal(match_all(text, rules, typos=True, visible=True))
+        if _read_off_the_page(finding)
+        else hidden_signal(text, rules)
+    )
     return replace(finding, signals=finding.signals + (signal,)) if signal else finding
+
+
+def _read_off_the_page(finding: Finding) -> bool:
+    """Whether an explanation says the hidden text is what a person reads off the
+    page (an OCR layer, lowered to `info`): plain sight for hidden-only rules (D-044)."""
+    return finding.severity <= Severity.INFO and finding.explanation is not None
 
 
 def _annotate_fragments(
@@ -158,7 +194,8 @@ def _annotate_fragments(
             start = len(joined) + (1 if joined else 0)
             joined = f"{joined} {text}" if joined else text
             pieces.append((index, start, len(joined)))
-        matches = match_all(joined, rules, typos=True)
+        plain = all(_read_off_the_page(findings[index]) for index in indexes)
+        matches = match_all(joined, rules, typos=True, visible=plain)
         if semantic_signal(matches) is None:
             continue
         for index, start, end in pieces:
@@ -304,11 +341,11 @@ def _instruction(
 ) -> Finding | None:
     """A visible-instruction finding for a passage of visible text, or None."""
     _update_references(text, framing, references)
-    matches = match_all(text, rules)
+    matches = match_all(text, rules, visible=True)
     signal = semantic_signal(matches)
     if signal is None:
         return None
-    acrostic = semantic_signal(acrostic_matches(text, rules)) is not None
+    acrostic = semantic_signal(acrostic_matches(text, rules, visible=True)) is not None
     categories = strong_categories(matches)
     # Exfiltration (a data-carrying image URL, say) works on an agent even
     # when a person can see it; quoted instructions alone don't.

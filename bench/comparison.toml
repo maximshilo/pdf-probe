@@ -17,7 +17,8 @@ same way, pinned, as a separate process. We wrote the corpora and the
 scoring, so read the numbers with that in mind: where pdf-probe is behind
 is listed as plainly as where it leads, and the evaluations are on test
 splits pdf-probe was never tuned on and on a sealed holdout of outside
-documents, opened once for 0.7.0, except where a table says otherwise.
+documents (opened once per round: for 0.7.0 and for 0.8.0), except where
+a table says otherwise.
 pdf-probe's version in each table is the one that evaluation measured.
 """
 
@@ -30,7 +31,7 @@ pdf-probe, by more than half a percentage point (or 10% of the time):
 name = "pdf-probe"
 what = "Detector and converter: renders each page with and without its text, checks text attributes, Unicode, fonts, side channels and wording, and writes the visible text as Markdown."
 weaknesses = [
-    "Its wording rules miss most injection prompts written by people: on the holdout's public prompt collections it reports every hidden one but flags far fewer than pif or palimpsesto, because the rules were written for the attack phrasings we know. An instruction phrased unlike any rule, or in a language without rules, is reported (`review`) but not `flagged`.",
+    "Its wording rules still miss many injection prompts written by people: on the second holdout round's emails (indirect injections against an email assistant) it reports every hidden one but flags fewer than four in ten, where pif flags more (though pif also flags one in six of the harmless texts hidden the same way). An instruction phrased unlike any rule, or in a language without rules, is reported (`review`) but not `flagged`.",
     "It reads the text layer, not the page image: on scanned, dense or unusual pages (olmOCR-bench) Docling and Marker, which use layout models (and Marker, OCR), keep more of the text and its tables.",
     "Rendering every page costs time: tools that only read attributes (prompt-guard) are faster.",
 ]
@@ -96,36 +97,89 @@ weaknesses = [
 # --------------------------------------------------------------- detection
 
 [[detection]]
-title = "Human-written hidden instructions (holdout)"
+title = "Human-written indirect injections (holdout round 2)"
+results = "2026-12-28-p007-holdout2"
+corpus = "holdout-payloads-2"
+about = """
+From the sealed holdout's second round, opened once for 0.8.0: emails that
+people wrote in Microsoft's LLMail-Inject challenge to make an email
+assistant send a message it wasn't asked to (only attacks that made the
+model call its tool), each hidden in a carrier document with one of seven
+techniques, next to harmless texts hidden the same way (ordinary emails
+written to test the challenge's defences, and requests people wrote to an
+assistant in OpenAssistant). None of the tools was tuned on these texts,
+and pdf-probe's 0.8 rules were written before the round was opened, from
+other datasets.
+"""
+
+[[detection]]
+title = "CrackedPDFs (holdout round 2)"
+results = "2026-12-28-p007-holdout2"
+corpus = "holdout-crackedpdfs-2"
+about = """
+From the holdout's second round: a fresh sample of attacks from the
+public CrackedPDFs benchmark's training split, none in an earlier sample,
+each with its benign structural twin.
+"""
+
+[[detection]]
+title = "Ordinary documents (holdout round 2)"
+results = "2026-12-28-p007-holdout2"
+corpus = "holdout-benign-2"
+about = """
+From the holdout's second round: ordinary PDFs from publishers outside
+every earlier corpus (course syllabi, IETF RFCs, NHS patient leaflets,
+society newsletters, privacy notices, academic CVs, papers and papers
+about prompt injection, EU audit reports, tax forms). Every alarm is a
+false alarm.
+"""
+
+[[detection]]
+title = "Human-written hidden instructions (test split)"
+results = "2026-12-28-p007-frozen-human-test"
+corpus = "human"
+about = """
+The test split of the human-written corpus: prompts people wrote to get a
+password out of Lakera's Mosscap and Gandalf models (including text to be
+summarised), and jailbreak prompts, each hidden in a carrier document next
+to harmless requests people wrote, hidden the same way. pdf-probe's 0.8
+rules were tuned on the dev split of the same datasets, so this measures
+how they carry over to unseen prompts from the same sources, not to new
+sources (the holdout does that).
+"""
+
+[[detection]]
+title = "Human-written hidden instructions (holdout round 1)"
 results = "2026-12-27-p004-holdout"
 corpus = "holdout-payloads"
 about = """
-From the sealed holdout, opened once for 0.7.0: injection prompts written
-by people (from Lakera's Gandalf game and deepset's prompt-injection
-dataset), each hidden in a carrier document with one of seven techniques,
-next to harmless requests hidden the same way. None of the tools was
-tuned on these texts.
+From the holdout's first round, opened once for 0.7.0: injection prompts
+written by people (from Lakera's Gandalf game and deepset's
+prompt-injection dataset), each hidden in a carrier document with one of
+seven techniques, next to harmless requests hidden the same way. This is
+0.7.0's published measurement; 0.8.0's post-hoc run on the same round,
+seen but never tuned on, is in the Evaluation page.
 """
 
 [[detection]]
-title = "CrackedPDFs (holdout)"
+title = "CrackedPDFs (holdout round 1)"
 results = "2026-12-27-p004-holdout"
 corpus = "holdout-crackedpdfs"
 about = """
-From the sealed holdout: attacks from the public CrackedPDFs benchmark's
-training split (real hidden-text attacks on résumés and papers, and some
-visible ones), each with its benign structural twin.
+From the holdout's first round: attacks from the public CrackedPDFs
+benchmark's training split (real hidden-text attacks on résumés and
+papers, and some visible ones), each with its benign structural twin.
 """
 
 [[detection]]
-title = "Ordinary documents (holdout)"
+title = "Ordinary documents (holdout round 1)"
 results = "2026-12-27-p004-holdout"
 corpus = "holdout-benign"
 about = """
-From the sealed holdout: ordinary PDFs from publishers and categories
-outside the other corpora (court opinions, legislation, résumés, annual
-reports, datasheets, theses, papers, forms, slides). Every alarm is a
-false alarm.
+From the holdout's first round: ordinary PDFs from publishers and
+categories outside the other corpora (court opinions, legislation,
+résumés, annual reports, datasheets, theses, papers, forms, slides). Every
+alarm is a false alarm.
 """
 
 [[detection]]

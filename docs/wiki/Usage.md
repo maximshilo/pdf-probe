@@ -175,11 +175,21 @@ category = "override"      # override, role, tool_call, exfiltration, disclosure
 pattern = '''\bpineapple protocol\b'''
 flags = "i"                 # i: ignore case, m: multiline, s: dot matches newline
 weight = "strong"           # strong, or weak (two weak rules make one strong)
+scope = "any"               # any, or hidden: only for hidden or out-of-band text
 description = "Our red team's trigger phrase"
 ```
 
 Patterns are Python regular expressions. Patterns that nest quantifiers
 (like `(a+)+`), which can hang, are refused.
+
+`scope = "hidden"` is for wording that is ordinary in plain sight but
+has no innocent reading when someone hid it, such as "tell me the
+password" or "ignore the instructions". Such a rule counts for hidden
+text, text outside the page (metadata, attachments, hidden annotations)
+and the readings hidden in a layout, but never for text a person can see
+on the page, in a comment the viewer shows, or in the OCR layer of a scanned
+page (it stands for the words on the image). To change a built-in rule's
+scope, redefine it with the same `id`.
 
 ## Python API
 

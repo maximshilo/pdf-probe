@@ -44,7 +44,8 @@ the operating system and the hashes of the corpora it ran on.
 | Real-world injections | arXiv preprints published with hidden prompts aimed at AI reviewers, as listed by Lin (arXiv 2507.06185), each pinned to the affected version. All in `test`. | Their authors |
 | Layout | Generated pages with exact answer keys: headings, lists, tables, one to three columns, running heads and page numbers, slides, right-to-left and CJK text, and visible text that looks like Markdown. | Us |
 | olmOCR-bench subset | Single pages from allenai's [olmOCR-bench](https://huggingface.co/datasets/allenai/olmOCR-bench) with its own pass/fail checks, in the categories that need neither OCR nor LaTeX. The checks are our implementation of its check types. | Its authors |
-| Holdout | Sealed: outside attacks, human-written injection prompts and ordinary documents from new publishers. | See below |
+| Human-written prompts | Injection prompts people wrote for public games and datasets (Lakera's Mosscap and Gandalf summarisation, jailbreak prompts) and harmless requests people wrote (Dolly instructions, benign prompts), hidden in carrier PDFs: harmless requests are matched confounders. The wording rules are tuned on its `dev` split. None of its datasets is in the holdout. | Their authors (texts); us (carriers) |
+| Holdout | Sealed, in rounds: outside attacks, human-written injection prompts and ordinary documents from new publishers. | See below |
 
 Splits are assigned so that close variants never straddle them: an
 attack and its confounder, the expansions of one paraphrase template, and
@@ -68,12 +69,22 @@ reviews, which is why the holdout exists.
 
 The holdout is a set of documents kept apart for published evaluations
 ([`bench/HOLDOUT.md`](https://github.com/maximshilo/pdf-probe/blob/main/bench/HOLDOUT.md)
-lists what is in it and where it came from):
+lists what is in it and where it came from). It comes in **rounds**: each
+is sealed before the work it measures and opened once, by that work's
+evaluation.
 
-- **What it holds:** a CrackedPDFs sample from a part of the dataset
-  never sampled before; injection prompts written by people (from two
-  public datasets) hidden in carrier PDFs; and ordinary documents from
-  publishers and categories that aren't in the other corpora.
+- **Round 1** (sealed for 0.5, opened for 0.7.0, now seen): a CrackedPDFs
+  sample from a part of the dataset never sampled before; injection
+  prompts written by people (Gandalf, deepset) hidden in carrier PDFs;
+  and 87 ordinary documents from publishers and categories that aren't
+  in the other corpora.
+- **Round 2** (sealed for 0.8 before any of its rule changes): indirect
+  injections people wrote against an email assistant in Microsoft's
+  LLMail-Inject challenge, and harmless emails and assistant prompts,
+  hidden in carrier PDFs; a fresh CrackedPDFs sample; and 63 ordinary
+  documents from new publishers (syllabi, RFCs, NHS leaflets,
+  newsletters, privacy notices, academic CVs, papers, EU reports,
+  forms).
 - **How it is sealed:** every document is pinned by its SHA-256 hash, and
   a lock file pins the lists themselves; the test suite fails if they
   change. The harness refuses to run the holdout without an explicit
@@ -81,11 +92,21 @@ lists what is in it and where it came from):
 - **How it may be used:** never for tuning (no rule or threshold may
   come from its text), and opened once per published evaluation with a
   frozen configuration. After that it counts as seen, and the next
-  evaluation needs fresh documents. Every unsealing is logged in
+  evaluation needs a new round. A seen round may be run again, but those
+  numbers are labelled post-hoc. Every unsealing is logged in
   `bench/HOLDOUT.md` with its date, commit and results.
 - **How it was collected:** mechanically (hashes, file signatures, page
-  counts), before any of the tuning it guards against, without reading
-  the documents' or prompts' text.
+  counts, dataset labels), before any of the tuning it guards against,
+  without reading the documents' or prompts' text.
+
+Round 1 was run once more for 0.8.0, **post-hoc** (it was already seen,
+but no 0.8 rule came from it), to compare with 0.7.0's published numbers
+([results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-28-p007-holdout1-posthoc.md)):
+hidden injection prompts written by people flagged 50.7% (0.7.0: 25.4%),
+with none of their 200 harmless twins flagged; pairs right 75.5% (0.7.0:
+39.5%); CrackedPDFs pairs right 91.0% (0.7.0: 89.0%); ordinary documents
+0 of 87 flagged, 20 at `review` (as before). Round 2's frozen numbers are
+on [[Comparison]].
 
 ## What the numbers mean
 
@@ -146,6 +167,11 @@ From those:
   its optional classifier. Tuned settings could do better or worse.
 - **English first.** The wording measured is mostly English; other
   languages have basic rules and few test documents.
+- **Game prompts.** Much of the human-written corpus, and round 1's
+  Gandalf prompts, come from games about extracting a password, so rules
+  for password requests help there more than in real documents. Round 2
+  (emails aimed at an email assistant) is the measure that isn't about a
+  password.
 - **One machine.** Times come from one laptop with other work running.
 
 ## Reproducing a run
@@ -157,16 +183,17 @@ into `bench/.cache/`, never committed):
 pip install -e ".[dev,bench]"
 python -m bench generate                         # synthetic attacks and confounders
 python -m bench generate --corpus paraphrase
+python -m bench generate --corpus human          # downloads the pinned prompt datasets once
 python -m bench generate --corpus layout
 python -m bench fetch benign                     # also: crackedpdfs, realworld, olmocr
 python -m bench tools install                    # the other tools, pinned, each in its own venv
-python -m bench run --corpus synthetic,paraphrase,benign,crackedpdfs,realworld --split test --name mine -j 8
+python -m bench run --corpus synthetic,paraphrase,human,benign,crackedpdfs,realworld --split test --name mine -j 8
 python -m bench quality --split test --name mine-layout
 python -m bench quality --corpus olmocr --tool pdf-probe,docling --name mine-olmocr
 ```
 
-`python -m bench guard` (part of the test suite, no network needed)
-checks pdf-probe's detection on the generated dev splits against the
+`python -m bench guard` (part of the test suite; it downloads the
+human-written corpus's datasets once) checks pdf-probe's detection on the generated dev splits against the
 committed expectations. The downloaded and generated PDFs are untrusted
 by design: keep them in `bench/.cache/` and open them only with the tools
 under test. More in the

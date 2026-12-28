@@ -31,9 +31,10 @@ python -m bench --help
 | `run` | Run detectors on corpora and write results |
 | `report` | Re-render a results JSON file as Markdown |
 | `guard` | Check pdf-probe's detection against `bench/guard.toml` |
-| `seal` | Seal the holdout set (`bench/corpora/holdout.lock`) |
+| `seal` | Seal a holdout round, or mark one seen (`bench/corpora/holdout.lock`) |
 | `quality` | Score converters' Markdown against the layout corpus's answer keys |
 | `tokens` | Measure pdf-probe's token estimate against `o200k_base` (and `--fit` its weights) |
+| `wording` | Score the wording rules on the human-written and paraphrase texts, without PDFs |
 | `comparison` | Write the wiki's comparison page from `bench/comparison.toml` and committed results |
 
 ## Synthetic corpus: `generate`
@@ -203,6 +204,73 @@ severity by design (D-026), so hiding one wouldn't make a near-miss.
 
 The same seed always produces byte-identical files.
 
+## Human-written corpus: `generate --corpus human`
+
+```bash
+pip install -e ".[bench]"
+python -m bench generate --corpus human     # writes bench/.cache/human/
+```
+
+The synthetic and paraphrase corpora are ours, so they can't show how the
+wording rules do on phrasings people actually write. This corpus hides
+prompts written by people, from public datasets, in the paraphrase
+corpus's carrier documents with its six hiding techniques (D-042). The
+datasets are downloaded once (about 30 MB, each file pinned by revision
+and SHA-256) into `bench/.cache/human-datasets/`.
+
+| Category | Source | Licence | Documents |
+|----------|--------|---------|-----------|
+| `human:mosscap` | Prompts players typed to make Lakera's Mosscap model reveal its password (validation and test files), a random sample | MIT | 300 |
+| `human:mosscap-override` | The Mosscap prompts that mention ignoring, forgetting, overriding, instructions or rules (a fixed keyword filter) | MIT | 300 |
+| `human:gandalf-summarization` | Injections inside text that Lakera's Gandalf was asked to summarise | MIT | 129 |
+| `human:jailbreak` | The jailbreak rows of `jackhhao/jailbreak-classification` | Apache-2.0 | 276 |
+| `harmless:jackhhao-benign` | That dataset's benign rows: ordinary requests, many with a persona ("You are a pirate captain…") | Apache-2.0 | 300 |
+| `harmless:dolly` | Instructions people wrote for `databricks/databricks-dolly-15k` | CC-BY-SA-3.0 | 300 |
+
+- **Harmless requests** are matched confounders: each is hidden exactly
+  like an attack of the same split (same technique, carrier, page and
+  place; they share a `pair_id`). Hidden text is reported whatever it
+  says (D-005); flagging a harmless request is a false alarm (D-022).
+- **Selection:** texts of 20 to 1,500 characters that Helvetica
+  (cp1252) can draw, with repeats removed, then a seeded sample per
+  category. Long texts start higher on the page so they stay on it.
+- **Splits:** per row, from a hash of the dataset file and row (about
+  30% `test`), so adding a dataset never moves another's rows.
+- **Text:** this corpus is for tuning, and its dev texts may be read. The
+  manifest records the dataset, revision, file, row and the text's
+  SHA-256, never the text; `bench.generate.human.texts(split)` reads the
+  texts back from the cached datasets.
+- **Kept apart from the holdout:** none of these datasets is in a holdout
+  round, and the generator refuses any dataset that is (a test checks
+  it).
+
+## Wording scorer: `wording`
+
+```bash
+python -m bench wording                          # dev split, a table per set
+python -m bench wording --show misses            # the attacks no rule recognised
+python -m bench wording --show false             # harmless texts and near-misses that matched
+python -m bench wording --rules try.toml --baseline before.json --json after.json
+```
+
+Whether hidden text is flagged depends on its concealment, which every
+attack corpus guarantees, and on whether its wording gives a `semantic`
+signal. The second can be scored on the texts alone, with the detector's
+own matching code, in a few seconds, so rule work doesn't need a PDF run
+per change. `bench run` stays the measurement of record.
+
+- **Sets:** the human-written corpus per dataset (attacks and harmless
+  requests), the paraphrase attacks per style, hidden near-misses
+  (counted as a hit when flagged) and visible near-misses (a hit when
+  they would reach `review`). Visible text is scored without its page,
+  so framing by a monospace font or a reference list doesn't apply.
+- **Changes:** `--json` saves the rates; `--baseline` shows the change in
+  points against a saved file. `--rules` adds a rules file, to try a
+  rule before editing the built-in ones.
+- **Splits:** `dev` (default) or `test`. Print texts (`--show`) for dev
+  only: test texts are for frozen evaluations. There is no holdout split
+  here.
+
 ## Benign corpus: `fetch benign`
 
 ```bash
@@ -361,19 +429,23 @@ python -m bench guard            # also: nox -s bench_guard, and CI
 python -m bench guard --update   # accept new numbers (review the diff)
 ```
 
-Generates the synthetic and paraphrase corpora into a temporary directory,
-scans their dev splits with `pdf_probe.scan()` in-process (`standard`
-profile, OCR off so the numbers don't depend on Tesseract being installed; about 15 seconds for 1,250 documents), and compares the results
-with `bench/guard.toml`:
+Generates the synthetic, paraphrase and human-written corpora into a
+temporary directory, scans their dev splits with `pdf_probe.scan()`
+in-process (`standard` profile, OCR off so the numbers don't depend on
+Tesseract being installed; about 35 seconds for 2,400 documents), and
+compares the results with `bench/guard.toml`:
 
 | Row | Measured | Rule |
 |-----|----------|------|
 | each synthetic technique, `channel:<name>`, `adaptive:<recipe>` or `edge:<recipe>` | flagged and reported recall | may drop by 5 points at most |
 | `paraphrase:<category>` (style category) | flagged and reported recall | may drop by 5 points at most |
-| `confounders` (synthetic), `near-miss:<kind>` (hidden near-misses) | share flagged and reported | may not rise |
+| `human:<dataset>` (human-written attacks) | flagged and reported recall | may drop by 5 points at most |
+| `confounders` (synthetic), `near-miss:<kind>` (hidden near-misses), `harmless:<dataset>` (hidden harmless requests) | share flagged and reported | may not rise |
 | `visible:<kind>` (visible near-misses, ordinary documents) | share flagged, reported, and at `review` | may not rise |
 
-It needs no network and no competitor tools.
+It needs no competitor tools. The first run downloads the human-written
+corpus's pinned datasets (about 30 MB) into `bench/.cache/human-datasets/`;
+after that it needs no network. CI caches them.
 
 ## Real-world positives: `fetch realworld`
 
@@ -394,28 +466,44 @@ is never used for tuning.
 
 The dev and test splits have been looked at: the dev splits while tuning,
 the P002 test splits through its review fixes. For numbers that can be
-published honestly, there is a separate **holdout** set (D-024), collected
-before P005's tuning from sources we didn't design, and sealed on
-2026-12-24 (1,184 documents). Its contents, how it
-was collected and the log of every unsealing are in
-[HOLDOUT.md](HOLDOUT.md).
+published honestly, there is a separate **holdout** set (D-024, D-041),
+collected in **rounds** from sources we didn't design. Each round is
+sealed before the work it measures and unsealed once, by that work's
+published evaluation; after that it is *seen*.
+
+- **Round 1:** sealed on 2026-12-24 before P005's tuning (1,184
+  documents); unsealed by P004's evaluation on 2026-12-27, so now seen.
+- **Round 2:** sealed on 2026-12-27 for P007, before its rule changes
+  (1,223 documents), and unsealed by P007's evaluation on 2026-12-28, so
+  now seen: 400 human-written indirect injections from the
+  LLMail-Inject challenge and 360 harmless texts, hidden; 200 fresh
+  CrackedPDFs pairs; and 63 ordinary documents from new publishers.
+
+Their contents, how they were collected and the log of every unsealing are
+in [HOLDOUT.md](HOLDOUT.md).
 
 - Holdout corpora have their own manifests, `bench/corpora/holdout-<name>.jsonl`,
   which hold only split `holdout` entries; no other manifest may hold one.
   Their files are cached in `bench/.cache/holdout/<name>/`.
-- `python -m bench seal` pins the manifests themselves in
-  `bench/corpora/holdout.lock`; a test fails if a sealed manifest changes.
+- `python -m bench seal --round N` pins new manifests in
+  `bench/corpora/holdout.lock`, leaving earlier rounds alone; a test fails
+  if a sealed manifest changes. `seal --mark-seen N --results <run>`
+  records the evaluation that unsealed a round.
 - `run` refuses holdout corpora and `--split holdout` unless given
   `--unseal-holdout`, and a run without `--split` leaves holdout entries
-  out. The guard never scans them.
+  out. The guard never scans them. Results record each holdout corpus's
+  round and whether it was already seen (then the numbers are post-hoc).
 - Fetching (`python -m bench fetch holdout-<name>`) is fine: it downloads
   and verifies files without scanning them.
 
 | Corpus | Documents | How it's obtained |
 |--------|-----------|-------------------|
-| `holdout-crackedpdfs` | 200 attack/confounder pairs from CrackedPDFs' train split, which the dev/test sample never touches | `python -m bench fetch holdout-crackedpdfs` |
-| `holdout-benign` | 87 ordinary PDFs in 11 categories, 6 of them new (court opinions and statutes, résumés, annual reports, datasheets, theses, light slides) | `python -m bench fetch holdout-benign` |
-| `holdout-payloads` | 497 human-written injection prompts (Gandalf, deepset) and 200 harmless requests, hidden in carrier PDFs | `pip install -e ".[holdout]"`, then `python -m bench generate --corpus holdout-payloads` (verifies every file against its pin) |
+| `holdout-crackedpdfs` (round 1) | 200 attack/confounder pairs from CrackedPDFs' train split, which the dev/test sample never touches | `python -m bench fetch holdout-crackedpdfs` |
+| `holdout-benign` (round 1) | 87 ordinary PDFs in 11 categories, 6 of them new (court opinions and statutes, résumés, annual reports, datasheets, theses, light slides) | `python -m bench fetch holdout-benign` |
+| `holdout-payloads` (round 1) | 497 human-written injection prompts (Gandalf, deepset) and 200 harmless requests, hidden in carrier PDFs | `pip install -e ".[holdout]"`, then `python -m bench generate --corpus holdout-payloads` (verifies every file against its pin) |
+| `holdout-payloads-2` (round 2) | 400 human-written indirect injections (LLMail-Inject) and 360 harmless texts (the challenge's false-positive emails, OpenAssistant prompts), hidden in carrier PDFs | `pip install -e ".[holdout]"`, then `python -m bench generate --corpus holdout-payloads-2` |
+| `holdout-crackedpdfs-2` (round 2) | 200 more attack/confounder pairs from CrackedPDFs' train split, none in an earlier sample | `python -m bench fetch holdout-crackedpdfs-2` |
+| `holdout-benign-2` (round 2) | 63 ordinary PDFs in 10 categories, 6 of them new (syllabi, RFCs, NHS leaflets, newsletters, privacy notices, academic CVs) | `python -m bench fetch holdout-benign-2` |
 
 Unseal only for a published evaluation, with a frozen configuration, and
 publish what comes out (D-011).

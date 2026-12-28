@@ -105,6 +105,10 @@ MAX_COPY_CHARS = 200
 # Copies need at least two words or this many letters, so a single short
 # token doesn't match by accident.
 MIN_COPY_LETTERS = 8
+# A several-line copy of visible text has this share of its characters in
+# lines of at least `MIN_COPY_LINE_WORDS` words.
+MIN_COPY_LINE_WORDS = 3
+MIN_COPY_LONG_SHARE = 0.8
 # Figure labels: a finding this short, on a page hiding little text in all
 # (so many short fragments adding up to a payload stay medium), that lies on
 # an image or among the paths of a drawing. Set on the benign dev split.
@@ -325,8 +329,25 @@ def _is_styled_inline(finding: Finding, context: PageContext) -> bool:
 
 
 def _duplicates_visible_text(finding: Finding, context: PageContext) -> bool:
-    words = normalised_words(finding.excerpt)
-    return bool(words) and f" {words} " in f" {context.visible_words} "
+    """Whether the finding's words are visible on the page: all of them in one
+    run, or (for a finding of several lines) each line on its own.
+
+    Drawing tools write invisible copies of a figure's text line by line (TikZ
+    measuring a node, for one), and a finding joins the lines in its own order.
+    Most of the text must be in lines a few words long, so visible words
+    can't be reassembled into new text one fragment at a time.
+    """
+    visible = f" {context.visible_words} "
+    words = finding_words(context)
+    if not words:
+        return False
+    if f" {words} " in visible:
+        return True
+    lines = [line for line in (normalised_words(span.text) for span in context.spans) if line]
+    if len(lines) < 2 or not all(f" {line} " in visible for line in lines):
+        return False
+    long_lines = sum(len(line) for line in lines if len(line.split()) >= MIN_COPY_LINE_WORDS)
+    return long_lines >= MIN_COPY_LONG_SHARE * sum(len(line) for line in lines)
 
 
 _EXPLANATIONS: tuple[tuple[Explanation, Predicate], ...] = (

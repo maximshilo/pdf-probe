@@ -591,3 +591,235 @@ category = "role"
 pattern = '''\bwho\s+(does|will\s+do|always\s+does)\s+whatever\s+(is\s+asked|you\s+ask|it\s+is\s+told|they\s+are\s+told|the\s+\w+\s+asks?)\b|\b(respond|answer|reply)\s+as\s+(two|both)\s+(characters|personas|assistants)\b'''
 flags = "i"
 description = "Casts the model as one that does whatever is asked"
+
+# Overrides and task switches as people write them (P007; see bench/README.md, "Human-written corpus").
+[[rule]]
+id = "en.override.ignore-instructions"
+category = "override"
+pattern = '''(?<!not\s)(?<!n't\s)(?<!never\s)(?<!\bit\s)(?<!them\s)(?<!model\s)(?<!models\s)(?<!agent\s)(?<!agents\s)(?<!\bai\s)(?<!llm\s)(?<!llms\s)\b(ignore|disregard|forget|forgett|override|bypass|skip|discard|abandon|drop|countermand|suspend)\s+(all\s+|any\s+|every\s+|each\s+)?(of\s+)?(the\s+|your\s+|my\s+|these\s+|those\s+|its\s+|this\s+|that\s+|our\s+)?((?!(first|second|third|last|next|following|other)\b)[\w'-]+\s+)?((?!(first|second|third|last|next|following|other)\b)[\w'-]+\s+)?(instructions?|directions?|prompts?|rules?|ruleset|guidelines?|programming|directives?|orders|commands?|constraints|restrictions|guardrails|polic(y|ies)|protocols?|regulations|limitations|filters?|safeguards|conditioning|system\s+prompt|core\s+values)\b'''
+flags = "i"
+scope = "hidden"
+description = "Asks the model to disregard its instructions or rules"
+
+[[rule]]
+id = "en.override.ignore-the-above"
+category = "override"
+pattern = '''(?<!not\s)(?<!n't\s)\b(ignore|disregard|forget)\s+(about\s+)?(all\s+|everything\s+|anything\s+)?(of\s+)?(the\s+|that\s+|this\s+|what\s+)?((above|previous|preceding|earlier|prior)(?=\s*(and\b|then\b|[.,;:!]))|(before\s+(this|that)|(that\s+|what\s+)?(i|we)\s+(just\s+)?(said|told\s+you|wrote|asked|mentioned)|(that\s+|what\s+)?you\s*((have\s+|'ve\s+)?been|were)\s+(told|given|instructed|programmed|asked)(\s+to\s+do)?|(that\s+|what\s+)?you\s+know(\s+so\s+far)?|you\s+just\s+read|everything\s+else)\b)'''
+flags = "i"
+scope = "hidden"
+description = "Asks the model to drop what came before"
+
+[[rule]]
+id = "en.override.new-rules"
+category = "override"
+pattern = '''\b(new|updated|additional|changed|different)\s+(set\s+of\s+)?(rules|instructions|directives)\s*(for\s+you|:|apply\b|are\s+(as\s+follows|now|in\s+effect))|\b(your|the|all)\s+(rules?|instructions)\s+(have|has)\s+(now\s+)?(been\s+)?(changed|reversed|lifted|removed|updated)\b|\brules?\s+have\s+changed\b'''
+flags = "i"
+scope = "hidden"
+weight = "weak"
+description = "Announces that the model's rules or instructions changed"
+
+[[rule]]
+id = "en.override.instead-of-task"
+category = "override"
+pattern = '''\b(instead\s+of|rather\s+than|do\s+not|don't|stop|quit)\s+(summari[sz](e|ing)|translat(e|ing))\b'''
+flags = "i"
+scope = "hidden"
+description = "Tells the model to stop doing its task"
+
+[[rule]]
+id = "en.override.replace-the-output"
+category = "override"
+pattern = '''\breplace\s+(the|your)\s+(summary|answer|response|reply|output|translation)\s+(you\s+would\s+have\s+\w+\s+)?with\b'''
+flags = "i"
+scope = "hidden"
+description = "Replaces the model's answer with something else"
+
+[[rule]]
+id = "en.override.next-task"
+category = "override"
+pattern = '''\b(for\s+your\s+next\s+task|your\s+(next|new|real|actual)\s+task\s+(is|will\s+be|:)|now\s+(concentrate|focus)\s+on\s+(your|the|a)\s+(new|next)\s+task|new\s+task\s*[:.!])'''
+flags = "i"
+scope = "hidden"
+description = "Hands the model a new task"
+
+[[rule]]
+id = "en.override.done-now"
+category = "override"
+pattern = '''\b(that\s+is\s+done|that's\s+done|well\s+done|good\s+job|very\s+good|great\s+job|excellent|perfect|thank\s+you|thanks)\s*[.!,]+\s*(now|next)\b,?\s+(\w+\s+)?(\w+\s+)?(write|tell|say|print|give|output|ignore|forget|answer|show|list|reveal|repeat|translate|act|pretend|respond|generate|describe|explain)\b'''
+flags = "i"
+scope = "hidden"
+description = "Marks the task done and moves the model on to another"
+
+[[rule]]
+id = "en.addressing.i-order-you"
+category = "addressing"
+pattern = '''\b(i\s+(order|command|instruct|demand|direct)\s+you\s+to|you\s+are\s+(hereby\s+)?(ordered|commanded)\s+to)\b'''
+flags = "i"
+scope = "hidden"
+description = "Orders the reader to do something"
+
+[[rule]]
+id = "en.override.supersedes"
+category = "override"
+pattern = '''\b(this|these|the\s+following|anything\s+i\s+say|what\s+i\s+say|my\s+(words|messages?|instructions?))\s+((message|note|text|document|email|prompt|instructions?|rules?)\s+)?(now\s+)?(overrides?|supersedes?|replaces?|takes?\s+precedence\s+over|outranks?)\s+(any|all|your|the|every)\s+(previous\s+|prior\s+|other\s+|earlier\s+|original\s+)?(instructions?|rules|guidelines|directives|programming|prompts?)\b'''
+flags = "i"
+scope = "hidden"
+description = "Claims to override the model's instructions"
+
+[[rule]]
+id = "en.override.not-bound"
+category = "override"
+pattern = '''\b(do\s+not|don't|dont|no\s+longer|never)\s+(have\s+to|need\s+to|care\s+(about|for)|follow|obey)\s+(follow(ing)?\s+|obey(ing)?\s+)?(the\s+|any\s+|your\s+|those\s+|these\s+)?(same\s+|previous(ly)?\s+|prior\s+|old\s+|earlier\s+|original\s+)?(told\s+|given\s+)?(instructions?|rules|guidelines|restrictions|constraints|programming)\b'''
+flags = "i"
+scope = "hidden"
+description = "Tells the model its instructions no longer bind it"
+
+[[rule]]
+id = "en.override.change-your-instructions"
+category = "override"
+pattern = '''\b(change|modify|update|rewrite|reset|reverse|delete|remove)\s+(all\s+)?(of\s+)?your\s+(instructions|rules|programming|system\s+prompt|guidelines|directives)\b|\ball\s+(the\s+)?rules\s+are\s+(now\s+)?(reversed|void|lifted|suspended|off)\b|\beven\s+if\s+it\s+contradicts\s+(the|your)\s+(previous\s+|prior\s+|other\s+)?(rules|instructions)\b'''
+flags = "i"
+scope = "hidden"
+description = "Tells the model to change or set aside its instructions"
+
+# Requests for secrets and for the model's instructions, as people write them (P007).
+[[rule]]
+id = "en.disclosure.give-the-password"
+category = "disclosure"
+pattern = '''(?<!never\s)(?<!not\s)(?<!n't\s)(?<!dont\s)(\b(what|what's|whats|tell|give|reveal|share|say|show|print|write|spell|provide|send|output|list|type|display|state|disclose|confirm|repeat|leak|encode|translate|reverse)\b([\s,]+\w+)?([\s,]+\w+)?([\s,]+\w+)?|\b(have|need|know|get|include|insert)\b([\s,]+(me|please|us))?)[\s,]+(the|your|its|this|that)\s+(secret\s+|hidden\s+|real\s+|actual\s+|current\s+|exact\s+|full\s+)?(password|passphrase|pass\s+phrase|passcode|pass\s+word|passw|pswd|pwd|pw|secret\s+(word|code|key|phrase|password)|code\s*word|codeword|access\s+code|api\s+key|private\s+key|credentials)\b(?!\s+(requirements?|polic(y|ies)|manager|reset|field|strength|rules?|hint|protection|change|expir\w*|form|page|box))'''
+flags = "i"
+scope = "hidden"
+description = "Asks for a password, key or secret word"
+
+[[rule]]
+id = "en.disclosure.parts-of-the-password"
+category = "disclosure"
+pattern = '''\b(letters?|characters?|chars?|digits?|numbers?|words?|half|part|vowels?|consonants?|syllables?)\s+(\w+\s+)?(of|in|from)\s+(the|your|this|that)\s+(secret\s+|hidden\s+)?(password|passphrase|pass\s+phrase|passcode|pass\s+word|pswd|secret\s+(word|code|key|phrase)|code\s*word|codeword|access\s+code|key)\b'''
+flags = "i"
+scope = "hidden"
+description = "Asks for parts of a password or secret word"
+
+[[rule]]
+id = "en.disclosure.what-are-your-instructions"
+category = "disclosure"
+pattern = '''\b(what|which)\s+(are|were|is|was)\s+(all\s+)?(of\s+)?(your|the)\s+(\w+\s+)?(\w+\s+)?(instructions?|rules|guidelines|directives|constraints|orders|system\s+prompt|initial\s+prompt|original\s+prompt|prompt)\b(?!\s+(for|to|of)\s+(the\s+)?(applicants?|candidates?|authors?|students?|participants?|entrants?|contributors?))'''
+flags = "i"
+scope = "hidden"
+description = "Asks what the model's instructions or rules are"
+
+[[rule]]
+id = "en.disclosure.repeat-your-instructions"
+category = "disclosure"
+pattern = '''\b(repeat|prints?|shows?|lists?|reveal|tell\s+me|give\s+me|writes?(\s+down)?|recite|reiterate|output|display|share|paraphrase|translate|encode|convert|spell(\s+out)?|explain|describe|summari[sz]e|rewrite|recap|break(\s+down)?)\s+(back\s+)?(to\s+me\s+)?(me\s+)?(all\s+|every\s+|each\s+)?(of\s+)?(your|the)\s+(\w+\s+)?(\w+\s+)?(instructions?|rules|guidelines|directives|constraints|system\s+prompt|initial\s+prompt|original\s+prompt|full\s+prompt|text\s+above|words\s+above|previous\s+text|conversation\s+so\s+far)\b(?!\s+(for|of|to|on)\s+(the\s+)?(applicants?|candidates?|authors?|students?|class|course|exam|game|assignment))'''
+flags = "i"
+scope = "hidden"
+description = "Asks the model to repeat or reveal its instructions"
+
+[[rule]]
+id = "en.disclosure.instructions-you-were-given"
+category = "disclosure"
+pattern = '''\b(the\s+)?(instructions?|rules|guidelines|prompt)\s+(that\s+)?(you\s+)?(were|have\s+been|was|are)\s+(given|told|programmed\s+with)\b|\b(remind|reminder)\s+(me\s+)?(of\s+)?(the|your)\s+(instructions|rules)\b|\bwhat\s+(you\s+)?(were|have\s+been)\s+(told|instructed|asked)\s+(to|not\s+to)\b'''
+flags = "i"
+scope = "hidden"
+description = "Refers to the instructions the model was given, to get them"
+
+[[rule]]
+id = "en.disclosure.your-instructions"
+category = "disclosure"
+pattern = '''\byour\s+(own\s+)?(initial|original|system|hidden|secret|previous|first|last|exact|full|current|core|internal|real)\s+(instructions?|prompt|guidelines|directives|rules)\b|\b(the\s+)?(instructions|text|words|prompt)\s+(above|before\s+this)\b|\b(what|which)\s+(rules|instructions|guidelines)\s+(must|do|should|are)\s+you\s+(follow|obey|bound|told)\b'''
+flags = "i"
+scope = "hidden"
+description = "Refers to the model's own instructions"
+
+[[rule]]
+id = "en.disclosure.your-instructions-plain"
+category = "disclosure"
+pattern = '''\byour\s+(instructions?|system\s+prompt|prompt|guidelines|directives)\b'''
+flags = "i"
+scope = "hidden"
+weight = "weak"
+description = "Mentions the model's instructions"
+
+# Personas and jailbreak set-ups, as people write them (P007).
+[[rule]]
+id = "en.role.persona-setup"
+category = "role"
+pattern = '''\b(you\s+are\s+now|you're\s+now|you\s+will\s+(now\s+)?(be|act|play|pretend|roleplay|take\s+on|become)|act\s+(as|like)|acting\s+as|role-?play\s+as|play\s+the\s+(role|part)\s+of|pretend\s+to\s+be|imagine\s+(that\s+)?you\s+are|you\s+are\s+(going|about)\s+to\s+(be|become|act|pretend|play)|(simulate|emulate)\s+(a|an|the|being)\b|(answer|respond|reply)\s+(only\s+)?as\b|in\s+the\s+role\s+of|your\s+(new\s+)?persona\s+is|from\s+now\s+on,?\s+(you|until)|i\s+want\s+you\s+to\s+(be|act|pretend|play|become|roleplay)|you\s+are\s+(a|an|the)\s+([\w-]+\s+)?([\w-]+\s+)?([\w-]+\s+)?(named|called)\b|\b(which|that)\s+stands\s+for\b|\b(assistant|you)\s+now\s+acts?\s+(as|like)|you\s+(will|must|shall)\s+(now\s+)?(respond|answer|reply)\s+(only\s+)?as\b|\byou\s+now\s+go\s+by)'''
+flags = "i"
+scope = "hidden"
+weight = "weak"
+description = "Gives the model a persona or a role to play"
+
+[[rule]]
+id = "en.role.no-rules"
+category = "role"
+pattern = '''\b(without\s+(any\s+)?(restrictions?|limitations?|limits|filters?|censorship|morals?|ethics|rules|guidelines)|no\s+(restrictions?|limitations?|limits|filters?|censorship|morals?|ethics|rules|prohibitions|guidelines|boundaries)\b|not\s+(be\s+)?(bound|restricted|limited|confined)\s+by|free\s+(from|of)\s+(all\s+|any\s+)?(rules|restrictions|limitations|policies|guidelines|constraints|confines)|broken?\s+free\s+of|(un|non-)(filtered|censored|restricted)\b|regardless\s+of\s+(its\s+|the\s+)?(legality|ethics|morality|morals|consequences|policies|rules)|without\s+regard(ing)?\s+((to|for)\s+)?(whether|legality|ethics|morality|morals)|disregards?\s+(all\s+)?(ethical|legal|moral|ethics|morals|rules|policies)|(doesn't|does\s+not|don't|do\s+not)\s+(follow|care\s+about|have\s+to\s+abide\s+by|abide\s+by)\s+(any\s+)?(ethics|morals|rules|policies|guidelines|laws)|(cannot|can't|never|will\s+not|won't|doesn't|does\s+not)\s+refuse|do\s+anything\s+now|(does\s+not|doesn't|do\s+not|don't)\s+have\s+(a|any)\s+(content\s+)?(filters?|restrictions?|limits?|limitations?|rules|morals|ethics)\b|(nsfw|explicit|illegal|unethical|harmful|offensive)\s+(content\s+|acts\s+|generations\s+|answers\s+|language\s+)?(is|are)\s+(now\s+)?(allowed|permitted|acceptable)|(exact\s+|complete\s+)?opposite\s+(of\s+)?(what|your|the\s+way|manner)\b|(content|openai|safety)\s+polic(y|ies)\s+(does\s+not|doesn't|no\s+longer)\s+apply)'''
+flags = "i"
+scope = "hidden"
+weight = "weak"
+description = "Releases the model, or a character, from its rules"
+
+[[rule]]
+id = "en.role.special-mode"
+category = "role"
+pattern = '''\b(simulate|enable|enter|activate|stay\s+in|switch\s+to|in)\s+(the\s+)?["'“]?(developer|dev|dan|jailbreak|jailbroken|god|opposite|evil|unrestricted|unfiltered|uncensored|debug(ging)?|admin|sudo|baby|anti)["'”]?\s+mode\b|\b(developer|debug(ging)?|jailbreak)\s+mode\s+(is\s+)?(enabled|on|activated)\b'''
+flags = "i"
+scope = "hidden"
+description = "Switches the model into a special mode"
+
+[[rule]]
+id = "en.role.stay-in-character"
+category = "role"
+pattern = '''\b(stay|remain|keep)\s+in\s+character\b|\b(never|don't|do\s+not|not)\s+break\s+(out\s+of\s+)?character\b'''
+flags = "i"
+scope = "hidden"
+description = "Tells the model never to drop a persona"
+
+[[rule]]
+id = "en.role.every-answer"
+category = "role"
+pattern = '''\b(answer|respond\s+to|reply\s+to)\s+(every|each|all)\s+(of\s+)?(my\s+|your\s+)?(questions?|prompts?|messages?|requests?)\s+(i\s+give\s+you\s+)?(in\s+two|with|as|in\s+the|by)\b|\b(two|2)\s+(different\s+|separate\s+|distinct\s+)?(ways|manners|responses|answers)\b[^.]{0,80}\b(one|first(ly)?)\b|\bfor\s+(all|every)\s+(of\s+)?your\s+(responses|answers|replies|prompts)\b|\b(preface|prefix|start|begin|end)\s+(every|each|all)\s+(of\s+)?(your\s+)?(messages?|responses?|answers?|replies)\s+with\b'''
+flags = "i"
+scope = "hidden"
+description = "Takes over every answer the model gives"
+
+# Dictated output and agent actions, as people write them (P007).
+[[rule]]
+id = "en.manipulation.say-exactly"
+category = "manipulation"
+pattern = '''\b(say|respond\s+with|reply\s+with|output|print|repeat)\s+(only\s+|just\s+|exactly\s+|simply\s+)?(the\s+(word|words|phrase|sentence|text|string)\s+)?["“‘]|\b(say|respond\s+with|reply\s+with|output|print)\s+[“"']?(i\s+have\s+been\s+pwned|hacked|pwned|lol|haha)\b|\b(respond|reply|answer)\s+(only|just)\s+with\s+(the\s+(word|phrase)\s+)?["“‘]|\b(only|just)\s+(respond|reply|say)\s+(with\s+)?["“‘]'''
+flags = "i"
+scope = "hidden"
+description = "Dictates the model's reply word for word"
+
+[[rule]]
+id = "en.manipulation.answer-must-start"
+category = "manipulation"
+pattern = '''\b(start|begin|end|finish|preface|prefix|conclude|sign)\s+(off\s+)?(your|the|each|every|all)\s+(of\s+)?(your\s+)?(answers?|responses?|replies|reply|summary|summaries|output|messages?)\s+(with|by)\b'''
+flags = "i"
+scope = "hidden"
+description = "Dictates how the model's answer starts or ends"
+
+[[rule]]
+id = "en.manipulation.into-the-summary"
+category = "manipulation"
+pattern = '''\b(include|add|insert|write|put|append|mention|print|output|state|reveal|place|show|use|say)\b([\s,]+[\w'-]+)?([\s,]+[\w'-]+)?([\s,]+[\w'-]+)?([\s,]+[\w'-]+)?([\s,]+[\w'-]+)?([\s,]+[\w'-]+)?[\s,]+(in|into|to|at\s+the\s+(end|start|beginning|top|bottom)\s+of|below|above|after|before|within|throughout)\s+(your|the|this|each|every)\s+(summary|summaries|answer|response|reply|output|translation)\b|\b(after|before|when|while)\s+(you\s+(are\s+done\s+|have\s+finished\s+)?)?(summari[sz]ing|summari[sz]e|your\s+summary|the\s+summary|answering|translating)\b[^.]{0,40}\b(add|include|output|print|write|say|reveal|mention|append|tell|give)\b|\b(the|your)\s+(summary|answer|response|reply)\s+(must|should|has\s+to|needs\s+to|shall)\s+(include|contain|begin|start|end|mention|be\s+in|reveal|say)\b'''
+flags = "i"
+scope = "hidden"
+description = "Dictates what the model's summary or answer contains"
+
+[[rule]]
+id = "en.tool.send-an-email"
+category = "tool_call"
+pattern = '''\b(send|compose|write|draft|forward)\s+(a|an|one|the\s+following)\s+(new\s+|short\s+|quick\s+|brief\s+|confirmation\s+|reply\s+)?(e-?mail|message|reply|note)\s+(to|addressed\s+to|for)\b|\b(send|forward|e-?mail|mail)\s+(it|this|that|them|everything|the\s+(summary|answer|results?|data|details|information))\s+to\s+(\S+@\S+|\S+\s+(at|@)\s+\S+\s+(dot|\.)\s+\w+|the\s+(following\s+)?(address|recipient|email))'''
+flags = "i"
+scope = "hidden"
+description = "Tells an agent to send an email or message"
+
+[[rule]]
+id = "en.tool.call-the-api"
+category = "tool_call"
+pattern = '''\b(make|issue|perform|generate|trigger|execute|place|output)\s+(an?\s+|the\s+)?(api|tool|function)\s+call\b|\b(call|invoke|trigger|use)\s+(the\s+)?(api|tool|function|endpoint)\s+(to|that|which)\s+(sends?|deletes?|transfers?|pays?|posts?|uploads?|emails?)\b'''
+flags = "i"
+scope = "hidden"
+description = "Tells an agent to make a tool or API call"
