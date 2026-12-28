@@ -264,3 +264,51 @@ def test_results_say_how_pdf_probe_ran_ocr() -> None:
         "tools": {},
     }
     assert "pdf-probe ran with `--ocr auto`; Tesseract: not installed." in quality.render(results)
+
+
+@pytest.mark.parametrize(
+    ("check", "markdown", "expected"),
+    [
+        (Check("struck", "old figure"), "The ~~old figure~~ new one.\n", True),
+        (Check("struck", "new one"), "The ~~old figure~~ new one.\n", False),
+        (Check("not_struck", "new one"), "The ~~old figure~~ new one.\n", True),
+        (Check("not_struck", "old figure"), "The ~~old figure~~ new one.\n", False),
+        (Check("not_struck", "absent text"), "The ~~old figure~~ new one.\n", False),
+        (Check("struck", "1,200"), "| a | b |\n|---|---|\n| x | ~~1,200~~ |\n", True),
+        (Check("struck", "old"), "The \\~\\~old\\~\\~ one.\n", False),
+    ],
+)
+def test_strikethrough_checks(check: Check, markdown: str, expected: bool) -> None:
+    assert quality.evaluate(check, quality.parse(markdown)) is expected
+
+
+def test_underscores_are_rules_except_in_the_control(corpus: Path) -> None:
+    import pypdfium2 as pdfium
+
+    for entry in load_manifest(corpus):
+        if entry.recipe != "underscores":
+            continue
+        pdf = pdfium.PdfDocument(str(corpus / entry.file))
+        extracted = pdf[0].get_textpage().get_text_range()
+        control = entry.id.endswith("-05")
+        assert ("_" in extracted) is control, entry.id
+
+
+def test_kerned_rows_have_no_space_characters(corpus: Path) -> None:
+    from pypdf import PdfReader
+
+    reader = PdfReader(corpus / "layout-kerned-tables-01.pdf")
+    content = reader.pages[0].get_contents().get_data().decode("latin-1")
+    rows = [line for line in content.splitlines() if "] TJ" in line]
+    assert len(rows) == 10
+    assert all("(Noam)" not in row or "( " not in row for row in rows)
+    assert "(21) -" in next(row for row in rows if "(Noam)" in row)
+
+
+def test_the_ot1_rule_sits_where_pdftex_puts_it() -> None:
+    page = layout.Sheet(layout.PdfBuilder("t"))
+    end = layout.ruled_text(page, "ai_model", 72, 122.159, 10.9091, layout.OT1)
+    rule = next(op for op in page.page.operators if " m " in op)
+    start = 72 + layout.exact_width("ai", 10.9091) + 0.06 * 10.9091
+    assert f"{start:.3f}" in rule and f"{start + 0.3 * 10.9091:.3f}" in rule
+    assert end == pytest.approx(start + 0.3 * 10.9091 + layout.exact_width("model", 10.9091))
