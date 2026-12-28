@@ -29,7 +29,7 @@ from collections.abc import Sequence
 from pathlib import PurePath
 from typing import TYPE_CHECKING, Any
 
-from pdf_probe.model import Finding, Severity, Tier, to_json
+from pdf_probe.model import Finding, Severity, Tier, Verdict, to_json
 from pdf_probe.policy import describe
 from pdf_probe.text import dump_json
 
@@ -77,7 +77,7 @@ def render(items: Sequence[ReportItem]) -> str:
             rules.setdefault(rule, _rule(rule, finding.title))
             if finding.severity > worst.get(rule, Severity.INFO):
                 worst[rule] = finding.severity
-            results.append(_result(finding, rule, uri, result.sha256, result.verdict.tier))
+            results.append(_result(finding, rule, uri, result.sha256, result.verdict))
         for gap in result.gaps:
             # The reason quotes a parser, which can quote the PDF: data, not message.
             notifications.append(
@@ -156,7 +156,7 @@ def _rule(rule_id: str, title: str) -> dict[str, Any]:
     }
 
 
-def _result(finding: Finding, rule: str, uri: str, sha256: str, tier: Tier) -> dict[str, Any]:
+def _result(finding: Finding, rule: str, uri: str, sha256: str, verdict: Verdict) -> dict[str, Any]:
     properties: dict[str, Any] = {
         "severity": finding.severity.value,
         "detector": finding.detector,
@@ -165,7 +165,8 @@ def _result(finding: Finding, rule: str, uri: str, sha256: str, tier: Tier) -> d
             {"kind": signal.kind.value, "name": signal.name, "detail": signal.detail}
             for signal in finding.signals
         ],
-        "documentVerdict": tier.value,
+        "documentVerdict": verdict.tier.value,
+        "documentIncomplete": verdict.incomplete,
     }
     if finding.page is not None:
         properties["page"] = finding.page
@@ -187,7 +188,10 @@ def _result(finding: Finding, rule: str, uri: str, sha256: str, tier: Tier) -> d
     return {
         "ruleId": rule,
         "level": LEVELS.get(finding.severity, "none"),
-        "message": {"text": f"{describe(finding)}. Document verdict: {tier.value}."},
+        "message": {
+            "text": f"{describe(finding)}. Document verdict: {verdict.tier.value}"
+            f"{', incomplete' if verdict.incomplete else ''}."
+        },
         "locations": [_location(uri)],
         "partialFingerprints": {"pdfProbe/v1": _fingerprint(sha256, rule, anchor)},
         "properties": properties,

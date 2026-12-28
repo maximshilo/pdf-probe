@@ -204,7 +204,7 @@ def test_schema_2_round_trips_omissions_options_and_tokens() -> None:
         stats=ScanStats(content_tokens=12, text_tokens=30),
     )
     data = json.loads(json.dumps(result.to_json()))
-    assert data["schema"] == 2
+    assert data["schema"] == 3
     assert data["omissions"][0]["kind"] == "hidden" and data["options"]["pages"] == "2-"
     assert data["stats"]["content_tokens"] == 12
     assert ScanResult.from_json(data) == result

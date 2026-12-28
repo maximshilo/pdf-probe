@@ -185,6 +185,8 @@ def check(config: ServerConfig, path: str) -> str:
     data = {
         "file": result.file,
         "verdict": result.verdict.tier.value,
+        "incomplete": result.verdict.incomplete,
+        "unread_pages": list(result.verdict.unread_pages),
         "reasons": list(result.verdict.reasons) if expose else _agent_reasons(result),
         "pages": result.pages,
         "findings": [

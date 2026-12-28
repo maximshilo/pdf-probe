@@ -78,7 +78,7 @@ def test_an_ocr_layer_is_kept(tmp_path: Path) -> None:
 
     content = _content(write_pdf(tmp_path / "scan.pdf", draw))
     assert "Recognised from the scan" in content
-    assert content.startswith("> pdf-probe ") and ": clean." in content.splitlines()[0]
+    assert content.startswith("> pdf-probe ") and ": clean" in content.splitlines()[0]
 
 
 @pytest.mark.integration

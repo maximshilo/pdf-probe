@@ -20,8 +20,17 @@ from collections.abc import Mapping, Sequence
 from html import escape
 from typing import TYPE_CHECKING
 
-from pdf_probe.model import Finding, OmissionKind, ScanResult, Severity, SignalKind, Tier
-from pdf_probe.report.markdown_report import WARNING
+from pdf_probe.model import (
+    Finding,
+    OmissionKind,
+    ScanResult,
+    Severity,
+    SignalKind,
+    Tier,
+    Verdict,
+    incomplete_summary,
+)
+from pdf_probe.report.markdown_report import INCOMPLETE_MEANING, WARNING
 from pdf_probe.text import show_invisible, shown_tokens
 
 if TYPE_CHECKING:
@@ -77,6 +86,9 @@ th { font-weight: 600; }
   font-size: .85rem; }
 .tier-clean { color: var(--clean); } .tier-review { color: var(--review); }
 .tier-flagged { color: var(--flagged); } .tier-quarantine { color: var(--quarantine); }
+.tier-incomplete { color: var(--muted); border-style: dashed; }
+.incomplete-note { border-left: 4px dashed var(--muted); padding: .25rem .75rem; }
+.incomplete-note .label { font-weight: 700; }
 .finding { border: 1px solid var(--line); border-left: 4px solid var(--signal); border-radius: 6px;
   padding: .75rem 1rem; margin: 1rem 0; background: var(--soft); }
 .finding h4 { margin: 0 0 .35rem; font-size: 1rem; }
@@ -125,7 +137,7 @@ def render(items: Sequence[ReportItem], images: Images | None = None) -> str:
             "<tbody>",
             *(
                 f'<tr><td><a href="#file-{index}">{_shown(item.path)}</a></td>'
-                f"<td>{_badge(item.result.verdict.tier)}</td>"
+                f"<td>{_badges(item.result.verdict)}</td>"
                 f"<td>{escape(_counts(item.result) or 'none')}</td></tr>"
                 for index, item in enumerate(items)
             ),
@@ -142,8 +154,14 @@ def _file(index: int, item: ReportItem, images: Images) -> list[str]:
     tier = result.verdict.tier
     out = [
         f'<h2 id="file-{index}">{_shown(item.path)}</h2>',
-        f"<p>{_badge(tier)} {escape(_MEANING[tier])}</p>",
+        f"<p>{_badges(result.verdict)} {escape(_MEANING[tier])}</p>",
     ]
+    if result.verdict.incomplete:
+        summary = f"{INCOMPLETE_MEANING} {incomplete_summary(result.verdict)}."
+        out.append(
+            f'<p class="incomplete-note"><span class="label">Incomplete:</span> '
+            f"{escape(summary)}</p>"
+        )
     if result.verdict.reasons:
         out.append(
             "<ul>" + "".join(f"<li>{_shown(r)}</li>" for r in result.verdict.reasons) + "</ul>"
@@ -251,6 +269,13 @@ def _shown(text: str) -> str:
 
 def _badge(tier: Tier) -> str:
     return f'<span class="tier tier-{tier.value}">{tier.value}</span>'
+
+
+def _badges(verdict: Verdict) -> str:
+    incomplete = (
+        ' <span class="tier tier-incomplete">incomplete</span>' if verdict.incomplete else ""
+    )
+    return _badge(verdict.tier) + incomplete
 
 
 def _counts(result: ScanResult) -> str:

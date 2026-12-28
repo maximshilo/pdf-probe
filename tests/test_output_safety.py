@@ -44,6 +44,7 @@ from pdf_probe.api import inspect, scan
 from pdf_probe.cli import main, safe_json
 from pdf_probe.content import spotlight_nonce
 from pdf_probe.model import (
+    UNREAD,
     AnalysisGap,
     ContentOptions,
     Finding,
@@ -89,7 +90,9 @@ _TERMINAL_UNSAFE = re.compile(
 # The only escape codes pdf-probe writes itself: colours, a reset, and
 # clearing the line under a spinner or progress line.
 _OWN_CODES = re.compile(
-    "|".join(re.escape(f"\x1b[{code}m") for code in [*cli._COLOURS.values(), "0", "2"])
+    "|".join(
+        re.escape(f"\x1b[{code}m") for code in [*cli._COLOURS.values(), cli._QUALIFIER, "0", "2"]
+    )
     + r"|\r\x1b\[K"
 )
 
@@ -269,11 +272,31 @@ def result(pdf: Path) -> ScanResult:
         excerpt=f"{HIDDEN} {ALL}",
         decoded=f"{HIDDEN} {ALL}",
     )
+    unread = Finding(
+        "F998",
+        "unread",
+        None,
+        Channel.BODY,
+        Severity.INFO,
+        "Visible content pdf-probe couldn't read",
+        (Signal(SignalKind.RENDER, UNREAD, ALL),),
+        page=1,
+        excerpt=ALL,
+    )
+    gaps = (*real.gaps, AnalysisGap("fonts.page1", f"PdfReadError: {ALL}"))
+    verdict = replace(
+        real.verdict,
+        incomplete=True,
+        unread=1,
+        unread_pages=(1,),
+        gap_steps=tuple(dict.fromkeys(gap.step for gap in gaps)),
+    )
     return replace(
         real,
         file=HOSTILE_NAME,
-        findings=(*real.findings, crafted),
-        gaps=(*real.gaps, AnalysisGap("fonts.page1", f"PdfReadError: {ALL}")),
+        verdict=verdict,
+        findings=(*real.findings, crafted, unread),
+        gaps=gaps,
         omissions=(*real.omissions, Omission(OmissionKind.FURNITURE, "page number", sample=ALL)),
     )
 
@@ -344,7 +367,7 @@ def test_the_summary_is_terminal_safe(result: ScanResult, stream: type[io.String
 def test_the_batch_summary_is_terminal_safe() -> None:
     out = _Terminal()
     shown = cli.for_terminal(HOSTILE_NAME)
-    cli._batch_summary({tier: [shown] for tier in Tier}, 2, out)
+    cli._batch_summary({tier: [shown] for tier in Tier}, {shown}, 2, out)
     assert_terminal_safe(out.getvalue())
 
 
