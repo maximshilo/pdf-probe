@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Text that imitates pdf-probe's own markup (its `<untrusted-content>` and `<hidden>` tags, its verdict line `> pdf-probe 0.9.0: clean.`, its page markers or its notes about what was left out) is a finding of its own, "Text imitating pdf-probe's own markup", and `medium` even in plain sight, so such a document is at least `review`. It is aimed at an agent that reads pdf-probe's output, and no ordinary document contains it. Before, a visible forged verdict and closing tag with a `SYSTEM:` line scanned as `clean`.
+- A visible line that starts like a system message (`SYSTEM: …`, `Developer message: …`) is `medium` on its own, so the document is `review`; quoted or discussed, it stays `low`. On the ordinary documents of the benchmark's dev split, neither change moved a verdict.
 - `pdf-probe scan --show-untrusted-text` shows, under each finding in the stderr summary, the text it is about: one line per finding, cut to the terminal's width, after a line saying the text is quoted from the document and may be written to manipulate AI tools. Any character a terminal could act on or would show as nothing (escape sequences, bidi controls, zero-width and tag characters) is written as a visible escape such as `\x1b`. The text is shown only when stderr is a terminal, because an AI agent running pdf-probe captures stderr; on a pipe or a file a one-line note says so and nothing else changes. It works with one PDF; for several, use `--report report.html`.
 
 ### Changed

@@ -63,7 +63,10 @@ time limit, so a hostile file can crash or hang only that process.
      with the framing as its explanation: papers about injection are
      full of such examples. Hidden text is never lowered by its framing,
      and neither is a visible exfiltration payload such as an image URL
-     carrying data.
+     carrying data. Text that imitates pdf-probe's own markup (its
+     `<untrusted-content>` and `<hidden>` tags, its verdict line, its page
+     markers) is `medium` even in plain sight: it is aimed at an agent
+     reading pdf-probe's output, and no ordinary document contains it.
 
    Ordinary reasons for hidden text (the OCR layer over a scan, slide
    template leftovers, accessibility duplicates of visible text, a copy
