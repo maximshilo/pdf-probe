@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-28
+
 Safe outputs. A document could attack whoever reads pdf-probe's output, not only the agent it was written for: escape sequences from a PDF could reach a terminal through an error note, JSON or a report; the MCP server handed agents the very hidden instructions it removes from the Markdown; text in a PDF could forge the tags that end a spotlighted or hidden region; and a file name could run GitHub workflow commands in the Action's log. Every output now follows a rule for its kind and is tested against a set of attack strings. Agents get no hidden text unless the MCP server's operator opts in with `--dangerously-expose-hidden`, and people can see each finding's text on a terminal with `--show-untrusted-text`. The JSON result stays schema 2; the tags that end `--spotlight` and `--hidden mark` regions change form.
 
 ### Added
@@ -312,7 +314,8 @@ A project-setup release. pdf-probe's behaviour is unchanged.
 
 Initial release.
 
-[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/maximshilo/pdf-probe/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/maximshilo/pdf-probe/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/maximshilo/pdf-probe/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/maximshilo/pdf-probe/compare/v0.7.0...v0.7.1
