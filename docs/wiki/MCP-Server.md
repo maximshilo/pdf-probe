@@ -63,7 +63,9 @@ which pages to ask for next. The verdict always covers the whole file.
   (research mode, below); no tool argument can. `hidden=include` (hidden
   text unmarked) is never offered.
 - **Clean messages.** Errors and refusals name files terminal-safe and
-  cut to 120 characters, since whoever sent a file chose its name.
+  cut to 120 characters, since whoever sent a file chose its name. An
+  analysis gap is given by its step only (`fonts.page3`): its reason
+  quotes a parser, which can quote the PDF.
 - **Bounded answers.** `--max-tokens` (default 20,000) caps every
   `read_pdf` answer; a call can ask for less, not more.
 

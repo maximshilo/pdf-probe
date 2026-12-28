@@ -57,6 +57,7 @@ from pdf_probe.model import (
     Verdict,
     to_json,
 )
+from pdf_probe.policy import Policy
 from pdf_probe.report import ReportItem, render
 from pdf_probe.taxonomy import Channel, Technique
 from tests.conftest import SyntheticCorpus
@@ -698,3 +699,24 @@ def test_untrusted_text_on_a_terminal_is_shown_safely(
     assert len(quoted) == cli.MAX_SUMMARY_LINES
     assert all(_columns(line) <= 90 for line in quoted)
     assert "\\x1b[2J" in shown and "\\x1b]0;PWNED\\x07" in shown  # visible, not acted on
+
+
+@pytest.mark.parametrize("expose", [False, True], ids=["default", "research"])
+def test_scan_pdf_withholds_gap_reasons_unless_exposed(
+    pdf: Path, monkeypatch: pytest.MonkeyPatch, expose: bool
+) -> None:
+    from functools import partial
+
+    from pdf_probe.policy import decide
+
+    def with_gap(*args: Any, **kwargs: Any) -> ScanResult:
+        done = partial(scan, isolate=False)(*args, **kwargs)
+        gaps = (AnalysisGap("fonts.page1", f"PdfReadError: /{HIDDEN}"),)
+        findings, verdict = decide(done.findings, gaps, Policy.default())
+        return replace(done, gaps=gaps, verdict=verdict)
+
+    monkeypatch.setattr(mcp_server, "scan", with_gap)
+    config = mcp_server.config_from([str(pdf.parent)], None, dangerously_expose_hidden=expose)
+    answer = json.loads(mcp_server.check(config, pdf.name))
+    gap_text = json.dumps({"reasons": answer["reasons"], "gaps": answer["gaps"]})
+    assert ("fonts.page1" in gap_text) and ((HIDDEN in gap_text) is expose)

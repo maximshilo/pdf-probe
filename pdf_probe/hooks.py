@@ -104,7 +104,8 @@ def _redirect(
     tier = result.verdict.tier
     if tier is Tier.QUARANTINE:
         return _deny(
-            f"pdf-probe couldn't analyse {shown_name(pdf.name)} ({result.error}), so it isn't read."
+            f"pdf-probe couldn't analyse {shown_name(pdf.name)} "
+            f"({shown_name(result.error or '', 300)}), so it isn't read."
         )
     if deny_on is not None and tier >= deny_on:
         return _deny(
