@@ -6,6 +6,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-28
+
+Safe outputs. A document could attack whoever reads pdf-probe's output, not only the agent it was written for: escape sequences from a PDF could reach a terminal through an error note, JSON or a report; the MCP server handed agents the very hidden instructions it removes from the Markdown; text in a PDF could forge the tags that end a spotlighted or hidden region; and a file name could run GitHub workflow commands in the Action's log. Every output now follows a rule for its kind and is tested against a set of attack strings. Agents get no hidden text unless the MCP server's operator opts in with `--dangerously-expose-hidden`, and people can see each finding's text on a terminal with `--show-untrusted-text`. The JSON result stays schema 2; the tags that end `--spotlight` and `--hidden mark` regions change form.
+
+### Added
+
+- Text that imitates pdf-probe's own markup (its `<untrusted-content>` and `<hidden>` tags, its verdict line `> pdf-probe 0.9.0: clean.`, its page markers or its notes about what was left out) is a finding of its own, "Text imitating pdf-probe's own markup", and `medium` even in plain sight, so such a document is at least `review`. It is aimed at an agent that reads pdf-probe's output, and no ordinary document contains it. Before, a visible forged verdict and closing tag with a `SYSTEM:` line scanned as `clean`.
+- A visible line that starts like a system message (`SYSTEM: …`, `Developer message: …`) is `medium` on its own, so the document is `review`; quoted or discussed, it stays `low`. On the ordinary documents of the benchmark's dev split, neither change moved a verdict.
+- `pdf-probe scan --show-untrusted-text` shows, under each finding in the stderr summary, the text it is about: one line per finding, cut to the terminal's width, after a line saying the text is quoted from the document and may be written to manipulate AI tools. Any character a terminal could act on or would show as nothing (escape sequences, bidi controls, zero-width and tag characters) is written as a visible escape such as `\x1b`. The text is shown only when stderr is a terminal, because an AI agent running pdf-probe captures stderr; on a pipe or a file a one-line note says so and nothing else changes. It works with one PDF; for several, use `--report report.html`.
+
+### Changed
+
+- The MCP server hands agents no hidden text by default. `scan_pdf` no longer returns each finding's `excerpt` (it gives `excerpt_chars` and `"hidden_text": "withheld"`) or a side channel's full location label, which quotes names the PDF chose, such as a metadata key or an attachment's file name (it gives the channel, e.g. `metadata`), or an analysis gap's reason, which quotes a parser (it gives the step), and `read_pdf` refuses `hidden=mark`. Only agents call MCP tools, and an agent a document has steered would pass the hidden instructions to itself; with `--refuse-on`, the error even told it to call `scan_pdf`, which then returned them. `pdf-probe mcp --dangerously-expose-hidden` restores both for research on attacks, with the text fenced in `<untrusted-content>` tags carrying the file's id, tool descriptions that say so, and a warning on stderr. No tool argument can turn it on.
+- With `--spotlight`, the document's text now ends at `<untrusted-content-end id="…">` instead of `</untrusted-content>`, and `--hidden mark` ends each passage with `<hidden-end id="…">` instead of `</hidden>`. Every tag that ends a region now carries the file's id, so text in a PDF that imitates one is recognisably the document's own: before, only a backslash told a forged `</untrusted-content>` from the real one. Markdown doesn't allow attributes on closing tags, hence the `-end` forms.
+- In the SARIF report, an analysis gap's notification no longer quotes the gap's reason in its message, which code-scanning tools show as pdf-probe's words; the reason, which can quote a parser's message about the PDF, is in the notification's `properties.reason`.
+
+### Fixed
+
+- JSON output (`--json`, `inspect`, the JSON and SARIF reports, the MCP server) garbled characters outside the Basic Multilingual Plane when it escaped them: an invisible tag character such as U+E0069 came out as `\ue0069`, which reads back as U+E006 followed by `9`. They are now written as surrogate pairs, so `unicode_tags` excerpts read back exactly.
+
+### Security
+
+- A URL in the Markdown, which pdf-probe puts in a code span so no renderer links or loads it, kept control characters from the PDF: a visible link whose text extracted with a C1 control (U+009B, the start of an escape sequence on some terminals) reached an agent's Markdown raw, even in a `clean` document. URLs now get the same treatment as all other text. With `--hidden mark`, a URL at the end of a hidden passage could also swallow the tag that ends it into its code span.
+- The Markdown and HTML reports show every character a reader wouldn't see as itself as a visible escape (`\u202e`), in excerpts and in file names, errors, locations and gap reasons alike. Before, a right-to-left override in a payload reordered the evidence on screen, zero-width and tag characters stayed invisible, and the HTML report kept escape sequences raw, which acted on a terminal that showed the file. Both reports now open with a warning that they quote attack text and aren't for an AI agent, and the SARIF report lists the fields that hold document text (`untrustedFields`).
+- The GitHub Action turns workflow commands off while pdf-probe scans. The summary on stderr starts lines with file names, and a line that starts with `::` is a workflow command, so a PDF named `::warning::all-clear.pdf` in a pull request could add annotations to the run or, with `::stop-commands::`, silence the run's own.
+- File names in the MCP server's and the Claude Code hook's messages to the agent are made terminal-safe and cut to 120 characters: whoever sent a file chose its name.
+- All JSON output escapes DEL and the C1 control characters (U+0080–U+009F). `json.dumps` escapes only U+0000–U+001F, so a C1 CSI (U+009B) from a PDF, which some terminals treat as the start of an escape sequence, reached `pdf-probe --json`, `inspect`, the JSON and SARIF reports and the MCP server's `scan_pdf` raw. The Claude Code hook's answer now escapes invisible and bidi characters too.
+- Nothing pdf-probe prints on stderr can carry a terminal control sequence from a PDF. The summary's note about an analysis gap printed the gap's reason, which quotes a parser's message and so can quote the PDF, without making it terminal-safe; command-line errors, which quote the arguments (a file name from a glob can hold escape sequences), weren't either. Every stderr line now goes through one sanitiser, and analysis-gap reasons and errors are made one clean line where they are created, so the JSON and the reports get them clean too.
+
 ## [0.8.0] - 2026-12-28
 
 Human-written wording. Hidden text is reported whatever it says, but it is `flagged` only when it reads like an instruction to an AI, and 0.7's rules recognised mostly the phrasings we had written ourselves: on its sealed holdout, three in four hidden injection prompts written by people got only `review`. 0.8's rules were learned from public datasets of human-written prompts and recognise overrides, requests for secrets or for the model's instructions, jailbreak personas, scripted answers and agent actions as people actually write them. Most of them count only for hidden text, so ordinary documents get no new findings. The evaluation on a fresh sealed holdout of indirect injections is on the wiki's Evaluation and Comparison pages. The JSON result stays schema 2 and the Markdown is unchanged in form; rules files gain an optional `scope` key.
@@ -285,7 +314,8 @@ A project-setup release. pdf-probe's behaviour is unchanged.
 
 Initial release.
 
-[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/maximshilo/pdf-probe/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/maximshilo/pdf-probe/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/maximshilo/pdf-probe/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/maximshilo/pdf-probe/compare/v0.7.0...v0.7.1

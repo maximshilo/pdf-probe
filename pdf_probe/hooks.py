@@ -39,6 +39,7 @@ from typing import Any
 
 from pdf_probe.api import Limits, scan
 from pdf_probe.model import ContentOptions, ScanResult, Severity, Tier, page_ranges
+from pdf_probe.text import dump_json, exception_reason, shown_name
 
 EVENT = "PreToolUse"
 _UNSAFE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
@@ -69,7 +70,7 @@ def claude_code(
     try:
         return _redirect(payload, tool_input, pdf, deny_on, timeout)
     except Exception as exc:  # fail closed: a broken hook must not let the PDF through
-        return _deny(f"pdf-probe couldn't check {pdf.name} ({type(exc).__name__}: {exc}).")
+        return _deny(f"pdf-probe couldn't check {shown_name(pdf.name)} ({exception_reason(exc)}).")
 
 
 def _is_pdf(path: Path) -> bool:
@@ -102,10 +103,13 @@ def _redirect(
     )
     tier = result.verdict.tier
     if tier is Tier.QUARANTINE:
-        return _deny(f"pdf-probe couldn't analyse {pdf.name} ({result.error}), so it isn't read.")
+        return _deny(
+            f"pdf-probe couldn't analyse {shown_name(pdf.name)} "
+            f"({shown_name(result.error or '', 300)}), so it isn't read."
+        )
     if deny_on is not None and tier >= deny_on:
         return _deny(
-            f"pdf-probe blocked reading {pdf.name}: its verdict is {tier.value}. "
+            f"pdf-probe blocked reading {shown_name(pdf.name)}: its verdict is {tier.value}. "
             f"{_summary(result)} Ask the user before working with this document."
         )
     markdown = _write(payload, result)
@@ -113,8 +117,8 @@ def _redirect(
     updated["file_path"] = str(markdown)
     removed = sum(1 for f in result.findings if f.severity >= Severity.LOW and f.span_ids)
     note = (
-        f"pdf-probe read {pdf.name} for you (verdict: {tier.value}). You are reading its "
-        f"Markdown, {markdown}, which holds only the text a person sees on its pages"
+        f"pdf-probe read {shown_name(pdf.name)} for you (verdict: {tier.value}). You are "
+        f"reading its Markdown, {markdown}, which holds only the text a person sees on its pages"
         + (
             f"; {removed} hidden passage{' was' if removed == 1 else 's were'} removed"
             if removed
@@ -127,7 +131,9 @@ def _redirect(
         "hookSpecificOutput": {
             "hookEventName": EVENT,
             "permissionDecision": "allow" if inside else "ask",
-            "permissionDecisionReason": f"pdf-probe: reading {pdf.name} as sanitised Markdown",
+            "permissionDecisionReason": (
+                f"pdf-probe: reading {shown_name(pdf.name)} as sanitised Markdown"
+            ),
             "updatedInput": updated,
             "additionalContext": note,
         }
@@ -186,4 +192,4 @@ def run_claude_code(stdin: str, *, deny_on: Tier | None, timeout: float) -> tupl
     if not isinstance(payload, dict):
         return 2, "", "pdf-probe hook: the hook input isn't a JSON object; blocking the call"
     answer = claude_code(payload, deny_on=deny_on, timeout=timeout)
-    return 0, json.dumps(answer, ensure_ascii=False) if answer else "", ""
+    return 0, dump_json(answer) if answer else "", ""

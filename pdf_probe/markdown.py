@@ -70,10 +70,11 @@ def escape_line_start(text: str) -> str:
 # A URL, `mailto:`/`javascript:`/`data:` reference or `www.` host, without
 # the punctuation that usually ends a sentence after it. Linear: no nested
 # quantifiers. Pipes and backticks end it (they would break a table or the
-# code span).
+# code span), and so do the noncharacters that mark hidden passages while
+# the content is laid out (`content._Labels`): a URL must never swallow one.
 _URL = re.compile(
     r"(?:(?:https?|ftp|file)://|mailto:|javascript:|data:|www\.)"
-    r"[^\s<>\"'`|]*[^\s<>\"'`|.,;:!?)\]}]",
+    r"[^\s<>\"'`|\ufdd0-\ufdef]*[^\s<>\"'`|.,;:!?)\]}\ufdd0-\ufdef]",
     re.IGNORECASE,
 )
 
@@ -94,7 +95,8 @@ def escape_inline_links(text: str) -> str:
             url += ")"
             end += 1
         out.append(_escape_line(text[position : match.start()]))
-        out.append(f"`{url}`")
+        # A code span shows its text as it is, so controls must go here too.
+        out.append(f"`{neutralise_controls(url)}`")
         position = end
     out.append(_escape_line(text[position:]))
     return "".join(out)

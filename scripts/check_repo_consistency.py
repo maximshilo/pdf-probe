@@ -322,6 +322,31 @@ def check_readme_links(repo: Repo) -> list[str]:
     ]
 
 
+_OPTION_PAGES = ("README.md", "docs/wiki/Usage.md", "docs/wiki/MCP-Server.md")
+_DEFINED_FLAG = re.compile(r'add_argument\(\s*(?:"-\w",\s*)?"(--[\w-]+)"')
+
+
+@check(
+    "cli-flags", "every flag in the options tables of the README and wiki is one the CLI defines"
+)
+def check_cli_flags(repo: Repo) -> list[str]:
+    defined = set(_DEFINED_FLAG.findall(repo.text("pdf_probe/cli.py")))
+    problems = []
+    for page in _OPTION_PAGES:
+        if not repo.path(page).exists():
+            continue
+        for line in repo.text(page).splitlines():
+            if not line.startswith("| `-"):
+                continue
+            first_cell = line.split("|")[1]
+            for flag in re.findall(r"(--[\w-]+)", first_cell):
+                if flag not in defined and flag != "--help":
+                    problems.append(
+                        f"{page} documents {flag}, which pdf_probe/cli.py doesn't define"
+                    )
+    return problems
+
+
 # `none` labels benign benchmark entries; findings never carry it.
 _UNREPORTED_TECHNIQUES = {"none"}
 

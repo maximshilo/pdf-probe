@@ -32,7 +32,7 @@ from pdf_probe.model import (
     Page,
     StructureInfo,
 )
-from pdf_probe.text import without_surrogates
+from pdf_probe.text import exception_reason, without_surrogates
 
 
 def load(
@@ -85,7 +85,7 @@ def load_structure(
     try:
         reader = _open_reader(path, password)
     except Exception as exc:
-        reason = f"pypdf couldn't read the document structure ({_reason(exc)})"
+        reason = f"pypdf couldn't read the document structure ({exception_reason(exc)})"
         gaps.append(AnalysisGap("structure", reason))
     else:
         channels, channel_gaps = extract_channels(reader)
@@ -96,14 +96,14 @@ def load_structure(
         try:
             hidden_layers = _hidden_layers(reader)
         except Exception as exc:
-            gaps.append(AnalysisGap("layers", _reason(exc)))
+            gaps.append(AnalysisGap("layers", exception_reason(exc)))
         fonts, font_gaps = check_fonts(reader)
         gaps += font_gaps
         try:
             structure, structure_gaps = analyse_structure(path, reader)
             gaps += structure_gaps
         except Exception as exc:
-            gaps.append(AnalysisGap("structure", _reason(exc)))
+            gaps.append(AnalysisGap("structure", exception_reason(exc)))
 
     document = Document(
         pages=pages,
@@ -140,7 +140,9 @@ def _with_pypdf_text(
         pypdf_pages = len(reader.pages)
     except Exception as exc:
         # pypdf can't read the page tree (a loop, no root): no second reading.
-        return pages, [AnalysisGap("pypdf_text", f"pypdf couldn't read the pages: {_reason(exc)}")]
+        return pages, [
+            AnalysisGap("pypdf_text", f"pypdf couldn't read the pages: {exception_reason(exc)}")
+        ]
     if pypdf_pages != len(pages):
         gaps.append(
             AnalysisGap(
@@ -166,7 +168,7 @@ def _with_pypdf_text(
             try:
                 text = reader.pages[index].extract_text() or ""
             except Exception as exc:
-                gaps.append(AnalysisGap(f"pypdf_text.page{page.number}", _reason(exc)))
+                gaps.append(AnalysisGap(f"pypdf_text.page{page.number}", exception_reason(exc)))
         text = without_surrogates(text.replace("\r\n", "\n").replace("\r", "\n"))
         updated.append(_replace_text(page, text))
     return tuple(updated), gaps
@@ -202,8 +204,3 @@ def _hidden_layers(reader: PdfReader) -> tuple[str, ...]:
             if name and name not in names:
                 names.append(name)
     return tuple(names)
-
-
-def _reason(exc: Exception) -> str:
-    message = " ".join(str(exc).split())
-    return f"{type(exc).__name__}: {message}" if message else type(exc).__name__

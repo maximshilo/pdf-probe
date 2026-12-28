@@ -32,6 +32,7 @@ from PIL import Image, ImageChops, ImageDraw
 
 from pdf_probe.extract.spans import MAX_FORM_DEPTH, open_pdf
 from pdf_probe.model import AnalysisGap, BBox, Page, Span
+from pdf_probe.text import exception_reason
 
 # A pixel counts as changed when its gray value moves by more than this
 # (out of 255): enough to ignore anti-aliasing noise from re-rendering.
@@ -140,10 +141,7 @@ def render_evidence(
             try:
                 inks.update(_page_inks(pdf, page, options))
             except Exception as exc:
-                message = " ".join(str(exc).split())
-                gaps.append(
-                    AnalysisGap(f"render.page{page.number}", f"{type(exc).__name__}: {message}")
-                )
+                gaps.append(AnalysisGap(f"render.page{page.number}", exception_reason(exc)))
                 continue
             rendered.append(page.number)
     finally:

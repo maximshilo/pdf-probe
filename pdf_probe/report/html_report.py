@@ -4,18 +4,25 @@ No script, no external resource of any kind: a Content-Security-Policy
 meta tag forbids both (images are `data:` URIs), styles are inline, and
 the page follows the system's light or dark theme. Every string from the
 PDF or the file system is HTML-escaped, so a document can't add markup,
-links or script to the report. Colours come from `docs/brand/BRAND.md`;
-text keeps at least 4.5:1 contrast, and Signal amber marks findings.
+links or script to the report, and every character a reader wouldn't
+see as itself (controls, bidi and invisible characters) is shown as an
+escape such as `\\u202e`, marked and named on hover (D-045): raw, it
+could reorder the evidence or act on a terminal that shows the file.
+Colours come from `docs/brand/BRAND.md`; text keeps at least 4.5:1
+contrast, and Signal amber marks findings.
 """
 
 from __future__ import annotations
 
 import base64
+import unicodedata
 from collections.abc import Mapping, Sequence
 from html import escape
 from typing import TYPE_CHECKING
 
 from pdf_probe.model import Finding, OmissionKind, ScanResult, Severity, SignalKind, Tier
+from pdf_probe.report.markdown_report import WARNING
+from pdf_probe.text import show_invisible, shown_tokens
 
 if TYPE_CHECKING:
     from pdf_probe.report import ReportItem
@@ -83,6 +90,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--paper);
   font: .9rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 ul { padding-left: 1.25rem; }
 code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.esc { color: var(--review); border-bottom: 1px dotted currentColor;
+  font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.warning { border-left: 4px solid var(--signal); padding: .25rem .75rem; }
 """
 
 
@@ -100,12 +110,13 @@ def render(items: Sequence[ReportItem], images: Images | None = None) -> str:
         f'<meta http-equiv="Content-Security-Policy" content="{CSP}">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         '<meta name="referrer" content="no-referrer">',
-        f"<title>pdf-probe report: {escape(title)}</title>",
+        f"<title>pdf-probe report: {escape(show_invisible(title))}</title>",
         f"<style>{STYLE}</style>",
         "</head>",
         "<body>",
         "<h1>pdf-probe report</h1>",
         f'<p class="meta">pdf-probe {escape(__version__)} · {len(items)} {noun}</p>',
+        f'<p class="warning">{escape(WARNING)}</p>',
     ]
     if len(items) > 1:
         parts += [
@@ -113,7 +124,7 @@ def render(items: Sequence[ReportItem], images: Images | None = None) -> str:
             "<thead><tr><th>File</th><th>Verdict</th><th>Findings</th></tr></thead>",
             "<tbody>",
             *(
-                f'<tr><td><a href="#file-{index}">{escape(item.path)}</a></td>'
+                f'<tr><td><a href="#file-{index}">{_shown(item.path)}</a></td>'
                 f"<td>{_badge(item.result.verdict.tier)}</td>"
                 f"<td>{escape(_counts(item.result) or 'none')}</td></tr>"
                 for index, item in enumerate(items)
@@ -130,15 +141,15 @@ def _file(index: int, item: ReportItem, images: Images) -> list[str]:
     result = item.result
     tier = result.verdict.tier
     out = [
-        f'<h2 id="file-{index}">{escape(item.path)}</h2>',
+        f'<h2 id="file-{index}">{_shown(item.path)}</h2>',
         f"<p>{_badge(tier)} {escape(_MEANING[tier])}</p>",
     ]
     if result.verdict.reasons:
         out.append(
-            "<ul>" + "".join(f"<li>{escape(r)}</li>" for r in result.verdict.reasons) + "</ul>"
+            "<ul>" + "".join(f"<li>{_shown(r)}</li>" for r in result.verdict.reasons) + "</ul>"
         )
     if result.error:
-        out.append(f"<p>Could not analyse: {escape(result.error)}</p>")
+        out.append(f"<p>Could not analyse: {_shown(result.error)}</p>")
     out += [
         "<table><thead><tr><th>Pages</th><th>Profile</th><th>SHA-256</th>"
         "<th>Markdown tokens</th><th>Plain-text tokens</th></tr></thead><tbody>",
@@ -158,7 +169,7 @@ def _file(index: int, item: ReportItem, images: Images) -> list[str]:
         ]
     if result.gaps:
         out.append("<h3>Analysis gaps</h3><ul>")
-        out += [f"<li>{escape(gap.step)}: {escape(gap.reason)}</li>" for gap in result.gaps]
+        out += [f"<li>{_shown(gap.step)}: {_shown(gap.reason)}</li>" for gap in result.gaps]
         out.append("</ul>")
     omitted = _omissions(result)
     if omitted:
@@ -172,14 +183,14 @@ def _finding(path: str, finding: Finding, image: bytes | None) -> str:
     )
     signals = "".join(
         f"<li>{escape(_KINDS[s.kind])}: <code>{escape(s.name)}</code>"
-        + (f", {escape(s.detail)}" if s.detail else "")
+        + (f", {_shown(s.detail)}" if s.detail else "")
         + "</li>"
         for s in finding.signals
     )
     text = [
         f"<h4>{escape(finding.id)} · {escape(finding.severity.value)} · "
         f"{escape(finding.title)}</h4>",
-        f'<p class="muted">{escape(where)}</p>',
+        f'<p class="muted">{_shown(where)}</p>',
         f"<ul>{signals}</ul>" if signals else "",
     ]
     if finding.explanation:
@@ -187,10 +198,10 @@ def _finding(path: str, finding: Finding, image: bytes | None) -> str:
     if finding.excerpt:
         text.append(
             '<p class="muted">The text concerned (from the document; untrusted):</p>'
-            f"<pre>{escape(finding.excerpt)}</pre>"
+            f"<pre>{_shown(finding.excerpt)}</pre>"
         )
     if finding.decoded:
-        text.append(f'<p class="muted">Decoded:</p><pre>{escape(finding.decoded)}</pre>')
+        text.append(f'<p class="muted">Decoded:</p><pre>{_shown(finding.decoded)}</pre>')
     figure = ""
     if image is not None:
         hidden = finding.span_ids and finding.severity >= Severity.LOW
@@ -201,8 +212,9 @@ def _finding(path: str, finding: Finding, image: bytes | None) -> str:
             else "The page around the finding; the box marks it."
         )
         data = base64.b64encode(image).decode("ascii")
+        alt = escape(show_invisible(where))
         figure = (
-            f'<figure><img src="data:image/png;base64,{data}" alt="Crop of {escape(where)} '
+            f'<figure><img src="data:image/png;base64,{data}" alt="Crop of {alt} '
             f'around finding {escape(finding.id)}">'
             f"<figcaption>{escape(caption)}</figcaption></figure>"
         )
@@ -220,6 +232,20 @@ def _omissions(result: ScanResult) -> list[str]:
             counts.items(), key=lambda kv: (kv[0][0].value, kv[0][1])
         )
     ]
+
+
+def _shown(text: str) -> str:
+    """PDF or file-system text as HTML: escaped, with every character a reader
+    wouldn't see as itself shown as a marked escape named on hover."""
+    out = []
+    for token, _, char in shown_tokens(text, keep="\n\t"):
+        if char is None:
+            out.append(escape(token))
+        else:
+            name = unicodedata.name(char, "")
+            label = f"U+{ord(char):04X} {name}".strip()
+            out.append(f'<span class="esc" title="{escape(label)}">{escape(token)}</span>')
+    return "".join(out)
 
 
 def _badge(tier: Tier) -> str:

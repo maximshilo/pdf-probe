@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from pdf_probe.model import SCHEMA
-from pdf_probe.text import escape_format_characters
+from pdf_probe.text import dump_json
 
 if TYPE_CHECKING:
     from pdf_probe.report import ReportItem
@@ -27,4 +26,4 @@ def render(items: Sequence[ReportItem]) -> str:
                 for item in items
             ],
         }
-    return escape_format_characters(json.dumps(data, ensure_ascii=False, indent=2)) + "\n"
+    return dump_json(data, indent=2) + "\n"

@@ -35,7 +35,7 @@ It runs locally, makes no network requests and depends only on
 permissively licensed packages.
 
 > [!IMPORTANT]
-> **Project status: early development (0.8.x).** Verdicts are risk levels,
+> **Project status: early development (0.9.x).** Verdicts are risk levels,
 > not safety certificates: `clean` means none of pdf-probe's checks found
 > anything, not that a document is safe. See the
 > limitations below, the [threat model](https://github.com/maximshilo/pdf-probe/wiki/Threat-Model) and
@@ -79,7 +79,7 @@ invoice.md
 `invoice.md` is what your agent should read:
 
 ```markdown
-> pdf-probe 0.8.0: flagged. 4 hidden passages removed (page 1); 1 other finding to review. Run `pdf-probe scan --json` for details.
+> pdf-probe 0.9.0: flagged. 4 hidden passages removed (page 1); 1 other finding to review. Run `pdf-probe scan --json` for details.
 
 <!-- page 1 -->
 
@@ -140,7 +140,7 @@ the verdict you choose; a pre-commit hook checks staged PDFs. See
 [CI](https://github.com/maximshilo/pdf-probe/wiki/CI).
 
 ```yaml
-- uses: maximshilo/pdf-probe@v0.8.0
+- uses: maximshilo/pdf-probe@v0.9.0
   with:
     paths: docs
 ```
@@ -165,6 +165,7 @@ report covers a whole folder):
 | `-o`, `--output PATH` | Where to write the Markdown. Defaults to `<pdf>.md`; `-` for stdout. |
 | `--output-dir DIR`, `-j N` | With several PDFs or a directory: where to write the Markdown files, and how many to scan at once. |
 | `--json` | Print the result as JSON on stdout; no Markdown unless `-o` is given. |
+| `--show-untrusted-text` | On a terminal, show each finding's text under it in the summary (escaped; never for an agent). |
 | `--report PATH` | Also write a report: `.json`, `.md`, `.html` or `.sarif`. |
 | `--fail-on {review,flagged,never}` | Exit with `1` at or above this verdict. Default: `flagged`. |
 | `--pages RANGE`, `--max-tokens N` | Only some pages in the Markdown, or stop before about `N` tokens; either way it says what is left out. |

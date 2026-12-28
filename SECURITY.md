@@ -11,8 +11,8 @@ fixes.
 
 | Version | Supported |
 |---------|-----------|
-| 0.8.x   | ✅        |
-| < 0.8   | ❌        |
+| 0.9.x   | ✅        |
+| < 0.9   | ❌        |
 
 This covers the PyPI package and, from 0.7.2, the container image
 `ghcr.io/maximshilo/pdf-probe`. Its Debian base (Tesseract and the
@@ -95,6 +95,11 @@ Please include:
   triggered by a crafted PDF
 - **report forgery:** content from a PDF altering the structure of
   pdf-probe's report, e.g. creating fake headings, findings or verdicts
+- **output injection:** content from a PDF, or its file name, acting on
+  whoever reads pdf-probe's output: escape sequences reaching a terminal,
+  hidden text reaching an agent through the Markdown, the MCP server or
+  the hook (outside the operator's research mode), a forged tag pdf-probe
+  would write, or a workflow command in a CI log
 - verdict manipulation through a *bug* in pdf-probe, causing a malicious PDF
   to be reported as clean
 - resource exhaustion that bypasses pdf-probe's time or size limits

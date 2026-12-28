@@ -29,6 +29,7 @@ from pdf_probe.ocr import Access
 from pdf_probe.ocr_pages import OcrPage
 from pdf_probe.render import RenderEvidence
 from pdf_probe.semantic import RuleSet
+from pdf_probe.text import exception_reason
 
 PROFILES = ("fast", "standard", "thorough")
 ALL_PROFILES = frozenset(PROFILES)
@@ -106,7 +107,7 @@ def run_all(
         try:
             findings.extend(detector.detect(document, context))
         except Exception as exc:
-            gaps.append(AnalysisGap(f"detector.{detector.name}", _reason(exc)))
+            gaps.append(AnalysisGap(f"detector.{detector.name}", exception_reason(exc)))
     for detector in active:
         refine = getattr(detector, "refine", None)
         if refine is None:
@@ -114,13 +115,8 @@ def run_all(
         try:
             findings = list(refine(findings, document, context))
         except Exception as exc:
-            gaps.append(AnalysisGap(f"detector.{detector.name}.refine", _reason(exc)))
+            gaps.append(AnalysisGap(f"detector.{detector.name}.refine", exception_reason(exc)))
     return number(findings), gaps
-
-
-def _reason(exc: Exception) -> str:
-    message = " ".join(str(exc).split())
-    return f"{type(exc).__name__}: {message}" if message else type(exc).__name__
 
 
 def number(findings: Iterable[Finding]) -> list[Finding]:

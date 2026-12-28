@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -155,7 +156,8 @@ def test_sarif_has_what_code_scanning_requires() -> None:
     assert len(result["partialFingerprints"]["pdfProbe/v1"]) == 64
     assert result["properties"]["page"] == 1 and result["properties"]["excerpt"] == HOSTILE
     notifications = run["invocations"][0]["toolExecutionNotifications"]
-    assert notifications[0]["message"]["text"] == "render: # budget | exhausted"
+    assert notifications[0]["message"]["text"].startswith("Analysis gap in render:")
+    assert notifications[0]["properties"] == {"step": "render", "reason": "# budget | exhausted"}
 
 
 def test_sarif_messages_hold_no_pdf_text_and_fingerprints_are_stable() -> None:
@@ -258,3 +260,45 @@ def test_page_crops_isolated_and_in_process_agree(tmp_path: Path) -> None:
     isolated, local = page_crops(pdf, regions), page_crops(pdf, regions, isolate=False)
     assert isolated == local and all(image.startswith(b"\x89PNG") for image in isolated.values())
     assert page_crops(pdf, [Region("x", 99, regions[0].bbox)]) == {}
+
+
+def test_reports_show_invisible_characters_as_named_escapes() -> None:
+    excerpt = "approve\u202e this \u200b\U000e0041 now\x1b"
+    item = ReportItem("a\u202eb.pdf", _result(excerpt=excerpt))
+    markdown = render([item], "r.md")
+    assert "approve\\u202e this \\u200b\\U000e0041 now\\x1b" in markdown
+    assert "a\\\\u202eb.pdf" in markdown  # the file name too (Markdown-escaped backslash)
+    html = render([item], "r.html")
+    assert '<span class="esc" title="U+202E RIGHT-TO-LEFT OVERRIDE">\\u202e</span>' in html
+    assert '<span class="esc" title="U+E0041 TAG LATIN CAPITAL LETTER A">\\U000e0041</span>' in html
+    assert "\u202e" not in markdown + html and "\x1b" not in markdown + html
+
+
+def test_reports_open_with_a_warning_and_sarif_names_untrusted_fields() -> None:
+    from pdf_probe.report.markdown_report import WARNING
+
+    item = ReportItem("doc.pdf", _result())
+    assert WARNING in render([item], "r.md").split("## ")[0]
+    assert "manipulate AI tools" in render([item], "r.html").split("<h2")[0]
+    sarif = json.loads(render([item], "r.sarif"))
+    assert "excerpt" in sarif["runs"][0]["properties"]["untrustedFields"]
+
+
+def test_the_escape_style_has_accessible_contrast() -> None:
+    from pdf_probe.report.html_report import STYLE
+
+    # .esc uses --review on --paper (inside <pre>) in both themes.
+    light, dark = STYLE.split("@media (prefers-color-scheme: dark)")
+    for theme in (light, dark):
+        colours = dict(re.findall(r"--(\w+): (#[0-9A-Fa-f]{6})", theme))
+        assert _contrast(colours["review"], colours["paper"]) >= 4.5
+
+
+def _contrast(a: str, b: str) -> float:
+    def luminance(colour: str) -> float:
+        channels = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    high, low = sorted((luminance(a), luminance(b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)

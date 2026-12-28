@@ -54,12 +54,34 @@ These hold by design and are tested.
   left out of the Markdown (or wrapped in `<hidden>` tags with
   `--hidden mark`), whatever it says. Tests check that no hidden payload
   in the synthetic attack corpus reaches the content.
-- **PDF text stays data.** Text from the PDF can't create structure in
-  the Markdown, the reports, the JSON or the terminal: Markdown and HTML
-  syntax is escaped, links are inert code spans by default, invisible and
-  control characters are removed or escaped, and everything pdf-probe
-  says about a document (the verdict header, finding titles, reasons) is
-  written by pdf-probe, never copied from it.
+- **PDF text stays data, in every output.** Whoever reads pdf-probe's
+  output (a terminal, an agent, a CI log, a person) can't be attacked
+  through it by the document. Everything pdf-probe says about a document
+  (the verdict header, finding titles, reasons) is written by pdf-probe,
+  never copied from it. Text that does come from the PDF or its file name
+  follows a rule for each kind of output:
+  - **Terminal:** no escape sequence, control character, bidi control
+    or line separator reaches it. With `--show-untrusted-text`, each
+    finding's text is shown with every such character as a visible
+    escape, and only on a terminal.
+  - **Agent Markdown:** Markdown and HTML syntax is escaped, links are
+    inert code spans by default, and invisible and control characters
+    are removed. The tags pdf-probe writes (`--spotlight`,
+    `--hidden mark`) carry an id derived from the file's hash, so a
+    document can't forge the end of one.
+  - **Agent tools:** the MCP server and the Claude Code hook hand agents
+    no hidden text unless the server's operator opts in.
+  - **JSON and SARIF:** every control and invisible character is
+    escaped; SARIF messages hold only pdf-probe's words.
+  - **Reports:** structure is escaped, invisible characters are shown as
+    escapes, and each report warns that it quotes the document.
+  - **CI log:** the GitHub Action turns workflow commands off while it
+    scans.
+
+  `tests/test_output_safety.py` checks every output against a set of
+  attack strings (escape sequences, bidi and invisible characters, forged
+  pdf-probe markup, workflow commands, Markdown and HTML), by every route
+  a document has: page text, metadata, file names and parser messages.
 - **Isolation and limits.** Each file is analysed in a separate process
   with a time limit (120 s by default), a size limit (256 MiB), a page
   limit (5,000) and, on Linux, a memory limit (2 GiB). Its answer is
@@ -75,8 +97,10 @@ These hold by design and are tested.
   analysis process sends: a hijacked analysis can change what the
   pictures show, but can't add anything else to the copy.
 - **Integrations fail closed too.** The MCP server reads only the
-  directories you allow, refuses to hand over hidden text unmarked, and
-  returns an error instead of content for a file it can't analyse. The
+  directories you allow, hands agents no hidden text (no finding's text,
+  no `hidden=mark`) unless the person running it starts it with
+  `--dangerously-expose-hidden`, and returns an error instead of content
+  for a file it can't analyse. The
   Claude Code hook blocks the read when it can't check a PDF.
 
 ## What it doesn't guarantee
@@ -118,7 +142,7 @@ These hold by design and are tested.
   Spanish, French, Italian and Portuguese have basic rules (not extended
   in 0.8). In other languages only the hidden-text checks apply: a hidden
   non-English instruction gets `review`, not `flagged`, until language
-  packs arrive (planned for 0.9).
+  packs arrive (planned for 0.10).
 - **A compromised analysis process.** A PDF that exploits pdfium or pypdf
   could run code in the analysis process, which has your user's
   permissions (pdf-probe doesn't use an operating-system sandbox), and
@@ -138,7 +162,13 @@ These hold by design and are tested.
   Code's Read tool; elsewhere, give the agent the MCP server or the
   Markdown and keep the PDFs out of its reach.
 - **Spotlighting is a mitigation.** `--spotlight` marks the document's
-  text as data for the model; models may still follow it.
+  text as data for the model; models may still follow it. The ids make a
+  forged tag recognisable, not ignorable.
+- **Reports quote attacks.** The `.md`, `.html`, `.json` and `.sarif`
+  reports, `--json`, `--hidden mark`/`include` and the MCP server's
+  research mode contain the hidden text, labelled as the document's.
+  They are for people and for tools you control: an agent given one gets
+  the injection along with it.
 
 ## Using it well
 

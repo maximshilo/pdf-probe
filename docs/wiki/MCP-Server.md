@@ -36,8 +36,8 @@ With `uvx`, use `"command": "uvx"` and
 
 | Tool | Arguments | Returns |
 |------|-----------|---------|
-| `read_pdf` | `path`; optional `pages` (`"3"`, `"3-5"`, `"1,4-6"`, `"7-"`), `max_tokens`, `hidden` (`exclude` or `mark`) | The document as Markdown with only what a person would see, starting with pdf-probe's verdict line. Hidden passages are removed (`exclude`, the default) or kept in `<hidden>` tags (`mark`). |
-| `scan_pdf` | `path` | The verdict, reasons, findings (what was hidden, where, how, with an excerpt) and token counts, as JSON. No content. |
+| `read_pdf` | `path`; optional `pages` (`"3"`, `"3-5"`, `"1,4-6"`, `"7-"`), `max_tokens`, `hidden` (`exclude` or `mark`) | The document as Markdown with only what a person would see, starting with pdf-probe's verdict line. Hidden passages are removed. `hidden=mark` is refused unless the server runs in research mode (below). |
+| `scan_pdf` | `path` | The verdict, reasons, findings (what was hidden, where, how, and how many characters) and token counts, as JSON, with `"hidden_text": "withheld"`. No content, and no text of the findings: a side channel's location is only its kind (`metadata`, `attachment`), since its full label quotes names the PDF chose. |
 
 A relative `path` is taken inside the first `--allow-dir`. Long documents
 are cut at a block boundary under `max_tokens`, and the last line says
@@ -56,8 +56,16 @@ which pages to ask for next. The verdict always covers the whole file.
   reason, never content. `--refuse-on review` or `--refuse-on flagged`
   withholds the content at or above that verdict too; the agent can still
   call `scan_pdf` to see why.
-- **No forensic mode.** `hidden=include` (hidden text unmarked) is not
-  offered: it would hand the agent exactly what pdf-probe keeps from it.
+- **No hidden text for agents.** `scan_pdf` withholds what each finding's
+  text says, and `read_pdf` refuses `hidden=mark`: an agent that a
+  document has already steered would hand the hidden instructions straight
+  to itself. Only the person who starts the server can change that
+  (research mode, below); no tool argument can. `hidden=include` (hidden
+  text unmarked) is never offered.
+- **Clean messages.** Errors and refusals name files terminal-safe and
+  cut to 120 characters, since whoever sent a file chose its name. An
+  analysis gap is given by its step only (`fonts.page3`): its reason
+  quotes a parser, which can quote the PDF.
 - **Bounded answers.** `--max-tokens` (default 20,000) caps every
   `read_pdf` answer; a call can ask for less, not more.
 
@@ -70,3 +78,24 @@ which pages to ask for next. The verdict always covers the whole file.
 | `--max-tokens N` | The largest `read_pdf` answer, in estimated tokens (default 20,000). |
 | `--profile {fast,standard,thorough}` | The scan profile (default `standard`). |
 | `--timeout SECONDS` | Give up on a file after this long (default 120). |
+| `--dangerously-expose-hidden` | Research mode: hand hidden attack text to the agent (see below). |
+
+## Research mode
+
+Studying attacks with an agent is a real use: classifying payloads,
+writing detection rules, triaging a corpus. For it, start the server with
+`--dangerously-expose-hidden`. Then:
+
+- `scan_pdf` includes each finding's text (`excerpt`, `decoded`), and
+  says `"hidden_text": "included"`;
+- `read_pdf` accepts `hidden=mark`, and wraps the content in
+  `<untrusted-content id="…">` tags;
+- every piece of hidden text is between `<untrusted-content id="…">` and
+  `<untrusted-content-end id="…">`, with an id the document can't know;
+- the tool descriptions tell the agent it will receive attack text, and
+  the server prints a warning on stderr when it starts.
+
+This text was written to manipulate AI tools, and labelling it doesn't
+guarantee a model won't follow it. Give an agent in research mode no
+other tools (no shell, no email, no file writes), and don't use it on
+documents whose instructions could do harm if obeyed.

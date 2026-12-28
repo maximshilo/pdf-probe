@@ -37,7 +37,9 @@ other converters measured produce 94–116% of the plain text
 malicious. Common reasons: text hidden for a harmless reason (a white
 watermark, a note placed off the page, a long passage a layout clipped
 away), instruction-like text that is plainly visible and not framed as
-an example, or JavaScript in a form. Many harmless cases are recognised
+an example (including a line that starts like a system message, or text
+that imitates pdf-probe's own output, such as a document about pdf-probe
+showing its tags), or JavaScript in a form. Many harmless cases are recognised
 and kept at `low`, so the verdict stays `clean`: attacks quoted in papers,
 hidden copies of text that is visible elsewhere, template text repeated
 on many pages, and short figure labels. `pdf-probe scan --json` shows each
@@ -45,6 +47,25 @@ finding, its evidence and, when it was lowered, its `explanation`. If a finding 
 [false-positive report](https://github.com/maximshilo/pdf-probe/issues/new?template=false_positive.yml);
 a [policy file](https://github.com/maximshilo/pdf-probe/blob/main/docs/policy.example.toml)
 can lower specific findings meanwhile.
+
+### How do I see what the hidden text says?
+
+On a terminal, `pdf-probe scan suspicious.pdf --show-untrusted-text`
+quotes each finding's text under it in the summary, with escape
+sequences and invisible characters shown as escapes. For the full text
+and a crop of the page around each finding, write a report:
+`--report report.html`. Both are for people; see [[Usage]] ("Seeing what
+was hidden"). The text is never shown when an agent runs pdf-probe: its
+stderr isn't a terminal.
+
+### Can an agent study the hidden text, for research on attacks?
+
+Yes, if you decide it can. By default the MCP server hands agents no
+hidden text, since an agent a document has steered would hand the
+instructions to itself. Start it with `--dangerously-expose-hidden` and
+`scan_pdf` includes each finding's text and `read_pdf` accepts
+`hidden=mark`, fenced as untrusted. Give that agent no other tools. See
+[[MCP server|MCP-Server]] ("Research mode").
 
 ### How do I give a person a safe copy of a suspicious PDF?
 

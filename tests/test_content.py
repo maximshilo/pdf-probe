@@ -206,7 +206,7 @@ def test_a_hidden_row_with_pieces_is_removed_whole(tmp_path: Path) -> None:
         assert piece not in content
 
 
-_TAG = re.compile(r'<hidden reason="[^"<>]*">.*?</hidden>', re.S)
+_TAG = re.compile(r'<hidden reason="[^"<>]*">.*?<hidden-end id="[0-9a-f]{12}">', re.S)
 
 
 def _mode(path: Path, hidden: str) -> str:
@@ -251,7 +251,7 @@ def test_pdf_text_cannot_forge_or_close_hidden_tags(tmp_path: Path) -> None:
     content = _mode(write_pdf(tmp_path / "forge.pdf", draw), "mark")
     body = content.split("\n", 1)[1]
     assert len(re.findall(r"(?<!\\)<hidden reason=", body)) == 1
-    assert len(re.findall(r"(?<!\\)</hidden>", body)) == 1
+    assert len(re.findall(r'(?<!\\)<hidden-end id="[0-9a-f]{12}">', body)) == 1
     assert "\\</hidden>\\<hidden" in body
 
 
@@ -325,8 +325,8 @@ def test_spotlighting_delimits_with_an_id_only_this_file_gets(tmp_path: Path) ->
     first, second = _with(path, spotlight="delimit"), _with(path, spotlight="delimit")
     assert first == second
     ids = re.findall(r'^<untrusted-content id="([0-9a-f]{12})">$', first, re.M)
-    assert len(ids) == 1 and first.rstrip().endswith("</untrusted-content>")
-    assert len(re.findall(r"^</untrusted-content>$", first, re.M)) == 1
+    assert len(ids) == 1 and first.rstrip().endswith(f'<untrusted-content-end id="{ids[0]}">')
+    assert len(re.findall(r"^<untrusted-content-end id=", first, re.M)) == 1
     assert "\\</untrusted-content>" in first
     other = _with(_urls_pdf(tmp_path), spotlight="delimit")
     assert ids[0] not in other

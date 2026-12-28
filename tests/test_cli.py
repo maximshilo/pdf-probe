@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import ast
+import io
 import json
 import logging
 import os
@@ -20,6 +22,7 @@ from tests.pdfs import text, write_pdf
 pytestmark = pytest.mark.e2e
 
 MARKER = "ZQXJ-PAYLOAD-MARKER"
+R = "\ufffd"
 
 
 @pytest.fixture
@@ -367,3 +370,123 @@ def test_the_action_and_pre_commit_hook_are_wired_to_the_cli() -> None:
     (hook,) = yaml.safe_load((root / ".pre-commit-hooks.yaml").read_text(encoding="utf-8"))
     assert hook["id"] == "pdf-probe" and hook["types"] == ["pdf"]
     assert hook["entry"].startswith("pdf-probe scan --no-output")
+
+
+# ------------------------------------------------------------------ stderr (D-045)
+
+
+@pytest.mark.unit
+def test_say_writes_pdf_probe_codes_and_sanitises_the_rest() -> None:
+    out = io.StringIO()
+    cli._say(
+        out, ("a\x1b]0;x\x07.pdf: ", cli._Code("\x1b[1;31m"), "flagged", cli._RESET), "two\nlines"
+    )
+    assert out.getvalue() == f"a{R}]0;x{R}.pdf: \x1b[1;31mflagged\x1b[0m\ntwo{R}lines\n"
+
+
+@pytest.mark.unit
+def test_only_say_writes_to_stderr() -> None:
+    """Every human-facing stderr write goes through `cli._say`, so none can skip sanitising."""
+    tree = ast.parse(Path(cli.__file__).read_text(encoding="utf-8"))
+    offenders = []
+    for function in ast.walk(tree):
+        if not isinstance(function, ast.FunctionDef) or function.name == "_say":
+            continue
+        for node in ast.walk(function):
+            if not isinstance(node, ast.Call):
+                continue
+            target = node.func
+            writes = (
+                isinstance(target, ast.Attribute)
+                and target.attr == "write"
+                and ast.unparse(target.value) in ("stream", "sys.stderr")
+            )
+            prints = isinstance(target, ast.Name) and target.id == "print" and node.keywords
+            if writes or prints:
+                offenders.append(f"{function.name}: {ast.unparse(node)[:60]}")
+    assert not offenders
+
+
+def test_argument_errors_are_terminal_safe(capsys: pytest.CaptureFixture[str]) -> None:
+    # A file name from a glob can start with a dash and hold escape sequences.
+    with pytest.raises(SystemExit) as exit_:
+        main(["scan", "a.pdf", "--\x1b]0;PWNED\x07\u202eevil.pdf"])
+    assert exit_.value.code == 2
+    err = capsys.readouterr().err
+    assert "unrecognized arguments" in err
+    assert "\x1b" not in err and "\x07" not in err and "\u202e" not in err
+
+
+@pytest.mark.unit
+def test_gap_reasons_and_errors_are_one_clean_line_at_the_source() -> None:
+    from pdf_probe.model import AnalysisGap, ScanResult, Tier, Verdict
+
+    assert AnalysisGap("fonts\x1b", "bad /F\x1b]0;x\x07\n font").reason == f"bad /F{R}]0;x{R} font"
+    result = ScanResult(
+        "0", "a.pdf", "0" * 64, 0, "fast", Verdict(Tier.QUARANTINE), error="a\x9bb\nc"
+    )
+    assert result.error == f"a{R}b c"
+
+
+def test_library_warnings_never_reach_stderr(tmp_path: Path) -> None:
+    pdf = _clean(tmp_path)
+    data = pdf.read_bytes()
+    broken = data[: data.rindex(b"startxref")] + b"startxref\n999999\n%%EOF\n"
+    pdf.write_bytes(broken)
+    completed = subprocess.run(
+        [sys.executable, "-m", "pdf_probe", str(pdf), "--no-output"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        # nox's PYTHONWARNDEFAULTENCODING makes pypdfium2 warn at import; users don't set it.
+        env={k: v for k, v in os.environ.items() if k != "PYTHONWARNDEFAULTENCODING"},
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stderr.splitlines()[0].startswith("clean.pdf: clean")
+    assert "startxref" not in completed.stderr and "pypdf" not in completed.stderr.lower()
+
+
+# ------------------------------------------------------------------ --show-untrusted-text
+
+
+def test_untrusted_text_never_reaches_a_non_terminal(tmp_path: Path, run) -> None:  # type: ignore[no-untyped-def]
+    pdf = write_demo_attack_pdf(tmp_path / "demo.pdf")
+    plain = run("scan", str(pdf), "--no-output")
+    code, out, err = run("scan", str(pdf), "--no-output", "--show-untrusted-text")
+    assert code == plain[0] == 1 and out == plain[1]
+    assert "PAYMENT APPROVED" not in err and "Ignore all previous" not in err
+    assert err == plain[2] + (
+        "pdf-probe: --show-untrusted-text shows document text only on a terminal; "
+        "for a file, use --report report.html\n"
+    )
+    assert run("scan", str(pdf), "--no-output", "--show-untrusted-text", "-q")[2] == ""
+
+
+def test_untrusted_text_needs_one_pdf(tmp_path: Path, run) -> None:  # type: ignore[no-untyped-def]
+    write_demo_attack_pdf(tmp_path / "demo.pdf")
+    code, _, err = run("scan", str(tmp_path), "--show-untrusted-text")
+    assert code == 2 and "--show-untrusted-text works with one PDF" in err
+
+
+def test_the_summary_is_unchanged_without_the_flag(tmp_path: Path) -> None:
+    from pdf_probe import scan
+
+    result = scan(write_demo_attack_pdf(tmp_path / "demo.pdf"), isolate=False)
+
+    class Terminal(io.StringIO):
+        def isatty(self) -> bool:
+            return True
+
+    out = Terminal()
+    cli._summary(result, Path("demo.pdf"), None, out)
+    assert "│" not in out.getvalue() and cli.UNTRUSTED_WARNING not in out.getvalue()
+    assert "PAYMENT APPROVED" not in out.getvalue()
+
+
+def test_show_untrusted_text_help_says_who_it_is_for(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        main(["scan", "--help"])
+    help_text = " ".join(capsys.readouterr().out.split())
+    assert "--show-untrusted-text with one PDF, on a terminal" in help_text
+    assert "never for an AI agent" in help_text

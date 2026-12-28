@@ -29,6 +29,7 @@ from pdf_probe.extract.pdfobjects import (
     get,
 )
 from pdf_probe.model import ActiveItem, AnalysisGap
+from pdf_probe.text import exception_reason
 
 MAX_DETAIL = 500
 MAX_SCRIPT_BYTES = 256 * 1024
@@ -60,8 +61,7 @@ def extract_active(reader: PdfReader) -> tuple[list[ActiveItem], list[AnalysisGa
         except LimitReached as exc:
             gaps.append(AnalysisGap(f"active.{step}", f"stopped after {exc}"))
         except Exception as exc:
-            message = " ".join(str(exc).split())
-            gaps.append(AnalysisGap(f"active.{step}", f"{type(exc).__name__}: {message}"))
+            gaps.append(AnalysisGap(f"active.{step}", exception_reason(exc)))
     return items, gaps
 
 
