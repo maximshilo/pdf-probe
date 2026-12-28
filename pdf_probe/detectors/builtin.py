@@ -2,7 +2,16 @@
 
 from importlib import import_module
 
-MODULES = ("visibility", "unicode", "glyphs", "channels", "structure", "semantic", "glyph_ocr")
+MODULES = (
+    "visibility",
+    "unicode",
+    "glyphs",
+    "channels",
+    "structure",
+    "unread",
+    "semantic",
+    "glyph_ocr",
+)
 
 for _module in MODULES:
     import_module(f"pdf_probe.detectors.{_module}")

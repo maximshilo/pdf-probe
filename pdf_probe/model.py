@@ -254,6 +254,24 @@ class Span:
 
 
 @dataclass(frozen=True, slots=True)
+class PathShape:
+    """How a vector path is built and painted: enough to tell a letter drawn
+    as a shape from a rule, a box or a tick (D-050)."""
+
+    segments: int
+    """Segments read, at most `extract.spans.MAX_SEGMENTS`."""
+    curves: bool
+    """Any Bézier segment."""
+    diagonals: bool
+    """Any straight segment that is neither horizontal nor vertical on the page."""
+    stroked: bool
+    filled: bool
+    stroke: Color | None = None
+    closed: bool = False
+    """The path ends where it started, or closes itself (a box, a letter's outline)."""
+
+
+@dataclass(frozen=True, slots=True)
 class PageObject:
     """A painted non-text object (image, vector path, shading, form)."""
 
@@ -263,6 +281,8 @@ class PageObject:
     fill: Color | None
     opaque: bool
     clip: BBox | None = None
+    shape: PathShape | None = None
+    """For paths: their segments and paint (None past a page's cap)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -275,6 +295,9 @@ class Page:
     objects: tuple[PageObject, ...]
     pypdf_text: str = ""
     """The page's text as pypdf extracts it; keeps characters pdfium drops."""
+    unshaped_paths: int = 0
+    """Paths past the cap whose shapes weren't read (drawn text isn't looked
+    for among them: an analysis gap)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -418,6 +441,10 @@ read (text drawn as shapes, handwriting, an annotation's drawing): `info`,
 marked in the Markdown, and it makes the verdict incomplete (D-048)."""
 
 
+UNREAD_PAGE = "a page of pictures or drawings with no text of its own"
+"""The `unread` signal's detail for a whole page (marked at its top)."""
+
+
 def is_unread(finding: Finding) -> bool:
     """Whether `finding` is about visible content pdf-probe couldn't read."""
     return any(signal.name == UNREAD for signal in finding.signals)
@@ -489,6 +516,10 @@ class OmissionKind(StrEnum):
 
     INVISIBLE_CHARACTERS = "invisible_characters"
     """Invisible format characters stripped from the text."""
+
+    UNREAD = "unread"
+    """Visible content pdf-probe couldn't read (drawn text, handwriting, a page
+    of pictures), marked where it is (D-048)."""
 
 
 @dataclass(frozen=True, slots=True)

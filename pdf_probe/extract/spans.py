@@ -31,7 +31,7 @@ import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 
 from pdf_probe.errors import DecryptionError, PdfProbeError
-from pdf_probe.model import BBox, Color, Page, PageObject, Piece, Span
+from pdf_probe.model import BBox, Color, Page, PageObject, PathShape, Piece, Span
 
 # Font descriptor flags (PDF 32000-1, table 123).
 _FIXED_PITCH = 1
@@ -65,6 +65,14 @@ SKEW_ITALIC = 0.15
 ROTATION_SNAP = 2.0
 # Form XObjects nest; deeper nesting than this is either a bug or an attack.
 MAX_FORM_DEPTH = 16
+# Drawn-text detection (D-050) reads each path's segments; past this many
+# paths on a page (scatter plots, maps) their shapes aren't read.
+MAX_SHAPED_PATHS = 20_000
+# ...nor more than this many segments of one path.
+MAX_SEGMENTS = 64
+# A straight segment is diagonal when its shorter extent is more than this
+# share of its longer one (about 11 degrees off the axes).
+DIAGONAL = 0.2
 # pdfium's error code for a missing or wrong password (FPDF_ERR_PASSWORD).
 _ERR_PASSWORD = 4
 
@@ -121,6 +129,7 @@ def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
         objects: list[PageObject] = []
         handles: list[pdfium.PdfObject] = []
         textless: list[tuple[pdfium.PdfObject, Matrix]] = []
+        paths = 0
         for z, (obj, to_page) in enumerate(_walk(page)):
             if obj.type == pdfium_c.FPDF_PAGEOBJ_TEXT:
                 span = _span(obj, to_page, textpage, number, f"p{number}-s{len(spans):04d}", z)
@@ -132,7 +141,9 @@ def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
                 else:
                     textless.append((obj, to_page))
             elif obj.type in _OBJECT_KINDS:
-                objects.append(_page_object(obj, to_page, z))
+                if obj.type == pdfium_c.FPDF_PAGEOBJ_PATH:
+                    paths += 1
+                objects.append(_page_object(obj, to_page, z, shaped=paths <= MAX_SHAPED_PATHS))
         if textless:
             spans = _redrawn(pdf, page, spans, handles, textless)
         rules = _horizontal_rules(objects)
@@ -153,6 +164,7 @@ def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
             rotation=page.get_rotation(),
             spans=tuple(spans),
             objects=tuple(objects),
+            unshaped_paths=max(0, paths - MAX_SHAPED_PATHS),
         )
     finally:
         textpage.close()
@@ -499,7 +511,9 @@ def _object_of(textpage: object, index: int) -> int | None:
     return ctypes.cast(obj, ctypes.c_void_p).value if obj else None
 
 
-def _page_object(obj: pdfium.PdfObject, to_page: Matrix, z: int) -> PageObject:
+def _page_object(
+    obj: pdfium.PdfObject, to_page: Matrix, z: int, *, shaped: bool = True
+) -> PageObject:
     handle = obj.raw
     kind = _OBJECT_KINDS[obj.type]
     transparent = bool(pdfium_c.FPDFPageObj_HasTransparency(handle))
@@ -519,6 +533,48 @@ def _page_object(obj: pdfium.PdfObject, to_page: Matrix, z: int) -> PageObject:
         fill=fill,
         opaque=opaque,
         clip=_clip(handle, to_page),
+        shape=_shape(handle, to_page) if kind == "path" and shaped else None,
+    )
+
+
+def _shape(handle: object, to_page: Matrix) -> PathShape:
+    """The path's segments (up to `MAX_SEGMENTS`) and paint, in page space."""
+    fill_mode, stroke = ctypes.c_int(), ctypes.c_int()
+    drawn = bool(pdfium_c.FPDFPath_GetDrawMode(handle, fill_mode, stroke))
+    filled, stroked = drawn and bool(fill_mode.value), drawn and bool(stroke.value)
+    matrix = multiply(_full_matrix(handle), to_page)
+    count = min(max(pdfium_c.FPDFPath_CountSegments(handle), 0), MAX_SEGMENTS)
+    curves = diagonals = closed = False
+    first: tuple[float, float] | None = None
+    previous: tuple[float, float] | None = None
+    x, y = ctypes.c_float(), ctypes.c_float()
+    a, b, c, d, e, f = matrix
+    for index in range(count):
+        segment = pdfium_c.FPDFPath_GetPathSegment(handle, index)
+        if not segment or not pdfium_c.FPDFPathSegment_GetPoint(segment, x, y):
+            continue
+        point = (a * x.value + c * y.value + e, b * x.value + d * y.value + f)
+        kind = pdfium_c.FPDFPathSegment_GetType(segment)
+        first = first or point
+        closed = closed or bool(pdfium_c.FPDFPathSegment_GetClose(segment))
+        if kind == pdfium_c.FPDF_SEGMENT_BEZIERTO:
+            curves = True
+        elif kind == pdfium_c.FPDF_SEGMENT_LINETO and previous is not None:
+            dx, dy = abs(point[0] - previous[0]), abs(point[1] - previous[1])
+            diagonals = diagonals or min(dx, dy) > DIAGONAL * max(dx, dy) > 0
+        previous = point
+    if first is not None and previous is not None and count > 2:
+        closed = closed or (
+            abs(first[0] - previous[0]) < 0.01 and abs(first[1] - previous[1]) < 0.01
+        )
+    return PathShape(
+        segments=count,
+        curves=curves,
+        diagonals=diagonals,
+        stroked=stroked,
+        filled=filled,
+        stroke=_color(pdfium_c.FPDFPageObj_GetStrokeColor, handle) if stroked else None,
+        closed=closed,
     )
 
 

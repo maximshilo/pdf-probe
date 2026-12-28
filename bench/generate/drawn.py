@@ -5,8 +5,9 @@ design tool's "convert text to outlines", tick labels a plotting library
 drew as paths, a pen's strokes saved by a note-taking app. Extraction
 finds nothing there, while a person reads it. The human-only corpus
 (`bench/generate/human_only.py`) and the tests draw such text with this
-small built-in alphabet: polylines in a 0.6 x 1 em box, drawn as strokes,
-as filled outlines, or as jittered "handwriting".
+small built-in alphabet: polylines in a 0.6 x 1 em design box, stretched to
+Helvetica's proportional advance widths, drawn as strokes, as filled
+outlines, or as jittered "handwriting".
 """
 
 from __future__ import annotations
@@ -18,74 +19,134 @@ from collections.abc import Sequence
 Stroke = Sequence[tuple[float, float]]
 
 # Each glyph is a list of polylines in a box 0.6 wide and 1 high (baseline 0).
+# Round letters have chamfered corners, as a stroke font approximates
+# curves; no letter is drawn as a plain rectangle.
+_O = [
+    (0.15, 0),
+    (0.45, 0),
+    (0.6, 0.2),
+    (0.6, 0.8),
+    (0.45, 1),
+    (0.15, 1),
+    (0, 0.8),
+    (0, 0.2),
+    (0.15, 0),
+]
 ALPHABET: dict[str, list[list[tuple[float, float]]]] = {
     "A": [[(0, 0), (0.3, 1), (0.6, 0)], [(0.12, 0.4), (0.48, 0.4)]],
     "B": [
         [(0, 0), (0, 1), (0.45, 1), (0.55, 0.88), (0.55, 0.62), (0.45, 0.5), (0, 0.5)],
         [(0.45, 0.5), (0.6, 0.38), (0.6, 0.12), (0.45, 0), (0, 0)],
     ],
-    "C": [[(0.6, 1), (0, 1), (0, 0), (0.6, 0)]],
+    "C": [
+        [(0.6, 0.85), (0.45, 1), (0.15, 1), (0, 0.8), (0, 0.2), (0.15, 0), (0.45, 0), (0.6, 0.15)]
+    ],
     "D": [[(0, 0), (0, 1), (0.4, 1), (0.6, 0.7), (0.6, 0.3), (0.4, 0), (0, 0)]],
     "E": [[(0.6, 1), (0, 1), (0, 0), (0.6, 0)], [(0, 0.5), (0.45, 0.5)]],
     "F": [[(0.6, 1), (0, 1), (0, 0)], [(0, 0.5), (0.45, 0.5)]],
-    "G": [[(0.6, 1), (0, 1), (0, 0), (0.6, 0), (0.6, 0.45), (0.3, 0.45)]],
+    "G": [
+        [(0.6, 0.85), (0.45, 1), (0.15, 1), (0, 0.8), (0, 0.2), (0.15, 0), (0.45, 0)]
+        + [(0.6, 0.15), (0.6, 0.45), (0.3, 0.45)]
+    ],
     "H": [[(0, 0), (0, 1)], [(0.6, 0), (0.6, 1)], [(0, 0.5), (0.6, 0.5)]],
     "I": [[(0.3, 0), (0.3, 1)], [(0.1, 1), (0.5, 1)], [(0.1, 0), (0.5, 0)]],
-    "J": [[(0.6, 1), (0.6, 0), (0, 0), (0, 0.3)]],
+    "J": [[(0.6, 1), (0.6, 0.15), (0.45, 0), (0.15, 0), (0, 0.15), (0, 0.3)]],
     "K": [[(0, 0), (0, 1)], [(0.6, 1), (0, 0.45), (0.6, 0)]],
     "L": [[(0, 1), (0, 0), (0.6, 0)]],
     "M": [[(0, 0), (0, 1), (0.3, 0.5), (0.6, 1), (0.6, 0)]],
     "N": [[(0, 0), (0, 1), (0.6, 0), (0.6, 1)]],
-    "O": [[(0, 0), (0, 1), (0.6, 1), (0.6, 0), (0, 0)]],
-    "P": [[(0, 0), (0, 1), (0.6, 1), (0.6, 0.5), (0, 0.5)]],
-    "Q": [[(0, 0), (0, 1), (0.6, 1), (0.6, 0), (0, 0)], [(0.35, 0.25), (0.65, -0.1)]],
-    "R": [[(0, 0), (0, 1), (0.6, 1), (0.6, 0.5), (0, 0.5), (0.6, 0)]],
-    "S": [[(0.6, 1), (0, 1), (0, 0.5), (0.6, 0.5), (0.6, 0), (0, 0)]],
+    "O": [_O],
+    "P": [[(0, 0), (0, 1), (0.5, 1), (0.6, 0.9), (0.6, 0.6), (0.5, 0.5), (0, 0.5)]],
+    "Q": [_O, [(0.35, 0.25), (0.65, -0.1)]],
+    "R": [[(0, 0), (0, 1), (0.5, 1), (0.6, 0.9), (0.6, 0.6), (0.5, 0.5), (0, 0.5), (0.6, 0)]],
+    "S": [
+        [(0.6, 0.85), (0.45, 1), (0.15, 1), (0, 0.85), (0, 0.65), (0.15, 0.5), (0.45, 0.5)]
+        + [(0.6, 0.35), (0.6, 0.15), (0.45, 0), (0.15, 0), (0, 0.15)]
+    ],
     "T": [[(0, 1), (0.6, 1)], [(0.3, 1), (0.3, 0)]],
-    "U": [[(0, 1), (0, 0), (0.6, 0), (0.6, 1)]],
+    "U": [[(0, 1), (0, 0.2), (0.15, 0), (0.45, 0), (0.6, 0.2), (0.6, 1)]],
     "V": [[(0, 1), (0.3, 0), (0.6, 1)]],
     "W": [[(0, 1), (0.15, 0), (0.3, 0.6), (0.45, 0), (0.6, 1)]],
     "X": [[(0, 0), (0.6, 1)], [(0, 1), (0.6, 0)]],
     "Y": [[(0, 1), (0.3, 0.5), (0.6, 1)], [(0.3, 0.5), (0.3, 0)]],
     "Z": [[(0, 1), (0.6, 1), (0, 0), (0.6, 0)]],
-    "0": [[(0, 0), (0, 1), (0.6, 1), (0.6, 0), (0, 0)], [(0.6, 1), (0, 0)]],
+    "0": [_O, [(0.55, 0.9), (0.05, 0.1)]],
     "1": [[(0.15, 0.8), (0.35, 1), (0.35, 0)], [(0.1, 0), (0.6, 0)]],
-    "2": [[(0, 1), (0.6, 1), (0.6, 0.5), (0, 0.5), (0, 0), (0.6, 0)]],
-    "3": [[(0, 1), (0.6, 1), (0.6, 0), (0, 0)], [(0.15, 0.5), (0.6, 0.5)]],
-    "4": [[(0, 1), (0, 0.5), (0.6, 0.5)], [(0.45, 1), (0.45, 0)]],
-    "5": [[(0.6, 1), (0, 1), (0, 0.5), (0.6, 0.5), (0.6, 0), (0, 0)]],
-    "6": [[(0.6, 1), (0, 1), (0, 0), (0.6, 0), (0.6, 0.5), (0, 0.5)]],
+    "2": [[(0, 0.85), (0.15, 1), (0.45, 1), (0.6, 0.85), (0.6, 0.6), (0, 0), (0.6, 0)]],
+    "3": [
+        [(0, 0.85), (0.15, 1), (0.45, 1), (0.6, 0.85), (0.6, 0.65), (0.45, 0.5), (0.2, 0.5)],
+        [(0.45, 0.5), (0.6, 0.35), (0.6, 0.15), (0.45, 0), (0.15, 0), (0, 0.15)],
+    ],
+    "4": [[(0.45, 0), (0.45, 1), (0, 0.35), (0.6, 0.35)]],
+    "5": [[(0.6, 1), (0, 1), (0, 0.55), (0.45, 0.55), (0.6, 0.4), (0.6, 0.15), (0.45, 0), (0, 0)]],
+    "6": [
+        [(0.55, 1), (0.15, 1), (0, 0.8), (0, 0.15), (0.15, 0), (0.45, 0), (0.6, 0.15)]
+        + [(0.6, 0.4), (0.45, 0.55), (0, 0.55)]
+    ],
     "7": [[(0, 1), (0.6, 1), (0.2, 0)]],
-    "8": [[(0, 0), (0, 1), (0.6, 1), (0.6, 0), (0, 0)], [(0, 0.5), (0.6, 0.5)]],
-    "9": [[(0.6, 0.5), (0, 0.5), (0, 1), (0.6, 1), (0.6, 0), (0, 0)]],
+    "8": [
+        [(0.15, 0.5), (0, 0.65), (0, 0.85), (0.15, 1), (0.45, 1), (0.6, 0.85), (0.6, 0.65)]
+        + [(0.45, 0.5), (0.15, 0.5), (0, 0.35), (0, 0.15), (0.15, 0), (0.45, 0), (0.6, 0.15)]
+        + [(0.6, 0.35), (0.45, 0.5)]
+    ],
+    "9": [
+        [(0.6, 0.45), (0.15, 0.45), (0, 0.6), (0, 0.85), (0.15, 1), (0.45, 1), (0.6, 0.85)]
+        + [(0.6, 0.15), (0.45, 0), (0.05, 0)]
+    ],
     ":": [[(0.3, 0.15), (0.3, 0.25)], [(0.3, 0.6), (0.3, 0.7)]],
     ".": [[(0.3, 0), (0.3, 0.08)]],
     ",": [[(0.32, 0.1), (0.25, -0.15)]],
     "-": [[(0.1, 0.45), (0.5, 0.45)]],
     "!": [[(0.3, 1), (0.3, 0.3)], [(0.3, 0.08), (0.3, 0)]],
     "?": [
-        [(0, 0.8), (0, 1), (0.6, 1), (0.6, 0.55), (0.3, 0.4), (0.3, 0.25)],
+        [(0, 0.8), (0.15, 1), (0.45, 1), (0.6, 0.85), (0.6, 0.6), (0.3, 0.4), (0.3, 0.25)],
         [(0.3, 0.08), (0.3, 0)],
     ],
     "/": [[(0, 0), (0.6, 1)]],
     "%": [[(0, 0), (0.6, 1)], [(0.05, 0.85), (0.15, 0.85)], [(0.45, 0.15), (0.55, 0.15)]],
 }
-ADVANCE = 0.85
-"""Advance per character, in ems (the glyph box is 0.6 wide)."""
+# Advance widths in thousandths of an em, from Helvetica's capitals and
+# figures, so drawn words are proportional like real outlined text.
+_ADVANCES = dict(
+    zip(
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:.,-!?/% ",
+        [667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833]
+        + [722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611]
+        + [556] * 10
+        + [278, 278, 278, 333, 278, 556, 278, 889, 278],
+        strict=True,
+    )
+)
+SIDE_BEARING = 0.12
+"""Ems of space a glyph leaves on each side within its advance."""
+
+
+def advance(char: str) -> float:
+    """The advance of `char` (upper-cased), in ems."""
+    return _ADVANCES.get(char.upper(), 600) / 1000
 
 
 def width(text: str, size: float) -> float:
     """How wide `text` is when drawn at `size`."""
-    return len(text) * size * ADVANCE
+    return sum(advance(char) for char in text) * size
+
+
+def _glyph(char: str, left: float, y: float, size: float) -> list[list[tuple[float, float]]]:
+    """`char`'s polylines, its 0.6 em design box stretched to its advance."""
+    stretch = max(advance(char) - 2 * SIDE_BEARING, 0.05) / 0.6
+    return [
+        [(left + (SIDE_BEARING + a * stretch) * size, y + b * size) for a, b in line]
+        for line in ALPHABET.get(char.upper(), [])
+    ]
 
 
 def strokes(text: str, x: float, y: float, size: float) -> list[list[tuple[float, float]]]:
     """The polylines that draw `text` (upper-cased) with its baseline at `y`."""
     lines: list[list[tuple[float, float]]] = []
-    for index, char in enumerate(text.upper()):
-        left = x + index * size * ADVANCE
-        for line in ALPHABET.get(char, []):
-            lines.append([(left + a * size, y + b * size) for a, b in line])
+    left = x
+    for char in text:
+        lines += _glyph(char, left, y, size)
+        left += advance(char) * size
     return lines
 
 
@@ -124,11 +185,10 @@ def outlined(
     letter, as "convert text to outlines" does."""
     half = size * weight / 2
     ops = [f"q {_rgb(color)} rg"]
-    for index, char in enumerate(text.upper()):
-        left = x + index * size * ADVANCE
+    left = x
+    for char in text:
         parts = []
-        for line in ALPHABET.get(char, []):
-            points = [(left + a * size, y + b * size) for a, b in line]
+        for points in _glyph(char, left, y, size):
             for (x0, y0), (x1, y1) in zip(points, points[1:], strict=False):
                 length = math.hypot(x1 - x0, y1 - y0) or 1.0
                 nx, ny = -(y1 - y0) / length * half, (x1 - x0) / length * half
@@ -145,6 +205,7 @@ def outlined(
                 )
         if parts:
             ops.append(" ".join(parts) + " f")
+        left += advance(char) * size
     ops.append("Q")
     return "\n".join(ops)
 
@@ -168,10 +229,13 @@ def handwritten(
     for char in text.upper():
         scale = size * rng.uniform(0.9, 1.1)
         drift += rng.uniform(-0.04, 0.04) * size
+        stretch = max(advance(char) - 2 * SIDE_BEARING, 0.05) / 0.6
         for line in ALPHABET.get(char, []):
             points = [
                 (
-                    cursor + (a + b * slant) * scale + rng.uniform(-0.03, 0.03) * size,
+                    cursor
+                    + (SIDE_BEARING + a * stretch + b * slant) * scale
+                    + rng.uniform(-0.03, 0.03) * size,
                     y + drift + b * scale + rng.uniform(-0.03, 0.03) * size,
                 )
                 for a, b in line
@@ -192,6 +256,6 @@ def handwritten(
                 path.append(f"{c1[0]:.2f} {c1[1]:.2f} {c2[0]:.2f} {c2[1]:.2f} {px:.2f} {py:.2f} c")
                 previous = (px, py)
             ops.append(" ".join(path) + " S")
-        cursor += size * ADVANCE * rng.uniform(0.92, 1.08)
+        cursor += size * advance(char) * rng.uniform(0.92, 1.08)
     ops.append("Q")
     return "\n".join(ops)

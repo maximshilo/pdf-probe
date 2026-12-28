@@ -89,7 +89,7 @@ def test_the_header_says_it_and_stays_as_it_was_otherwise() -> None:
     _, verdict = decide([_unread(2)], [GAP], Policy())
     line = header([_unread(2)], verdict, "1.0")
     assert line.startswith("> pdf-probe 1.0: clean, incomplete. ")
-    assert "1 place not read (page 2), marked where they are" in line
+    assert "1 place not read (page 2), marked where it is" in line
     assert "1 analysis step didn't finish (render)" in line
     assert GAP.reason not in line  # gap reasons quote parsers; agents never get them
 

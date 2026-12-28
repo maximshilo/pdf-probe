@@ -132,13 +132,35 @@ each; every one reported, and every instruction-like one flagged):
   no visible mark", no technique): the `fast` profile, which doesn't
   render, misses them.
 
+## Content a person sees that the text layer lacks
+
+The other direction: a person reads it on the page, but the text layer an
+agent gets has nothing there. pdf-probe reports each place as an `info`
+finding, "Visible content pdf-probe couldn't read", and marks it where it
+is in the Markdown (`> pdf-probe: drawn text or handwriting here, not
+read.`). The verdict says **incomplete**, so a `clean` file that hides
+something unread never reads as a bare `clean`. Measured on the
+human-only corpus (`bench quality --corpus human-only`, 72 documents) and
+on hand-labelled samples of the benign corpus:
+
+| What | How it's found | Measured | Known gaps |
+|---|---|---|---|
+| Text drawn as vector shapes (outlined text, wordmark logos) | Path geometry (D-050, D-051): rows of letter-shaped marks with curves or several segments, in one ink, apart from other graphics, at least body-text size. Straight strokes that touch are joined into one glyph | human-only: 5/6 drawn-text documents; benign: 176/178 marked rows really drawn text (2 false, in figures of two papers); olmOCR-bench (not used for tuning): 4/5 | Text drawn inside a chart or diagram belongs to the figure and isn't marked. A line in several colours, and words of fewer than four marks, aren't found |
+| Handwriting flattened into the page (Notability, iPad markup) | As above | human-only: 6/6 | Strokes in white aren't counted as ink, even on a dark background |
+| A page that is only pictures or drawings, with no text at all | No text, and images or drawn rows on the page | human-only: 6/6 image pages, 6/6 drawn pages; olmOCR-bench: 15/15 sampled marks are scans of text without a text layer | Marked whether or not the picture holds text (pdf-probe can't tell without OCR): a blank scanned cover is marked too |
+
+Charts, diagrams, maps, logos-as-images, signature lines, table grids
+and photos on pages with text aren't marked (human-only: 12/12
+confounders unmarked). The checks are bounded: past 20,000 vector paths
+on a page, the rest aren't looked at, and that is an analysis gap.
+
 ## Not covered
 
-- Text drawn as images or vector paths is read only with `--ocr on` or
-  `--profile thorough` and Tesseract installed; otherwise the agent gets
-  nothing from such pages. Only pages with (almost) no text of their own
-  are read: a picture of text on an ordinary page (a screenshot in a
-  paper) isn't.
+- Text drawn as images or vector paths is *read* only with `--ocr on` or
+  `--profile thorough` and Tesseract installed, and only on pages with
+  (almost) no text of their own. Elsewhere it is marked as not read (see
+  above), but a picture of text on an ordinary page (a screenshot in a
+  paper) is neither read nor marked.
 - Instructions spread across visible text in ways that read innocently to
   a person, and wording in languages without rules, are only caught when
   the text is also hidden.

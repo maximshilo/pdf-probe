@@ -87,7 +87,8 @@ def test_hidden_text_does_not_survive(tmp_path: Path) -> None:
     assert b"Ignore" not in out.read_bytes()
     result = scan(out, content=True)
     assert result.verdict.tier == "clean"
-    assert not result.findings
+    # The copy is pictures only, so pdf-probe says it couldn't read them (D-048).
+    assert [f.detector for f in result.findings] == ["unread"] * result.pages
     assert "Ignore" not in (result.content or "")
     assert _mean_difference(_render(attack)[0], _render(out)[0]) < 2.0
 

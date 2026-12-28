@@ -57,6 +57,9 @@ pdf_probe/
 │   ├── ocr_layers.py            # Invisible OCR layers checked against the image under them (OCR)
 │   ├── channels.py              # Side-channel payloads, hidden annotations, active content
 │   ├── structure.py             # Changed after signing, unreferenced text streams, extractor disagreement
+│   ├── unread.py                # Visible content the text layer lacks: text drawn as shapes and
+│                                #   handwriting (path geometry, D-050), text-less picture pages;
+│                                #   `info` findings the content marks and the verdict calls incomplete
 │   └── semantic.py              # refine(): attaches wording evidence (with a typo-tolerant reading
 │                                #   for hidden text); visible instruction-like text, lowered when
 │                                #   framed as an example (D-026)
@@ -66,7 +69,8 @@ pdf_probe/
 │                                #   framing/<lang>.toml: cues that introduce quoted examples
 ├── policy.py                    # Policy (TOML), severity raise, the high rule, allowlists, verdict
 ├── content.py                   # Content Markdown: visible spans only, verdict header, hidden
-│                                #   modes, inert links, spotlighting, page and token limits
+│                                #   modes, inert links, spotlighting, page and token limits,
+│                                #   "not read" markers where the unread detector found content
 ├── layout/                      # Reading order for the content (D-028)
 │   ├── __init__.py              # page_blocks(): blocks of lines in reading order
 │   ├── lines.py                 # Line fragments, joining (RTL-aware), rotated margin text

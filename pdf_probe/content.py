@@ -41,6 +41,8 @@ from pdf_probe.layout.paragraphs import (
 from pdf_probe.layout.text import collapse_leaders, strip_invisible
 from pdf_probe.markdown import escape_inline, escape_inline_links, escape_line_start
 from pdf_probe.model import (
+    UNREAD_PAGE,
+    BBox,
     ContentOptions,
     Document,
     Finding,
@@ -52,6 +54,7 @@ from pdf_probe.model import (
     Tier,
     Verdict,
     incomplete_summary,
+    is_unread,
     page_list,
     page_ranges,
     unread_summary,
@@ -60,6 +63,10 @@ from pdf_probe.ocr_pages import OcrPage
 from pdf_probe.tokens import estimate
 
 EMPTY_PAGE = "_No visible text on this page._"
+UNREAD_NOTE = "drawn text or handwriting here, not read."
+UNREAD_PAGE_NOTE = "this page shows pictures or drawings, not read."
+"""pdf-probe's markers for visible content it couldn't read (D-048). They say
+"not read" so an agent (and `bench quality`) can recognise them."""
 # Characters of left-out furniture kept in its omission record.
 SAMPLE_CHARS = 80
 # A line this long that is part of a finding's text carries the finding (a
@@ -142,9 +149,10 @@ def _markdown(
     labels = _Labels(findings, nonce) if options.hidden == "mark" else None
     laid_out = []
     invisible: list[Omission] = []
+    unread = _unread_notes(findings)
     for page in document.pages:
         spans, outside, stripped = _page_spans(page, removed, options, labels)
-        blocks = page_blocks(spans, page.objects)
+        blocks = page_blocks(spans, page.objects, unread.get(page.number, ()))
         if outside:
             line = join_line(outside)
             blocks.append(Block((line,), line.bbox))
@@ -158,6 +166,7 @@ def _markdown(
                     chars=stripped,
                 )
             )
+    invisible += unread_omissions(findings)
     furniture = find_furniture(laid_out, _protection(findings))
     pages = [(page.number, _without(blocks, furniture)) for page, blocks in laid_out]
     head = [header(findings, verdict, version, options.hidden, nonce)]
@@ -176,6 +185,27 @@ def _markdown(
     body, limited = _limit(rendered, options, estimate("\n\n".join(head)), read)
     out = head + body + ([f'<untrusted-content-end id="{nonce}">'] if spotlit else [])
     return "\n\n".join(out) + "\n", _furniture_omissions(furniture) + invisible + limited
+
+
+def _unread_notes(findings: Sequence[Finding]) -> dict[int, list[tuple[BBox, str]]]:
+    """Per page, the places to mark as not read, with pdf-probe's words."""
+    notes: dict[int, list[tuple[BBox, str]]] = {}
+    for finding in findings:
+        if finding.page is None or finding.bbox is None or not is_unread(finding):
+            continue
+        whole = any(signal.detail == UNREAD_PAGE for signal in finding.signals)
+        text = UNREAD_PAGE_NOTE if whole else UNREAD_NOTE
+        notes.setdefault(finding.page, []).append((finding.bbox, text))
+    return notes
+
+
+def unread_omissions(findings: Sequence[Finding]) -> list[Omission]:
+    """One omission per place on a page pdf-probe couldn't read."""
+    return [
+        Omission(OmissionKind.UNREAD, "visible content not read", page=f.page, finding=f.id)
+        for f in findings
+        if is_unread(f)
+    ]
 
 
 def _limit(
@@ -514,6 +544,9 @@ def _structure(
                 previous = kind
                 continue
             previous = kind
+            if kind == "note":
+                out.append(_note(value))  # type: ignore[arg-type]
+                continue
             if kind == "table":
                 out.append(_table(value, writer))  # type: ignore[arg-type]
                 continue
@@ -528,6 +561,8 @@ def _structure(
 
 
 def _units(block: Block, body: float) -> list[Unit]:
+    if block.kind == "note":
+        return [("note", block.note)]
     if block.kind == "margin":
         return [("margin", list(block.lines))]
     if block.table is not None:
@@ -610,7 +645,8 @@ def header(
     if review:
         parts.append(f"{len(review)} other finding{'s' if len(review) != 1 else ''} to review")
     if verdict.unread:
-        parts.append(f"{unread_summary(verdict)}, marked where they are")
+        where = "where it is" if verdict.unread == 1 else "where they are"
+        parts.append(f"{unread_summary(verdict)}, marked {where}")
     if verdict.gap_steps:
         parts.append(incomplete_summary(replace(verdict, unread=0)))
     if parts:
