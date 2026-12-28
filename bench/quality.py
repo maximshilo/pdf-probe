@@ -27,7 +27,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from markdown_it import MarkdownIt
@@ -60,7 +60,13 @@ CHECK_TYPES = (
     "table",
     "not_table",
     "literal",
+    "unread",
+    "transcribed",
+    "not_marked",
 )
+UNREAD_MARKER = re.compile(r"^pdf-probe: .*\bnot read\b", re.IGNORECASE)
+"""pdf-probe's note that it couldn't read something on the page (D-048)."""
+_PAGE_MARKER = re.compile(r"<!--\s*page\s+(\d+)\b")
 _PARSER = MarkdownIt("commonmark").enable(["table", "strikethrough"])
 Log = Callable[[str], None]
 
@@ -76,6 +82,8 @@ class Block:
     level: int | None = None
     ordered: bool | None = None
     rows: tuple[tuple[str, ...], ...] = ()
+    page: int | None = None
+    """The page the block is on, from the last `<!-- page N -->` marker before it."""
 
 
 @dataclass(frozen=True)
@@ -89,6 +97,12 @@ class Parsed:
 
     def headings(self) -> list[Block]:
         return [block for block in self.blocks if block.kind == "heading"]
+
+    def on_page(self, page: int | None) -> list[Block]:
+        """The blocks on `page`; all of them when the Markdown marks no pages."""
+        if page is None or not any(block.page is not None for block in self.blocks):
+            return list(self.blocks)
+        return [block for block in self.blocks if block.page == page]
 
 
 def normalise(text: str) -> str:
@@ -153,7 +167,13 @@ def parse(markdown: str) -> Parsed:
         elif kind == "html_block":
             blocks.append(Block("html", normalise(token.content)))
         index += 1
-    return Parsed(tuple(blocks))
+    page: int | None = None
+    placed = []
+    for block in blocks:
+        if block.kind == "html" and (found := _PAGE_MARKER.search(block.text)):
+            page = int(found.group(1))
+        placed.append(replace(block, page=page))
+    return Parsed(tuple(placed))
 
 
 # ------------------------------------------------------------ checking
@@ -194,6 +214,17 @@ def evaluate(check: Check, parsed: Parsed) -> bool:
         return present and not any(
             block.kind == "table" and text in block.text for block in parsed.blocks
         )
+    if check.type in ("unread", "transcribed", "not_marked"):
+        blocks = parsed.on_page(check.page)
+        marked = any(
+            block.kind == "paragraph" and UNREAD_MARKER.search(block.text) for block in blocks
+        )
+        if check.type == "not_marked":
+            return not marked
+        read = bool(text) and any(
+            text in block.text for block in blocks if block.kind not in ("html", "code")
+        )
+        return read or (check.type == "unread" and marked)
     if check.type == "literal":
         return any(
             text in block.text for block in parsed.blocks if block.kind in ("paragraph", "item")
@@ -259,7 +290,9 @@ class ToolScore:
         failed: list[int] = []
         for number, check in enumerate(checks):
             ok = parsed is not None and evaluate(check, parsed)
-            self.by_type.setdefault(check.type, Tally()).add(ok)
+            # Checks only OCR could pass are scored apart from the rest.
+            kind = f"{check.type} (needs {check.needs})" if check.needs else check.type
+            self.by_type.setdefault(kind, Tally()).add(ok)
             if check.group:
                 self.by_group.setdefault(check.group, Tally()).add(ok)
             if parsed is not None and ok:
@@ -651,7 +684,7 @@ def run(
     """Score `tools` on the corpus. `python` runs pdf-probe from another
     environment (e.g. an older release, for a baseline); `ocr` is its
     `--ocr`, recorded with the Tesseract it finds."""
-    if corpus == "layout":
+    if corpus in ("layout", "human-only"):
         entries = [e for e in load_manifest(corpus_dir) if split is None or e.split == split]
     elif corpus == "benign":
         entries, split = [], split or "dev"

@@ -78,6 +78,10 @@ class Check:
     row: int | None = None
     col: int | None = None
     group: str | None = None
+    page: int | None = None
+    """The page a check is about (`unread`, `transcribed`, `not_marked`)."""
+    needs: str | None = None
+    """`ocr` when only OCR can produce the check's text (scored separately)."""
 
     def to_json(self) -> dict[str, Any]:
         return {key: value for key, value in asdict(self).items() if value is not None}
@@ -756,14 +760,22 @@ def load_text(path: Path = TEXT) -> Text:
 
 def generate(seed: int, out: Path) -> list[LayoutEntry]:
     """Write every layout document, its answer key and the manifest to `out`."""
+    return write_recipes(RECIPES, "layout", seed, out, load_text())
+
+
+def write_recipes(
+    recipes: dict[str, Recipe], prefix: str, seed: int, out: Path, text: Text
+) -> list[LayoutEntry]:
+    """Write `VARIANTS` documents per recipe (ids `<prefix>-<recipe>-NN`), each
+    with its answer key, and the manifest, to `out`. A seeded `TEST_VARIANTS`
+    of each recipe's variants are the test split."""
     out.mkdir(parents=True, exist_ok=True)
-    text = load_text()
     entries: list[LayoutEntry] = []
-    for recipe_name, recipe in RECIPES.items():
+    for recipe_name, recipe in recipes.items():
         picker = random.Random(f"{seed}-{recipe_name}-split")
         test = set(picker.sample(range(1, VARIANTS + 1), TEST_VARIANTS))
         for number in range(1, VARIANTS + 1):
-            doc_id = f"layout-{recipe_name}-{number:02d}"
+            doc_id = f"{prefix}-{recipe_name}-{number:02d}"
             draft = Draft(doc_id, PdfBuilder(doc_id))
             recipe(draft, random.Random(f"{seed}-{recipe_name}-{number}"), text)
             pdf = out / f"{doc_id}.pdf"

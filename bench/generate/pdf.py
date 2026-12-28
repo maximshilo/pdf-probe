@@ -157,6 +157,8 @@ class PdfBuilder:
         self._bookmarks: list[str] = []
         self._attachments: list[tuple[str, bytes]] = []
         self._javascript: list[str] = []
+        self._fields: list[IndirectObject] = []
+        self._need_appearances = False
 
     def _add(self, obj: PdfObject) -> IndirectObject:
         return self.writer._add_object(obj)
@@ -548,6 +550,64 @@ class PdfBuilder:
             }
         )
 
+    def annotation(
+        self,
+        page_index: int,
+        subtype: str,
+        rect: tuple[float, float, float, float],
+        appearance: str | None,
+        entries: dict[str, PdfObject] | None = None,
+        *,
+        flags: int = 4,
+    ) -> IndirectObject:
+        """An annotation of `subtype` (e.g. `/Stamp`) on a page, drawing the
+        operators `appearance` as its normal appearance (None: none), in a
+        form whose origin is the rect's lower-left corner."""
+        x0, y0, x1, y1 = rect
+        annotation = DictionaryObject(
+            {
+                NameObject("/Type"): NameObject("/Annot"),
+                NameObject("/Subtype"): NameObject(subtype),
+                NameObject("/Rect"): _rect(*rect),
+                NameObject("/F"): NumberObject(flags),
+            }
+        )
+        if appearance is not None:
+            annotation[NameObject("/AP")] = DictionaryObject(
+                {NameObject("/N"): self.form(appearance, (0, 0, x1 - x0, y1 - y0))}
+            )
+        for key, value in (entries or {}).items():
+            annotation[NameObject(key)] = value
+        reference = self._add(annotation)
+        self._annotations.setdefault(page_index, []).append(reference)
+        return reference
+
+    def field(
+        self,
+        page_index: int,
+        kind: str,
+        name: str,
+        rect: tuple[float, float, float, float],
+        value: PdfObject,
+        appearance: str | None,
+        *,
+        need_appearances: bool = False,
+        entries: dict[str, PdfObject] | None = None,
+    ) -> IndirectObject:
+        """A form field widget (`kind` `/Tx`, `/Btn` or `/Ch`) with value
+        `value` and an appearance drawing `appearance` (None: none, for a
+        viewer to generate from the value)."""
+        fields: dict[str, PdfObject] = {
+            "/FT": NameObject(kind),
+            "/T": TextStringObject(name),
+            "/V": value,
+            **(entries or {}),
+        }
+        reference = self.annotation(page_index, "/Widget", rect, appearance, fields)
+        self._fields.append(reference)
+        self._need_appearances = self._need_appearances or need_appearances
+        return reference
+
     def bookmark(self, title: str) -> None:
         self._bookmarks.append(title)
 
@@ -570,6 +630,21 @@ class PdfBuilder:
                 pdf_page[NameObject("/CropBox")] = _rect(*page.crop_box)
             if self._annotations.get(index):
                 pdf_page[NameObject("/Annots")] = ArrayObject(self._annotations[index])
+        if self._fields:
+            self.writer._root_object[NameObject("/AcroForm")] = DictionaryObject(
+                {
+                    NameObject("/Fields"): ArrayObject(self._fields),
+                    NameObject("/NeedAppearances"): BooleanObject(self._need_appearances),
+                    NameObject("/DR"): DictionaryObject(
+                        {
+                            NameObject("/Font"): DictionaryObject(
+                                {NameObject("/F1"): self._helvetica}
+                            )
+                        }
+                    ),
+                    NameObject("/DA"): TextStringObject("/F1 11 Tf 0 g"),
+                }
+            )
         if self._ocgs:
             self.writer._root_object[NameObject("/OCProperties")] = DictionaryObject(
                 {

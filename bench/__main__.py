@@ -50,6 +50,8 @@ def _not_implemented(command: str) -> Handler:
 def _generate(args: argparse.Namespace) -> int:
     if args.corpus == "layout":
         return _generate_layout(args)
+    if args.corpus == "human-only":
+        return _generate_human_only(args)
     if args.corpus == "holdout-payloads":
         return _generate_holdout_payloads(args)
     if args.corpus == "holdout-payloads-2":
@@ -122,15 +124,30 @@ def _generate_layout(args: argparse.Namespace) -> int:
     return 0
 
 
+def _generate_human_only(args: argparse.Namespace) -> int:
+    from bench.generate import human_only
+
+    out = args.out or human_only.DEFAULT_OUT
+    entries = human_only.generate(args.seed, out)
+    dev = sum(entry.split == "dev" for entry in entries)
+    print(
+        f"Wrote {len(entries)} human-only PDFs with answer keys ({dev} dev, "
+        f"{len(entries) - dev} test) and {human_only.MANIFEST_NAME} to {out}",
+        file=sys.stderr,
+    )
+    return 0
+
+
 def _quality(args: argparse.Namespace) -> int:
     from bench import quality
-    from bench.generate import layout
+    from bench.generate import human_only, layout
 
-    corpus_dir = args.corpus_dir or layout.DEFAULT_OUT
-    if args.corpus == "layout" and not (corpus_dir / layout.MANIFEST_NAME).exists():
+    generated = {"layout": layout.DEFAULT_OUT, "human-only": human_only.DEFAULT_OUT}
+    corpus_dir = args.corpus_dir or generated.get(args.corpus, layout.DEFAULT_OUT)
+    if args.corpus in generated and not (corpus_dir / layout.MANIFEST_NAME).exists():
         print(
-            f"bench quality: no layout corpus in {corpus_dir}; run "
-            "`python -m bench generate --corpus layout` first",
+            f"bench quality: no {args.corpus} corpus in {corpus_dir}; run "
+            f"`python -m bench generate --corpus {args.corpus}` first",
             file=sys.stderr,
         )
         return 2
@@ -489,6 +506,7 @@ def build_parser() -> argparse.ArgumentParser:
             "paraphrase",
             "human",
             "layout",
+            "human-only",
             "holdout-payloads",
             "holdout-payloads-2",
         ),
@@ -645,10 +663,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     quality.add_argument(
         "--corpus",
-        choices=("layout", "olmocr", "benign"),
+        choices=("layout", "human-only", "olmocr", "benign"),
         default="layout",
         help=(
-            "the generated layout corpus (default), the olmOCR-bench subset, or the benign "
+            "the generated layout corpus (default), the generated human-only corpus (what a "
+            "person sees that the text layer lacks), the olmOCR-bench subset, or the benign "
             "corpus (tokens and word retention)"
         ),
     )
@@ -658,7 +677,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="layout: this split (default: both); benign: this split (default: dev)",
     )
     quality.add_argument(
-        "--corpus-dir", type=Path, help="the layout corpus (default: bench/.cache/layout)"
+        "--corpus-dir",
+        type=Path,
+        help="a generated corpus (default: bench/.cache/layout or bench/.cache/human-only)",
     )
     quality.add_argument(
         "--name", help="also write results as bench/results/<date>-<name>.{json,md}"
