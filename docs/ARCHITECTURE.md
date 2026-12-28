@@ -116,9 +116,9 @@ Every output that can carry text from a PDF or the file system follows the rule 
 | Output | Writer | Kind |
 |---|---|---|
 | Content Markdown (every `--hidden` and `--spotlight` mode) | `content.render`, escaping in `markdown.py` | agent Markdown |
-| stderr: summary, batch summary, errors, spinner, progress, flatten messages | `cli._summary`, `_batch_summary`, `_error`, `_spinner`; the batch progress line | terminal |
+| stderr: summary (and `--show-untrusted-text`), batch summary, errors, spinner, progress, flatten messages, argparse messages | all through `cli._say`; argparse through `cli._Parser` | terminal |
 | Log records (`-v`) | `log.TerminalSafeFormatter` | terminal |
-| stdout: output paths (a terminal only), `--json`, JSONL, `inspect` | `cli`, `cli.safe_json` | terminal; machine JSON |
+| stdout: output paths (a terminal only), `--json`, JSONL, `inspect` | `cli`, `cli.safe_json` (= `text.dump_json`) | terminal; machine JSON |
 | `.json` and `.sarif` reports | `report/json_report.py`, `report/sarif_report.py` | machine JSON |
 | `.md` and `.html` reports | `report/markdown_report.py`, `report/html_report.py` | human reports |
 | MCP `read_pdf`, `scan_pdf` and their errors | `mcp_server.read`, `check` | agent Markdown; agent tool results |
@@ -127,11 +127,11 @@ Every output that can carry text from a PDF or the file system follows the rule 
 
 The rules, in short:
 
-- **Terminal:** no control character except the newline between pdf-probe's own lines, no bidi control or line separator (`text.for_terminal`). Document text shown as evidence goes through `text.for_terminal_excerpt`: an allowlist of what a terminal shows as itself, everything else as a visible escape, cut to a width.
-- **Agent Markdown:** D-009 escaping; every tag pdf-probe writes carries the file's id; no hidden text unless the caller asked and is allowed (D-046).
-- **Agent tool results:** no hidden text by default (D-046); messages are pdf-probe's words, with file names made terminal-safe.
-- **Machine JSON:** every control and format character `\u`-escaped (`text.escape_control_characters`, surrogate pairs for astral characters); PDF text only in data fields, never in a SARIF `message`.
-- **Human reports:** D-009 escaping; invisible characters shown as visible escapes; a warning that the report quotes document text.
+- **Terminal:** no control character except the newline between pdf-probe's own lines, no bidi control or line separator (`text.for_terminal`). Every stderr write goes through `cli._say`, which sanitises each line and writes only pdf-probe's own `_Code`s (colours, clearing the line) as they are; a test fails if anything else writes to stderr. Analysis-gap reasons and errors are made one clean line where they are created (`text.exception_reason`, and again in `AnalysisGap` and `ScanResult`). Document text shown as evidence (`--show-untrusted-text`, terminal only) goes through `text.for_terminal_excerpt`: an allowlist of what a terminal shows as itself, everything else as a visible escape (`text.shown_tokens`), cut to a width.
+- **Agent Markdown:** D-009 escaping, URLs included (their code spans are neutralised too); every tag that ends a region, and the spotlight's opening tag, carries the file's id (`content.spotlight_nonce`); no hidden text unless the caller asked and is allowed (D-046).
+- **Agent tool results:** no hidden text by default (D-046: no excerpt, no side-channel label, no `hidden=mark` without `--dangerously-expose-hidden`); messages are pdf-probe's words, with file names made terminal-safe and capped (`text.shown_name`).
+- **Machine JSON:** every JSON output goes through `text.dump_json` (a test enforces it), which `\u`-escapes every control and format character (`text.escape_control_characters`, surrogate pairs for astral characters); PDF text only in data fields, never in a SARIF `message`.
+- **Human reports:** D-009 escaping; invisible characters shown as visible escapes (`text.show_invisible`; the HTML report marks and names each one); a warning that the report quotes document text.
 - **CI log:** workflow commands are off while pdf-probe runs.
 
 ## Detectors

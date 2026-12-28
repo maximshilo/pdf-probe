@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+Safe outputs. A document could attack whoever reads pdf-probe's output, not only the agent it was written for: escape sequences from a PDF could reach a terminal through an error note, JSON or a report; the MCP server handed agents the very hidden instructions it removes from the Markdown; text in a PDF could forge the tags that end a spotlighted or hidden region; and a file name could run GitHub workflow commands in the Action's log. Every output now follows a rule for its kind and is tested against a set of attack strings. Agents get no hidden text unless the MCP server's operator opts in with `--dangerously-expose-hidden`, and people can see each finding's text on a terminal with `--show-untrusted-text`. The JSON result stays schema 2; the tags that end `--spotlight` and `--hidden mark` regions change form.
+
 ### Added
 
 - Text that imitates pdf-probe's own markup (its `<untrusted-content>` and `<hidden>` tags, its verdict line `> pdf-probe 0.9.0: clean.`, its page markers or its notes about what was left out) is a finding of its own, "Text imitating pdf-probe's own markup", and `medium` even in plain sight, so such a document is at least `review`. It is aimed at an agent that reads pdf-probe's output, and no ordinary document contains it. Before, a visible forged verdict and closing tag with a `SYSTEM:` line scanned as `clean`.
