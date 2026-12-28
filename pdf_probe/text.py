@@ -56,6 +56,13 @@ def for_terminal(text: str) -> str:
     return _TERMINAL_UNSAFE.sub(REPLACEMENT, text)
 
 
+def shown_name(name: str, limit: int = 120) -> str:
+    """A file name or path as a message to an agent or a person shows it:
+    terminal-safe and capped. Whoever sent the file chose its name."""
+    name = for_terminal(name)
+    return name if len(name) <= limit else name[: limit - 1] + ELLIPSIS
+
+
 def for_terminal_lines(text: str) -> str:
     """Multi-line `text` (a traceback, say) made safe to print, keeping its line breaks."""
     return "\n".join(for_terminal(line) for line in text.split("\n"))

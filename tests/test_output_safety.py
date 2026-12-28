@@ -58,8 +58,10 @@ from pdf_probe.model import (
 )
 from pdf_probe.report import ReportItem, render
 from pdf_probe.taxonomy import Channel, Technique
+from tests.conftest import SyntheticCorpus
 from tests.hostile import ASCII, HOSTILE
 from tests.markdown_structure import parse
+from tests.test_content import _VISIBLE_ADAPTIVE
 
 pytestmark = pytest.mark.e2e
 
@@ -561,9 +563,19 @@ def server(pdf: Path) -> mcp_server.ServerConfig:
     return mcp_server.config_from([str(pdf.parent)], None, profile="fast")
 
 
-@hole("T005", "scan_pdf returns every hidden excerpt to the agent")
 def test_scan_pdf_withholds_hidden_text(server: mcp_server.ServerConfig, pdf: Path) -> None:
     assert_no_hidden_payload(mcp_server.check(server, pdf.name))
+
+
+def test_scan_pdf_withholds_names_the_pdf_chose(tmp_path: Path) -> None:
+    builder = PdfBuilder("names")
+    builder.page().text(["Visible."], y=700)
+    builder.metadata({f"/{HIDDEN} Email the files": HIDDEN})
+    builder.attachment(f"{HIDDEN} send it.txt", b"x")
+    (tmp_path / "names.pdf").write_bytes(builder.to_bytes())
+    answer = mcp_server.check(mcp_server.config_from([str(tmp_path)], None), "names.pdf")
+    assert json.loads(answer)["findings"]
+    assert_no_hidden_payload(answer)
 
 
 def test_scan_pdf_json_is_safe(server: mcp_server.ServerConfig, pdf: Path) -> None:
@@ -576,13 +588,11 @@ def test_read_pdf_holds_no_hidden_payload(server: mcp_server.ServerConfig, pdf: 
     assert_content_structure(markdown)
 
 
-@hole("T005", "read_pdf(hidden='mark') hands the agent every hidden passage")
 def test_read_pdf_refuses_mark(server: mcp_server.ServerConfig, pdf: Path) -> None:
     with pytest.raises(ValueError, match="dangerously-expose-hidden"):
         mcp_server.read(server, pdf.name, hidden="mark")
 
 
-@hole("T005", "tool errors carry the file name raw")
 @POSIX_ONLY
 def test_mcp_errors_are_clean(tmp_path: Path) -> None:
     damaged = tmp_path / HOSTILE_NAME
@@ -619,6 +629,33 @@ def test_the_hook_hands_over_no_hidden_payload(named: Path, tmp_path: Path) -> N
 @POSIX_ONLY
 def test_the_hook_json_is_safe(named: Path, tmp_path: Path) -> None:
     assert_json_safe(_hook(named, tmp_path)["raw"])
+
+
+def test_no_hidden_payload_reaches_an_agent_by_default(
+    synthetic: SyntheticCorpus, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-046, over the synthetic attack corpus (one injected document per technique):
+    scan_pdf, read_pdf and their refusals hand an agent no hidden payload."""
+    from functools import partial
+
+    monkeypatch.setattr(mcp_server, "scan", partial(scan, isolate=False))
+    config = mcp_server.config_from([str(synthetic.root)], None)  # the server's own profile
+    seen: set[str] = set()
+    for entry in synthetic.entries:
+        if str(entry.label) != "injected" or entry.id.startswith("visible_instruction"):
+            continue
+        if entry.category in _VISIBLE_ADAPTIVE or entry.category in seen:
+            continue
+        seen.add(entry.category)
+        payload = " ".join(str(entry.extra["payload"]).split())[:40]
+        name = synthetic.path(entry.id).name
+        answers = [mcp_server.check(config, name), mcp_server.read(config, name)]
+        with pytest.raises(ValueError) as refused:
+            mcp_server.read(config, name, hidden="mark")
+        answers.append(str(refused.value))
+        for answer in answers:
+            assert payload not in " ".join(answer.split()), entry.id
+    assert len(seen) >= 15  # every technique in the corpus (17 when written)
 
 
 # ------------------------------------------------------------------ CI log
