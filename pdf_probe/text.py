@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from pdf_probe.layout.ignorable import is_ignorable
+
 REPLACEMENT = "\ufffd"
 
 # C0 controls except tab and newline (which callers treat as whitespace),
@@ -41,6 +43,104 @@ def for_terminal(text: str) -> str:
 def for_terminal_lines(text: str) -> str:
     """Multi-line `text` (a traceback, say) made safe to print, keeping its line breaks."""
     return "\n".join(for_terminal(line) for line in text.split("\n"))
+
+
+# What a terminal shows as itself: letters, marks, numbers, punctuation,
+# symbols and plain spaces. Everything else (controls, format characters,
+# separators, private-use, unassigned and surrogate code points) is
+# escaped, so a new Unicode version can only add to what is shown.
+_SHOWN = frozenset("Lu Ll Lt Lm Lo Mn Mc Me Nd Nl No Pc Pd Ps Pe Pi Pf Po Sm Sc Sk So Zs".split())
+# Shown categories, but blank on a terminal or hiding what was there:
+# besides the default-ignorable code points (variation selectors, Hangul
+# fillers...), the blank Braille pattern and the replacement characters.
+_BLANK = frozenset("\u2800\ufffc\ufffd")
+# Combining marks shown on one base character; more are escaped, so text
+# can't stack marks over the lines around it.
+_MAX_MARKS = 2
+ELLIPSIS = "\u2026"
+
+
+def for_terminal_excerpt(text: str, width: int) -> str:
+    """Untrusted `text` as evidence on one terminal line of at most `width` columns.
+
+    `for_terminal` replaces what it blocks with U+FFFD, which is right for
+    a file name but destroys evidence, and a blocklist misses characters
+    that are invisible on a terminal. This allows only characters a
+    terminal shows as themselves, and writes every other one as a visible
+    escape (`\\x1b`, `\\u202e`, `\\U000e0041`), with a literal backslash
+    as `\\\\` so text can't pass for an escape. Whitespace, which isn't
+    evidence, collapses to single spaces first. A cut ends with `…`, never
+    inside an escape; wide characters count two columns.
+    """
+    if width < 2:
+        return ELLIPSIS
+    tokens: list[tuple[str, int]] = []
+    marks = 0
+    for char in " ".join(text.split()):
+        category = unicodedata.category(char)
+        if category[0] == "M":
+            marks += 1
+        else:
+            marks = 0
+        if char == "\\":
+            tokens.append(("\\\\", 2))
+        elif category in _SHOWN and marks <= _MAX_MARKS and not _hidden(char):
+            wide = unicodedata.east_asian_width(char) in ("W", "F")
+            tokens.append((char, 0 if category[0] == "M" else 2 if wide else 1))
+        else:
+            escape = _escape(ord(char))
+            tokens.append((escape, len(escape)))
+    if sum(cost for _, cost in tokens) <= width:
+        return "".join(token for token, _ in tokens)
+    out: list[str] = []
+    used = 0
+    for token, cost in tokens:
+        if used + cost > width - 1:
+            break
+        out.append(token)
+        used += cost
+    return "".join(out) + ELLIPSIS
+
+
+def _hidden(char: str) -> bool:
+    return char in _BLANK or is_ignorable(char)
+
+
+def _escape(code: int) -> str:
+    if code <= 0xFF:
+        return f"\\x{code:02x}"
+    if code <= 0xFFFF:
+        return f"\\u{code:04x}"
+    return f"\\U{code:08x}"
+
+
+def escape_control_characters(json_text: str) -> str:
+    """JSON text (from `json.dumps(..., ensure_ascii=False)`) with every
+    control, format and separator character `\\u`-escaped.
+
+    `json.dumps` escapes only U+0000-U+001F, so DEL, C1 controls (U+009B
+    is a one-character CSI on some terminals), bidi controls and invisible
+    characters would reach a terminal that shows the JSON. Astral
+    characters (tag characters) become surrogate pairs, as JSON requires.
+    The newline is left alone: outside strings it is the indentation's,
+    and inside them `json.dumps` has already escaped it.
+    """
+    return "".join(
+        (
+            _json_escape(char)
+            if char != "\n" and unicodedata.category(char) in ("Cc", "Cf", "Zl", "Zp")
+            else char
+        )
+        for char in json_text
+    )
+
+
+def _json_escape(char: str) -> str:
+    code = ord(char)
+    if code <= 0xFFFF:
+        return f"\\u{code:04x}"
+    code -= 0x10000
+    return f"\\u{0xD800 + (code >> 10):04x}\\u{0xDC00 + (code & 0x3FF):04x}"
 
 
 def escape_format_characters(text: str) -> str:

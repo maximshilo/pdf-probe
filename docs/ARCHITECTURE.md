@@ -127,10 +127,10 @@ Every output that can carry text from a PDF or the file system follows the rule 
 
 The rules, in short:
 
-- **Terminal:** no control character except the newline between pdf-probe's own lines, no bidi control or line separator (`text.for_terminal`).
+- **Terminal:** no control character except the newline between pdf-probe's own lines, no bidi control or line separator (`text.for_terminal`). Document text shown as evidence goes through `text.for_terminal_excerpt`: an allowlist of what a terminal shows as itself, everything else as a visible escape, cut to a width.
 - **Agent Markdown:** D-009 escaping; every tag pdf-probe writes carries the file's id; no hidden text unless the caller asked and is allowed (D-046).
 - **Agent tool results:** no hidden text by default (D-046); messages are pdf-probe's words, with file names made terminal-safe.
-- **Machine JSON:** every control and format character `\u`-escaped; PDF text only in data fields, never in a SARIF `message`.
+- **Machine JSON:** every control and format character `\u`-escaped (`text.escape_control_characters`, surrogate pairs for astral characters); PDF text only in data fields, never in a SARIF `message`.
 - **Human reports:** D-009 escaping; invisible characters shown as visible escapes; a warning that the report quotes document text.
 - **CI log:** workflow commands are off while pdf-probe runs.
 
