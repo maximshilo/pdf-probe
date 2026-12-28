@@ -12,7 +12,7 @@ it measures, and unsealed once, by that work's published evaluation.
 | Round | Sealed | Status | Measures |
 |-------|--------|--------|----------|
 | [1](#round-1-seen) | 2026-12-24 | seen (unsealed 2026-12-27, P004) | P005's wording and noise work, P003, P004 |
-| [2](#round-2) | 2026-12-27 | sealed | P007's human-written wording work |
+| [2](#round-2-seen) | 2026-12-27 | seen (unsealed 2026-12-28, P007) | P007's human-written wording work |
 
 ## Rules
 
@@ -167,10 +167,12 @@ P005-T003, before any of P005's tuning.
 | 2026-12-27 | `bc80f11` (pdf-probe 0.7.0) | Claude, under the maintainer's delegation (P004-T026) | P004's published evaluation: pdf-probe 0.7.0 as installed by default (no Tesseract: `PDF_PROBE_TESSERACT` pointed at a missing program), palimpsesto 0.1.1, prompt-guard 0.4.2 and pif 2.0.0, all three holdout corpora | `results/2026-12-27-p004-holdout` |
 | 2026-12-27 | `bc80f11` | Claude (P004-T026) | The same unsealing, second run: pdf-probe alone with Tesseract 5.5.6 installed (`--ocr auto`), to show what OCR changes | `results/2026-12-27-p004-holdout-tesseract` |
 
-After these runs round 1 counts as **seen**: the next published
+| 2026-12-28 | `0495326` (pdf-probe 0.8.0) | Claude, under the maintainer's delegation (P007-T015) | **Post-hoc** (round 1 was already seen): pdf-probe 0.8.0 alone, as installed by default without Tesseract, to compare with 0.7.0's published numbers. Nothing in 0.8.0 was tuned on round 1 | `results/2026-12-28-p007-holdout1-posthoc` |
+
+After the first two runs round 1 counts as **seen**: the next published
 evaluation needs a new round (D-024, D-041).
 
-## Round 2
+## Round 2 (seen)
 
 Collected for P007 (human-written wording) before any of its rule
 changes: 1,223 documents in three corpora.
@@ -280,3 +282,7 @@ P007-T002 and P007-T003, before any of P007's rule changes.
 
 | Date | Commit | By | Why | Results |
 |------|--------|----|-----|---------|
+| 2026-12-28 | `0495326` (pdf-probe 0.8.0) | Claude, under the maintainer's delegation (P007-T015) | P007's published evaluation: pdf-probe 0.8.0 as installed by default (no Tesseract: `PDF_PROBE_TESSERACT` pointed at a missing program), palimpsesto 0.1.1, prompt-guard 0.4.2 and pif 2.0.0, all three round-2 corpora | `results/2026-12-28-p007-holdout2` |
+
+After this run round 2 counts as **seen**: the next published evaluation
+needs a new round (D-024, D-041).

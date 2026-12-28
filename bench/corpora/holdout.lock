@@ -6,11 +6,13 @@
 sealed = "2026-12-24"
 status = "seen"
 unsealed = "2026-12-27"
-results = ["results/2026-12-27-p004-holdout", "results/2026-12-27-p004-holdout-tesseract"]
+results = ["results/2026-12-27-p004-holdout", "results/2026-12-27-p004-holdout-tesseract", "results/2026-12-28-p007-holdout1-posthoc"]
 
 [round."2"]
 sealed = "2026-12-27"
-status = "sealed"
+status = "seen"
+unsealed = "2026-12-28"
+results = ["results/2026-12-28-p007-holdout2"]
 
 [manifest."holdout-benign-2.jsonl"]
 round = 2

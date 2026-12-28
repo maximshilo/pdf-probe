@@ -398,9 +398,9 @@ class TestCommittedRoundTwo:
         assert not {e.pair_id for e in fresh} & {e.pair_id for e in earlier}
         assert not {e.sha256 for e in fresh} & {e.sha256 for e in earlier}
 
-    def test_round_two_is_sealed_with_all_four_manifests(self):
+    def test_round_two_holds_its_three_manifests_and_is_seen(self):
         lock = holdout.read_lock()
-        assert lock.rounds[2].status == "sealed"
+        assert lock.rounds[2].status == "seen"  # opened by P007's evaluation
         assert {name for name, pin in lock.manifests.items() if pin.round == 2} == {
             "holdout-payloads-2.jsonl",
             "holdout-crackedpdfs-2.jsonl",

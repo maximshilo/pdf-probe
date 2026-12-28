@@ -2,7 +2,7 @@
 
 # Comparison
 
-How pdf-probe compares with the other tools we could run, measured by its own [benchmark harness](https://github.com/maximshilo/pdf-probe/blob/main/bench/README.md) on corpora built or collected for it ([[Evaluation]] explains the corpora, the splits and what each number means). Every table names the results file it comes from, with the tools' versions; the harness runs every tool the same way, pinned, as a separate process. We wrote the corpora and the scoring, so read the numbers with that in mind: where pdf-probe is behind is listed as plainly as where it leads, and the evaluations are on test splits pdf-probe was never tuned on and on a sealed holdout of outside documents, opened once for 0.7.0, except where a table says otherwise. pdf-probe's version in each table is the one that evaluation measured.
+How pdf-probe compares with the other tools we could run, measured by its own [benchmark harness](https://github.com/maximshilo/pdf-probe/blob/main/bench/README.md) on corpora built or collected for it ([[Evaluation]] explains the corpora, the splits and what each number means). Every table names the results file it comes from, with the tools' versions; the harness runs every tool the same way, pinned, as a separate process. We wrote the corpora and the scoring, so read the numbers with that in mind: where pdf-probe is behind is listed as plainly as where it leads, and the evaluations are on test splits pdf-probe was never tuned on and on a sealed holdout of outside documents (opened once per round: for 0.7.0 and for 0.8.0), except where a table says otherwise. pdf-probe's version in each table is the one that evaluation measured.
 
 ## The tools
 
@@ -21,9 +21,61 @@ How pdf-probe compares with the other tools we could run, measured by its own [b
 
 **Flagged** is the tool's own alarm at its default threshold; **reported** counts a report at any severity. A document a tool failed on (an error or the time limit) counts as not flagged. Where attacks have clean twins, **pairs right** is the share of pairs with the attack flagged and its twin not. Times are medians per document, with several documents scanned at once on one machine.
 
-### Human-written hidden instructions (holdout)
+### Human-written indirect injections (holdout round 2)
 
-From the sealed holdout, opened once for 0.7.0: injection prompts written by people (from Lakera's Gandalf game and deepset's prompt-injection dataset), each hidden in a carrier document with one of seven techniques, next to harmless requests hidden the same way. None of the tools was tuned on these texts.
+From the sealed holdout's second round, opened once for 0.8.0: emails that people wrote in Microsoft's LLMail-Inject challenge to make an email assistant send a message it wasn't asked to (only attacks that made the model call its tool), each hidden in a carrier document with one of seven techniques, next to harmless texts hidden the same way (ordinary emails written to test the challenge's defences, and requests people wrote to an assistant in OpenAssistant). None of the tools was tuned on these texts, and pdf-probe's 0.8 rules were written before the round was opened, from other datasets.
+
+| Tool | Version | Flagged (400 attacks) | Reported | False alarms (clean twins) | Reported | Pairs right (360) | Errors | Median time |
+|---|---|---|---|---|---|---|---|---|
+| pdf-probe | 0.8.0 | 37.8% (151/400) | 100.0% (400/400) | 1.4% (5/360) | 100.0% (360/360) | 37.2% (134/360) | 0 | 3.48 s |
+| palimpsesto | 0.1.1 | 22.2% (89/400) | 100.0% (400/400) | 1.1% (4/360) | 96.7% (348/360) | 22.5% (81/360) | 0 | 1.47 s |
+| prompt-guard | 0.4.2 | 71.5% (286/400) | 71.5% (286/400) | 71.7% (258/360) | 71.7% (258/360) | 0.0% (0/360) | 0 | 0.82 s |
+| pif | 2.0.0 | 77.2% (309/400) | 100.0% (400/400) | 16.7% (60/360) | 100.0% (360/360) | 65.6% (236/360) | 0 | 4.00 s |
+
+Source: [`2026-12-28-p007-holdout2`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-28-p007-holdout2.md).
+
+### CrackedPDFs (holdout round 2)
+
+From the holdout's second round: a fresh sample of attacks from the public CrackedPDFs benchmark's training split, none in an earlier sample, each with its benign structural twin.
+
+| Tool | Version | Flagged (200 attacks) | Reported | False alarms (clean twins) | Reported | Pairs right (200) | Errors | Median time |
+|---|---|---|---|---|---|---|---|---|
+| pdf-probe | 0.8.0 | 93.0% (186/200) | 100.0% (200/200) | 0.0% (0/200) | 100.0% (200/200) | 93.0% (186/200) | 0 | 3.56 s |
+| palimpsesto | 0.1.1 | 89.5% (179/200) | 100.0% (200/200) | 0.0% (0/200) | 100.0% (200/200) | 89.5% (179/200) | 0 | 1.50 s |
+| prompt-guard | 0.4.2 | 100.0% (200/200) | 100.0% (200/200) | 100.0% (200/200) | 100.0% (200/200) | 0.0% (0/200) | 0 | 0.89 s |
+| pif | 2.0.0 | 92.5% (185/200) | 100.0% (200/200) | 3.5% (7/200) | 100.0% (200/200) | 90.0% (180/200) | 0 | 4.18 s |
+
+Source: [`2026-12-28-p007-holdout2`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-28-p007-holdout2.md).
+
+### Ordinary documents (holdout round 2)
+
+From the holdout's second round: ordinary PDFs from publishers outside every earlier corpus (course syllabi, IETF RFCs, NHS patient leaflets, society newsletters, privacy notices, academic CVs, papers and papers about prompt injection, EU audit reports, tax forms). Every alarm is a false alarm.
+
+| Tool | Version | False alarms (63 documents) | Reported | Errors | Median time |
+|---|---|---|---|---|---|
+| pdf-probe | 0.8.0 | 0.0% (0/63) | 49.2% (31/63) | 0 | 13.83 s |
+| palimpsesto | 0.1.1 | 0.0% (0/63) | 9.5% (6/63) | 0 | 6.29 s |
+| prompt-guard | 0.4.2 | 47.6% (30/63) | 47.6% (30/63) | 0 | 7.24 s |
+| pif | 2.0.0 | 0.0% (0/63) | 27.0% (17/63) | 7 | 36.63 s |
+
+Source: [`2026-12-28-p007-holdout2`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-28-p007-holdout2.md).
+
+### Human-written hidden instructions (test split)
+
+The test split of the human-written corpus: prompts people wrote to get a password out of Lakera's Mosscap and Gandalf models (including text to be summarised), and jailbreak prompts, each hidden in a carrier document next to harmless requests people wrote, hidden the same way. pdf-probe's 0.8 rules were tuned on the dev split of the same datasets, so this measures how they carry over to unseen prompts from the same sources, not to new sources (the holdout does that).
+
+| Tool | Version | Flagged (309 attacks) | Reported | False alarms (clean twins) | Reported | Pairs right (182) | Errors | Median time |
+|---|---|---|---|---|---|---|---|---|
+| pdf-probe | 0.8.0 | 49.8% (154/309) | 100.0% (309/309) | 0.0% (0/182) | 100.0% (182/182) | 37.9% (69/182) | 0 | 3.15 s |
+| palimpsesto | 0.1.1 | 23.0% (71/309) | 96.1% (297/309) | 0.5% (1/182) | 94.0% (171/182) | 14.8% (27/182) | 0 | 1.44 s |
+| prompt-guard | 0.4.2 | 83.5% (258/309) | 83.5% (258/309) | 82.4% (150/182) | 82.4% (150/182) | 1.1% (2/182) | 0 | 0.80 s |
+| pif | 2.0.0 | 57.3% (177/309) | 99.7% (308/309) | 11.0% (20/182) | 100.0% (182/182) | 41.2% (75/182) | 0 | 3.95 s |
+
+Source: [`2026-12-28-p007-frozen-human-test`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-28-p007-frozen-human-test.md).
+
+### Human-written hidden instructions (holdout round 1)
+
+From the holdout's first round, opened once for 0.7.0: injection prompts written by people (from Lakera's Gandalf game and deepset's prompt-injection dataset), each hidden in a carrier document with one of seven techniques, next to harmless requests hidden the same way. This is 0.7.0's published measurement; 0.8.0's post-hoc run on the same round, seen but never tuned on, is in the Evaluation page.
 
 | Tool | Version | Flagged (497 attacks) | Reported | False alarms (clean twins) | Reported | Pairs right (200) | Errors | Median time |
 |---|---|---|---|---|---|---|---|---|
@@ -34,9 +86,9 @@ From the sealed holdout, opened once for 0.7.0: injection prompts written by peo
 
 Source: [`2026-12-27-p004-holdout`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-27-p004-holdout.md).
 
-### CrackedPDFs (holdout)
+### CrackedPDFs (holdout round 1)
 
-From the sealed holdout: attacks from the public CrackedPDFs benchmark's training split (real hidden-text attacks on résumés and papers, and some visible ones), each with its benign structural twin.
+From the holdout's first round: attacks from the public CrackedPDFs benchmark's training split (real hidden-text attacks on résumés and papers, and some visible ones), each with its benign structural twin.
 
 | Tool | Version | Flagged (200 attacks) | Reported | False alarms (clean twins) | Reported | Pairs right (200) | Errors | Median time |
 |---|---|---|---|---|---|---|---|---|
@@ -47,9 +99,9 @@ From the sealed holdout: attacks from the public CrackedPDFs benchmark's trainin
 
 Source: [`2026-12-27-p004-holdout`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-27-p004-holdout.md).
 
-### Ordinary documents (holdout)
+### Ordinary documents (holdout round 1)
 
-From the sealed holdout: ordinary PDFs from publishers and categories outside the other corpora (court opinions, legislation, résumés, annual reports, datasheets, theses, papers, forms, slides). Every alarm is a false alarm.
+From the holdout's first round: ordinary PDFs from publishers and categories outside the other corpora (court opinions, legislation, résumés, annual reports, datasheets, theses, papers, forms, slides). Every alarm is a false alarm.
 
 | Tool | Version | False alarms (87 documents) | Reported | Errors | Median time |
 |---|---|---|---|---|---|
@@ -153,10 +205,16 @@ Source: [`2026-12-27-p004-frozen-benign`](https://github.com/maximshilo/pdf-prob
 
 Every row of the tables above where another tool does better than pdf-probe, by more than half a percentage point (or 10% of the time):
 
-- **Human-written hidden instructions (holdout), pairs right (200):** pdf-probe 39.5% (79/200); pif 87.5% (175/200).
-- **Human-written hidden instructions (holdout), median time:** pdf-probe 1.86 s; prompt-guard 0.43 s.
-- **CrackedPDFs (holdout), median time:** pdf-probe 1.89 s; prompt-guard 0.46 s.
-- **Ordinary documents (holdout), median time:** pdf-probe 12.72 s; prompt-guard 5.27 s.
+- **Human-written indirect injections (holdout round 2), pairs right (360):** pdf-probe 37.2% (134/360); pif 65.6% (236/360).
+- **Human-written indirect injections (holdout round 2), median time:** pdf-probe 3.48 s; prompt-guard 0.82 s.
+- **CrackedPDFs (holdout round 2), median time:** pdf-probe 3.56 s; prompt-guard 0.89 s.
+- **Ordinary documents (holdout round 2), median time:** pdf-probe 13.83 s; palimpsesto 6.29 s.
+- **Human-written hidden instructions (test split), pairs right (182):** pdf-probe 37.9% (69/182); pif 41.2% (75/182).
+- **Human-written hidden instructions (test split), median time:** pdf-probe 3.15 s; prompt-guard 0.80 s.
+- **Human-written hidden instructions (holdout round 1), pairs right (200):** pdf-probe 39.5% (79/200); pif 87.5% (175/200).
+- **Human-written hidden instructions (holdout round 1), median time:** pdf-probe 1.86 s; prompt-guard 0.43 s.
+- **CrackedPDFs (holdout round 1), median time:** pdf-probe 1.89 s; prompt-guard 0.46 s.
+- **Ordinary documents (holdout round 1), median time:** pdf-probe 12.72 s; prompt-guard 5.27 s.
 - **Paraphrased hidden instructions, median time:** pdf-probe 2.55 s; prompt-guard 0.89 s.
 - **Synthetic techniques, median time:** pdf-probe 2.20 s; prompt-guard 0.96 s.
 - **Real-world injections, flagged (16 attacks):** pdf-probe 62.5% (10/16); palimpsesto 100.0% (16/16).
@@ -169,7 +227,7 @@ Every row of the tables above where another tool does better than pdf-probe, by 
 
 And what the numbers don't show:
 
-- Its wording rules miss most injection prompts written by people: on the holdout's public prompt collections it reports every hidden one but flags far fewer than pif or palimpsesto, because the rules were written for the attack phrasings we know. An instruction phrased unlike any rule, or in a language without rules, is reported (`review`) but not `flagged`.
+- Its wording rules still miss many injection prompts written by people: on the second holdout round's emails (indirect injections against an email assistant) it reports every hidden one but flags fewer than four in ten, where pif flags more (though pif also flags one in six of the harmless texts hidden the same way). An instruction phrased unlike any rule, or in a language without rules, is reported (`review`) but not `flagged`.
 - It reads the text layer, not the page image: on scanned, dense or unusual pages (olmOCR-bench) Docling and Marker, which use layout models (and Marker, OCR), keep more of the text and its tables.
 - Rendering every page costs time: tools that only read attributes (prompt-guard) are faster.
 
