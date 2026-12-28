@@ -48,6 +48,7 @@ from pdf_probe.model import (
     ScanResult,
     Severity,
     Tier,
+    page_list,
     page_ranges,
     unread_summary,
 )
@@ -312,7 +313,9 @@ def build_parser() -> argparse.ArgumentParser:
             "fonts, forms, scripts, attachments or metadata of the original survive, so "
             "nothing hidden can either. The last-resort safe copy of a document you don't "
             "trust (one that was quarantined, say) for a person to read or pass on; the copy "
-            "has no text layer, so give agents the Markdown from `pdf-probe scan` instead."
+            "has no text layer, so give agents the Markdown from `pdf-probe scan` instead. "
+            "It warns when pages show content pdf-probe couldn't read (drawn text, "
+            "handwriting, pictures), which the copy passes on unchecked."
         ),
         epilog=(
             f"Exit codes: {EXIT_OK} the copy was written; {EXIT_USAGE} usage error (including a "
@@ -947,6 +950,14 @@ def _flatten(args: argparse.Namespace) -> int:
             f"Wrote {output}: {pages} as pictures at {done.dpi} dpi, "
             f"{_size(done.bytes)}, with no text, scripts or metadata of the original.",
         )
+        if done.unread_pages:
+            verb = "shows" if len(done.unread_pages) == 1 else "show"
+            _say(
+                sys.stderr,
+                f"pdf-probe: {page_list(done.unread_pages)} {verb} content pdf-probe couldn't "
+                "read (drawn text, handwriting, pictures or annotations); an AI reading the "
+                "copy sees it unchecked. Run pdf-probe scan on the original to check the rest.",
+            )
     return EXIT_OK
 
 

@@ -193,6 +193,12 @@ quarantined, that a person still needs to read, print or pass on.
   white), except pages that are mostly photograph or scan, which are
   stored as JPEG when that is under a third of the size. The copy is the
   same bytes every time for the same input and options.
+- When pages show content pdf-probe couldn't read (text drawn as shapes,
+  handwriting, pictures, what annotations draw), `flatten` still writes
+  the copy but warns on stderr which pages: an AI reading the copy's
+  pictures sees that content, and nothing checked it. `pdf-probe scan` on
+  the original checks the rest and marks those places. The API returns
+  them as `Flattened.unread_pages`.
 - The copy has no text layer: it can't be searched, and agents get
   nothing from it. Give agents the Markdown from `scan`; the MCP server
   doesn't offer `flatten`.
@@ -253,6 +259,6 @@ your process, without the timeout and memory limit.
 `pdf_probe.inspect(path)` returns the document model (`Document`).
 `pdf_probe.flatten(path, out, dpi=150, pages=None, password="",
 annotations=True)` writes the image-only copy and returns a `Flattened`
-(`pages`, `page_count`, `dpi`, `bytes`); it raises `PdfProbeError` when
+(`pages`, `page_count`, `dpi`, `bytes`, `unread_pages`); it raises `PdfProbeError` when
 the file can't be rendered or the copy written.
 `pdf_probe.__version__` gives the installed version.
