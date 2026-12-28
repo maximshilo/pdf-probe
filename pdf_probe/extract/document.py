@@ -10,6 +10,7 @@ gap and the rest of the model is still built.
 
 from __future__ import annotations
 
+import dataclasses
 import time
 from pathlib import Path
 from typing import Any
@@ -197,15 +198,7 @@ def _with_pypdf_text(
 
 
 def _replace_text(page: Page, text: str) -> Page:
-    return Page(
-        number=page.number,
-        media_box=page.media_box,
-        crop_box=page.crop_box,
-        rotation=page.rotation,
-        spans=page.spans,
-        objects=page.objects,
-        pypdf_text=text,
-    )
+    return dataclasses.replace(page, pypdf_text=text)
 
 
 def _hidden_layers(reader: PdfReader) -> tuple[str, ...]:

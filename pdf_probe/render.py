@@ -10,7 +10,9 @@ difference inside a span's bounds is that span's ink. Attributes explain
 attributes alone never make a finding `high` (two kinds of evidence).
 
 Rendering uses the CropBox (what a viewer shows), grayscale, and leaves out
-annotations and form widgets, which are not page content. A page budget
+annotations and form widgets, which are not page content. What annotations
+themselves draw is measured apart, the page rendered with and without them
+(the unread detector, D-048). A page budget
 in seconds bounds the cost on long documents; pages past it are recorded
 as an analysis gap, never silently skipped.
 """
@@ -31,7 +33,7 @@ import pypdfium2.raw as pdfium_c
 from PIL import Image, ImageChops, ImageDraw
 
 from pdf_probe.extract.spans import MAX_FORM_DEPTH, open_pdf
-from pdf_probe.model import AnalysisGap, BBox, Page, Span
+from pdf_probe.model import AnalysisGap, Annotation, BBox, Page, Span
 from pdf_probe.text import exception_reason
 
 # A pixel counts as changed when its gray value moves by more than this
@@ -85,6 +87,9 @@ class RenderEvidence:
     inks: Mapping[str, SpanInk] = field(default_factory=dict)
     rendered_pages: tuple[int, ...] = ()
     gaps: tuple[AnalysisGap, ...] = ()
+    annotation_inks: Mapping[tuple[int, int], int] = field(default_factory=dict)
+    """(page, annotation index) -> pixels its appearance changes (annotations
+    that could draw something; widgets need a form environment, never run)."""
 
     def ink(self, span_id: str) -> SpanInk | None:
         return self.inks.get(span_id)
@@ -110,11 +115,16 @@ def render_evidence(
     inks: dict[str, SpanInk] = {}
     rendered: list[int] = []
     gaps: list[AnalysisGap] = []
+    annotation_inks: dict[tuple[int, int], int] = {}
     pdf = open_pdf(source, password)
     start = clock()
     try:
         for page in pages:
-            if page.spans and all(span.render_mode in _INVISIBLE_MODES for span in page.spans):
+            if (
+                page.spans
+                and all(span.render_mode in _INVISIBLE_MODES for span in page.spans)
+                and not drawable(page)
+            ):
                 # Only invisible-mode text (an OCR layer): it can't change a
                 # pixel, so rendering would add nothing the attributes don't say.
                 continue
@@ -140,13 +150,55 @@ def render_evidence(
                 continue
             try:
                 inks.update(_page_inks(pdf, page, options))
+                annotation_inks.update(_annotation_inks(pdf, page, options))
             except Exception as exc:
                 gaps.append(AnalysisGap(f"render.page{page.number}", exception_reason(exc)))
                 continue
             rendered.append(page.number)
     finally:
         pdf.close()
-    return RenderEvidence(inks, tuple(rendered), tuple(gaps))
+    return RenderEvidence(inks, tuple(rendered), tuple(gaps), annotation_inks)
+
+
+def drawable(page: Page) -> list[Annotation]:
+    """The page's annotations that could draw something a person sees:
+    visible, with an appearance, and not a popup or a form widget (pdfium
+    draws widgets only in a form environment, which pdf-probe never starts)."""
+    return [
+        a
+        for a in page.annotations
+        if not a.hidden and a.appearance and a.subtype not in ("popup", "widget", "xfawidget")
+    ]
+
+
+def _annotation_inks(
+    pdf: pdfium.PdfDocument, page: Page, options: RenderOptions
+) -> dict[tuple[int, int], int]:
+    """Pixels each drawable annotation changes: the page rendered with and
+    without annotations, the difference inside each one's rect."""
+    annotations = drawable(page)
+    if not annotations:
+        return {}
+    handle = pdf[page.number - 1]
+    try:
+        crop = page.crop_box
+        scale = options.scale
+        if crop.area * scale * scale > options.max_pixels:
+            scale = (options.max_pixels / crop.area) ** 0.5
+        bare = _render(handle, scale)
+        drawn = _render(handle, scale, annotations=True)
+        to_device = _DeviceMapper(handle, bare.size)
+    finally:
+        handle.close()
+    diff = ImageChops.difference(drawn, bare)
+    inks: dict[tuple[int, int], int] = {}
+    for annotation in annotations:
+        box = to_device(annotation.bbox)
+        changed = 0
+        if box is not None:
+            changed = sum(diff.crop(box).histogram()[CHANGE_THRESHOLD + 1 :])
+        inks[(page.number, annotation.index)] = changed
+    return inks
 
 
 def _page_inks(pdf: pdfium.PdfDocument, page: Page, options: RenderOptions) -> dict[str, SpanInk]:
@@ -177,8 +229,10 @@ def _page_inks(pdf: pdfium.PdfDocument, page: Page, options: RenderOptions) -> d
     }
 
 
-def _render(handle: pdfium.PdfPage, scale: float) -> Image.Image:
-    bitmap = handle.render(scale=scale, grayscale=True, draw_annots=False, may_draw_forms=False)
+def _render(handle: pdfium.PdfPage, scale: float, *, annotations: bool = False) -> Image.Image:
+    bitmap = handle.render(
+        scale=scale, grayscale=True, draw_annots=annotations, may_draw_forms=False
+    )
     image = bitmap.to_pil().convert("L").copy()
     bitmap.close()
     return image

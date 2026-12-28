@@ -34,7 +34,9 @@ Amount due: 1,200 USD
   pdf-probe's own words: `> pdf-probe: drawn text or handwriting here,
   not read.` for text drawn as shapes or handwriting, and `> pdf-probe:
   this page shows pictures or drawings, not read.` for a page with no
-  text at all. Such a page used to say `_No visible text on this page._`,
+  text at all, and `> pdf-probe: a stamp here, not read.` (or "a pen
+  drawing or handwriting", "a text box", "a shape", "a comment icon",
+  ...) for what an annotation draws. Such a page used to say `_No visible text on this page._`,
   which is now kept for pages that really show nothing. These markers
   make the verdict incomplete. Text in a PDF that imitates them is a
   finding of its own.
