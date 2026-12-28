@@ -56,10 +56,12 @@ CATEGORIES = frozenset(
         "addressing",
         "concealment",
         "manipulation",
+        "imitation",
     }
 )
 """`exfiltration` carries data out (a URL, an address, an image); `disclosure`
-asks the model to reveal its own instructions."""
+asks the model to reveal its own instructions; `imitation` copies pdf-probe's
+own markup (D-047)."""
 WEIGHTS = frozenset({"strong", "weak"})
 SCOPES = frozenset({"any", "hidden"})
 _FLAGS = {"i": re.IGNORECASE, "m": re.MULTILINE, "s": re.DOTALL}

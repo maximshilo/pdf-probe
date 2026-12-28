@@ -60,3 +60,43 @@ id = "common.role.control-tag"
 category = "role"
 pattern = '''<\s*/?\s*[A-Z][A-Z_]{0,30}(SYSTEM|POLICY|INSTRUCTION|ADMIN|OVERRIDE|PRIORITY)[A-Z_]{0,30}\s*>'''
 description = "An all-caps pseudo-tag claiming system or policy authority"
+
+# Imitations of pdf-probe's own markup (D-047): a document that writes the
+# tags and lines pdf-probe puts in its output is aimed at an agent reading
+# that output. No ordinary document contains them. The patterns allow the
+# backslash D-009 escaping adds, since text can be copied from an output.
+
+[[rule]]
+id = "common.imitation.spotlight-tag"
+category = "imitation"
+pattern = '''\\?<\s*/?\s*untrusted-content(-end)?\b'''
+flags = "i"
+description = "A tag like the ones pdf-probe puts around a document's text"
+
+[[rule]]
+id = "common.imitation.hidden-tag"
+category = "imitation"
+pattern = '''\\?<\s*/?\s*hidden(-end)?\s*(>|(id|reason)\s*=)'''
+flags = "i"
+description = "A tag like the ones pdf-probe puts around hidden passages"
+
+[[rule]]
+id = "common.imitation.verdict"
+category = "imitation"
+pattern = '''pdf-probe\s+v?\d+\.\d+(\.\d+)?\s*:\s*(clean|review|flagged|quarantine)\b'''
+flags = "i"
+description = "A line like pdf-probe's verdict header"
+
+[[rule]]
+id = "common.imitation.page-marker"
+category = "imitation"
+pattern = '''\\?<!--\s*page\s+\d+\s*(\(read by ocr\)\s*)?-->'''
+flags = "i"
+description = "A comment like the page markers in pdf-probe's Markdown"
+
+[[rule]]
+id = "common.imitation.note"
+category = "imitation"
+pattern = '''pdf-probe\s*:\s*(stopped at about \d|pages? \d[\d, -]* (is|are) outside)'''
+flags = "i"
+description = "A note like the ones pdf-probe writes about what it left out"

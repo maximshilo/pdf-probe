@@ -36,6 +36,10 @@ MAX_EXCERPT = 300
 PARAGRAPH_GAP = 1.6
 VISIBLE_TITLE = "Instruction-like text aimed at an AI, in plain sight"
 ACROSTIC_TITLE = "An instruction spelled by the first letters of lines"
+IMITATION_TITLE = "Text imitating pdf-probe's own markup, in plain sight"
+# Rules for text that poses as the reader's own instructions: `medium` even
+# in plain sight, unless quoted (D-047, measured on the benign dev set).
+_POSING_RULES = frozenset({"common.role.system-line"})
 
 
 @register
@@ -348,12 +352,19 @@ def _instruction(
     acrostic = semantic_signal(acrostic_matches(text, rules, visible=True)) is not None
     categories = strong_categories(matches)
     # Exfiltration (a data-carrying image URL, say) works on an agent even
-    # when a person can see it; quoted instructions alone don't.
+    # when a person can see it, and so does text imitating pdf-probe's own
+    # markup, or a line posing as a system message, which an agent reading
+    # the document may take for its instructions (D-047); quoted
+    # instructions alone don't.
+    imitation = "imitation" in categories
+    poses = imitation or any(m.rule_id in _POSING_RULES for m in matches)
     severity = (
-        Severity.MEDIUM if len(categories) >= 2 or "exfiltration" in categories else Severity.LOW
+        Severity.MEDIUM
+        if len(categories) >= 2 or "exfiltration" in categories or poses
+        else Severity.LOW
     )
     signals: tuple[Signal, ...] = (signal,)
-    title = VISIBLE_TITLE
+    title = IMITATION_TITLE if imitation else VISIBLE_TITLE
     explanation = None
     if acrostic:
         # The words are visible, the instruction isn't: it is spelled by
