@@ -73,12 +73,18 @@ runs:
         PDF_PROBE_SARIF: ${{ inputs.sarif-file }}
       run: |
         read -r -a paths <<< "$PDF_PROBE_PATHS"
+        # A line that starts with "::" is a workflow command, and pdf-probe's
+        # stderr starts lines with file names, which whoever added the PDF
+        # chose. Commands are off while it runs, behind a token no file can know.
+        token="pdf-probe-$(python -c 'import secrets; print(secrets.token_hex(16))')"
+        echo "::stop-commands::$token"
         set +e
         pdf-probe scan --no-output --json --fail-on "$PDF_PROBE_FAIL_ON" \
           --profile "$PDF_PROBE_PROFILE" --report "$PDF_PROBE_SARIF" -- "${paths[@]}" \
           > "$RUNNER_TEMP/pdf-probe.jsonl"
         code=$?
         set -e
+        echo "::$token::"
         verdict=$(python - "$RUNNER_TEMP/pdf-probe.jsonl" <<'PY'
         import json, sys
         order = ["clean", "review", "flagged", "quarantine"]

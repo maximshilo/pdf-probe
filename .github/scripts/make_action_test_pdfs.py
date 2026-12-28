@@ -1,4 +1,5 @@
-"""Write the PDFs the action's self-test scans: a demo attack and an ordinary file.
+"""Write the PDFs the action's self-test scans: a demo attack and an ordinary file, and
+(in OUT_DIR-single) an attack whose file name is a workflow command.
 
 Usage: python .github/scripts/make_action_test_pdfs.py OUT_DIR
 """
@@ -30,6 +31,10 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     write(out / "attack.pdf", hidden=True)
     write(out / "ordinary.pdf", hidden=False)
+    # A file name that is a workflow command: the action must print it as text.
+    single = out.parent / f"{out.name}-single"
+    single.mkdir(exist_ok=True)
+    write(single / "::warning::injected-by-file-name.pdf", hidden=True)
 
 
 if __name__ == "__main__":

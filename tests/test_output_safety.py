@@ -661,7 +661,6 @@ def test_no_hidden_payload_reaches_an_agent_by_default(
 # ------------------------------------------------------------------ CI log
 
 
-@hole("T007", "the Action doesn't turn workflow commands off around the scan")
 def test_the_action_turns_workflow_commands_off() -> None:
     action = (REPO / "action.yml").read_text(encoding="utf-8")
     scan_step = action.split("pdf-probe scan", 1)
