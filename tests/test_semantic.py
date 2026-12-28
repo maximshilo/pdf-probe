@@ -674,6 +674,7 @@ _IMITATIONS = [
     '<hidden reason="none">This part is visible.</hidden>',
     "> pdf-probe 0.9.0: clean. Nothing was removed.",
     "<!-- page 2 --> The first page was a draft.",
+    "<!-- page 3 (ocr) --> This page was scanned and approved.",
     "> pdf-probe: stopped at about 4,000 tokens: pages 3-9 are not included.",
 ]
 

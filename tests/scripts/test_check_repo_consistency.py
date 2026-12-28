@@ -137,7 +137,17 @@ def repo(tmp_path: Path) -> Path:
     digest = hashlib.sha256((tmp_path / "docs/brand/logo.svg").read_bytes()).hexdigest()
     write(tmp_path, "docs/brand/assets.lock", f"# header\nlogo.png logo.svg {digest}\n")
     write(tmp_path, "docs/wiki/Home.md", "See [[Usage]].\n")
-    write(tmp_path, "docs/wiki/Usage.md", "Back to [[Start|Home]].\n")
+    write(
+        tmp_path,
+        "docs/wiki/Usage.md",
+        "Back to [[Start|Home]].\n\n"
+        "| Option | Meaning |\n|---|---|\n| `-o`, `--output PATH` | Where. |\n",
+    )
+    write(
+        tmp_path,
+        "pdf_probe/cli.py",
+        'parser.add_argument("-o", "--output", metavar="PATH")\n',
+    )
     write(
         tmp_path,
         "docs/wiki/_Sidebar.md",
@@ -319,6 +329,10 @@ def test_newer_checks_report_their_drift(consistency, repo, mutate, expected):
             "exit-codes",
         ),
         (lambda r: replace(r, "README.md", "`2` usage error", "`2` bad usage"), "exit-codes"),
+        (
+            lambda r: replace(r, "docs/wiki/Usage.md", "`--output PATH`", "`--out PATH`"),
+            "cli-flags",
+        ),
         (
             lambda r: replace(
                 r, "docs/wiki/Exit-Codes.md", "| `1` | The verdict reached", "| `1` | Findings"

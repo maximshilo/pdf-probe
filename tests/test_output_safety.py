@@ -131,7 +131,7 @@ def assert_no_hidden_payload(text: str) -> None:
 # pdf-probe's own tags in the content Markdown; anything else that looks
 # like HTML must have been escaped into text.
 _OWN_HTML = re.compile(
-    r'<!-- page \d+(?: \(read by OCR\))? -->|<untrusted-content(?:-end)? id="[0-9a-f]{12}">'
+    r'<!-- page \d+(?: \(ocr\))? -->|<untrusted-content(?:-end)? id="[0-9a-f]{12}">'
     r'|<hidden reason="[^"<>]*">|<hidden-end id="[0-9a-f]{12}">'
 )
 _FORBIDDEN = {"link_open", "image", "fence", "code_block", "table_open", "heading_open", "hr"}
