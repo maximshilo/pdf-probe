@@ -185,7 +185,8 @@ quarantined, that a person still needs to read, print or pass on.
 - What annotations show on the page (a stamp, a filled-in form field) is
   drawn, as a viewer draws it; `--no-annotations` leaves it out. Nothing
   in the document runs: forms aren't started and there is no JavaScript
-  engine.
+  engine. A form field that has no appearance of its own (viewers draw
+  its value themselves, `NeedAppearances`) isn't drawn.
 - `--dpi` (36 to 600, default 150) sets the resolution; pages larger
   than about A0 are drawn at a lower one. Page sizes stay those of the
   original. Pages are stored losslessly (in gray when they are black and

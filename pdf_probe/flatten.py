@@ -20,8 +20,11 @@ can only change the pictures, not add anything else to the copy. The
 output is deterministic: the same input and options give the same bytes.
 
 Annotations are drawn as a viewer draws them (a stamp, a filled-in form
-field's appearance), because a person sees them; the form environment is
-never started, and this pdfium has no JavaScript engine.
+field's appearance), because a person sees them: each page's appearances
+are merged into its content in memory first, since pdfium draws form
+widgets only in a form environment, which is never started (and this
+pdfium has no JavaScript engine). A field without an appearance, which
+viewers draw from its value, isn't drawn.
 """
 
 from __future__ import annotations
@@ -120,6 +123,8 @@ def render_pages(
             raise PdfProbeError(f"the page range {pages} selects none of its {count:,} {noun}")
         rendered = []
         for number in numbers:
+            if annotations:
+                _merge_appearances(pdf, number)
             handle = pdf[number - 1]
             try:
                 width, height = handle.get_size()  # as shown: /Rotate is applied
@@ -150,6 +155,21 @@ def render_pages(
         return {"page_count": count, "pages": rendered}
     finally:
         pdf.close()
+
+
+def _merge_appearances(pdf: Any, number: int) -> None:
+    """Merge page `number`'s annotation appearances into its content, in
+    memory only, as a viewer shows them. pdfium draws form widgets (filled
+    values, ticked boxes) only in a form environment, which is never
+    started (D-040); merged into the page, they're drawn like any content.
+    Annotations without an appearance stay annotations, drawn as before."""
+    import pypdfium2.raw as pdfium_c
+
+    handle = pdf[number - 1]
+    try:
+        pdfium_c.FPDFPage_Flatten(handle.raw, pdfium_c.FLAT_NORMALDISPLAY)
+    finally:
+        handle.close()
 
 
 # ------------------------------------------------------- in the parent
