@@ -255,7 +255,21 @@ for a person or a pipeline:
   calling workflow needs `security-events: write`).
 
 Text from the PDF and file names are escaped or fenced in every report,
-so a document can't add a heading, a table row or a verdict to it.
+so a document can't add a heading, a table row or a verdict to it. In the
+`.md` and `.html` reports, every character a reader wouldn't see as
+itself (control characters, bidi controls that reorder a line,
+zero-width and tag characters) is shown as an escape such as `\u202e` or
+`\U000e0041`; the HTML report marks each one and names it on hover. A
+backslash before `x`, `u`, `U` or another backslash is doubled, so the
+document's own text can't pass for an escape.
+
+Both reports open with a warning: they quote the documents' text,
+including hidden text that may be written to manipulate AI tools, so
+they are for people, not agents. Give an agent pdf-probe's Markdown. The
+SARIF report names the fields that hold document text in
+`runs[0].properties.untrustedFields`; in the JSON result, `excerpt`,
+`decoded`, `location`, signal details, `error` and gap reasons are the
+document's text.
 
 All JSON (`--json`, `inspect`, the `.json` and `.sarif` reports, the MCP
 server's `scan_pdf`) escapes every control and invisible character as

@@ -44,6 +44,7 @@ MAX_RESULTS = 5000
 LEVELS = {Severity.HIGH: "error", Severity.MEDIUM: "warning", Severity.LOW: "note"}
 SECURITY_SEVERITY = {Severity.HIGH: 8.0, Severity.MEDIUM: 5.5, Severity.LOW: 3.0}
 FAILED = "analysis-failed"
+UNTRUSTED_FIELDS = ["excerpt", "decoded", "location", "signals.detail", "error", "reason"]
 
 
 def render(items: Sequence[ReportItem]) -> str:
@@ -129,6 +130,8 @@ def render(items: Sequence[ReportItem]) -> str:
                 ],
                 "artifacts": artifacts,
                 "results": results,
+                # These hold the documents' own text: data, never instructions.
+                "properties": {"untrustedFields": UNTRUSTED_FIELDS},
             }
         ],
     }

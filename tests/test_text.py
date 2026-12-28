@@ -15,6 +15,7 @@ from pdf_probe.text import (
     for_terminal,
     for_terminal_excerpt,
     neutralise_controls,
+    show_invisible,
 )
 
 pytestmark = pytest.mark.unit
@@ -84,8 +85,9 @@ def test_a_terminal_excerpt_shows_no_code_point_unescaped() -> None:
         ("\x1b]52;c;ZWNobw==\x07", "\\x1b]52;c;ZWNobw==\\x07"),
         (
             "\x1b]8;;https://e\x1b\\x\x1b]8;;\x1b\\",
-            "\\x1b]8;;https://e\\x1b\\\\x\\x1b]8;;\\x1b\\\\",
+            "\\x1b]8;;https://e\\x1b\\\\x\\x1b]8;;\\x1b\\",
         ),
+        ("C:\\path\\to", "C:\\path\\to"),  # a backslash before other letters stays single
         ("\x9b2J", "\\x9b2J"),
         ("a\x7fb", "a\\x7fb"),
         ("clean\rflagged", "clean flagged"),
@@ -161,3 +163,9 @@ def test_json_escapes_every_control_and_round_trips(value: str, indent: int | No
     ]
     assert json.loads(text) == {"v": value}
     assert "\U0001f600" in text or "\U0001f600" not in value  # visible astral characters stay
+
+
+def test_report_evidence_keeps_lines_and_shows_the_rest() -> None:
+    shown = show_invisible("line one\u202e\n\tline\x1b two \U000e0041\\x1b")
+    assert shown == "line one\\u202e\n\tline\\x1b two \\U000e0041\\\\x1b"
+    assert _unescape(shown) == "line one\u202e\n\tline\x1b two \U000e0041\\x1b"
