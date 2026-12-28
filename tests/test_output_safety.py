@@ -664,3 +664,45 @@ def test_the_action_turns_workflow_commands_off() -> None:
     scan_step = action.split("pdf-probe scan", 1)
     assert "::stop-commands::" in scan_step[0].rsplit("- name:", 1)[-1]
     assert re.search(r'echo "::\$\{?\w+\}?::"', scan_step[1].split("- name:", 1)[0])
+
+
+# ------------------------------------------------------------------ --show-untrusted-text
+
+
+def _columns(text: str) -> int:
+    return sum(
+        (
+            0
+            if unicodedata.category(c)[0] == "M"
+            else 2 if unicodedata.east_asian_width(c) in "WF" else 1
+        )
+        for c in text
+    )
+
+
+@pytest.mark.parametrize("colour", [True, False], ids=["colour", "no-colour"])
+def test_untrusted_text_on_a_terminal_is_shown_safely(
+    result: ScanResult, monkeypatch: pytest.MonkeyPatch, colour: bool
+) -> None:
+    import shutil
+
+    if not colour:
+        monkeypatch.setenv("NO_COLOR", "1")
+    monkeypatch.setattr(
+        shutil, "get_terminal_size", lambda fallback=None: os.terminal_size((90, 24))
+    )
+    # Put every hostile string in the findings the summary shows.
+    findings = tuple(
+        replace(f, excerpt=text, decoded=None, severity=Severity.HIGH)
+        for f, text in zip(result.findings, HOSTILE.values(), strict=False)
+    )
+    out = _Terminal()
+    cli._summary(replace(result, findings=findings), Path("a.pdf"), None, out, show_text=True)
+    shown = out.getvalue()
+    assert_terminal_safe(shown, own_codes=True)
+    lines = _OWN_CODES.sub("", shown).splitlines()
+    assert lines[1] == f"  {cli.UNTRUSTED_WARNING}"
+    quoted = [line for line in lines if "│ " in line]
+    assert len(quoted) == cli.MAX_SUMMARY_LINES
+    assert all(_columns(line) <= 90 for line in quoted)
+    assert "\\x1b[2J" in shown and "\\x1b]0;PWNED\\x07" in shown  # visible, not acted on

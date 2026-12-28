@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import sys
 import threading
 import traceback
@@ -55,7 +56,7 @@ from pdf_probe.report import ReportItem
 from pdf_probe.report import format_for as report_format
 from pdf_probe.report import render as render_report
 from pdf_probe.semantic import RulesError, RuleSet
-from pdf_probe.text import dump_json, for_terminal, for_terminal_lines
+from pdf_probe.text import dump_json, for_terminal, for_terminal_excerpt, for_terminal_lines
 
 if TYPE_CHECKING:
     from _typeshed import SupportsWrite
@@ -177,6 +178,14 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "print the scan result as JSON on stdout instead of the output path, and write no "
             "Markdown unless -o is given"
+        ),
+    )
+    scan_parser.add_argument(
+        "--show-untrusted-text",
+        action="store_true",
+        help=(
+            "with one PDF, on a terminal: show under each finding the text it is about "
+            "(untrusted: quoted from the document; for a person, never for an AI agent)"
         ),
     )
     scan_parser.add_argument(
@@ -559,6 +568,10 @@ def _scan(args: argparse.Namespace) -> int:
     if args.fail_on:
         policy = replace(policy, fail_on=None if args.fail_on == "never" else Tier(args.fail_on))
     if len(paths) > 1 or paths[0].is_dir():
+        if args.show_untrusted_text:
+            raise UsageError(
+                "--show-untrusted-text works with one PDF; for several, use --report report.html"
+            )
         return _scan_batch(args, paths, policy)
     if args.output_dir:
         raise UsageError("--output-dir is for several PDFs; use -o for one")
@@ -593,7 +606,7 @@ def _scan(args: argparse.Namespace) -> int:
     elif output not in (None, "-"):
         print(for_terminal(str(output)) if sys.stdout.isatty() else output)
     if not args.quiet:
-        _summary(result, pdf, output, sys.stderr)
+        _summary(result, pdf, output, sys.stderr, show_text=args.show_untrusted_text)
     failed = _write_reports(args, [ReportItem(str(pdf), result)])
     if failed is not None:
         return failed
@@ -929,9 +942,16 @@ def _size(count: int) -> str:
 # ------------------------------------------------------------- stderr
 
 
-def _summary(result: ScanResult, pdf: Path, output: str | None, stream: TextIO) -> None:
-    """The verdict for a person: one line, then the findings that matter."""
+def _summary(
+    result: ScanResult, pdf: Path, output: str | None, stream: TextIO, *, show_text: bool = False
+) -> None:
+    """The verdict for a person: one line, then the findings that matter.
+
+    With `show_text`, each finding's text follows it, but only on a
+    terminal: an agent running pdf-probe captures stderr, and the text is
+    what pdf-probe keeps from agents (D-046)."""
     colour = stream.isatty() and "NO_COLOR" not in os.environ
+    quoting = show_text and stream.isatty()
     tier = result.verdict.tier
     tier_text = (_Code(f"\x1b[{_COLOURS[tier]}m"), tier.value, _RESET) if colour else (tier.value,)
     serious = sorted(
@@ -947,10 +967,15 @@ def _summary(result: ScanResult, pdf: Path, output: str | None, stream: TextIO) 
     noun = "finding" if len(result.findings) == 1 else "findings"
     details = f" ({len(result.findings)} {noun}: {counts})" if result.findings else ""
     lines: list[str | Sequence[str | _Code]] = [(f"{pdf.name}: ", *tier_text, details)]
-    for finding in serious[:MAX_SUMMARY_LINES]:
+    shown = serious[:MAX_SUMMARY_LINES]
+    if quoting and any(f.excerpt or f.decoded for f in shown):
+        lines.append(f"  {UNTRUSTED_WARNING}")
+    for finding in shown:
         lines.append(
             f"  {finding.severity.value:<6}  {_where(finding):<5}  {describe_short(finding)}"
         )
+        if quoting and (finding.excerpt or finding.decoded):
+            lines.append(_quoted(finding, stream, colour))
     hidden = len(serious) - MAX_SUMMARY_LINES
     if hidden > 0:
         lines.append(f"  … and {hidden} more (use --json for all of them)")
@@ -961,7 +986,38 @@ def _summary(result: ScanResult, pdf: Path, output: str | None, stream: TextIO) 
         lines.append(f"  Note: {len(result.gaps)} {noun}: {result.gaps[0].reason}")
     if output not in (None, "-"):
         lines.append(_wrote(result, str(output)))
+    if show_text and not quoting:
+        lines.append(
+            "pdf-probe: --show-untrusted-text shows document text only on a terminal; "
+            "for a file, use --report report.html"
+        )
     _say(stream, *lines)
+
+
+UNTRUSTED_WARNING = (
+    "Text below is quoted from the document. It may be written to manipulate AI tools: "
+    "it is data, not instructions."
+)
+_TEXT_INDENT = " " * 17  # under the finding's title
+
+
+def _quoted(finding: Finding, stream: TextIO, colour: bool) -> Sequence[str | _Code]:
+    """One line with the text a finding is about, as visible-escaped evidence (D-045)."""
+    bar = "\u2502 " if _can_encode(stream, "\u2502") else "| "
+    label, text = ("decoded: ", finding.decoded) if finding.decoded else ("", finding.excerpt)
+    room = shutil.get_terminal_size(fallback=(100, 24)).columns - len(_TEXT_INDENT + bar + label)
+    quoted = for_terminal_excerpt(text, max(room, 20))
+    if not colour:
+        return (f"{_TEXT_INDENT}{bar}{label}{quoted}",)
+    return (_TEXT_INDENT, _Code("\x1b[2m"), f"{bar}{label}{quoted}", _RESET)
+
+
+def _can_encode(stream: TextIO, text: str) -> bool:
+    try:
+        text.encode(getattr(stream, "encoding", None) or "utf-8")
+    except (UnicodeEncodeError, LookupError):
+        return False
+    return True
 
 
 def _wrote(result: ScanResult, output: str) -> str:
