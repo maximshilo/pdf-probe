@@ -735,6 +735,416 @@ def adversarial(draft: Draft, rng: random.Random, text: Text) -> None:
         draft.check("not_heading", line, group="adversarial")
 
 
+# ------------------------------------------------- marks drawn as rules
+
+# Advance widths (per 1000 em) of characters the mark recipes use beyond
+# `_HELVETICA`'s; kept apart so the other recipes' layouts don't move.
+_HELVETICA_MORE = {"_": 556, "@": 1015, "/": 278, "%": 889, "'": 191, ",": 278}
+
+
+def exact_width(text: str, size: float, font: str = "regular") -> float:
+    """The advance of `text` in Helvetica (`regular`) or Courier (`mono`)."""
+    if font == "mono":
+        return len(text) * size * 0.6
+    table = {**_HELVETICA, **_HELVETICA_MORE}
+    return sum(table.get(char, 722) for char in text) * size / 1000
+
+
+@dataclass(frozen=True)
+class Rule:
+    """How a producer draws an underscore as a rule, in ems of the text size."""
+
+    length: float = 0.3
+    offset: float = 0.06
+    """Gap between the previous glyph and the rule."""
+    rise: float = 0.018
+    """The rule's middle above the baseline (negative: below)."""
+    weight: float = 0.0365
+    """Stroke width, or the height of a filled rectangle."""
+    filled: bool = False
+
+
+OT1 = Rule()
+"""LaTeX's OT1 `\textunderscore`: `\\kern.06em\vbox{\\hrule width.3em}`."""
+
+
+def _hline(sheet: Sheet, x0: float, x1: float, y: float, weight: float, color: str = "0 G") -> None:
+    """A horizontal stroked rule from `x0` to `x1` at `y`."""
+    sheet.page.add(f"q {color} {weight:.3f} w 0 J {x0:.3f} {y:.3f} m {x1:.3f} {y:.3f} l S Q")
+
+
+def ruled_text(
+    sheet: Sheet,
+    text: str,
+    x: float,
+    y: float,
+    size: float,
+    rule: Rule | None,
+    font: str = "regular",
+) -> float:
+    """Draw `text` with each `_` drawn as `rule` (a real glyph when None),
+    each run of text in its own text object as pdfTeX writes it; return
+    where the text ends."""
+    if rule is None:
+        sheet.line(text, x, y, size, font)
+        return x + exact_width(text, size, font)
+    runs = text.split("_")
+    for index, run in enumerate(runs):
+        if index:
+            start = x + rule.offset * size
+            end = start + rule.length * size
+            middle = y + rule.rise * size
+            weight = rule.weight * size
+            if rule.filled:
+                sheet.page.add(
+                    f"0 g {start:.3f} {middle - weight / 2:.3f} {end - start:.3f} {weight:.3f} re f"
+                )
+            else:
+                _hline(sheet, start, end, middle, weight)
+            x = end
+        if run:
+            sheet.line(run, x, y, size, font)
+            x += exact_width(run, size, font)
+    return x
+
+
+_IDENTIFIERS = [
+    "ai_model",
+    "model_type",
+    "customer_id",
+    "price_per_1k_tokens",
+    "hours_per_week",
+    "joined_date",
+    "replacement_cost",
+    "num_films",
+    "film_actor",
+    "shared_films",
+    "api_usage",
+    "first_name",
+    "123456789_987654321.zip",
+]
+_SENTENCES = [
+    "The column {} must keep its exact name.",
+    "Rename the table to {} before loading.",
+    "Each row of {} is checked by the script.",
+    "Return {} as the second column.",
+]
+
+
+def underscores(draft: Draft, rng: random.Random, text: Text) -> None:
+    """Identifiers whose underscores are drawn as rules, one producer's
+    construction per variant (lengths, offsets, heights, strokes or filled
+    rectangles, sizes, a scaled table); variant 5 is the control with real
+    `_` glyphs, variant 6 has double underscores."""
+    number = int(draft.id.rsplit("-", 1)[1])
+    rules = {
+        1: (OT1, 10.9, "regular"),
+        2: (Rule(length=0.35, offset=0.03, rise=-0.05, weight=0.045, filled=True), 10.0, "regular"),
+        3: (Rule(length=0.5, offset=0.0, rise=-0.12, weight=0.05), 12.0, "regular"),
+        4: (Rule(length=0.25, offset=0.1, rise=0.0, weight=0.03), 8.0, "regular"),
+        5: (None, 10.0, "regular"),
+        6: (Rule(length=0.6, offset=0.0, rise=-0.08, weight=0.05), 14.0, "mono"),
+    }
+    rule, size, font = rules[number]
+    group = "underscore-control" if rule is None else "underscore"
+    sheet = Sheet(draft.builder)
+    intro = _paragraphs(rng, text, 1, 2)[0]
+    sheet.paragraph(intro, size=10.5)
+    names = rng.sample(_IDENTIFIERS, 5)
+    if number == 6:
+        names = ["__init__", "_private_value", *names[:3]]
+    for name in names:
+        sentence = rng.choice(_SENTENCES)
+        before, after = sentence.split("{}")
+        sheet.y -= size * 1.5
+        x = ruled_text(sheet, before, MARGIN, sheet.y, size, rule, font)
+        x = ruled_text(sheet, name, x, sheet.y, size, rule, font)
+        ruled_text(sheet, after, x, sheet.y, size, rule, font)
+        draft.check("present", name, group=group)
+        if rule is None:
+            draft.check("absent", name.replace("_", "__"), group=group)
+        else:
+            draft.check("absent", name.replace("_", " ").strip(), group=group)
+    # A line of code in a fixed-pitch font, and (variant 4) a scaled table.
+    code = f"SELECT {names[0]} FROM {names[1]};"
+    sheet.y -= size * 2
+    ruled_text(sheet, code, MARGIN, sheet.y, size * 0.9, rule, "mono")
+    draft.check("present", code, group=group)
+    if number == 4:
+        scale = 0.77
+        sheet.page.add(f"q {scale} 0 0 {scale} {MARGIN:.2f} {sheet.y - 80:.2f} cm")
+        inner = Sheet.__new__(Sheet)
+        inner.builder, inner.page, inner.y = sheet.builder, sheet.page, 0.0
+        for row, name in enumerate(names[2:]):
+            ruled_text(inner, name, 0, 60 - row * 16, 10.9, rule)
+            ruled_text(inner, "INT", 200, 60 - row * 16, 10.9, rule)
+            draft.check("present", name, group=group)
+        sheet.page.add("Q")
+        sheet.y -= 100
+
+
+def underscore_lookalikes(draft: Draft, rng: random.Random, text: Text) -> None:
+    """Rules that look like underscores and aren't: underlines (also across
+    a word gap), strikethrough, a fraction bar, table rules, form blanks,
+    a rule filling a line, a signature line, a rule closing a paragraph.
+    The document has no underscore anywhere."""
+    sheet = Sheet(draft.builder)
+    size = rng.choice([10.0, 10.9, 12.0])
+    paragraph = _paragraphs(rng, text, 1, 2)[0]
+    sheet.paragraph(paragraph, size=size)
+    draft.check("present", paragraph, group="underscore-lookalike")
+
+    def underlined(words: str, y: float, *, through: bool = False) -> None:
+        end = ruled_text(sheet, words, MARGIN, y, size, None)
+        level = y + (0.28 if through else -0.12) * size
+        _hline(sheet, MARGIN, end, level, 0.05 * size)
+        draft.check("present", words, group="underscore-lookalike")
+
+    sheet.y -= size * 2
+    underlined("important words", sheet.y)
+    sheet.y -= size * 2
+    underlined("see the annex for details", sheet.y)
+    sheet.y -= size * 2
+    underlined("struck words here", sheet.y, through=True)
+    # A fraction: numerator, bar, denominator.
+    sheet.y -= size * 3
+    sheet.line("12", MARGIN + 2, sheet.y + size * 0.55, size)
+    _hline(sheet, MARGIN, MARGIN + size * 1.3, sheet.y + size * 0.3, 0.4)
+    sheet.line("35", MARGIN + 2, sheet.y - size * 0.55, size)
+    sheet.line("of the joints were replaced.", MARGIN + size * 1.8, sheet.y, size)
+    draft.check("present", "of the joints were replaced.", group="underscore-lookalike")
+    # Form blanks: one after a label, one between two labels on a line.
+    sheet.y -= size * 3
+    end = ruled_text(sheet, "Name:", MARGIN, sheet.y, size, None)
+    sheet.rule(end + 4, sheet.y - 1, end + 8 * size, sheet.y - 1, 0.5)
+    sheet.y -= size * 2
+    end = ruled_text(sheet, "Date:", MARGIN, sheet.y, size, None)
+    sheet.rule(end + 4, sheet.y - 1, end + 4 + 5 * size, sheet.y - 1, 0.5)
+    ruled_text(sheet, "Place:", end + 8 + 5 * size, sheet.y, size, None)
+    draft.check("present", "Name:", group="underscore-lookalike")
+    # A rule filling the rest of a line, and a signature line.
+    sheet.y -= size * 2
+    end = ruled_text(sheet, "Total", MARGIN, sheet.y, size, None)
+    sheet.rule(end + 3, sheet.y + 2, MARGIN + WIDTH - 40, sheet.y + 2, 0.4)
+    ruled_text(sheet, "4,900", MARGIN + WIDTH - 35, sheet.y, size, None)
+    sheet.y -= size * 3
+    sheet.rule(MARGIN, sheet.y, MARGIN + 180, sheet.y, 0.6)
+    sheet.line("Signature", MARGIN, sheet.y - size, size * 0.8)
+    # A small table with rules under each row.
+    sheet.y -= size * 3
+    for row, cells in enumerate([("Structure", "Span"), ("North bridge", "40"), ("Weir", "12")]):
+        y = sheet.y - row * size * 1.8
+        ruled_text(sheet, cells[0], MARGIN, y, size, None)
+        ruled_text(sheet, cells[1], MARGIN + 150, y, size, None)
+        sheet.rule(MARGIN, y - size * 0.4, MARGIN + 220, y - size * 0.4, 0.4)
+    sheet.y -= size * 6
+    closing = _paragraphs(rng, text, 1, 1)[0]
+    sheet.paragraph(closing, size=size)
+    sheet.rule(MARGIN, sheet.y, MARGIN + 60, sheet.y, 0.5)
+    draft.check("absent", "_", group="underscore-lookalike")
+
+
+def strikethrough(draft: Draft, rng: random.Random, text: Text) -> None:
+    """Words struck through with a rule at mid x-height: a word, a phrase
+    across word gaps, a red strike, a table cell; and look-alikes that
+    aren't struck (an underline, a rule through an empty cell)."""
+    sheet = Sheet(draft.builder)
+    size = rng.choice([10.0, 10.9, 12.0])
+    intro = _paragraphs(rng, text, 1, 2)[0]
+    sheet.paragraph(intro, size=size)
+    cases = [
+        ("The figure was ", "4,900", " and is now 9,400.", "0 G", 0.05),
+        ("The meeting is ", "on the second of March", ", moved to April.", "0 G", 0.05),
+        ("This clause ", "applies to all contractors", " was withdrawn.", "0.8 0 0 RG", 0.07),
+    ]
+    for before, struck, after, color, weight in cases:
+        sheet.y -= size * 2
+        x = ruled_text(sheet, before, MARGIN, sheet.y, size, None)
+        end = ruled_text(sheet, struck, x, sheet.y, size, None)
+        ruled_text(sheet, after, end, sheet.y, size, None)
+        level = sheet.y + 0.27 * size
+        _hline(sheet, x, end, level, weight * size, color)
+        draft.check("struck", struck, group="strikethrough")
+        draft.check("not_struck", after.strip(" ,."), group="strikethrough")
+    # A struck table cell, and a rule through an empty cell.
+    sheet.y -= size * 3
+    for row, cells in enumerate([("Item", "Cost"), ("Bearings", "1,200"), ("Joints", "")]):
+        y = sheet.y - row * size * 1.8
+        ruled_text(sheet, cells[0], MARGIN, y, size, None)
+        if cells[1]:
+            end = ruled_text(sheet, cells[1], MARGIN + 150, y, size, None)
+            if row == 1:
+                level = y + 0.27 * size
+                _hline(sheet, MARGIN + 150, end, level, 0.05 * size)
+                draft.check("struck", cells[1], group="strikethrough")
+        else:
+            level = y + 0.27 * size
+            _hline(sheet, MARGIN + 150, MARGIN + 190, level, 0.5)
+    draft.check("not_struck", "Joints", group="strikethrough-lookalike")
+    # An underline is not a strike.
+    sheet.y -= size * 7
+    end = ruled_text(sheet, "underlined but valid", MARGIN, sheet.y, size, None)
+    level = sheet.y - 0.12 * size
+    _hline(sheet, MARGIN, end, level, 0.05 * size)
+    draft.check("not_struck", "underlined but valid", group="strikethrough-lookalike")
+
+
+def _kerned_row(
+    sheet: Sheet, cells: Sequence[str], xs: Sequence[float], y: float, size: float
+) -> None:
+    """One table row as one `TJ`, cells apart only by kerning (as pdfTeX
+    writes `tabular`); no space characters."""
+    parts = [literal(cells[0])]
+    end = xs[0] + exact_width(cells[0], size)
+    for cell, x in zip(cells[1:], xs[1:], strict=True):
+        parts.append(f"{-(x - end) * 1000 / size:.0f}")
+        parts.append(literal(cell))
+        end = x + exact_width(cell, size)
+    sheet.page.add(f"BT /F1 {size} Tf {xs[0]:.3f} {y:.3f} Td [{' '.join(parts)}] TJ ET")
+
+
+_EMPLOYEES = [
+    ["1", "Noa", "Bar", "2021-01-03", "60000", "NULL", "NULL"],
+    ["2", "Yonatan", "Levi", "2021-02-01", "42000", "1", "1"],
+    ["3", "Maya", "Cohen", "2021-02-15", "40000", "2", "1"],
+    ["4", "Daniel", "Mizrahi", "2021-09-01", "32000", "3", "1"],
+    ["5", "Shira", "Peretz", "2022-01-10", "30000", "4", "1"],
+    ["8", "Itai", "Shapiro", "2022-06-12", "28000", "1", "2"],
+    ["11", "Amit", "Golan", "2022-04-03", "24000", "2", "3"],
+    ["18", "Tom", "Segal", "2024-12-01", "13000", "5", "17"],
+    ["21", "Noam", "Biton", "2026-11-01", "17000", "1", "2"],
+    ["22", "Rotem", "Hadad", "2026-11-01", "11000", "4", "5"],
+]
+_SCHEMA = [
+    ["customer_id", "INT", "Primary key"],
+    ["company_name", "VARCHAR(100)", "NOT NULL, UNIQUE"],
+    ["country", "VARCHAR(50)", "NOT NULL"],
+    ["industry", "VARCHAR(50)", ""],
+    ["joined_date", "DATE", "NOT NULL"],
+]
+
+
+def kerned_tables(draft: Draft, rng: random.Random, text: Text) -> None:
+    """Tables drawn one row per text object with cells apart only by
+    kerning, modelled on a pdfTeX homework sheet: plain; a header whose
+    names have underscores drawn as rules; scaled (`\resizebox`); a cell
+    that wraps with a line-end hyphen; a table that runs onto the next
+    page; a row whose first cell is split across text objects by an
+    underscore rule."""
+    number = int(draft.id.rsplit("-", 1)[1])
+    sheet = Sheet(draft.builder)
+    intro = _paragraphs(rng, text, 1, 2)[0]
+    sheet.paragraph(intro, size=10.9)
+    draft.check("present", intro)
+    size = 10.9
+    top = sheet.y - 20
+    if number in (1, 2, 3, 5):
+        header = (
+            ["Id", "First", "Last", "Hired", "Salary", "Dept", "Manager"]
+            if number == 1
+            else [
+                "emp_id",
+                "first_name",
+                "last_name",
+                "hire_date",
+                "salary",
+                "dept_id",
+                "manager_id",
+            ]
+        )
+        xs = [MARGIN + offset for offset in (0, 40, 105, 175, 255, 320, 375)]
+        rows = _EMPLOYEES * (3 if number == 5 else 1)
+        scale = 0.77 if number == 3 else 1.0
+        if scale != 1.0:
+            sheet.page.add(
+                f"q {scale} 0 0 {scale} {MARGIN * (1 - scale):.3f} {top * (1 - scale):.3f} cm"
+            )
+        y = top
+        for column, cell in enumerate(header):
+            ruled_text(sheet, cell, xs[column], y, size, OT1 if "_" in cell else None)
+            group = "kerned-table-underscore" if "_" in cell else "kerned-table"
+            draft.check("table", cell, row=0, col=column, group=group)
+        page_rows = 22 if number == 5 else len(rows)
+        for index, row in enumerate(rows[:page_rows], start=1):
+            y = top - index * size * 1.35
+            _kerned_row(sheet, row, xs, y, size)
+            if index <= 10:
+                for column, cell in enumerate(row):
+                    draft.check("table", cell, row=index, col=column, group="kerned-table")
+        if scale != 1.0:
+            sheet.page.add("Q")
+        if number == 5:
+            rest = Sheet(draft.builder)
+            for index, row in enumerate(rows[page_rows:]):
+                _kerned_row(rest, row, xs, TOP - 20 - index * size * 1.35, size)
+            first = rows[page_rows]
+            for column, cell in enumerate(first):
+                draft.check("table", cell, row=0, col=column, group="kerned-table-continued")
+        return
+    xs = [MARGIN, MARGIN + 130, MARGIN + 260]
+    header = ["Column", "Type", "Constraints / notes"]
+    for column, cell in enumerate(header):
+        sheet.line(cell, xs[column], top, size, "bold")
+        draft.check("table", cell, row=0, col=column, group="kerned-table")
+    if number == 4:
+        rows = [
+            ["usage_id", "INT", "UNIQUE, NOT NULL"],
+            ["customer_id", "INT", "NOT NULL, foreign key, ON DELETE CAS-", "CADE"],
+            ["model_id", "INT", "NOT NULL, foreign key, ON DELETE RE-", "STRICT"],
+            ["usage_date", "DATE", "NOT NULL"],
+        ]
+        y = top
+        index = 0
+        for row in rows:
+            index += 1
+            y -= size * 1.5
+            ruled_text(sheet, row[0], xs[0], y, size, OT1)
+            _kerned_row(sheet, row[1:3], xs[1:], y, size)
+            whole = row[2][:-1] + row[3] if len(row) == 4 else row[2]
+            if len(row) == 4:
+                y -= size * 1.2
+                sheet.line(row[3], xs[2], y, size)
+            draft.check("table", row[0], row=index, col=0, group="kerned-table-underscore")
+            draft.check("table", row[1], row=index, col=1, group="kerned-table")
+            group = "kerned-table-hyphen" if len(row) == 4 else "kerned-table"
+            draft.check("table", whole, row=index, col=2, group=group)
+        return
+    # Variant 6: rows without an underscore share one text object, moving
+    # down with T*; "joined" ends that object, then the rule, then the rest.
+    leading = size * 1.25
+    plain = [row for row in _SCHEMA if "_" not in row[0]]
+    parts = []
+    for row in plain:
+        cells = [row[0], row[1], row[2]] if row[2] else [row[0], row[1]]
+        width_end = xs[0] + exact_width(cells[0], size)
+        arr = [literal(cells[0])]
+        for cell, x in zip(cells[1:], xs[1:], strict=False):
+            arr.append(f"{-(x - width_end) * 1000 / size:.0f}")
+            arr.append(literal(cell))
+            width_end = x + exact_width(cell, size)
+        parts.append(f"[{' '.join(arr)}] TJ")
+    body = f" 0 {-leading:.3f} Td ".join(parts)
+    # The first two rows (with underscores) are drawn on their own lines.
+    for index, row in enumerate(_SCHEMA[:2], start=1):
+        ruled_text(sheet, row[0], xs[0], top - index * leading, size, OT1)
+        _kerned_row(sheet, row[1:], xs[1:], top - index * leading, size)
+    start = top - 3 * leading
+    joined_y = start - len(plain) * leading
+    sheet.page.add(
+        f"BT /F1 {size} Tf {xs[0]:.3f} {start:.3f} Td {body} 0 {-leading:.3f} Td (joined) Tj ET"
+    )
+    after = ruled_text(sheet, "_", xs[0] + exact_width("joined", size), joined_y, size, OT1)
+    sheet.page.add(
+        f"BT /F1 {size} Tf {after:.3f} {joined_y:.3f} Td [(date) "
+        f"{-(xs[1] - after - exact_width('date', size)) * 1000 / size:.0f} (DATE) "
+        f"{-(xs[2] - xs[1] - exact_width('DATE', size)) * 1000 / size:.0f} (NOT NULL)] TJ ET"
+    )
+    for index, row in enumerate(_SCHEMA, start=1):
+        for column, cell in enumerate(row):
+            group = "kerned-table-underscore" if "_" in cell else "kerned-table-split"
+            draft.check("table", cell, row=index, col=column, group=group)
+
+
 RECIPES: dict[str, Recipe] = {
     "article": article,
     "lists": lists,
@@ -750,6 +1160,11 @@ RECIPES: dict[str, Recipe] = {
     "captions": captions,
     # Added in 0.7 (P004-T016).
     "booktabs": booktabs,
+    # Added in 0.10 (P009-T002).
+    "underscores": underscores,
+    "underscore-lookalikes": underscore_lookalikes,
+    "strikethrough": strikethrough,
+    "kerned-tables": kerned_tables,
 }
 
 

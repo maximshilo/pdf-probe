@@ -712,7 +712,7 @@ Detection is half of what pdf-probe does; the other half is Markdown that
 reads like the document (D-028). The layout corpus measures it:
 
 ```bash
-python -m bench generate --corpus layout          # 60 PDFs with answer keys, < 1 s
+python -m bench generate --corpus layout          # 96 PDFs with answer keys, < 1 s
 python -m bench quality --split dev                # score pdf-probe's Markdown
 python -m bench quality --split dev --name smoke   # also write bench/results/<date>-smoke.*
 ```
@@ -728,9 +728,25 @@ ToUnicode map gives the real characters); and visible text that looks like
 Markdown or like pdf-probe's own markers; and (since 0.7) columns under a
 figure whose short caption ends in the gutter, with a second caption inside
 one column; and long paper-style (booktabs) tables in small print, some
-with a vertical rule breaking the header rule. Twelve recipes, six seeded
-variants each; two variants per
-recipe are the **test** split, never used for tuning.
+with a vertical rule breaking the header rule. Since 0.10 (P009-T002):
+
+- **underscores drawn as rules.** One producer's construction per variant:
+  LaTeX OT1's 0.3 em stroke, a filled rectangle, other lengths, offsets
+  and heights, small print with a scaled table, double underscores in a
+  fixed-pitch font, and a control with real `_` glyphs. A fix must hold
+  across constructions it wasn't tuned on;
+- **look-alikes** that must not become `_`: underlines (also across a word
+  gap), a strike, a fraction bar, form blanks, a rule filling a line, a
+  signature line, table rules. These documents have no underscore at all;
+- **strikethrough:** struck words, a phrase, a red strike and a table cell,
+  against an underline and a rule through an empty cell;
+- **tables drawn one row per `TJ`**, cells apart only by kerning, modelled
+  on a pdfTeX homework sheet: plain, with underscore headers, scaled, a
+  cell wrapping with a line-end hyphen, running onto the next page, and a
+  row split across text objects by an underscore rule.
+
+Sixteen recipes, six seeded variants each; two variants per recipe are
+the **test** split, never used for tuning.
 
 Next to each PDF, `<id>.json` lists checks, scored on the Markdown as a
 CommonMark + GFM parser reads it (`bench/quality.py`):
@@ -744,6 +760,7 @@ CommonMark + GFM parser reads it (`bench/quality.py`):
 | `list_item` | the text is a list item of the right kind (bulleted or numbered) |
 | `table` / `not_table` | the text is the cell at a row and column (row 0 is the header), or is not in a table |
 | `literal` | text that looks like Markdown is still text (it created no heading, list, link or HTML) |
+| `struck` / `not_struck` | the text is (not) inside strikethrough (`~~…~~`) |
 
 Every heading a document draws has a check, so the report also counts
 **spurious headings**: emitted headings that match none. Checks carry a
