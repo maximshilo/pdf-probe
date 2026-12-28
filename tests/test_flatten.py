@@ -423,3 +423,40 @@ def test_filled_form_values_are_drawn_without_a_form_environment(
     assert _dark_pixels(tmp_path / "bare.pdf") == 0
     flatten(form, tmp_path / "again.pdf", isolate=False)
     assert (tmp_path / "again.pdf").read_bytes() == (tmp_path / "copy.pdf").read_bytes()
+
+
+def test_flatten_warns_about_content_pdf_probe_couldnt_read(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from tests.pdfs import human_only_probe
+
+    probe = human_only_probe(tmp_path / "probe.pdf")
+    done = flatten(probe, tmp_path / "copy.pdf", isolate=False)
+    assert done.unread_pages == (1, 2, 3)
+    assert main(["flatten", str(probe), "-o", str(tmp_path / "cli.pdf")]) == 0
+    err = capsys.readouterr().err
+    assert "pages 1-3 show content pdf-probe couldn't read" in err
+    assert main(["flatten", "-q", str(probe), "-o", str(tmp_path / "quiet.pdf")]) == 0
+    assert capsys.readouterr().err == ""
+    # Without annotations in the copy, page 2's pen note doesn't count.
+    bare = flatten(probe, tmp_path / "bare.pdf", isolate=False, annotations=False)
+    assert bare.unread_pages == (1, 3)
+
+
+def test_flatten_says_nothing_about_an_ordinary_pdf(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pdf = write_pdf(tmp_path / "plain.pdf", lambda b, p: p.add(text("An ordinary sentence.")))
+    assert flatten(pdf, tmp_path / "copy.pdf", isolate=False).unread_pages == ()
+    assert main(["flatten", str(pdf), "-o", str(tmp_path / "cli.pdf")]) == 0
+    assert "couldn't read" not in capsys.readouterr().err
+
+
+def test_unread_pages_outside_the_copy_are_refused() -> None:
+    from pdf_probe.flatten import check_unread
+
+    page = RenderedPage(number=2, width=10, height=10, gray=True, scale=1.0, points=(10, 10))
+    assert check_unread({"unread_pages": [2]}, [page]) == (2,)
+    for bad in ([3], [2, 2], "2", [True]):
+        with pytest.raises(PdfProbeError, match="inconsistent"):
+            check_unread({"unread_pages": bad}, [page])

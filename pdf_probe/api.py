@@ -247,11 +247,14 @@ def flatten(
 
     Rendered in the analysing child under `limits`; written atomically and
     deterministically. `annotations=False` leaves out what annotations draw
-    on the page. Raises `PdfProbeError` with a one-line reason when the file
-    can't be rendered or the copy written; `ValueError` for bad arguments."""
+    on the page. `Flattened.unread_pages` lists the pages whose visible
+    content pdf-probe couldn't read (drawn text, handwriting, pictures):
+    the copy passes it on unchecked. Raises `PdfProbeError` with a one-line
+    reason when the file can't be rendered or the copy written;
+    `ValueError` for bad arguments."""
     import tempfile
 
-    from pdf_probe.flatten import MAX_DPI, MIN_DPI, check_answer, pixels, write_pdf
+    from pdf_probe.flatten import MAX_DPI, MIN_DPI, check_answer, check_unread, pixels, write_pdf
     from pdf_probe.io import replacing
 
     file = _check_file(Path(path))
@@ -291,10 +294,11 @@ def flatten(
             except Exception as exc:
                 raise PdfProbeError(describe(exc)) from exc
         count, rendered = check_answer(answer, pages=pages, dpi=dpi, max_pages=limits.max_pages)
+        unread = check_unread(answer, rendered)
         images = (pixels(Path(folder), page) for page in rendered)
         with replacing(target, encoding=None) as stream:
             write_pdf(stream, rendered, images, producer=f"pdf-probe {_version()}")
-    return Flattened(target, len(rendered), count, dpi, target.stat().st_size)
+    return Flattened(target, len(rendered), count, dpi, target.stat().st_size, unread)
 
 
 def inconsistency(result: ScanResult, *, profile: str, content: bool) -> str | None:
