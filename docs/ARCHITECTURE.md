@@ -107,7 +107,7 @@ bench/                           # Benchmark harness (not in the wheel); see "Be
 - A `Finding` has a detector, technique, channel, severity, a trusted title, its `Signal`s (kind, name, measured detail), an optional explanation, a location (page and box, or a side-channel label), the span ids it refers to, and the untrusted `excerpt` and `decoded` text.
 - `ScanResult` adds the verdict, gaps, stats (including estimated token counts), an error for `quarantine`, optional content with its `omissions` record and the `ContentOptions` it was written with, and `schema = 2`. `to_json()`/`from_json()` are generic over the dataclasses and strict (unknown fields and wrong types are rejected).
 
-PDF-derived text is untrusted everywhere: titles, signal details, reasons and the content header are written by pdf-probe only, and everything else is escaped (Markdown), JSON-encoded with format characters escaped (`cli.safe_json`), or made terminal-safe (`text.py`).
+PDF-derived text is untrusted everywhere: titles, signal details, reasons and the content header are written by pdf-probe only, and everything else is escaped (Markdown), JSON-encoded with control and format characters escaped (`text.dump_json`), or made terminal-safe (`text.py`).
 
 ## Outputs and their rules
 
