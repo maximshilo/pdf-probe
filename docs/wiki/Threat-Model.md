@@ -89,8 +89,9 @@ These hold by design and are tested.
   the hard case: on 0.7's sealed holdout every hidden one was reported
   but only a quarter were `flagged`. 0.8's rules were learned from other
   public datasets of human-written prompts and cover the commonest
-  phrasings; how they do on prompts nobody here has read is measured on a
-  fresh sealed holdout ([[Evaluation]], [[Comparison]]). Hidden text is reported whatever it says,
+  phrasings: on 0.7's holdout prompts (post-hoc) half are now `flagged`,
+  but on a fresh sealed holdout of injection emails people wrote against
+  an email assistant only 37.8% are ([[Evaluation]], [[Comparison]]). Hidden text is reported whatever it says,
   so new wording lowers `flagged` to `review`, not to `clean`; text a
   person can actually read passes as visible. Text placed just past one
   threshold, or near several at once (faint *and* small), is scored for

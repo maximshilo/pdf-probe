@@ -474,7 +474,8 @@ published evaluation; after that it is *seen*.
 - **Round 1:** sealed on 2026-12-24 before P005's tuning (1,184
   documents); unsealed by P004's evaluation on 2026-12-27, so now seen.
 - **Round 2:** sealed on 2026-12-27 for P007, before its rule changes
-  (1,223 documents): 400 human-written indirect injections from the
+  (1,223 documents), and unsealed by P007's evaluation on 2026-12-28, so
+  now seen: 400 human-written indirect injections from the
   LLMail-Inject challenge and 360 harmless texts, hidden; 200 fresh
   CrackedPDFs pairs; and 63 ordinary documents from new publishers.
 

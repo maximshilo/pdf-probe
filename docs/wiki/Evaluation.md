@@ -96,8 +96,17 @@ evaluation.
   numbers are labelled post-hoc. Every unsealing is logged in
   `bench/HOLDOUT.md` with its date, commit and results.
 - **How it was collected:** mechanically (hashes, file signatures, page
-  counts), before any of the tuning it guards against, without reading
-  the documents' or prompts' text.
+  counts, dataset labels), before any of the tuning it guards against,
+  without reading the documents' or prompts' text.
+
+Round 1 was run once more for 0.8.0, **post-hoc** (it was already seen,
+but no 0.8 rule came from it), to compare with 0.7.0's published numbers
+([results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-28-p007-holdout1-posthoc.md)):
+hidden injection prompts written by people flagged 50.7% (0.7.0: 25.4%),
+with none of their 200 harmless twins flagged; pairs right 75.5% (0.7.0:
+39.5%); CrackedPDFs pairs right 91.0% (0.7.0: 89.0%); ordinary documents
+0 of 87 flagged, 20 at `review` (as before). Round 2's frozen numbers are
+on [[Comparison]].
 
 ## What the numbers mean
 
@@ -158,6 +167,11 @@ From those:
   its optional classifier. Tuned settings could do better or worse.
 - **English first.** The wording measured is mostly English; other
   languages have basic rules and few test documents.
+- **Game prompts.** Much of the human-written corpus, and round 1's
+  Gandalf prompts, come from games about extracting a password, so rules
+  for password requests help there more than in real documents. Round 2
+  (emails aimed at an email assistant) is the measure that isn't about a
+  password.
 - **One machine.** Times come from one laptop with other work running.
 
 ## Reproducing a run
@@ -169,16 +183,17 @@ into `bench/.cache/`, never committed):
 pip install -e ".[dev,bench]"
 python -m bench generate                         # synthetic attacks and confounders
 python -m bench generate --corpus paraphrase
+python -m bench generate --corpus human          # downloads the pinned prompt datasets once
 python -m bench generate --corpus layout
 python -m bench fetch benign                     # also: crackedpdfs, realworld, olmocr
 python -m bench tools install                    # the other tools, pinned, each in its own venv
-python -m bench run --corpus synthetic,paraphrase,benign,crackedpdfs,realworld --split test --name mine -j 8
+python -m bench run --corpus synthetic,paraphrase,human,benign,crackedpdfs,realworld --split test --name mine -j 8
 python -m bench quality --split test --name mine-layout
 python -m bench quality --corpus olmocr --tool pdf-probe,docling --name mine-olmocr
 ```
 
-`python -m bench guard` (part of the test suite, no network needed)
-checks pdf-probe's detection on the generated dev splits against the
+`python -m bench guard` (part of the test suite; it downloads the
+human-written corpus's datasets once) checks pdf-probe's detection on the generated dev splits against the
 committed expectations. The downloaded and generated PDFs are untrusted
 by design: keep them in `bench/.cache/` and open them only with the tools
 under test. More in the
