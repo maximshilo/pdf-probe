@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
-from pdf_probe.markdown import escape_block, escape_inline
+from pdf_probe.markdown import escape_block, escape_inline, escape_inline_links
 from tests.conftest import FORGERY_LINES
 from tests.markdown_structure import FORBIDDEN_TOKENS, parse, plain_text, structure
 
@@ -103,3 +105,24 @@ def test_lines_cannot_become_task_list_checkboxes(value):
     assert not escaped.startswith(("- [", "* [", "[ ]"))
     assert not structure(escaped).token_types & FORBIDDEN_TOKENS
     assert plain_text(parse(escaped)[1]) == value
+
+
+# ------------------------------------------------------------------ URLs (P008-T013)
+
+MARKERS = ("\ufdd0", "\ufdd1", "\ufdd2")
+
+
+@pytest.mark.parametrize("code", [*range(0x20), 0x7F, *range(0x80, 0xA0)], ids=hex)
+def test_a_url_keeps_no_control_character(code: int) -> None:
+    escaped = escape_inline_links(f"see https://evil.example/a{chr(code)}b now")
+    assert chr(code) not in escaped.replace(" ", "") or chr(code) == " "
+    assert "`https://evil.example/a" in escaped
+
+
+@pytest.mark.parametrize("marker", MARKERS, ids=["open", "close", "end"])
+@pytest.mark.parametrize("tail", ["", ")", ")."])
+def test_a_url_never_swallows_a_hidden_marker(marker: str, tail: str) -> None:
+    escaped = escape_inline_links(f"[click](http://evil.example{tail}{marker} after")
+    span = re.search(r"`([^`]*)`", escaped)
+    assert span is not None and marker not in span.group(1)
+    assert marker in escaped

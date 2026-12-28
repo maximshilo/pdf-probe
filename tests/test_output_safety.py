@@ -15,9 +15,10 @@ every route a document has:
 - the PDF's file name;
 - an analysis-gap reason and a quarantine error (library exception text).
 
-Known holes are strict `xfail`s naming the P008 task that fixes them.
-When that task lands, the test passes unexpectedly and the task removes
-the marker. A new output joins this module.
+A hole found here starts as a strict `xfail` (`hole`) naming the task
+that fixes it; when that task lands, the test passes unexpectedly and the
+task removes the marker. P008 closed every one the 2026-12-28 audit and
+this test found. A new output joins this module.
 """
 
 from __future__ import annotations
@@ -509,22 +510,13 @@ def test_reports_warn_that_they_quote_the_document(result: ScanResult, suffix: s
 _IDS = [f"{hidden}-{spotlight}" for hidden, spotlight in MODES]
 
 
-@hole("T013", "an inert URL's code span skips control neutralisation")
 @pytest.mark.parametrize("mode", MODES, ids=_IDS)
 def test_the_content_is_terminal_safe(contents: dict[Any, Any], mode: tuple[str, str]) -> None:
     markdown, _ = contents[mode]
     assert not _raw_unsafe(markdown), _raw_unsafe(markdown)
 
 
-def _structure_params() -> Iterator[Any]:
-    for mode, name in zip(MODES, _IDS, strict=True):
-        marks = []
-        if mode[0] == "mark":
-            marks.append(hole("T013", "an inert URL's code span swallows the closing </hidden>"))
-        yield pytest.param(mode, id=name, marks=marks)
-
-
-@pytest.mark.parametrize("mode", list(_structure_params()))
+@pytest.mark.parametrize("mode", MODES, ids=_IDS)
 def test_the_content_has_pdf_probe_structure_only(
     contents: dict[Any, Any], mode: tuple[str, str]
 ) -> None:
