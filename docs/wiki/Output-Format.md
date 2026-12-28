@@ -18,7 +18,11 @@ Amount due: 1,200 USD
 
 - **The header** is one quoted line written by pdf-probe: the verdict, how
   many hidden passages were removed and from which pages, and how many
-  other findings need review. It never contains text from the PDF.
+  other findings need review. It never contains text from the PDF. When
+  pdf-probe may have missed something, the verdict says **incomplete**
+  (`> pdf-probe 0.9.0: clean, incomplete. …`) and the line says why: how
+  many places on which pages it couldn't read, or which analysis steps
+  didn't finish (by name only; a step's reason can quote the PDF).
 - **A `<!-- page N -->` marker starts each page.** It is an HTML comment,
   so it costs a few tokens, doesn't render, and doesn't compete with the
   document's own headings; an agent can still cite pages. Text from the
@@ -173,12 +177,15 @@ with a new pdf-probe release, and `schema` says which version it is):
 
 | Field | Meaning |
 |-------|---------|
-| `schema` | `2` (since 0.6; 0.4 and 0.5 wrote `1`). |
+| `schema` | `3` (since 0.10, which added the verdict's `incomplete`, `unread`, `unread_pages` and `gap_steps`; 0.6 to 0.9 wrote `2`, 0.4 and 0.5 wrote `1`). |
 | `tool_version` | The pdf-probe version that produced it. |
 | `file`, `sha256`, `pages` | The file's name (no directories), its SHA-256, its page count. |
 | `profile` | `fast`, `standard` or `thorough`. |
 | `verdict.tier` | `clean`, `review`, `flagged` or `quarantine` (see below). |
 | `verdict.reasons` | Up to three short sentences, in pdf-probe's words, explaining the tier. |
+| `verdict.incomplete` | `true` when pdf-probe may have missed something: visible content it couldn't read, or an analysis step that didn't finish (see `gaps`). The tier stands either way, and exit codes don't change. |
+| `verdict.unread`, `verdict.unread_pages` | How many places pdf-probe couldn't read, and on which pages. |
+| `verdict.gap_steps` | The analysis steps that didn't finish, by pdf-probe's name for them. |
 | `findings` | What was found (see below), ordered by page and position. |
 | `gaps` | Analysis steps that failed or were cut short: `step` and `reason`. |
 | `stats` | `seconds`, `spans` (text spans read), `removed_spans`, `rendered_pages`; `content_tokens`, the Markdown's estimated tokens (`null` without Markdown), and `text_tokens`, the estimated tokens of the document's plain extracted text, hidden text included: what a pipeline without pdf-probe would pass on. Both are estimates (see below). |
@@ -227,7 +234,7 @@ Separate from the Markdown an agent reads, a report describes the scan
 for a person or a pipeline:
 
 - **`.json`**: the result above, indented, without `content`. With
-  several PDFs, `{"schema": 2, "files": [{"path": ..., ...}]}`, each
+  several PDFs, `{"schema": 3, "files": [{"path": ..., ...}]}`, each
   entry shaped like a `--json` line.
 - **`.md`**: a report to read: the verdict and its reasons, the file's
   facts (pages, profile, SHA-256, token counts), a table of findings, then

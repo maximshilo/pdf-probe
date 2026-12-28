@@ -234,7 +234,7 @@ for finding in result.findings:
     print(finding.severity, finding.title, finding.page, finding.excerpt)
 result.content            # the Markdown, hidden passages removed
 result.gaps               # analysis steps that failed or were cut short
-result.to_json()          # the versioned JSON form ("schema": 2)
+result.to_json()          # the versioned JSON form ("schema": 3)
 ```
 
 `scan()` options mirror the command line: `policy=Policy.load(path)`,

@@ -38,7 +38,7 @@ Pin the action to a full commit SHA in production workflows.
 | `python-version` | `3.12` | Python to run pdf-probe with. |
 | `version` | (the action's own copy) | A pdf-probe version to install from PyPI instead. |
 
-Outputs: `verdict` (the worst verdict among the files) and `sarif-file`.
+Outputs: `verdict` (the worst verdict among the files), `incomplete` (`true` when pdf-probe may have missed something in any file: visible content it couldn't read, or an analysis step that didn't finish) and `sarif-file`.
 Findings appear in the repository's Security tab, one alert per finding,
 pointing at the PDF (PDFs have no lines, so at line 1; the page is in the
 alert's properties). See [[Output format|Output-Format]] for the SARIF

@@ -39,6 +39,9 @@ outputs:
   verdict:
     description: The worst verdict among the scanned files (clean, review, flagged or quarantine).
     value: ${{ steps.scan.outputs.verdict }}
+  incomplete:
+    description: true when pdf-probe may have missed something in any file (visible content it couldn't read, or an analysis step that didn't finish); false otherwise.
+    value: ${{ steps.scan.outputs.incomplete }}
   sarif-file:
     description: The SARIF report's path.
     value: ${{ inputs.sarif-file }}
@@ -92,9 +95,20 @@ runs:
         print(max(tiers, key=order.index) if tiers else "quarantine")
         PY
         )
+        incomplete=$(python - "$RUNNER_TEMP/pdf-probe.jsonl" <<'PY'
+        import json, sys
+        lines = [json.loads(line) for line in open(sys.argv[1], encoding="utf-8") if line.strip()]
+        print("true" if any(line["verdict"].get("incomplete") for line in lines) else "false")
+        PY
+        )
         echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+        echo "incomplete=$incomplete" >> "$GITHUB_OUTPUT"
         echo "code=$code" >> "$GITHUB_OUTPUT"
-        echo "pdf-probe: worst verdict $verdict (exit code $code)"
+        if [ "$incomplete" = "true" ]; then
+          echo "pdf-probe: worst verdict $verdict, incomplete (exit code $code)"
+        else
+          echo "pdf-probe: worst verdict $verdict (exit code $code)"
+        fi
 
     - name: Upload SARIF
       if: ${{ always() && inputs.upload-sarif == 'true' && hashFiles(inputs.sarif-file) != '' }}

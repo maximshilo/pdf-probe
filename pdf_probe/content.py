@@ -51,7 +51,10 @@ from pdf_probe.model import (
     Span,
     Tier,
     Verdict,
+    incomplete_summary,
+    page_list,
     page_ranges,
+    unread_summary,
 )
 from pdf_probe.ocr_pages import OcrPage
 from pdf_probe.tokens import estimate
@@ -259,14 +262,7 @@ def _note(text: str) -> str:
 
 def _pages(numbers: Sequence[int]) -> str:
     """`pages 1-3, 7` for a sorted list of page numbers."""
-    groups: list[list[int]] = []
-    for number in numbers:
-        if groups and number == groups[-1][-1] + 1:
-            groups[-1].append(number)
-        else:
-            groups.append([number])
-    parts = [f"{g[0]}" if len(g) == 1 else f"{g[0]}-{g[-1]}" for g in groups]
-    return ("page " if len(numbers) == 1 else "pages ") + ", ".join(parts)
+    return page_list(numbers)
 
 
 def _count(number: int, noun: str) -> str:
@@ -587,8 +583,9 @@ def header(
     nonce: str = "",
 ) -> str:
     """The one-line verdict header. Written by pdf-probe only: no PDF text."""
-    line = f"> pdf-probe {version}: {verdict.tier.value}."
-    if verdict.tier is Tier.CLEAN and not findings:
+    qualifier = ", incomplete" if verdict.incomplete else ""
+    line = f"> pdf-probe {version}: {verdict.tier.value}{qualifier}."
+    if verdict.tier is Tier.CLEAN and not findings and not verdict.incomplete:
         return line
     passages = [f for f in findings if f.severity >= Severity.LOW and f.span_ids]
     pages = sorted({f.page for f in passages if f.page is not None})
@@ -612,6 +609,10 @@ def header(
     review = [f for f in findings if f.severity >= Severity.MEDIUM and not f.span_ids]
     if review:
         parts.append(f"{len(review)} other finding{'s' if len(review) != 1 else ''} to review")
+    if verdict.unread:
+        parts.append(f"{unread_summary(verdict)}, marked where they are")
+    if verdict.gap_steps:
+        parts.append(incomplete_summary(replace(verdict, unread=0)))
     if parts:
         line += " " + "; ".join(parts)[:1].upper() + "; ".join(parts)[1:] + "."
     return line + " Run `pdf-probe scan --json` for details."

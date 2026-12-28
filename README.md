@@ -130,7 +130,7 @@ print(result.verdict.tier)          # Tier.FLAGGED
 for finding in result.findings:
     print(finding.severity, finding.title, finding.page)
 markdown = result.content           # the visible text, hidden passages removed
-result.to_json()                    # versioned JSON ("schema": 2)
+result.to_json()                    # versioned JSON ("schema": 3)
 ```
 
 ## Use it in CI

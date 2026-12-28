@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The verdict says when pdf-probe may have missed something. Whatever the tier, a scan with an analysis step that didn't finish (a render budget used up, OCR asked for but not installed), or with visible content pdf-probe couldn't read, is **incomplete**. The Markdown header reads `> pdf-probe 0.10.0: clean, incomplete. …` and names the pages or steps, and the terminal shows `clean, incomplete` with the reason. The batch summary counts incomplete files. Reports, the MCP server's `scan_pdf` (`incomplete`, `unread_pages`), the Claude Code hook's note and the GitHub Action (a new `incomplete` output) all show it. Tiers, exit codes and `--fail-on` don't change.
+
+### Changed
+
+- The JSON result is schema 3: the verdict gains `incomplete`, `unread`, `unread_pages` and `gap_steps`. pdf-probe still reads schema 2 results. Before, an analysis gap left a bare `clean` in the Markdown header that agents read, and showed only as a "Note:" line on the terminal.
+
 ## [0.9.0] - 2026-12-28
 
 Safe outputs. A document could attack whoever reads pdf-probe's output, not only the agent it was written for: escape sequences from a PDF could reach a terminal through an error note, JSON or a report; the MCP server handed agents the very hidden instructions it removes from the Markdown; text in a PDF could forge the tags that end a spotlighted or hidden region; and a file name could run GitHub workflow commands in the Action's log. Every output now follows a rule for its kind and is tested against a set of attack strings. Agents get no hidden text unless the MCP server's operator opts in with `--dangerously-expose-hidden`, and people can see each finding's text on a terminal with `--show-untrusted-text`. The JSON result stays schema 2; the tags that end `--spotlight` and `--hidden mark` regions change form.

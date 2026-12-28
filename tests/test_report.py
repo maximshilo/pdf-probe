@@ -74,11 +74,11 @@ def test_formats_come_from_the_suffix() -> None:
 
 def test_json_is_the_result_for_one_file_and_a_list_for_several() -> None:
     one = json.loads(render([ReportItem("doc.pdf", _result())], "r.json"))
-    assert one["schema"] == 2 and one["verdict"]["tier"] == "flagged" and one["content"] is None
+    assert one["schema"] == 3 and one["verdict"]["tier"] == "flagged" and one["content"] is None
     several = json.loads(
         render([ReportItem("a.pdf", _result()), ReportItem("b/c.pdf", _result())], "r.json")
     )
-    assert several["schema"] == 2 and [f["path"] for f in several["files"]] == ["a.pdf", "b/c.pdf"]
+    assert several["schema"] == 3 and [f["path"] for f in several["files"]] == ["a.pdf", "b/c.pdf"]
 
 
 def test_json_escapes_format_characters() -> None:

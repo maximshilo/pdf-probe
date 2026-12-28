@@ -118,7 +118,7 @@ def test_json_prints_the_result_and_writes_no_markdown(run, tmp_path: Path) -> N
     assert code == 1
     data = json.loads(out)
     assert out.count("\n") == 1
-    assert data["schema"] == 2 and data["verdict"]["tier"] == "flagged"
+    assert data["schema"] == 3 and data["verdict"]["tier"] == "flagged"
     assert data["content"] is None and data["file"] == "flagged.pdf"
     assert not pdf.with_suffix(".md").exists()
     assert err.startswith("flagged.pdf: flagged")

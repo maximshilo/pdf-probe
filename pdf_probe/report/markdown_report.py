@@ -20,7 +20,16 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from pdf_probe.markdown import escape_inline
-from pdf_probe.model import Finding, OmissionKind, ScanResult, Severity, SignalKind, Tier
+from pdf_probe.model import (
+    Finding,
+    OmissionKind,
+    ScanResult,
+    Severity,
+    SignalKind,
+    Tier,
+    Verdict,
+    incomplete_summary,
+)
 from pdf_probe.text import show_invisible
 
 if TYPE_CHECKING:
@@ -61,7 +70,7 @@ def render(items: Sequence[ReportItem]) -> str:
             "| File | Verdict | Findings |",
             "|---|---|---|",
             *(
-                f"| {_value(item.path) or ' '} | {item.result.verdict.tier.value} | "
+                f"| {_value(item.path) or ' '} | {verdict_label(item.result.verdict)} | "
                 f"{_counts(item.result) or 'none'} |"
                 for item in items
             ),
@@ -72,12 +81,25 @@ def render(items: Sequence[ReportItem]) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
+INCOMPLETE_MEANING = "pdf-probe may have missed something:"
+
+
+def verdict_label(verdict: Verdict) -> str:
+    """`clean`, or `clean, incomplete` when pdf-probe may have missed something."""
+    return verdict.tier.value + (", incomplete" if verdict.incomplete else "")
+
+
 def _file(item: ReportItem, heading: str) -> list[str]:
     result = item.result
     tier = result.verdict.tier
     out = [f"{heading} {_value(item.path)}", ""]
     meaning = _MEANING[tier]
-    out += [f"**Verdict: {tier.value}.** {meaning[:1].upper()}{meaning[1:]}.", ""]
+    out += [
+        f"**Verdict: {verdict_label(result.verdict)}.** {meaning[:1].upper()}{meaning[1:]}.",
+        "",
+    ]
+    if result.verdict.incomplete:
+        out += [f"**Incomplete:** {INCOMPLETE_MEANING} {incomplete_summary(result.verdict)}.", ""]
     for reason in result.verdict.reasons:
         out.append(f"- {_value(reason)}")
     if result.verdict.reasons:
