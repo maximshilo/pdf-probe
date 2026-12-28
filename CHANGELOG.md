@@ -24,6 +24,7 @@ Safe outputs. A document could attack whoever reads pdf-probe's output, not only
 
 ### Fixed
 
+- For a font whose glyphs show other text than they extract as, the Markdown and HTML reports labelled the text a person sees "Decoded:", as if it were a hidden payload. It is now "What a person sees:", next to the extracted text, which is what an agent would read.
 - JSON output (`--json`, `inspect`, the JSON and SARIF reports, the MCP server) garbled characters outside the Basic Multilingual Plane when it escaped them: an invisible tag character such as U+E0069 came out as `\ue0069`, which reads back as U+E006 followed by `9`. They are now written as surrogate pairs, so `unicode_tags` excerpts read back exactly.
 
 ### Security

@@ -383,7 +383,15 @@ class Finding:
     excerpt: str = ""
     """The text concerned, truncated. Untrusted: escape or fence it."""
     decoded: str | None = None
-    """A decoded payload (Unicode tags, zero-width bits, base64). Untrusted."""
+    """A decoded payload (Unicode tags, zero-width bits, base64), or for
+    remapped glyphs the text a person sees (`decoded_is_shown`). Untrusted."""
+
+    @property
+    def decoded_is_shown(self) -> bool:
+        """Whether `decoded` is what a person sees rather than a hidden payload:
+        for remapped glyphs, the excerpt is what an extractor (and so an
+        agent) reads, which is the evidence."""
+        return self.technique is Technique.TOUNICODE_REMAP
 
     @property
     def signal_kinds(self) -> frozenset[SignalKind]:
