@@ -17,6 +17,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The JSON result is schema 3: the verdict gains `incomplete`, `unread`, `unread_pages` and `gap_steps`. pdf-probe still reads schema 2 results. Before, an analysis gap left a bare `clean` in the Markdown header that agents read, and showed only as a "Note:" line on the terminal.
 
+### Fixed
+
+- `pdf-probe flatten` copies lost every filled-in form value and ticked box: pdfium draws form widgets only in a form environment, which pdf-probe never starts. Each page's annotation appearances are now merged into its content in memory before it is drawn, so a copy shows what a viewer shows. Fields without an appearance of their own still aren't drawn.
+
 ## [0.9.0] - 2026-12-28
 
 Safe outputs. A document could attack whoever reads pdf-probe's output, not only the agent it was written for: escape sequences from a PDF could reach a terminal through an error note, JSON or a report; the MCP server handed agents the very hidden instructions it removes from the Markdown; text in a PDF could forge the tags that end a spotlighted or hidden region; and a file name could run GitHub workflow commands in the Action's log. Every output now follows a rule for its kind and is tested against a set of attack strings. Agents get no hidden text unless the MCP server's operator opts in with `--dangerously-expose-hidden`, and people can see each finding's text on a terminal with `--show-untrusted-text`. The JSON result stays schema 2; the tags that end `--spotlight` and `--hidden mark` regions change form.

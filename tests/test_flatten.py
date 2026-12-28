@@ -384,3 +384,42 @@ def test_cli_damaged_input_writes_nothing(
         err.startswith("pdf-probe: error: could not flatten broken.pdf:") and err.count("\n") == 1
     )
     assert not out.exists()
+
+
+def _filled_form(path: Path) -> Path:
+    from pypdf.generic import TextStringObject
+
+    builder = PdfBuilder(path.stem)
+    page = builder.page()
+    page.add(text("Name:", y=600))
+    builder.field(
+        0,
+        "/Tx",
+        "name",
+        (150, 595, 400, 613),
+        TextStringObject("Dana Levi"),
+        "BT /F1 12 Tf 2 4 Td (Dana Levi) Tj ET",
+    )
+    path.write_bytes(builder.to_bytes())
+    return path
+
+
+def _dark_pixels(path: Path) -> int:
+    image = pdfium.PdfDocument(str(path))[0].render(scale=1).to_pil().convert("L")
+    return sum(image.crop((150, 792 - 613, 400, 792 - 595)).histogram()[:128])
+
+
+def test_filled_form_values_are_drawn_without_a_form_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise AssertionError("init_forms must never be called (D-040)")
+
+    monkeypatch.setattr(pdfium.PdfDocument, "init_forms", refuse)
+    form = _filled_form(tmp_path / "form.pdf")
+    flatten(form, tmp_path / "copy.pdf", isolate=False)
+    assert _dark_pixels(tmp_path / "copy.pdf") > 50
+    flatten(form, tmp_path / "bare.pdf", isolate=False, annotations=False)
+    assert _dark_pixels(tmp_path / "bare.pdf") == 0
+    flatten(form, tmp_path / "again.pdf", isolate=False)
+    assert (tmp_path / "again.pdf").read_bytes() == (tmp_path / "copy.pdf").read_bytes()
