@@ -492,14 +492,12 @@ def test_the_html_report_has_its_own_tags_only(report_item: ReportItem) -> None:
     assert_html_safe(render([report_item], "r.html"))
 
 
-@hole("T008", "reports keep controls, bidi, zero-width and tag characters raw")
 @pytest.mark.parametrize("suffix", [".md", ".html"])
 def test_reports_show_invisible_characters(report_item: ReportItem, suffix: str) -> None:
     # Also what `cat report.md` puts on a terminal.
     assert_no_raw_invisibles(render([report_item], f"r{suffix}"))
 
 
-@hole("T008", "reports don't warn that they quote attack text")
 @pytest.mark.parametrize("suffix", [".md", ".html"])
 def test_reports_warn_that_they_quote_the_document(result: ScanResult, suffix: str) -> None:
     report = render([ReportItem(HOSTILE_NAME, result)], f"r{suffix}")

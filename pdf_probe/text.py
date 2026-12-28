@@ -90,29 +90,13 @@ def for_terminal_excerpt(text: str, width: int) -> str:
     a file name but destroys evidence, and a blocklist misses characters
     that are invisible on a terminal. This allows only characters a
     terminal shows as themselves, and writes every other one as a visible
-    escape (`\\x1b`, `\\u202e`, `\\U000e0041`), with a literal backslash
-    as `\\\\` so text can't pass for an escape. Whitespace, which isn't
-    evidence, collapses to single spaces first. A cut ends with `…`, never
-    inside an escape; wide characters count two columns.
+    escape (`shown_tokens`). Whitespace, which isn't evidence, collapses to
+    single spaces first. A cut ends with `…`, never inside an escape; wide
+    characters count two columns.
     """
     if width < 2:
         return ELLIPSIS
-    tokens: list[tuple[str, int]] = []
-    marks = 0
-    for char in " ".join(text.split()):
-        category = unicodedata.category(char)
-        if category[0] == "M":
-            marks += 1
-        else:
-            marks = 0
-        if char == "\\":
-            tokens.append(("\\\\", 2))
-        elif category in _SHOWN and marks <= _MAX_MARKS and not _hidden(char):
-            wide = unicodedata.east_asian_width(char) in ("W", "F")
-            tokens.append((char, 0 if category[0] == "M" else 2 if wide else 1))
-        else:
-            escape = _escape(ord(char))
-            tokens.append((escape, len(escape)))
+    tokens = [(token, cost) for token, cost, _ in shown_tokens(" ".join(text.split()))]
     if sum(cost for _, cost in tokens) <= width:
         return "".join(token for token, _ in tokens)
     out: list[str] = []
@@ -123,6 +107,42 @@ def for_terminal_excerpt(text: str, width: int) -> str:
         out.append(token)
         used += cost
     return "".join(out) + ELLIPSIS
+
+
+def show_invisible(text: str) -> str:
+    """Untrusted multi-line `text` as evidence for a report: every character
+    a reader wouldn't see as itself written as a visible escape, with line
+    breaks and tabs kept."""
+    return "".join(token for token, _, _ in shown_tokens(text, keep="\n\t"))
+
+
+def shown_tokens(text: str, keep: str = "") -> list[tuple[str, int, str | None]]:
+    """`text` as (shown text, display columns, escaped character or None) tokens.
+
+    Characters a reader sees as themselves (letters, marks, numbers,
+    punctuation, symbols, plain spaces; at most two combining marks on
+    one base) stay; every other one, and anything invisible, becomes
+    `\\xNN`, `\\uNNNN` or `\\UNNNNNNNN`. A backslash that precedes `x`,
+    `u`, `U` or another backslash is doubled, so text can't pass for an
+    escape. Characters in `keep` stay as they are.
+    """
+    tokens: list[tuple[str, int, str | None]] = []
+    marks = 0
+    for index, char in enumerate(text):
+        category = unicodedata.category(char)
+        marks = marks + 1 if category[0] == "M" else 0
+        if char in keep:
+            tokens.append((char, 1, None))
+        elif char == "\\":
+            doubled = text[index + 1 : index + 2] in ("x", "u", "U", "\\")
+            tokens.append(("\\\\" if doubled else "\\", 2 if doubled else 1, None))
+        elif category in _SHOWN and marks <= _MAX_MARKS and not _hidden(char):
+            wide = unicodedata.east_asian_width(char) in ("W", "F")
+            tokens.append((char, 0 if category[0] == "M" else 2 if wide else 1, None))
+        else:
+            escape = _escape(ord(char))
+            tokens.append((escape, len(escape), char))
+    return tokens
 
 
 def _hidden(char: str) -> bool:

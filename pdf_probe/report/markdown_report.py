@@ -5,6 +5,11 @@ from the PDF or the file system is either escaped (file names, gap
 reasons) or shown in a fenced code block whose fence is longer than any
 run of backticks in it (excerpts, decoded payloads), so nothing a
 document contains can add a heading, a table row or a fake verdict.
+Characters a reader wouldn't see as themselves (controls, bidi and
+invisible characters) are shown as escapes such as `\\u202e` (D-045):
+they are evidence, and raw they could reorder the line or act on a
+terminal that shows the file. The report opens with a warning that it
+quotes attack text and isn't for an agent.
 """
 
 from __future__ import annotations
@@ -16,7 +21,7 @@ from typing import TYPE_CHECKING
 
 from pdf_probe.markdown import escape_inline
 from pdf_probe.model import Finding, OmissionKind, ScanResult, Severity, SignalKind, Tier
-from pdf_probe.text import neutralise_controls
+from pdf_probe.text import show_invisible
 
 if TYPE_CHECKING:
     from pdf_probe.report import ReportItem
@@ -38,6 +43,11 @@ _KINDS = {
     SignalKind.ACTIVE: "active content",
 }
 _BACKTICKS = re.compile("`+")
+WARNING = (
+    "This report quotes text from the documents, including hidden text that may be written to "
+    "manipulate AI tools. Don't give the report to an AI agent; give it pdf-probe's Markdown "
+    "instead."
+)
 
 
 def render(items: Sequence[ReportItem]) -> str:
@@ -45,13 +55,13 @@ def render(items: Sequence[ReportItem]) -> str:
 
     out = ["# pdf-probe report", ""]
     noun = "file" if len(items) == 1 else "files"
-    out += [f"pdf-probe {__version__}, {len(items)} {noun}.", ""]
+    out += [f"pdf-probe {__version__}, {len(items)} {noun}.", "", WARNING, ""]
     if len(items) > 1:
         out += [
             "| File | Verdict | Findings |",
             "|---|---|---|",
             *(
-                f"| {_cell(item.path)} | {item.result.verdict.tier.value} | "
+                f"| {_value(item.path) or ' '} | {item.result.verdict.tier.value} | "
                 f"{_counts(item.result) or 'none'} |"
                 for item in items
             ),
@@ -65,15 +75,15 @@ def render(items: Sequence[ReportItem]) -> str:
 def _file(item: ReportItem, heading: str) -> list[str]:
     result = item.result
     tier = result.verdict.tier
-    out = [f"{heading} {escape_inline(item.path)}", ""]
+    out = [f"{heading} {_value(item.path)}", ""]
     meaning = _MEANING[tier]
     out += [f"**Verdict: {tier.value}.** {meaning[:1].upper()}{meaning[1:]}.", ""]
     for reason in result.verdict.reasons:
-        out.append(f"- {escape_inline(reason)}")
+        out.append(f"- {_value(reason)}")
     if result.verdict.reasons:
         out.append("")
     if result.error:
-        out += [f"Could not analyse: {escape_inline(result.error)}", ""]
+        out += [f"Could not analyse: {_value(result.error)}", ""]
     out += [
         "| Pages | Profile | SHA-256 | Markdown tokens | Plain-text tokens |",
         "|---|---|---|---|---|",
@@ -84,7 +94,7 @@ def _file(item: ReportItem, heading: str) -> list[str]:
     out += _findings(result.findings, heading + "#")
     if result.gaps:
         out += [f"{heading}# Analysis gaps", ""]
-        out += [f"- {escape_inline(gap.step)}: {escape_inline(gap.reason)}" for gap in result.gaps]
+        out += [f"- {_value(gap.step)}: {_value(gap.reason)}" for gap in result.gaps]
         out.append("")
     omitted = _omissions(result)
     if omitted:
@@ -114,7 +124,7 @@ def _findings(findings: Sequence[Finding], heading: str) -> list[str]:
         out += [f"{heading}# {finding.id}: {escape_inline(finding.title)}", ""]
         out.append(f"{finding.severity.value}, {_where(finding)}.")
         for signal in finding.signals:
-            detail = f": {escape_inline(signal.detail)}" if signal.detail else ""
+            detail = f": {_value(signal.detail)}" if signal.detail else ""
             out.append(f"- {_KINDS[signal.kind]}, `{signal.name}`{detail}")
         if finding.explanation:
             out.append(f"- Lowered: {escape_inline(finding.explanation)}")
@@ -149,7 +159,7 @@ def _omissions(result: ScanResult) -> list[str]:
 
 def _fenced(text: str) -> list[str]:
     """`text` in a fenced code block that it can't close."""
-    text = neutralise_controls(text)
+    text = show_invisible(text)
     longest = max((len(run) for run in _BACKTICKS.findall(text)), default=0)
     fence = "`" * max(3, longest + 1)
     return [f"{fence}text", *text.splitlines(), fence]
@@ -159,7 +169,7 @@ def _where(finding: Finding) -> str:
     if finding.page is not None:
         return f"page {finding.page}"
     if finding.location:
-        return escape_inline(finding.location)
+        return _value(finding.location)
     return "document"
 
 
@@ -170,6 +180,11 @@ def _kinds(finding: Finding) -> str:
 def _counts(result: ScanResult) -> str:
     counts = Counter(f.severity for f in result.findings)
     return ", ".join(f"{counts[s]} {s.value}" for s in reversed(Severity) if counts[s])
+
+
+def _value(text: str) -> str:
+    """PDF or file-system text on one line: invisible characters shown, then escaped."""
+    return escape_inline(show_invisible(text))
 
 
 def _cell(text: str) -> str:
