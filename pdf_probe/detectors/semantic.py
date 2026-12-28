@@ -154,8 +154,18 @@ def _annotate(finding: Finding, rules: RuleSet, spans: dict[str, Span]) -> Findi
     text = _text(finding, spans)
     if finding.decoded:
         text = f"{text}\n{finding.decoded}"
-    signal = hidden_signal(text, rules)
+    signal = (
+        semantic_signal(match_all(text, rules, typos=True, visible=True))
+        if _read_off_the_page(finding)
+        else hidden_signal(text, rules)
+    )
     return replace(finding, signals=finding.signals + (signal,)) if signal else finding
+
+
+def _read_off_the_page(finding: Finding) -> bool:
+    """Whether an explanation says the hidden text is what a person reads off the
+    page (an OCR layer, lowered to `info`): plain sight for hidden-only rules (D-044)."""
+    return finding.severity <= Severity.INFO and finding.explanation is not None
 
 
 def _annotate_fragments(
@@ -184,7 +194,8 @@ def _annotate_fragments(
             start = len(joined) + (1 if joined else 0)
             joined = f"{joined} {text}" if joined else text
             pieces.append((index, start, len(joined)))
-        matches = match_all(joined, rules, typos=True)
+        plain = all(_read_off_the_page(findings[index]) for index in indexes)
+        matches = match_all(joined, rules, typos=True, visible=plain)
         if semantic_signal(matches) is None:
             continue
         for index, start, end in pieces:
