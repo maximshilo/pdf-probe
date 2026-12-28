@@ -23,8 +23,9 @@ that may itself be steered by a document:
   agent a document has steered works for whoever wrote it. The person who
   starts the server can pass `--dangerously-expose-hidden` (for research
   on attacks); no tool argument can. `include` is never offered.
-- **Messages** name files terminal-safe and capped, since a file's name is
-  whoever sent it's choice.
+- **Messages** name files terminal-safe and capped, since whoever sent a
+  file chose its name. Analysis-gap reasons, which quote parsers (and so
+  can quote the PDF), are withheld too: the agent gets the steps.
 - Results are capped at `--max-tokens` (default 20,000) unless the call
   asks for less; the content says how to read on.
 
@@ -184,7 +185,7 @@ def check(config: ServerConfig, path: str) -> str:
     data = {
         "file": result.file,
         "verdict": result.verdict.tier.value,
-        "reasons": list(result.verdict.reasons),
+        "reasons": list(result.verdict.reasons) if expose else _agent_reasons(result),
         "pages": result.pages,
         "findings": [
             {
@@ -206,10 +207,27 @@ def check(config: ServerConfig, path: str) -> str:
             for f in result.findings
         ],
         "hidden_text": "included" if expose else "withheld",
-        "gaps": [{"step": gap.step, "reason": gap.reason} for gap in result.gaps],
+        "gaps": [
+            {"step": gap.step, "reason": gap.reason} if expose else {"step": gap.step}
+            for gap in result.gaps
+        ],
         "text_tokens": result.stats.text_tokens,
     }
     return dump_json(data, indent=1)
+
+
+def _agent_reasons(result: ScanResult) -> list[str]:
+    """The verdict's reasons, with the gap reason (a parser's words, which
+    can quote the PDF) replaced by the steps that had gaps."""
+    if not result.gaps:
+        return list(result.verdict.reasons)
+    steps = ", ".join(dict.fromkeys(gap.step for gap in result.gaps))
+    noun = "analysis gap" if len(result.gaps) == 1 else "analysis gaps"
+    prefix = f"{len(result.gaps)} {noun}: "
+    return [
+        f"{prefix}{steps}" if reason.startswith(prefix) else reason
+        for reason in result.verdict.reasons
+    ]
 
 
 def _scan(file: Path, config: ServerConfig, options: ContentOptions | None) -> ScanResult:
@@ -223,7 +241,9 @@ def _scan(file: Path, config: ServerConfig, options: ContentOptions | None) -> S
         options=options,
     )
     if result.verdict.tier is Tier.QUARANTINE:
-        raise ValueError(f"pdf-probe could not analyse {shown(file.name)}: {result.error}")
+        raise ValueError(
+            f"pdf-probe could not analyse {shown(file.name)}: {shown(result.error or '', 300)}"
+        )
     return result
 
 
