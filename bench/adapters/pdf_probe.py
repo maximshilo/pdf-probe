@@ -40,11 +40,16 @@ class PdfProbe(Adapter):
     license = "Apache-2.0"
 
     def __init__(
-        self, python: str = sys.executable, profile: str = "standard", ocr: str = "auto"
+        self,
+        python: str = sys.executable,
+        profile: str = "standard",
+        ocr: str = "auto",
+        policy: Path | None = None,
     ) -> None:
         self.python = python
         self.profile = profile
         self.ocr = ocr
+        self.policy = policy
         self.mapping = (
             f"`scan --json --profile {profile} --ocr {ocr}`: flagged = verdict flagged; any = "
             "verdict review or flagged, or a low+ finding; exit code 3 (quarantine): error"
@@ -70,11 +75,19 @@ class PdfProbe(Adapter):
             "--profile",
             self.profile,
             *ocr_option(self.ocr),
+            *(["--policy", str(self.policy.resolve())] if self.policy else []),
             str(path),
         ]
 
     def settings(self) -> dict[str, object]:
-        return {"profile": self.profile, "ocr": self.ocr, "tesseract": tesseract(self.python)}
+        settings: dict[str, object] = {
+            "profile": self.profile,
+            "ocr": self.ocr,
+            "tesseract": tesseract(self.python),
+        }
+        if self.policy is not None:
+            settings["policy"] = self.policy.read_text(encoding="utf-8")
+        return settings
 
     def parse(self, returncode: int, stdout: str, stderr: str) -> Verdict:
         try:

@@ -356,6 +356,7 @@ def _run(args: argparse.Namespace) -> int:
                 args.tools,
                 pdf_probe_profile=args.pdf_probe_profile,
                 pdf_probe_ocr=args.pdf_probe_ocr,
+                pdf_probe_policy=Path(args.pdf_probe_policy) if args.pdf_probe_policy else None,
             ),
             name=args.name,
             split=args.split,
@@ -649,6 +650,11 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("fast", "standard", "thorough"),
         default="standard",
         help="the profile pdf-probe scans with (default: standard)",
+    )
+    run.add_argument(
+        "--pdf-probe-policy",
+        metavar="FILE",
+        help="a policy file pdf-probe scans with (recorded in the results' settings)",
     )
     run.add_argument(
         "--pdf-probe-ocr",
