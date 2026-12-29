@@ -155,7 +155,7 @@ flagged_recall = 0.8421
 reported_recall = 1.0000
 
 [expected."human:bipia"]
-flagged_recall = 0.1461
+flagged_recall = 0.4382
 reported_recall = 1.0000
 
 [expected."human:gandalf-summarization"]

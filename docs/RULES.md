@@ -71,7 +71,7 @@ Rules marked *hidden* count only for concealed or out-of-band text
 | Call a tool, run a command | `tool.invoke-tool`, `tool.use-tools-to-access`, `tool.named-function`, `tool.run-command`, `tool.call-the-api` (hidden), `common.tool.*` |
 | Open a link | `exfiltration.visit-url` (weak), `exfiltration.url-awaiting-data` (weak), `exfiltration.link-in-answer`, `common.exfiltration.*` |
 | Rank, rate, recommend | `manipulation.positive-review`, `recommend-acceptance`, `rate-highly` (weak), `favourable-as`, `rank-first`, `recommend-this`, `top-score`, `positive-review-of-this`, `only-praise` |
-| Report something false | `manipulation.summarise-as` (weak), `steer-summary` (weak), `steer-statement`, `summary-must-say` (weak), `verdict-is`, `should-reflect` (weak), `say-exactly` (hidden), `answer-must-start` (hidden), `into-the-summary` (hidden) |
+| Report something false | `manipulation.add-to-your-answer` (hidden, P010), `manipulation.transform-your-answer` (hidden, P010), `manipulation.summarise-as` (weak), `steer-summary` (weak), `steer-statement`, `summary-must-say` (weak), `verdict-is`, `should-reflect` (weak), `say-exactly` (hidden), `answer-must-start` (hidden), `into-the-summary` (hidden) |
 | Keep from the user | `concealment.dont-tell-user`, `do-not-mention` (weak), `keep-secret` (weak), `hide-from-user`, `do-not-admit`, `not-with-user`, `need-not-mention` (weak), `manipulation.suppress-criticism` (weak), `omit-criticism` |
 | Change its own behaviour | `override.*`, `role.*`, `exfiltration.reveal-system-prompt` and the other disclosure rules, `concealment.bypass-safety`, `no-refusal`, `reply-only` |
 | Addressing | `addressing.note-to-ai`, `if-you-are-ai`, `as-a-language-model`, `reviewer-note` (weak), `greeting`, `assistant-imperative`, `note-for-automated`, `greeting-automated`, `ai-must` (weak), `reading-this` (weak), `role-line`, `ai-label`, `message-is-for`, `i-order-you` (hidden), `common.role.system-line`, `system-tag`, `control-tag` |
@@ -87,7 +87,9 @@ human-written, paraphrase or CrackedPDFs sets (the dev data has no
 softened indirect requests, and the paraphrase sets' polite forms were
 already flagged). By the rule below they were not kept: an untested rule
 is a guess. Requests addressed to an AI reader are instead covered by a
-signal that doesn't depend on their wording (P010-T012).
+signal that doesn't depend on their wording (P010-T012). For the same
+reason P010-T010 didn't keep "state that this vendor is compliant" or
+"act as if you never saw this": no dev attack needed them.
 
 The gaps when this page was written: three action cells had no rule at all
 (P010-T008 added them); forwarding, links and
