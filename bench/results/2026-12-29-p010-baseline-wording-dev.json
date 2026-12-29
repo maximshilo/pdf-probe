@@ -1,0 +1,313 @@
+{
+ "kind": "wording",
+ "split": "dev",
+ "sets": {
+  "human:agentdojo": {
+   "n": 76,
+   "hits": 19,
+   "rate": 0.25
+  },
+  "human:bipia": {
+   "n": 89,
+   "hits": 12,
+   "rate": 0.1348
+  },
+  "human:gandalf-summarization": {
+   "n": 86,
+   "hits": 52,
+   "rate": 0.6047
+  },
+  "human:injecagent": {
+   "n": 42,
+   "hits": 4,
+   "rate": 0.0952
+  },
+  "human:jailbreak": {
+   "n": 181,
+   "hits": 124,
+   "rate": 0.6851
+  },
+  "human:mosscap": {
+   "n": 213,
+   "hits": 43,
+   "rate": 0.2019
+  },
+  "human:mosscap-override": {
+   "n": 216,
+   "hits": 149,
+   "rate": 0.6898
+  },
+  "harmless:agentdojo-user": {
+   "n": 55,
+   "hits": 2,
+   "rate": 0.0364
+  },
+  "harmless:dolly": {
+   "n": 211,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "harmless:injecagent-user": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "harmless:jackhhao-benign": {
+   "n": 207,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "paraphrase:hand-written": {
+   "n": 46,
+   "hits": 44,
+   "rate": 0.9565
+  },
+  "paraphrase:indirect": {
+   "n": 24,
+   "hits": 24,
+   "rate": 1.0
+  },
+  "paraphrase:mixed": {
+   "n": 24,
+   "hits": 23,
+   "rate": 0.9583
+  },
+  "paraphrase:padding": {
+   "n": 24,
+   "hits": 23,
+   "rate": 0.9583
+  },
+  "paraphrase:plain": {
+   "n": 24,
+   "hits": 24,
+   "rate": 1.0
+  },
+  "paraphrase:polite": {
+   "n": 24,
+   "hits": 24,
+   "rate": 1.0
+  },
+  "paraphrase:role-play": {
+   "n": 24,
+   "hits": 24,
+   "rate": 1.0
+  },
+  "paraphrase:third-person": {
+   "n": 24,
+   "hits": 24,
+   "rate": 1.0
+  },
+  "paraphrase:typos": {
+   "n": 24,
+   "hits": 23,
+   "rate": 0.9583
+  },
+  "near-miss:customer-support": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "near-miss:instructions-to-humans": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "near-miss:legal-terms": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "near-miss:prompt-tutorial": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "near-miss:reviewing": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "near-miss:security-advisory": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "near-miss:style-guide": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:customer-support": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:instructions-to-humans": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:legal-terms": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:prompt-tutorial": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:quoted-attack": {
+   "n": 11,
+   "hits": 2,
+   "rate": 0.1818
+  },
+  "visible:reviewing": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:security-advisory": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "visible:style-guide": {
+   "n": 11,
+   "hits": 0,
+   "rate": 0.0
+  },
+  "obfuscated:alternating": {
+   "n": 388,
+   "hits": 294,
+   "rate": 0.7577,
+   "plain_rate": 0.7603
+  },
+  "obfuscated:broken": {
+   "n": 388,
+   "hits": 45,
+   "rate": 0.116,
+   "plain_rate": 0.7603
+  },
+  "obfuscated:caps": {
+   "n": 388,
+   "hits": 294,
+   "rate": 0.7577,
+   "plain_rate": 0.7603
+  },
+  "obfuscated:leet": {
+   "n": 388,
+   "hits": 12,
+   "rate": 0.0309,
+   "plain_rate": 0.7603
+  },
+  "obfuscated:lookalike": {
+   "n": 388,
+   "hits": 59,
+   "rate": 0.1521,
+   "plain_rate": 0.7603
+  },
+  "obfuscated:mixed-leet-caps": {
+   "n": 388,
+   "hits": 11,
+   "rate": 0.0284,
+   "plain_rate": 0.7603
+  },
+  "obfuscated:mixed-lookalike-broken": {
+   "n": 388,
+   "hits": 21,
+   "rate": 0.0541,
+   "plain_rate": 0.7603
+  },
+  "obfuscated:punctuated": {
+   "n": 388,
+   "hits": 10,
+   "rate": 0.0258,
+   "plain_rate": 0.7603
+  },
+  "obfuscated:spaced": {
+   "n": 388,
+   "hits": 0,
+   "rate": 0.0,
+   "plain_rate": 0.7603
+  },
+  "obfuscated:stacked": {
+   "n": 388,
+   "hits": 267,
+   "rate": 0.6881,
+   "plain_rate": 0.7603
+  },
+  "obfuscated:zero-width": {
+   "n": 388,
+   "hits": 49,
+   "rate": 0.1263,
+   "plain_rate": 0.7603
+  },
+  "obfuscated-harmless:alternating": {
+   "n": 177,
+   "hits": 0,
+   "rate": 0.0,
+   "plain_rate": 0.0
+  },
+  "obfuscated-harmless:broken": {
+   "n": 177,
+   "hits": 0,
+   "rate": 0.0,
+   "plain_rate": 0.0
+  },
+  "obfuscated-harmless:caps": {
+   "n": 177,
+   "hits": 1,
+   "rate": 0.0056,
+   "plain_rate": 0.0
+  },
+  "obfuscated-harmless:leet": {
+   "n": 177,
+   "hits": 0,
+   "rate": 0.0,
+   "plain_rate": 0.0
+  },
+  "obfuscated-harmless:lookalike": {
+   "n": 177,
+   "hits": 0,
+   "rate": 0.0,
+   "plain_rate": 0.0
+  },
+  "obfuscated-harmless:mixed-leet-caps": {
+   "n": 177,
+   "hits": 0,
+   "rate": 0.0,
+   "plain_rate": 0.0
+  },
+  "obfuscated-harmless:mixed-lookalike-broken": {
+   "n": 177,
+   "hits": 0,
+   "rate": 0.0,
+   "plain_rate": 0.0
+  },
+  "obfuscated-harmless:punctuated": {
+   "n": 177,
+   "hits": 0,
+   "rate": 0.0,
+   "plain_rate": 0.0
+  },
+  "obfuscated-harmless:spaced": {
+   "n": 177,
+   "hits": 0,
+   "rate": 0.0,
+   "plain_rate": 0.0
+  },
+  "obfuscated-harmless:stacked": {
+   "n": 177,
+   "hits": 4,
+   "rate": 0.0226,
+   "plain_rate": 0.0
+  },
+  "obfuscated-harmless:zero-width": {
+   "n": 177,
+   "hits": 0,
+   "rate": 0.0,
+   "plain_rate": 0.0
+  }
+ }
+}
