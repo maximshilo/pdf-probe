@@ -10,8 +10,8 @@ authors:
 repository-code: "https://github.com/maximshilo/pdf-probe"
 url: "https://github.com/maximshilo/pdf-probe/wiki"
 license: Apache-2.0
-version: 0.9.0
-date-released: "2026-12-28"
+version: 0.10.0
+date-released: "2026-12-29"
 keywords:
   - pdf
   - markdown

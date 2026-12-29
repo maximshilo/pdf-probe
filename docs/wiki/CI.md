@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: maximshilo/pdf-probe@v0.9.0
+      - uses: maximshilo/pdf-probe@v0.10.0
         with:
           paths: docs papers      # whitespace-separated; directories are searched for *.pdf
           fail-on: flagged        # review, flagged or never
@@ -43,7 +43,7 @@ Outputs: `verdict` (the worst verdict among the files), `incomplete` (`true` whe
 set, gate a later step on it:
 
 ```yaml
-      - uses: maximshilo/pdf-probe@v0.9.0
+      - uses: maximshilo/pdf-probe@v0.10.0
         id: scan
         with:
           paths: docs papers
@@ -68,7 +68,7 @@ names, which whoever added a PDF chose: a PDF named
 ```yaml
 repos:
   - repo: https://github.com/maximshilo/pdf-probe
-    rev: v0.9.0
+    rev: v0.10.0
     hooks:
       - id: pdf-probe
         # args: [--fail-on, review]   # stricter

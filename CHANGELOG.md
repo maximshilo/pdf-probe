@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-29
+
 Everything a person sees. Until now pdf-probe promised the agent what a person sees, but delivered only the text a person sees: text drawn as shapes, handwriting, stamps and pen notes, pages that are pictures, and what comments and form fields show reached the agent as nothing, and nothing said so. Now what annotations and fields draw is part of the Markdown; everything else a person sees but pdf-probe can't read is marked where it is, and the verdict says **incomplete** (in the Markdown header, the JSON, the MCP server, the hook and the GitHub Action). With Tesseract those places are read, within a budget, and their wording is checked like any other text. Underscores drawn as rules, struck-through words and stacked or wrapped tables now read as printed, and `pdf-probe flatten` warns when its copy passes unread content on. Measured on a new human-only corpus, the layout corpus and olmOCR-bench (tables 261 → 283 of 537), with no tier changing on the benchmark's 205 ordinary documents (without Tesseract, 42 of them now say incomplete: scans with picture pages, mastheads and slide titles drawn as shapes).
 
 ### Added
@@ -344,7 +346,8 @@ A project-setup release. pdf-probe's behaviour is unchanged.
 
 Initial release.
 
-[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/maximshilo/pdf-probe/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/maximshilo/pdf-probe/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/maximshilo/pdf-probe/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/maximshilo/pdf-probe/compare/v0.7.1...v0.7.2
