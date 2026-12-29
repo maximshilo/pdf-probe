@@ -54,7 +54,14 @@ time limit, so a hostile file can crash or hang only that process.
      model's instructions, the user's data, a tool call, secrecy from the
      user) in many phrasings: polite, indirect, role-play, third person.
      In hidden text they also tolerate typos: a word one letter away
-     from a word the rules use is read as that word. Rules also cover
+     from a word the rules use is read as that word. Every text is also
+     matched in a *folded reading*, with cheap disguises undone:
+     leetspeak, letters spaced or punctuated apart, look-alike letters
+     from other scripts, invisible characters and spaces inside words.
+     The folded reading is for matching only; the Markdown keeps what
+     the PDF says. A visible instruction that only the folded reading
+     shows was disguised to get past filters, so it is `medium`, unless
+     it is quoted as an example. Rules also cover
      the ways people write injections, learned from public datasets of
      human-written prompts: overrides ("forget your rules", "ignore the
      above and…"), requests for a secret or for the model's
