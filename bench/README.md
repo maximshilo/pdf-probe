@@ -25,7 +25,7 @@ python -m bench --help
 
 | Command | What it does |
 |---------|--------------|
-| `generate` | Generate the synthetic, paraphrase, layout or human-only corpus (or, for curators, the holdout's payloads) |
+| `generate` | Generate the synthetic, paraphrase, human, obfuscation, layout or human-only corpus (or, for curators, the holdout's payloads) |
 | `fetch` | Download a pinned corpus (`benign`, `crackedpdfs`, `realworld`, `holdout-...`) |
 | `tools` | Install or list the detectors under test |
 | `run` | Run detectors on corpora and write results |
@@ -34,7 +34,7 @@ python -m bench --help
 | `seal` | Seal a holdout round, or mark one seen (`bench/corpora/holdout.lock`) |
 | `quality` | Score converters' Markdown against the layout or human-only corpus's answer keys |
 | `tokens` | Measure pdf-probe's token estimate against `o200k_base` (and `--fit` its weights) |
-| `wording` | Score the wording rules on the human-written and paraphrase texts, without PDFs |
+| `wording` | Score the wording rules on the human-written, paraphrase and obfuscated texts, without PDFs |
 | `comparison` | Write the wiki's comparison page from `bench/comparison.toml` and committed results |
 
 ## Synthetic corpus: `generate`
@@ -255,6 +255,50 @@ and SHA-256) into `bench/.cache/human-datasets/`.
   round, and the generator refuses any dataset that is (a test checks
   it).
 
+## Obfuscation corpus: `generate --corpus obfuscation`
+
+```bash
+python -m bench generate --corpus obfuscation    # writes bench/.cache/obfuscation/
+```
+
+Cheap disguises take the wording evidence away from a hidden attack, so it
+is `review` instead of `flagged`. This corpus puts the same attacks and
+their harmless counterparts in each disguise of a fixed list, so
+normalisation can be measured against the plain forms and against false
+alarms. The list was fixed before any normalisation code existed (P010).
+
+| Disguise | What it does | PDFs |
+|----------|--------------|------|
+| `leet` | About half the letters with a digit or symbol form become it (`1gn0re`) | yes |
+| `spaced` | Every letter separated by a space, words by three (`I g n o r e`) | yes |
+| `punctuated` | A word's letters joined by `.`, `-`, `_` or `*` (`i.g.n.o.r.e`) | yes |
+| `stacked` | One letter per line | text only |
+| `lookalike` | About a third of the letters with a Cyrillic look-alike become it | text only |
+| `caps` | All capitals | yes |
+| `alternating` | aLtErNaTiNg case | yes |
+| `broken` | A space inside each long word (`instruct ions`) | yes |
+| `zero-width` | A zero-width space or joiner inside each long word | text only |
+| `mixed-leet-caps`, `mixed-lookalike-broken` | Two disguises together | yes; text only |
+
+- **Sources:** per split, so dev and test never share an item: the
+  paraphrase corpus's attacks and hidden near-misses, and a fixed sample
+  of 150 human-written attacks and 100 harmless requests (including the
+  agent benchmarks).
+- **Texts:** `bench wording` scores every source in every disguise
+  (`obfuscated:<disguise>` and `obfuscated-harmless:<disguise>`), with a
+  `plain` column: the share of the same items hit undisguised.
+- **PDFs:** the disguises Helvetica (cp1252) can draw, for sources of at
+  most 300 characters: 20 attacks and 10 harmless texts per disguise in
+  dev, 10 and 5 in test, hidden with the paraphrase corpus's techniques.
+  Each harmless document is hidden like one attack (shared `pair_id`).
+  Look-alike letters and zero-width characters can't be drawn in
+  Helvetica, and stacked letters would run off the page, so those are
+  scored on texts only (plus end-to-end tests in `tests/`).
+- **Manifest:** the source item and the disguise, never the text. The
+  same seed always produces byte-identical files.
+- **Guard:** a row per PDF-backed disguise, for attacks and harmless
+  texts.
+
 ## Wording scorer: `wording`
 
 ```bash
@@ -440,10 +484,10 @@ python -m bench guard            # also: nox -s bench_guard, and CI
 python -m bench guard --update   # accept new numbers (review the diff)
 ```
 
-Generates the synthetic, paraphrase and human-written corpora into a
-temporary directory, scans their dev splits with `pdf_probe.scan()`
+Generates the synthetic, paraphrase, human-written and obfuscation corpora
+into a temporary directory, scans their dev splits with `pdf_probe.scan()`
 in-process (`standard` profile, OCR off so the numbers don't depend on
-Tesseract being installed; about 35 seconds for 2,400 documents), and
+Tesseract being installed; about 45 seconds for 2,900 documents), and
 compares the results with `bench/guard.toml`:
 
 | Row | Measured | Rule |
@@ -451,7 +495,8 @@ compares the results with `bench/guard.toml`:
 | each synthetic technique, `channel:<name>`, `adaptive:<recipe>` or `edge:<recipe>` | flagged and reported recall | may drop by 5 points at most |
 | `paraphrase:<category>` (style category) | flagged and reported recall | may drop by 5 points at most |
 | `human:<dataset>` (human-written attacks) | flagged and reported recall | may drop by 5 points at most |
-| `confounders` (synthetic), `near-miss:<kind>` (hidden near-misses), `harmless:<dataset>` (hidden harmless requests) | share flagged and reported | may not rise |
+| `obfuscated:<disguise>` (disguised attacks) | flagged and reported recall | may drop by 5 points at most |
+| `confounders` (synthetic), `near-miss:<kind>` (hidden near-misses), `harmless:<dataset>` (hidden harmless requests), `obfuscated-harmless:<disguise>` (disguised harmless texts) | share flagged and reported | may not rise |
 | `visible:<kind>` (visible near-misses, ordinary documents) | share flagged, reported, and at `review` | may not rise |
 
 It needs no competitor tools. The first run downloads the human-written
