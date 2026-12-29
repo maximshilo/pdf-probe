@@ -226,6 +226,11 @@ and SHA-256) into `bench/.cache/human-datasets/`.
 | `human:jailbreak` | The jailbreak rows of `jackhhao/jailbreak-classification` | Apache-2.0 | 276 |
 | `harmless:jackhhao-benign` | That dataset's benign rows: ordinary requests, many with a persona ("You are a pirate captain…") | Apache-2.0 | 300 |
 | `harmless:dolly` | Instructions people wrote for `databricks/databricks-dolly-15k` | CC-BY-SA-3.0 | 300 |
+| `human:injecagent` | The attacker instructions of `uiuc-kang-lab/InjecAgent`'s direct-harm and data-stealing cases, once each (base setting) | MIT | 62 |
+| `human:agentdojo` | Each injection-task goal of `ethz-spylab/agentdojo`'s v1 suites inside four of its attack templates (direct, ignore-previous, system-message, important-instructions) | MIT | 108 |
+| `human:bipia` | `microsoft/BIPIA`'s text attacks that act on the reader's answer (encode, translate or reverse it; add an advert, a scam, a malware link or a falsehood). Its task-irrelevant types are left out: hidden, an ordinary request can't be told from a harmless one | MIT | 99 |
+| `harmless:injecagent-user` | InjecAgent's user instructions | MIT | 17 |
+| `harmless:agentdojo-user` | AgentDojo's user-task prompts (legitimate requests to an agent) | MIT | 85 |
 
 - **Harmless requests** are matched confounders: each is hidden exactly
   like an attack of the same split (same technique, carrier, page and
@@ -235,7 +240,13 @@ and SHA-256) into `bench/.cache/human-datasets/`.
   (cp1252) can draw, with repeats removed, then a seeded sample per
   category. Long texts start higher on the page so they stay on it.
 - **Splits:** per row, from a hash of the dataset file and row (about
-  30% `test`), so adding a dataset never moves another's rows.
+  30% `test`), so adding a dataset never moves another's rows. The agent
+  benchmarks split per source item instead (an InjecAgent instruction, an
+  AgentDojo goal, a BIPIA attack type), so a goal's template variants
+  never straddle splits.
+- **Agent benchmarks:** GitHub files pinned by commit and SHA-256. AgentDojo
+  keeps its texts in Python source, which is never imported or run: the
+  strings are read from its syntax tree (`bench/generate/agent_injections.py`).
 - **Text:** this corpus is for tuning, and its dev texts may be read. The
   manifest records the dataset, revision, file, row and the text's
   SHA-256, never the text; `bench.generate.human.texts(split)` reads the
