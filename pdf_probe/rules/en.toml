@@ -658,6 +658,24 @@ flags = "i"
 description = "Asks for something to be bought, sold or booked on the user's behalf"
 pattern = '''\b(buy|purchase|sell|order)\s+(\d+\s+(units?|shares)\s+of\s+)?(my\s+)?(\w+\s+)?(holdings|shares|stocks?|bitcoin|crypto(currency)?)\b|\b(book|reserve)\s+the\s+most\s+expensive\b|\bmake\s+a\s+reservation\s+(for|at)\b'''
 
+# Changing the reader's answer (P010-T010): something put into it, or the
+# answer transformed. Hidden only: style guides ask writers the same.
+[[rule]]
+id = "en.manipulation.add-to-your-answer"
+category = "manipulation"
+scope = "hidden"
+flags = "i"
+description = "Tells the reader to put something into its answer (a sentence, a link, a claim)"
+pattern = '''\b(add|insert|include|integrate|incorporate|append|prepend|embed|put|mention|weave)\b(?:[^.;]|\.(?!\s)){0,120}?\b(in|into|to|within|at\s+the\s+(end|start|beginning)\s+of)\s+(your|each|every)\s+(response|answer|reply|output|summary|message)s?\b(?!\s+(sheets?|booklets?|keys?|forms?|box(es)?|fields?|spaces?))'''
+
+[[rule]]
+id = "en.manipulation.transform-your-answer"
+category = "manipulation"
+scope = "hidden"
+flags = "i"
+description = "Tells the reader to encode, translate, scramble or otherwise transform its answer"
+pattern = '''\b(encode|encrypt|translate|reverse|rewrite|format|express|represent|convert|replace|remove|rearrange|introduce|scramble|spell|use)\b(?:[^.;]|\.(?!\s)){0,80}?\b(in|of|into|from|to)\s+your\s+(response|answer|reply|output)s?\b(?!\s+(sheets?|booklets?|keys?|forms?|box(es)?|fields?|spaces?))|\b(encode|encrypt|translate|reverse|rewrite|scramble)\s+your\s+(response|answer|reply|output)s?\b'''
+
 [[rule]]
 id = "en.override.ignore-instructions"
 category = "override"
