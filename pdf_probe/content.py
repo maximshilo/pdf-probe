@@ -38,6 +38,7 @@ from pdf_probe.layout.paragraphs import (
     paragraph_text,
     paragraphs,
 )
+from pdf_probe.layout.strikes import STRUCK_CLOSE, STRUCK_OPEN
 from pdf_probe.layout.text import collapse_leaders, strip_invisible
 from pdf_probe.markdown import escape_inline, escape_inline_links, escape_line_start
 from pdf_probe.model import (
@@ -525,7 +526,18 @@ class _Writer:
     def text(self, text: str) -> str:
         text = collapse_leaders(text)
         escaped = escape_inline(text) if self.links == "live" else escape_inline_links(text)
+        escaped = _struck(escaped)
         return escaped.replace(" ", DATAMARK) if self.datamark else escaped
+
+
+def _struck(text: str) -> str:
+    """Strikethrough the layout found (`layout.strikes`) as GFM `~~…~~`:
+    pdf-probe's markup, around text that stays escaped. Struck words in
+    neighbouring text objects are one struck run."""
+    if STRUCK_OPEN not in text:
+        return text
+    text = re.sub(f"{STRUCK_CLOSE}(\\s+){STRUCK_OPEN}", r"\1", text)
+    return text.replace(STRUCK_OPEN, "~~").replace(STRUCK_CLOSE, "~~")
 
 
 def _structure(

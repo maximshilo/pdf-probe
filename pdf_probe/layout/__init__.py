@@ -48,6 +48,7 @@ from pdf_probe.layout.lines import (
     margin_blocks,
 )
 from pdf_probe.layout.order import reading_order
+from pdf_probe.layout.strikes import with_strikes
 from pdf_probe.layout.tables import Table, find_tables
 from pdf_probe.layout.text import clean_text, is_rtl
 from pdf_probe.layout.underscores import with_underscores
@@ -69,7 +70,7 @@ def page_blocks(
     text OCR read there. They take part in the reading order and become
     blocks of that kind where they are."""
     usable = [span for span in _expanded(spans) if clean_text(span.text).strip()]
-    usable = with_underscores(usable, objects)
+    usable = with_strikes(with_underscores(usable, objects), objects)
     if not usable:
         return [Block((), box, kind=kind, note=text) for box, text, kind in _top_down(notes)]
     upright = [span for span in usable if span.rotation == 0]

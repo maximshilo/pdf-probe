@@ -91,7 +91,8 @@ time limit, so a hostile file can crash or hang only that process.
    their appearances flattened into it). Underscores drawn as short rules
    (as LaTeX draws them) are written back as `_`, from their shape and
    place against the words around them: thin, at the baseline, snug
-   against a word, not under one. Places pdf-probe couldn't read are
+   against a word, not under one. Words crossed out by a drawn line are
+   written as `~~struck~~`. Places pdf-probe couldn't read are
    marked where they are (`> pdf-probe: … not read.`), and the verdict
    says it is incomplete. With Tesseract they are read first, and their
    text goes in after an `<!-- ocr -->` marker (a page that is only
