@@ -45,6 +45,12 @@ time budget running out on a long document. The scan still succeeds, but
 the result lists each **analysis gap** (`gaps` in `--json`, and a note on
 stderr). Gaps never make a verdict better than it would otherwise be.
 
+A gap, or visible content pdf-probe couldn't read (drawn text,
+handwriting, a stamp), makes the verdict **incomplete**
+(`clean, incomplete`). That doesn't change the exit code: to act on it,
+read `verdict.incomplete` from `--json` (or the GitHub Action's
+`incomplete` output).
+
 ## Using exit codes in scripts
 
 ```bash

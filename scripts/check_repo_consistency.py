@@ -600,6 +600,50 @@ def check_container(repo: Repo) -> list[str]:
     return problems
 
 
+@check("unread-notes", "the 'not read' notes the docs quote are ones pdf-probe writes and detects")
+def check_unread_notes(repo: Repo) -> list[str]:
+    content, model = repo.path("pdf_probe/content.py"), repo.path("pdf_probe/model.py")
+    if not content.exists() or not model.exists():
+        return []
+    notes = set(
+        re.findall(r'^UNREAD(?:_PAGE)?_NOTE = "([^"]+)"', repo.text("pdf_probe/content.py"), re.M)
+    )
+    vocabulary = re.search(
+        r"^ANNOTATION_WORDS = \{(.*?)^\}", repo.text("pdf_probe/model.py"), re.M | re.S
+    )
+    words = re.findall(r':\s*"([^"]+)"', vocabulary.group(1)) if vocabulary else []
+    notes |= {
+        f"{'an' if w[0] in 'aeiou' else 'a'} {w} here, not read." for w in [*words, "annotation"]
+    }
+    problems = []
+    pages = [
+        "README.md",
+        *(f"docs/wiki/{p.name}" for p in sorted(repo.path("docs/wiki").glob("*.md"))),
+    ]
+    for relative in pages:
+        text = " ".join(repo.text(relative).split())
+        for quoted in re.findall(r"pdf-probe: ([a-z][^`>]*?not read\.)", text):
+            if quoted not in notes:
+                problems.append(
+                    f"{relative} quotes the note 'pdf-probe: {quoted}', which pdf-probe doesn't "
+                    "write (see UNREAD_NOTE, UNREAD_PAGE_NOTE and ANNOTATION_WORDS)"
+                )
+    rules = repo.path("pdf_probe/rules/common.toml")
+    if rules.exists():
+        patterns = [
+            rule["pattern"]
+            for rule in repo.toml("pdf_probe/rules/common.toml").get("rule", [])
+            if "not read" in rule.get("pattern", "")
+        ]
+        for note in sorted(notes):
+            if not any(re.search(pattern, f"pdf-probe: {note}", re.I) for pattern in patterns):
+                problems.append(
+                    "no imitation rule in pdf_probe/rules/common.toml matches "
+                    f"'pdf-probe: {note}'; a document could forge it unnoticed"
+                )
+    return problems
+
+
 @check("comparison", "docs/wiki/Comparison.md is what `python -m bench comparison` generates")
 def check_comparison(repo: Repo) -> list[str]:
     generator = repo.path("bench/comparison.py")

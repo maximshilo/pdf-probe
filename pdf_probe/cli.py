@@ -142,8 +142,10 @@ def build_parser() -> argparse.ArgumentParser:
             f"file); {EXIT_NOT_ANALYSED} the file couldn't be analysed, or the output couldn't be "
             "written. With several files: 3 if any file couldn't be analysed, else 1 if any "
             "reached --fail-on. Verdicts: clean, review (something needs a look), flagged "
-            "(hidden instruction-like content), quarantine (could not analyse). With several "
-            "files, --json prints one JSON object per line (JSONL)."
+            "(hidden instruction-like content), quarantine (could not analyse); a verdict "
+            "followed by 'incomplete' means something a person sees wasn't read (it's marked "
+            "in the Markdown) and doesn't change the exit code. With several files, --json "
+            "prints one JSON object per line (JSONL)."
         ),
     )
     scan_parser.add_argument(

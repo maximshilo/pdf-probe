@@ -152,6 +152,7 @@ on hand-labelled samples of the benign corpus:
 | What annotations draw that isn't text (pen drawings, shapes, comment icons, stamps drawn as pictures) | The page rendered with and without its annotations: one that is visible and changes pixels is marked by kind, in pdf-probe's words (`a stamp here, not read.`); in `fast`, having an appearance is enough (D-052) | human-only: 6/6 ink, 6/6 shapes, 6/6 stamps (read or marked) | A stamp's name and a sticky note's text aren't transcribed: a person sees only the drawing or the icon. Highlights, underlines and link borders mark text that is already in the text layer, and aren't marked |
 | Text an annotation or form field draws (FreeText comments, a stamp's word, filled-in values, checkboxes) | Read, not marked: each page is flattened in a throwaway copy and its appearances read like page text; a checkbox becomes `[x]` or `[ ]`, and a field viewers redraw from its value (`NeedAppearances`) shows that value (D-053) | human-only: 36/36 transcribed (FreeText, text fields, choices, checkboxes) | Hidden text in an appearance is caught like page text. What an annotation stores but doesn't show is a `low` finding when it contradicts the drawing, and never reaches the Markdown |
 | Text crossed out by a drawn line | The line's shape and place: thin, at mid-height, along at least half an em of the words and not far past them, in one ink and apart from figures; written as `~~…~~` | layout corpus: 42/42 struck, 0/12 look-alikes; on the benchmark's real documents no false strike | Strike-out *annotations* aren't written as strikethrough (they're marked as an annotation). A strike through part of a word strikes the word when it covers most of it |
+| Underscores drawn as short rules (LaTeX's default font, other producers' constructions) | The rule's shape and place against the words around it: thin, 0.2–1.2 ems long, at the baseline, snug against a word and not under one, visibly painted; written back as `_` | layout corpus: 57/57 restored across several producers' constructions, all 42 look-alike checks kept (underlines, strikes, fraction bars, form blanks, table rules); 219 inserted in the benchmark's real papers, 0 wrong in a sample of 50 | A rule touching another path at its open end (a chart tick) isn't one; an underscore drawn under a word's letters reads as an underline and isn't restored |
 | A page that is only pictures or drawings, with no text at all | No text, and images or drawn rows on the page | human-only: 6/6 image pages, 6/6 drawn pages; olmOCR-bench: 15/15 sampled marks are scans of text without a text layer | Marked whether or not the picture holds text (pdf-probe can't tell without OCR): a blank scanned cover is marked too |
 
 **With Tesseract** (D-054), each place is read before it is marked, in
@@ -182,7 +183,11 @@ on a page, the rest aren't looked at, and that is an analysis gap.
 - Without Tesseract, text drawn as images or vector paths isn't read: it
   is marked as not read (see above), except a picture of text on an
   ordinary page (a screenshot in a paper), which pdf-probe can't tell
-  from a photo, and which is neither read nor marked.
+  from a photo, and which is neither read nor marked. With Tesseract such
+  pictures are read only with `--ocr on` or `thorough`.
+- Drawn words of fewer than four marks, a drawn line in several colours,
+  text drawn inside a chart or diagram, and white strokes on a dark
+  background aren't marked.
 - Instructions spread across visible text in ways that read innocently to
   a person, and wording in languages without rules, are only caught when
   the text is also hidden.

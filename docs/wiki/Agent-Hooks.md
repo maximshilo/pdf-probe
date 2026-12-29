@@ -51,6 +51,10 @@ What it does:
 - **Permissions stay yours.** A PDF inside the session's working
   directory is read without asking; for one outside it, Claude Code asks
   you, showing the rewritten path.
+- **Says what it couldn't read.** When the verdict is incomplete (drawn
+  text, handwriting or a stamp pdf-probe couldn't read), the note Claude
+  gets says so, with how many places on which pages, and the Markdown
+  marks each place where it is.
 - **Fails closed.** A PDF pdf-probe can't analyse is not read (the reason
   is given to Claude). If the hook itself fails, it blocks the read.
 - **`--deny-on review|flagged`** blocks reading documents at or above that
