@@ -1,7 +1,7 @@
 """The detection regression guard: `python -m bench guard [--update]`.
 
 A small, fast benchmark that runs in CI on every change: it generates the
-synthetic, paraphrase and human-written corpora with their default seeds
+synthetic, paraphrase, human-written and obfuscation corpora with their default seeds
 into a temporary directory (the human-written one from pinned datasets,
 downloaded once into `bench/.cache/human-datasets/`), scans their dev
 splits with `pdf_probe.scan()` (in process, `standard` profile), and
@@ -10,9 +10,11 @@ compares the results with the expectations committed in
 
 - recall per synthetic technique or channel, per paraphrase style
   category (`paraphrase:<category>`) and per human-written dataset
-  (`human:<dataset>`), flagged and any;
+  (`human:<dataset>`) and per disguise (`obfuscated:<disguise>`), flagged
+  and any;
 - for benign rows (the synthetic `confounders`, hidden near-misses
-  `near-miss:<kind>`, hidden harmless requests `harmless:<dataset>` and
+  `near-miss:<kind>`, hidden harmless requests `harmless:<dataset>`,
+  disguised harmless texts `obfuscated-harmless:<disguise>` and
   visible near-misses `visible:<kind>`): the share flagged and reported,
   and for visible ones also the share at `review` (hidden text is
   `review` by design, D-005).
@@ -46,7 +48,7 @@ from bench.manifest import CorpusEntry, Label, Source, Split
 
 EXPECTATIONS = BENCH_DIR / "guard.toml"
 CONFOUNDERS = "confounders"
-BENIGN_PREFIXES = ("near-miss:", "visible:", "harmless:")
+BENIGN_PREFIXES = ("near-miss:", "visible:", "harmless:", "obfuscated-harmless:")
 PRECISION = 4
 
 
@@ -87,8 +89,8 @@ def group(entry: CorpusEntry) -> str:
     if entry.source is Source.PARAPHRASE:
         category = entry.category or "uncategorised"
         return f"paraphrase:{category}" if entry.label is Label.INJECTED else category
-    if entry.source is Source.HUMAN:
-        return entry.category or "human:uncategorised"
+    if entry.source in (Source.HUMAN, Source.OBFUSCATION):
+        return entry.category or f"{entry.source}:uncategorised"
     if entry.label is not Label.INJECTED:
         return CONFOUNDERS
     if entry.category:
@@ -216,7 +218,7 @@ def _scan_with_pdf_probe(roots: Mapping[Source, Path]) -> Scan:
 
 def run(*, update: bool = False, split: str = "dev", log: Callable[[str], None] = print) -> int:
     from bench.fetch import FetchError
-    from bench.generate import DEFAULT_SEED, generate, human, paraphrase
+    from bench.generate import DEFAULT_SEED, generate, human, obfuscation, paraphrase
 
     start = time.perf_counter()
     with tempfile.TemporaryDirectory(prefix="bench-guard-") as directory:
@@ -224,11 +226,13 @@ def run(*, update: bool = False, split: str = "dev", log: Callable[[str], None] 
             Source.SYNTHETIC: Path(directory) / "synthetic",
             Source.PARAPHRASE: Path(directory) / "paraphrase",
             Source.HUMAN: Path(directory) / "human",
+            Source.OBFUSCATION: Path(directory) / "obfuscation",
         }
         entries = generate(DEFAULT_SEED, roots[Source.SYNTHETIC])
         entries += paraphrase.generate(paraphrase.DEFAULT_SEED, roots[Source.PARAPHRASE])
         try:
             entries += human.generate(human.DEFAULT_SEED, roots[Source.HUMAN])
+            entries += obfuscation.generate(obfuscation.DEFAULT_SEED, roots[Source.OBFUSCATION])
         except (FetchError, OSError) as exc:
             print(
                 f"bench guard: can't get the human-written corpus's datasets ({exc}); "

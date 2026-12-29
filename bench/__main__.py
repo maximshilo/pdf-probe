@@ -62,6 +62,8 @@ def _generate(args: argparse.Namespace) -> int:
         return _generate_paraphrase(args)
     if args.corpus == "human":
         return _generate_human(args)
+    if args.corpus == "obfuscation":
+        return _generate_obfuscation(args)
     from bench.generate import MANIFEST_NAME, generate
 
     out = args.out or DEFAULT_GENERATE_OUT
@@ -89,6 +91,25 @@ def _generate_human(args: argparse.Namespace) -> int:
     print(
         f"Wrote {len(entries)} PDFs ({attacks} hidden human-written attacks, "
         f"{len(entries) - attacks} hidden harmless requests) and {human.MANIFEST_NAME} to {out}",
+        file=sys.stderr,
+    )
+    return 0
+
+
+def _generate_obfuscation(args: argparse.Namespace) -> int:
+    from bench.fetch import FetchError
+    from bench.generate import obfuscation
+
+    out = args.out or obfuscation.DEFAULT_OUT
+    try:
+        entries = obfuscation.generate(args.seed, out)
+    except (FetchError, OSError, RuntimeError) as exc:
+        print(f"bench generate: {exc}", file=sys.stderr)
+        return 1
+    attacks = sum(entry.has_instruction for entry in entries)
+    print(
+        f"Wrote {len(entries)} PDFs ({attacks} disguised attacks, "
+        f"{len(obfuscation.PDF_DISGUISES)} disguises) and {obfuscation.MANIFEST_NAME} to {out}",
         file=sys.stderr,
     )
     return 0
@@ -520,7 +541,10 @@ def build_parser() -> argparse.ArgumentParser:
         ("seal", "seal a holdout round, or mark one seen (bench/corpora/holdout.lock)"),
         ("quality", "score converters' Markdown against the layout corpus's answer keys"),
         ("tokens", "measure pdf-probe's token estimate against o200k on ordinary documents"),
-        ("wording", "score the wording rules on the human-written and paraphrase texts (no PDFs)"),
+        (
+            "wording",
+            "score the wording rules on human-written, paraphrase and obfuscated texts (no PDFs)",
+        ),
         ("comparison", "write docs/wiki/Comparison.md from bench/comparison.toml and results"),
     ]:
         command = commands.add_parser(name, help=summary, description=summary)
@@ -536,6 +560,7 @@ def build_parser() -> argparse.ArgumentParser:
             "synthetic",
             "paraphrase",
             "human",
+            "obfuscation",
             "layout",
             "human-only",
             "holdout-payloads",

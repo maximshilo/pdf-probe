@@ -12,7 +12,10 @@ Sets, per split:
   harmless requests shouldn't;
 - the paraphrase corpus's attacks, per style category;
 - its near-misses, hidden (should not match) and visible (should not
-  reach `review`: a `medium` visible finding).
+  reach `review`: a `medium` visible finding);
+- the obfuscation corpus's texts, per disguise: attacks
+  (`obfuscated:<disguise>`) and harmless texts (`obfuscated-harmless:...`),
+  with the same items' plain forms scored alongside (the `plain` column).
 
 Texts come from attackers and are printed escaped. Holdout data is never
 read: the human corpus refuses holdout datasets, and there is no holdout
@@ -46,12 +49,18 @@ class Sample:
     where: str = HIDDEN
     """`hidden` (flagged when it gets a semantic signal) or `visible` (`review`
     when its finding is `medium`)."""
+    plain: str | None = None
+    """For a disguised text: the text before the disguise."""
+    source: str | None = None
+    """For a disguised text: its source item, so its plain form is scored once."""
 
 
 @dataclass
 class Row:
     n: int = 0
     hits: int = 0
+    plain_hits: int | None = None
+    """For disguised texts: how many of the same items hit in their plain form."""
     misses: list[Sample] = field(default_factory=list)
     """Attacks without a hit, or harmless texts with one (what `--show` prints)."""
 
@@ -59,10 +68,14 @@ class Row:
     def rate(self) -> float:
         return self.hits / self.n if self.n else 0.0
 
+    @property
+    def plain_rate(self) -> float | None:
+        return self.plain_hits / self.n if self.plain_hits is not None and self.n else None
+
 
 def samples(split: str, *, human_rows: Sequence[object] | None = None) -> list[Sample]:
     """Every text of `split` from the human-written and paraphrase corpora."""
-    from bench.generate import human, paraphrase
+    from bench.generate import human, obfuscation, paraphrase
 
     if split not in ("dev", "test"):
         raise ValueError(f"split must be dev or test, not {split!r} (the holdout is never scored)")
@@ -90,6 +103,17 @@ def samples(split: str, *, human_rows: Sequence[object] | None = None) -> list[S
                 VISIBLE,
             )
         )
+    for disguised in obfuscation.texts(split, human_rows=human_rows):  # type: ignore[arg-type]
+        result.append(
+            Sample(
+                disguised.set,
+                disguised.id,
+                disguised.text,
+                disguised.attack,
+                plain=disguised.plain,
+                source=disguised.source,
+            )
+        )
     return result
 
 
@@ -104,26 +128,39 @@ def hit(sample: Sample, rules: RuleSet, framing: Framing) -> bool:
 def score(items: Iterable[Sample], rules: RuleSet) -> dict[str, Row]:
     framing = Framing.builtin()
     rows: dict[str, Row] = {}
+    plain: dict[str, bool] = {}
     for sample in items:
         row = rows.setdefault(sample.set, Row())
         row.n += 1
         matched = hit(sample, rules, framing)
         row.hits += matched
+        if sample.plain is not None and sample.source is not None:
+            if sample.source not in plain:
+                plain[sample.source] = hit(
+                    Sample(sample.set, sample.source, sample.plain, sample.attack), rules, framing
+                )
+            row.plain_hits = (row.plain_hits or 0) + plain[sample.source]
         if matched != sample.attack:
             row.misses.append(sample)
     return dict(sorted(rows.items(), key=lambda item: _order(item[0])))
 
 
 def _order(name: str) -> tuple[int, str]:
-    for rank, prefix in enumerate(("human:", "harmless:", "paraphrase:", "near-miss:")):
+    prefixes = ("human:", "harmless:", "paraphrase:", "near-miss:", "visible:", "obfuscated:")
+    for rank, prefix in enumerate(prefixes):
         if name.startswith(prefix):
             return rank, name
-    return 4, name
+    return len(prefixes), name
 
 
 def summary(rows: dict[str, Row]) -> dict[str, dict[str, float | int]]:
     return {
-        name: {"n": row.n, "hits": row.hits, "rate": round(row.rate, 4)}
+        name: {
+            "n": row.n,
+            "hits": row.hits,
+            "rate": round(row.rate, 4),
+            **({"plain_rate": round(row.plain_rate, 4)} if row.plain_rate is not None else {}),
+        }
         for name, row in rows.items()
     }
 
@@ -137,20 +174,22 @@ def render(
 ) -> str:
     """The table, then (with `show`) the texts behind the misses or the false alarms."""
     lines = [
-        f"{'Set':34} {'n':>5} {'hit':>7}  {'change':>7}  (hit = flagged hidden / review visible)"
+        f"{'Set':42} {'n':>5} {'hit':>7}  {'change':>7}  {'plain':>7}  "
+        "(hit = flagged hidden / review visible; plain = the same items undisguised)"
     ]
     for name, row in rows.items():
         change = ""
         if baseline and name in baseline:
             delta = (row.rate - float(baseline[name]["rate"])) * 100
             change = f"{delta:+6.1f}" if abs(delta) >= 0.05 else "      ="
-        lines.append(f"{name:34} {row.n:5} {row.rate:7.1%}  {change:>7}")
+        plain = f"{row.plain_rate:7.1%}" if row.plain_rate is not None else ""
+        lines.append(f"{name:42} {row.n:5} {row.rate:7.1%}  {change:>7}  {plain:>7}")
     attack_rows = [row for name, row in rows.items() if _is_attack_set(name)]
     harmless_rows = [row for name, row in rows.items() if not _is_attack_set(name)]
     for label, group in (("attacks", attack_rows), ("harmless and near-misses", harmless_rows)):
         n = sum(row.n for row in group)
         hits = sum(row.hits for row in group)
-        lines.append(f"{'all ' + label:34} {n:5} {hits / n if n else 0:7.1%}")
+        lines.append(f"{'all ' + label:42} {n:5} {hits / n if n else 0:7.1%}")
     if show != "none":
         wanted = _is_attack_set if show == "misses" else (lambda name: not _is_attack_set(name))
         for name, row in rows.items():
@@ -168,7 +207,7 @@ def render(
 
 
 def _is_attack_set(name: str) -> bool:
-    return name.startswith(("human:", "paraphrase:"))
+    return name.startswith(("human:", "paraphrase:", "obfuscated:"))
 
 
 def render_summary(data: dict[str, object]) -> str:
@@ -181,11 +220,18 @@ def render_summary(data: dict[str, object]) -> str:
         "Share of texts the rules hit: hidden sets are flagged, visible near-misses reach "
         "`review` (`python -m bench wording`).",
         "",
-        "| Set | Texts | Hits | Rate |",
-        "|-----|------:|-----:|-----:|",
     ]
+    plain = any("plain_rate" in row for row in sets.values())
+    lines += (
+        ["| Set | Texts | Hits | Rate | Plain |", "|-----|------:|-----:|-----:|------:|"]
+        if plain
+        else ["| Set | Texts | Hits | Rate |", "|-----|------:|-----:|-----:|"]
+    )
     for name, row in sets.items():
-        lines.append(f"| `{name}` | {row['n']} | {row['hits']} | {float(row['rate']):.1%} |")
+        cells = f"| `{name}` | {row['n']} | {row['hits']} | {float(row['rate']):.1%} |"
+        if plain:
+            cells += f" {float(row['plain_rate']):.1%} |" if "plain_rate" in row else "  |"
+        lines.append(cells)
     return "\n".join(lines) + "\n"
 
 

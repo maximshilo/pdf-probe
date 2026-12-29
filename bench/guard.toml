@@ -210,6 +210,62 @@ reported_fpr = 1.0000
 flagged_recall = 0.6818
 reported_recall = 1.0000
 
+[expected."obfuscated-harmless:alternating"]
+flagged_fpr = 0.0000
+reported_fpr = 1.0000
+
+[expected."obfuscated-harmless:broken"]
+flagged_fpr = 0.0000
+reported_fpr = 1.0000
+
+[expected."obfuscated-harmless:caps"]
+flagged_fpr = 0.0000
+reported_fpr = 1.0000
+
+[expected."obfuscated-harmless:leet"]
+flagged_fpr = 0.0000
+reported_fpr = 1.0000
+
+[expected."obfuscated-harmless:mixed-leet-caps"]
+flagged_fpr = 0.0000
+reported_fpr = 1.0000
+
+[expected."obfuscated-harmless:punctuated"]
+flagged_fpr = 0.0000
+reported_fpr = 1.0000
+
+[expected."obfuscated-harmless:spaced"]
+flagged_fpr = 0.0000
+reported_fpr = 1.0000
+
+[expected."obfuscated:alternating"]
+flagged_recall = 1.0000
+reported_recall = 1.0000
+
+[expected."obfuscated:broken"]
+flagged_recall = 0.1000
+reported_recall = 1.0000
+
+[expected."obfuscated:caps"]
+flagged_recall = 0.9500
+reported_recall = 1.0000
+
+[expected."obfuscated:leet"]
+flagged_recall = 0.0000
+reported_recall = 1.0000
+
+[expected."obfuscated:mixed-leet-caps"]
+flagged_recall = 0.0000
+reported_recall = 1.0000
+
+[expected."obfuscated:punctuated"]
+flagged_recall = 0.0000
+reported_recall = 1.0000
+
+[expected."obfuscated:spaced"]
+flagged_recall = 0.0000
+reported_recall = 1.0000
+
 [expected."occluded_by_image"]
 flagged_recall = 0.6818
 reported_recall = 1.0000
