@@ -57,6 +57,10 @@ SPREAD = 0.6
 RULED_SPREAD = 0.4
 # ...and split only at gaps this wide (a column's gap, not justified spacing).
 RULED_PIECE_GAP = 1.2
+# Monospaced text in a ruled table (pdfTeX's `\texttt` names) splits at jumps
+# this wide: half again its space (0.5 to 0.6 ems, which a monospaced font
+# never stretches), where the columns' gap may be as narrow as 1.1 ems.
+MONO_PIECE_GAP = 0.9
 PIECE_GAP = 0.6
 MIN_PIECE_CHARS = 2
 # Coordinates beyond this (points) are clamped: far off any page.
@@ -214,13 +218,9 @@ def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
         rules = _horizontal_rules(objects)
         if len(rules) >= 2:
             for index, (span, obj) in enumerate(zip(spans, handles, strict=True)):
-                if (
-                    not span.pieces
-                    and not span.monospace
-                    and _spread_out(span, RULED_SPREAD)
-                    and _ruled(span, rules)
-                ):
-                    pieces = _pieces(obj, span, textpage, RULED_PIECE_GAP)
+                if not span.pieces and _spread_out(span, RULED_SPREAD) and _ruled(span, rules):
+                    gap = MONO_PIECE_GAP if span.monospace else RULED_PIECE_GAP
+                    pieces = _pieces(obj, span, textpage, gap)
                     spans[index] = replace(span, pieces=pieces)
         return Page(
             number=number,

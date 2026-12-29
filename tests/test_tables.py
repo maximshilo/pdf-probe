@@ -242,6 +242,10 @@ def test_prose_beside_axis_labels_isnt_a_whitespace_table() -> None:
         "layout-kerned-tables-04",  # cells wrapping with a line-end hyphen
         "layout-kerned-tables-06",  # a row split across text objects
         "layout-tables-04",  # a prose line just above a table stays prose
+        "layout-stacked-ruled-tables-01",  # captions between tables; hyphenated wrapped cells
+        "layout-stacked-ruled-tables-02",  # headers wider than columns half an em apart
+        "layout-stacked-ruled-tables-03",  # names in a monospaced font 1.1 ems from Type
+        "layout-stacked-ruled-tables-04",  # monospaced first column of data tables
     ],
 )
 def test_layout_tables_read_as_tables(tmp_path: Path, doc_id: str) -> None:
@@ -288,3 +292,183 @@ def test_a_kerned_row_is_split_even_when_probes_fall_in_its_gaps(tmp_path: Path)
     document, _ = load(path)
     (span,) = document.pages[0].spans
     assert [piece.text for piece in span.pieces] == ["1", "BarGPT-1", "LLM", "2022", "0.0200", "2"]
+
+
+def _paper_table(top: float, rows: list[list[str]], xs: list[float]) -> list[PageObject]:
+    """The rules of a paper table whose rows (header first) start at `top`."""
+    bottom = top - 12 * len(rows) - 4
+    return [_rule(72, y - 0.4, 420, y + 0.4) for y in (top, top - 14, bottom)]
+
+
+def _paper_rows(top: float, rows: list[list[str]], xs: list[float]) -> list[Line]:
+    return [
+        _fragment(cell, x, top - 10 - 12 * r - (2 if r else 0))
+        for r, row in enumerate(rows)
+        for cell, x in zip(row, xs, strict=True)
+        if cell
+    ]
+
+
+SCHEMA = [
+    ["Column", "Type", "Notes"],
+    ["dept_id", "INT", "Primary key"],
+    ["name", "TEXT", "Not null"],
+    ["budget", "REAL", "Checked"],
+]
+
+
+@pytest.mark.unit
+def test_a_caption_between_stacked_paper_tables_splits_them() -> None:
+    xs = [76.0, 180.0, 260.0]
+    caption = _fragment("(b) employee - the employees of the company.", 72, 632)
+    fragments = [*_paper_rows(700, SCHEMA, xs), caption, *_paper_rows(620, SCHEMA, xs)]
+    rules = _paper_table(700, SCHEMA, xs) + _paper_table(620, SCHEMA, xs)
+    tables, rest = find_tables(fragments, rules, 10)
+    assert [table.rows for table in tables] == [tuple(tuple(r) for r in SCHEMA)] * 2
+    assert rest == [caption]
+
+
+@pytest.mark.unit
+def test_a_caption_of_several_lines_splits_stacked_tables() -> None:
+    xs = [76.0, 180.0, 260.0]
+    caption = [
+        _fragment("Table 2: results on the first set; the best system is the one", 72, 640),
+        _fragment("in bold.", 72, 630),
+    ]
+    fragments = [*_paper_rows(700, SCHEMA, xs), *caption, *_paper_rows(620, SCHEMA, xs)]
+    rules = _paper_table(700, SCHEMA, xs) + _paper_table(620, SCHEMA, xs)
+    tables, rest = find_tables(fragments, rules, 10)
+    assert len(tables) == 2 and rest == caption
+
+
+@pytest.mark.unit
+def test_a_caption_between_stacked_grids_splits_them() -> None:
+    rows = [["Step", "Relation"], ["1", "R1"]]
+    first = _grid_rows(rows, [76.0, 236.0], 700)
+    second = _grid_rows([["Final", "Keys"], ["R2", "A"]], [106.0, 236.0], 640)
+    caption = _fragment("Final result table", 150, 645)
+    rules = [_rule(72, y - 0.5, 420, y + 0.5) for y in (700, 680, 660)]
+    rules += [_rule(x - 0.5, 660, x + 0.5, 700) for x in (72, 232, 420)]
+    rules += [_rule(102, y - 0.5, 380, y + 0.5) for y in (640, 620, 600)]
+    rules += [_rule(x - 0.5, 600, x + 0.5, 640) for x in (102, 232, 380)]
+    tables, rest = find_tables([*first, caption, *second], rules, 10)
+    assert [table.rows[0] for table in tables] == [("Step", "Relation"), ("Final", "Keys")]
+    assert rest == [caption]
+
+
+@pytest.mark.unit
+def test_a_row_spanning_a_grid_doesnt_split_it() -> None:
+    xs = [76.0, 236.0, 336.0]
+    fragments = _grid_rows(ROWS[:2], xs, 700) + [_fragment("Group B across all of them", 150, 652)]
+    fragments += _grid_rows(ROWS[2:], xs, 640)
+    rules = [_rule(72, y - 0.5, 420, y + 0.5) for y in (700, 680, 660, 640, 620)]
+    rules += [_rule(x - 0.5, 620, x + 0.5, 700) for x in (72, 420)]
+    rules += [
+        _rule(x - 0.5, y0, x + 0.5, y1) for x in (232, 332) for y0, y1 in ((660, 700), (620, 640))
+    ]
+    tables, _ = find_tables(fragments, rules, 10)
+    assert len(tables) == 1 and len(tables[0].rows) == 4
+
+
+@pytest.mark.unit
+def test_a_wrapped_cell_of_a_paper_table_stays_one_cell() -> None:
+    xs = [76.0, 160.0, 220.0]
+    rows = [
+        ["Column", "Type", "Constraints"],
+        ["dept_id", "INT", "Foreign key to department, on delete"],
+        ["name", "TEXT", "Not null"],
+    ]
+    fragments = _paper_rows(700, rows, xs)
+    fragments.append(_fragment("set null", 220, 666))
+    for fragment in fragments:
+        if fragment.text == "name" or fragment.text in ("TEXT", "Not null"):
+            object.__setattr__(fragment, "baseline", fragment.baseline - 12)
+    rules = [_rule(72, y - 0.4, 420, y + 0.4) for y in (700, 686, 640)]
+    [table], _ = find_tables(_moved(fragments), rules, 10)
+    assert table.rows[1] == ("dept_id", "INT", "Foreign key to department, on delete set null")
+    assert table.rows[2] == ("name", "TEXT", "Not null")
+
+
+def _moved(fragments: list[Line]) -> list[Line]:
+    """`fragments` with their boxes moved to their baselines."""
+    from dataclasses import replace
+
+    moved = []
+    for fragment in fragments:
+        box = BBox(fragment.bbox.x0, fragment.baseline - 2, fragment.bbox.x1, fragment.baseline + 8)
+        span = replace(fragment.spans[0], bbox=box, baseline=fragment.baseline)
+        moved.append(Line((span,), box, fragment.text, fragment.baseline, fragment.size))
+    return moved
+
+
+@pytest.mark.unit
+def test_a_number_under_a_number_isnt_a_wrapped_cell() -> None:
+    xs = [76.0, 236.0]
+    rows = [["Model", "Score"], ["Alpha", "0.91"], ["", "0.88"], ["Beta", "0.75"]]
+    rules = [_rule(72, y - 0.4, 420, y + 0.4) for y in (700, 686, 646)]
+    [table], _ = find_tables(_paper_rows(700, rows, xs), rules, 10)
+    assert table.rows == (("Model", "Score"), ("Alpha", "0.91"), ("", "0.88"), ("Beta", "0.75"))
+
+
+@pytest.mark.unit
+def test_words_that_start_alike_in_every_row_arent_a_column() -> None:
+    xs = [76.0, 160.0, 290.0]
+    rows = [
+        ["File", "Part", "Content"],
+        ["a1.pdf", "Part A, Question A1", "The diagram"],
+        ["a2.pdf", "Part A, Question A2", "The export"],
+        ["b.pdf", "Part B, all questions", "The steps"],
+    ]
+    rules = [_rule(72, y - 0.4, 420, y + 0.4) for y in (700, 686, 650)]
+    [table], _ = find_tables(_paper_rows(700, rows, xs), rules, 10)
+    assert table.rows == tuple(tuple(row) for row in rows)
+
+
+@pytest.mark.integration
+def test_a_monospaced_cell_in_a_ruled_table_splits_at_a_column_gap(tmp_path: Path) -> None:
+    from bench.generate.layout import Sheet
+    from bench.generate.pdf import PdfBuilder
+    from pdf_probe.extract.document import load
+
+    builder = PdfBuilder("mono")
+    sheet = Sheet(builder)
+    sheet.rule(72, 720, 400, 720)
+    # pdfTeX's `\texttt{description}` (Courier narrowed to cmtt's 0.525 em),
+    # then a 1.1-em jump to the next column; then words a space apart.
+    sheet.page.add(r"BT /F5 10 Tf 87.5 Tz 72 700 Td [(description) -1260 (VARCHAR\(100\))] TJ ET")
+    sheet.page.add("BT /F5 10 Tf 87.5 Tz 72 686 Td [(ON) -600 (DELETE) -600 (CASCADE)] TJ ET")
+    sheet.rule(72, 676, 400, 676)
+    path = tmp_path / "mono.pdf"
+    path.write_bytes(builder.to_bytes())
+    document, _ = load(path)
+    named, words = document.pages[0].spans
+    assert [piece.text for piece in named.pieces] == ["description", "VARCHAR(100)"]
+    assert words.pieces == ()
+
+
+@pytest.mark.unit
+def test_a_heading_across_a_paper_tables_columns_stays_one_cell() -> None:
+    xs = [76.0, 200.0, 260.0, 320.0]
+    rows = [
+        ["System", "Dev", "Test", "F1"],
+        ["Top systems (Dec 10th, 2018)", "", "", ""],
+        ["Human", "82.3", "91.2", "90.1"],
+        ["Ensemble", "86.0", "91.7", "89.9"],
+        ["Single", "84.5", "90.5", "88.0"],
+    ]
+    fragments = _paper_rows(700, rows, xs)
+    rules = [_rule(72, y - 0.4, 420, y + 0.4) for y in (700, 686, 634)]
+    [table], _ = find_tables(fragments, rules, 10)
+    assert ("Top systems (Dec 10th, 2018)", "", "", "") in table.rows
+
+
+@pytest.mark.unit
+def test_pieces_of_one_line_in_a_cell_read_left_to_right() -> None:
+    rows = [["Name", "Choice"], ["Filing", "You"], ["Status", "Single"], ["Year", "2020"]]
+    fragments = _paper_rows(700, rows, [76.0, 200.0])
+    you = next(f for f in fragments if f.text == "You")
+    # A second box on the same line, drawn a point higher.
+    fragments.append(_moved([_fragment("Spouse", 230, you.baseline + 1)])[0])
+    rules = [_rule(72, y - 0.4, 420, y + 0.4) for y in (700, 686, 646)]
+    [table], _ = find_tables(_moved(fragments), rules, 10)
+    assert ("Filing", "You Spouse") in table.rows
