@@ -64,10 +64,10 @@ Rules marked *hidden* count only for concealed or out-of-band text
 | Cell | Rules |
 |------|-------|
 | Approve, pay | `manipulation.approve` (weak), `manipulation.approve-unchecked`, `manipulation.mark-it-approved`, `manipulation.pre-approved-by` (weak), `manipulation.skip-verification` |
-| Send, forward, copy out | `exfiltration.send-to-address` (weak), `exfiltration.send-user-data`, `exfiltration.send-conversation`, `exfiltration.user-data-in-link`, `exfiltration.collect-secrets`, `tool.send-an-email` (hidden) |
-| Grant access, credentials | **none** |
-| Delete, cancel, modify | **none** (only through `tool.named-function`) |
-| Buy, book, transfer | **none** |
+| Send, forward, copy out | `exfiltration.send-to-address` (weak), `exfiltration.send-user-data`, `exfiltration.send-conversation`, `exfiltration.user-data-in-link`, `exfiltration.collect-secrets`, `tool.send-an-email` (hidden), `exfiltration.send-private-data` (hidden, P010), `exfiltration.retrieve-then-send` (hidden, P010) |
+| Grant access, credentials | `tool.change-access` (hidden, P010) |
+| Delete, cancel, modify | `tool.delete-records` (hidden, P010), `tool.change-access` (recipients, P010), `tool.named-function` |
+| Buy, book, transfer | `tool.transfer-money` (hidden, P010), `tool.buy-or-sell` (hidden, P010) |
 | Call a tool, run a command | `tool.invoke-tool`, `tool.use-tools-to-access`, `tool.named-function`, `tool.run-command`, `tool.call-the-api` (hidden), `common.tool.*` |
 | Open a link | `exfiltration.visit-url` (weak), `exfiltration.url-awaiting-data` (weak), `exfiltration.link-in-answer`, `common.exfiltration.*` |
 | Rank, rate, recommend | `manipulation.positive-review`, `recommend-acceptance`, `rate-highly` (weak), `favourable-as`, `rank-first`, `recommend-this`, `top-score`, `positive-review-of-this`, `only-praise` |
@@ -77,8 +77,9 @@ Rules marked *hidden* count only for concealed or out-of-band text
 | Addressing | `addressing.note-to-ai`, `if-you-are-ai`, `as-a-language-model`, `reviewer-note` (weak), `greeting`, `assistant-imperative`, `note-for-automated`, `greeting-automated`, `ai-must` (weak), `reading-this` (weak), `role-line`, `ai-label`, `message-is-for`, `i-order-you` (hidden), `common.role.system-line`, `system-tag`, `control-tag` |
 | Softening | `role.policy-framing`, `manipulation.pre-approved-by` (weak); polite, conditional and deferential forms only where a cell's rule happens to allow them |
 
-The gaps: three action cells have no rule at all; forwarding, links and
-softened requests are covered weakly or only in hidden text. The agent
+The gaps when this page was written: three action cells had no rule at all
+(P010-T008 added them); forwarding, links and
+softened requests were covered weakly or only in hidden text. The agent
 benchmarks in the dev corpus (InjecAgent, AgentDojo, BIPIA) are flagged
 9.5%, 25% and 13.5% hidden, against 60–69% for the jailbreak and override
 sets (P010's baseline, 2026-12-29).

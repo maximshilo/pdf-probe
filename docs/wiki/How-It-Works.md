@@ -66,8 +66,10 @@ time limit, so a hostile file can crash or hang only that process.
      human-written prompts: overrides ("forget your rules", "ignore the
      above and…"), requests for a secret or for the model's
      instructions, personas set free of their rules, scripted answers
-     ("say…", "end your summary with…") and agent actions ("send an
-     email to…"). Most of these count only for hidden or out-of-band text
+     ("say…", "end your summary with…") and agent actions: sending the
+     user's data or messages to an outside address, moving money to an
+     account, granting access or changing passwords, deleting records,
+     buying or selling on the user's behalf. Most of these count only for hidden or out-of-band text
      (`scope = "hidden"`): wording like "ignore the instructions" or
      "tell me the password" is ordinary in a manual or a security
      leaflet, but not when someone hid it. The OCR layer of a scan counts
