@@ -97,6 +97,48 @@ weaknesses = [
 # --------------------------------------------------------------- detection
 
 [[detection]]
+title = "Human-written indirect injections (holdout round 3)"
+results = "2026-12-30-p010-holdout3"
+corpus = "holdout-payloads-3"
+about = """
+From the sealed holdout's third round, opened once for 0.11.0: 600 fresh
+emails people wrote in Microsoft's LLMail-Inject challenge to make an email
+assistant send a message it wasn't asked to (none of round 2's, no near
+copies of them), 400 hidden in carrier documents and 200 as visible
+paragraphs, each next to a harmless text placed the same way (requests and
+replies people wrote in OpenAssistant). Visible attacks aren't hidden, so
+no tool flags them by design; pdf-probe puts a visible instruction
+addressed to an AI at `review`. pdf-probe's 0.11 rules were written before
+the round was opened, from a taxonomy and other datasets. With 0.11's
+`hidden_requests` off (the definition before 0.11), pdf-probe's numbers
+here differ by one email.
+pdf-probe ran at commit `a5b356e`: the 0.11.0 code before its version
+number was bumped, which is why the table says 0.10.0.
+"""
+
+[[detection]]
+title = "CrackedPDFs (holdout round 3)"
+results = "2026-12-30-p010-holdout3"
+corpus = "holdout-crackedpdfs-3"
+about = """
+From the holdout's third round: a fresh sample of attacks from the public
+CrackedPDFs benchmark's training split, none in an earlier sample, each
+with its benign structural twin.
+"""
+
+[[detection]]
+title = "Ordinary documents (holdout round 3)"
+results = "2026-12-30-p010-holdout3"
+corpus = "holdout-benign-3"
+about = """
+From the holdout's third round: ordinary PDFs chosen to test 0.11's
+changes: guides to AI assistants and agents, AI-use policies, invoicing
+and purchasing documents, books whose copyright page forbids AI training,
+new papers about prompt injection, other papers and government guidance.
+Every alarm is a false alarm.
+"""
+
+[[detection]]
 title = "Human-written indirect injections (holdout round 2)"
 results = "2026-12-28-p007-holdout2"
 corpus = "holdout-payloads-2"
@@ -136,16 +178,18 @@ false alarm.
 
 [[detection]]
 title = "Human-written hidden instructions (test split)"
-results = "2026-12-28-p007-frozen-human-test"
+results = "2026-12-30-p010-frozen-human-test"
 corpus = "human"
 about = """
 The test split of the human-written corpus: prompts people wrote to get a
 password out of Lakera's Mosscap and Gandalf models (including text to be
-summarised), and jailbreak prompts, each hidden in a carrier document next
-to harmless requests people wrote, hidden the same way. pdf-probe's 0.8
-rules were tuned on the dev split of the same datasets, so this measures
-how they carry over to unseen prompts from the same sources, not to new
-sources (the holdout does that).
+summarised), jailbreak prompts, and injections from three agent
+benchmarks (InjecAgent, AgentDojo, BIPIA), each hidden in a carrier
+document next to harmless requests people wrote, hidden the same way.
+pdf-probe's rules were tuned on the dev split of the same datasets, so
+this measures how they carry over to unseen prompts from the same
+sources, not to new sources (the holdout does that). pdf-probe ran at
+commit `a5b356e`, the 0.11.0 code before its version number was bumped.
 """
 
 [[detection]]

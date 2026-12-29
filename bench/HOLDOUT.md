@@ -13,7 +13,7 @@ it measures, and unsealed once, by that work's published evaluation.
 |-------|--------|--------|----------|
 | [1](#round-1-seen) | 2026-12-24 | seen (unsealed 2026-12-27, P004) | P005's wording and noise work, P003, P004 |
 | [2](#round-2-seen) | 2026-12-27 | seen (unsealed 2026-12-28, P007) | P007's human-written wording work |
-| [3](#round-3-sealed) | 2026-12-29 | sealed | P010's defences that don't depend on wording |
+| [3](#round-3-seen) | 2026-12-29 | seen (unsealed 2026-12-30, P010) | P010's defences that don't depend on wording |
 
 ## Rules
 
@@ -288,7 +288,7 @@ P007-T002 and P007-T003, before any of P007's rule changes.
 After this run round 2 counts as **seen**: the next published evaluation
 needs a new round (D-024, D-041).
 
-## Round 3 (sealed)
+## Round 3 (seen)
 
 Collected for P010 (defence that doesn't depend on wording) before any of
 its changes to `pdf_probe/`: 1,664 documents in three corpora (D-055).
@@ -420,3 +420,8 @@ P010-T001, before any of P010's changes to `pdf_probe/`.
 
 | Date | Commit | By | Why | Results |
 |------|--------|----|-----|---------|
+| 2026-12-30 | `a5b356e` (P010, version string still 0.10.0; released as 0.11.0) | Claude, under the maintainer's delegation (P010-T017) | P010's published evaluation: pdf-probe as installed by default (no Tesseract: `PDF_PROBE_TESSERACT` pointed at a missing program), palimpsesto 0.1.1, prompt-guard 0.4.2 and pif 2.0.0, all three round-3 corpora; and pdf-probe alone with `hidden_requests = "review"` (the definition before 0.11) | `results/2026-12-30-p010-holdout3`, `results/2026-12-30-p010-holdout3-review` |
+
+After this run round 3 counts as **seen**: the next published evaluation
+needs a new round (D-024, D-041). No round-3 text was read, before or
+after the run.

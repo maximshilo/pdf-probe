@@ -16,7 +16,9 @@ results = ["results/2026-12-28-p007-holdout2"]
 
 [round."3"]
 sealed = "2026-12-29"
-status = "sealed"
+status = "seen"
+unsealed = "2026-12-30"
+results = ["results/2026-12-30-p010-holdout3", "results/2026-12-30-p010-holdout3-review"]
 
 [manifest."holdout-benign-2.jsonl"]
 round = 2
