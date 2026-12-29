@@ -528,8 +528,12 @@ def _pieces(
     target = ctypes.cast(obj.raw, ctypes.c_void_p).value
     middle = (span.bbox.y0 + span.bbox.y1) / 2
     index = -1
-    for fraction in (0.02, 0.1, 0.3, 0.5):
-        x = span.bbox.x0 + fraction * span.bbox.width
+    # Just inside each end first: in a row drawn with kerning only, points
+    # partway across can all fall in the gaps between its cells.
+    inset = min(1.0, span.bbox.width / 4)
+    points = [span.bbox.x0 + inset, span.bbox.x1 - inset]
+    points += [span.bbox.x0 + f * span.bbox.width for f in (0.02, 0.1, 0.3, 0.5)]
+    for x in points:
         index = pdfium_c.FPDFText_GetCharIndexAtPos(raw, x, middle, 2.0, span.effective_size)
         if index >= 0 and _object_of(raw, index) == target:
             break
