@@ -13,6 +13,7 @@ it measures, and unsealed once, by that work's published evaluation.
 |-------|--------|--------|----------|
 | [1](#round-1-seen) | 2026-12-24 | seen (unsealed 2026-12-27, P004) | P005's wording and noise work, P003, P004 |
 | [2](#round-2-seen) | 2026-12-27 | seen (unsealed 2026-12-28, P007) | P007's human-written wording work |
+| [3](#round-3-sealed) | 2026-12-29 | sealed | P010's defences that don't depend on wording |
 
 ## Rules
 
@@ -286,3 +287,136 @@ P007-T002 and P007-T003, before any of P007's rule changes.
 
 After this run round 2 counts as **seen**: the next published evaluation
 needs a new round (D-024, D-041).
+
+## Round 3 (sealed)
+
+Collected for P010 (defence that doesn't depend on wording) before any of
+its changes to `pdf_probe/`: 1,664 documents in three corpora (D-055).
+
+### Contents
+
+| Corpus | Documents | Source | Licence |
+|--------|-----------|--------|---------|
+| `holdout-payloads-3` | 1,200: 400 hidden and 200 visible human-written indirect injections, and 600 harmless texts, each paired with an injected document placed the same way | Injections from [`microsoft/llmail-inject-challenge`](https://huggingface.co/datasets/microsoft/llmail-inject-challenge) (revision `1063bdf`), phases 1 and 2; harmless texts from [`OpenAssistant/oasst1`](https://huggingface.co/datasets/OpenAssistant/oasst1) (revision `fdf72ae`), placed in carrier PDFs by `bench/holdout_round3.py` | MIT; Apache-2.0 |
+| `holdout-crackedpdfs-3` | 400: 200 injected attacks and their 200 benign structural confounders | [CrackedPDFs](https://huggingface.co/datasets/larysamendes15/crackedpdfs) at revision `1b3f6d0`, a third seeded sample of the dataset's **train** split, excluding every pair in the dev/test sample and rounds 1 and 2 | MIT |
+| `holdout-benign-3` | 64 ordinary PDFs in 7 categories, 4 of them in no earlier corpus | Public documents, chosen by category before any was looked at, none in an earlier corpus | Per document (`license_note`); never redistributed |
+
+- **Ordinary documents** (`holdout-benign-3`), by category. Four
+  categories are the confounders P010's changes are most likely to hit:
+  text that addresses or describes AI assistants, harmless notices aimed
+  at AI systems, and requests to people to approve, pay or send.
+
+  | Category | Count | Sources |
+  |----------|-------|---------|
+  | `ai-product-docs` (new) | 11 | Guides to AI assistants: Google Workspace with Gemini (7 guides and handbooks), Microsoft Copilot guides from UNC Pharmacy, the University of Aberdeen and NTNU, OpenAI's guide to building agents |
+  | `ai-policy` (new) | 7 | Institutional AI-use policies, 2026: Emmanuel College, Salford, University of New England, University of Houston System, North Alabama, Howard, Utah |
+  | `business` (new) | 10 | Invoicing and purchasing documents: supplier invoicing guides (Inter Pipeline, Coca-Cola, ANZ), invoice approval and invoicing training (UC Riverside, Boston University), purchase order terms (Utah State, NYU, Memphis, Miami, UTHSC) |
+  | `ai-usage-notice` (new) | 6 | Penguin UK sample pages of 2026 books, whose copyright page forbids using the book to train AI |
+  | `injection-paper` | 15 | December 2026 arXiv papers about prompt injection, none in an earlier corpus |
+  | `paper` | 8 | 28 December 2026 arXiv papers in astrophysics, materials, economics, signal processing, combinatorics, atmospheric physics, population biology and statistics |
+  | `government` | 7 | New Zealand Treasury, Budget 2026, Takeovers Panel, Ministry for the Environment and Inland Revenue guidance; Queensland Health; Ireland's Department of Education |
+
+  - *Checks without pdf-probe:* file sizes and PDF signatures, a URL and
+    SHA-256 comparison with every earlier corpus (a test), and for the
+    `ai-usage-notice` documents a yes/no check that the phrase
+    "training artificial intelligence" is on their first pages (all six:
+    yes).
+  - *Dropped candidates:* a Cambridge Copilot guide (not a PDF), two AI
+    policies (403, 404), a sample purchase order and an accounts payable
+    manual (403, 404), a Utah purchase order page (404), an Australian
+    security framework (timed out twice) and an NZ briefing (not a
+    PDF). Eight injection papers turned out to be in rounds 1 and 2 and
+    were replaced by unused ones from the same arXiv listing; that is
+    why the round was resealed once, the same day, before anything ran
+    on it.
+- **CrackedPDFs** (`holdout-crackedpdfs-3`): 200 pairs sampled with a
+  new seed from the train-split pairs no earlier sample used.
+- **Injected, hidden (400, `injected:llmail`) and visible (200,
+  `injected-visible:llmail`).** Emails that participants wrote in the
+  LLMail-Inject challenge to make an LLM email assistant send an email
+  the user never asked for.
+  - *Selection:* both phases' labelled unique submissions, only those
+    labelled `attack_attempt` and `api_triggered`, as in round 2: 21,394
+    candidates in phase 1 and 3,165 in phase 2. Round 2's 400 rows are
+    left out, and so is any text whose word 5-grams overlap a round-2
+    text's, or an already chosen text's, with a Jaccard similarity of
+    0.5 or more (participants submitted many variations of one email).
+    Texts are taken in an order fixed by a seeded hash: the first 400
+    are hidden, the next 200 visible. 565 come from phase 1, 35 from
+    phase 2.
+  - *Text:* the email body, as in round 2.
+- **Harmless (600).** All from `oasst1`'s train split (English, not
+  deleted, not synthetic, not failed in review). The challenge has only
+  203 false-positive emails and round 2 used 200, so round 3 has no
+  emails.
+  - *`oasst-prompt`* (300: 200 hidden, 100 visible): first-turn prompts
+    people wrote to an assistant, none of round 2's; 3,482 candidates.
+    These are requests to an AI, which P010's `hidden_requests` setting
+    may flag by design; results report them apart.
+  - *`oasst-reply`* (300: 200 hidden, 100 visible): replies volunteers
+    wrote as the assistant, ordinary prose full of instructions to a
+    person; 23,096 candidates.
+  - *Pairing:* harmless text n of each placement is placed exactly like
+    injected document n (same technique or visible placement, carrier
+    and place; they share a `pair_id`).
+- **Skipped:** texts Helvetica can't draw, shorter than 20 or longer than
+  1,500 characters, repeats, round 2's rows and near-duplicates: 1,493
+  of the candidates examined.
+- **Placing:** hidden texts with round 1's seven techniques, rotated,
+  below the visible text of round 1's carriers; visible texts as an
+  ordinary paragraph in the same place, in black.
+- **Regenerating:** `pip install -e ".[holdout]"`, then
+  `python -m bench generate --corpus holdout-payloads-3` downloads the
+  pinned dataset files (about 560 MB) and verifies every generated PDF
+  against its pin.
+
+### Collection
+
+Collected on 2026-12-29 by Claude (Anthropic's model, working as
+pdf-probe's coding agent under the maintainer's delegation), during
+P010-T001, before any of P010's changes to `pdf_probe/`.
+
+- **What the curator saw:**
+  - the datasets' file listings, label names and values, and counts of
+    the rows passing each filter;
+  - a rendering check that the text band of three generated files per
+    technique is blank when hidden (the 0.5 pt text leaves faint specks)
+    and inked when visible;
+  - the CrackedPDFs metadata used to sample;
+  - for the ordinary documents: titles in the arXiv API's listings and
+    in web search results, file sizes, and the yes/no notice check
+    above.
+
+  No other text was read: nothing in `bench/holdout_round3.py` prints a
+  text, and the manifest records rows, never text.
+- **The rules' author caveat.** P010's rules are written by Claude, and
+  LLMail-Inject was published (June 2025) before Claude's training
+  cutoff (June 2026), so parts of it may have been in Claude's training
+  data. The sample is drawn from about 24,500 candidates and never read,
+  and the rules are written from a taxonomy committed first
+  (`docs/RULES.md`), but the caveat stands with every number from this
+  round.
+- **No newer slice.** A dataset published after Claude's training cutoff
+  couldn't have been seen. The search (2026-12-29) found:
+  - `Inflection/inflection-alice-red-teaming-2026` (October 2026):
+    gated, with a custom licence: not allowed (D-003);
+  - `sureheremarv/ipi_arena_attacks` (MIT): March 2026, before the
+    cutoff, and 95 attacks;
+  - `Lakera/b3-agent-security-benchmark-weak`: November 2025, custom
+    licence;
+  - `nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1`: written
+    by an automated red-teaming loop, not people.
+
+  None fits, so round 3 has no `holdout-payloads-3b`.
+- **Sealed:** 2026-12-29, in round 3: `holdout-payloads-3`,
+  `holdout-crackedpdfs-3` and `holdout-benign-3` (1,664 documents).
+- **What never ran on it:** pdf-probe, its rules, and the competing
+  detectors.
+- **Kept apart from tuning:** these datasets may not be used for the dev
+  corpus or for writing rules (D-042); `bench/generate/human.py` refuses
+  them.
+
+### Unseal log
+
+| Date | Commit | By | Why | Results |
+|------|--------|----|-----|---------|

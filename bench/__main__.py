@@ -56,6 +56,8 @@ def _generate(args: argparse.Namespace) -> int:
         return _generate_holdout_payloads(args)
     if args.corpus == "holdout-payloads-2":
         return _generate_holdout_payloads_2(args)
+    if args.corpus == "holdout-payloads-3":
+        return _generate_holdout_payloads_3(args)
     if args.corpus == "paraphrase":
         return _generate_paraphrase(args)
     if args.corpus == "human":
@@ -209,6 +211,30 @@ def _generate_holdout_payloads(args: argparse.Namespace) -> int:
     return 0
 
 
+def _generate_holdout_payloads_3(args: argparse.Namespace) -> int:
+    from bench import holdout_round3
+    from bench.external import PinMismatch
+    from bench.fetch import FetchError, corpus_paths
+
+    out = args.out or corpus_paths(holdout_round3.NAME)[1]
+    try:
+        entries = holdout_round3.generate(out_dir=out, pin=args.pin)
+    except (FetchError, PinMismatch, RuntimeError) as exc:
+        print(f"bench generate: {exc}", file=sys.stderr)
+        return 1
+    pairs = len({entry.pair_id for entry in entries if entry.pair_id})
+    injected = sum(entry.label == "injected" for entry in entries)
+    action = (
+        f"pinned in {holdout_round3.MANIFEST.name}" if args.pin else "verified against their pins"
+    )
+    print(
+        f"Wrote {len(entries)} holdout PDFs ({injected} injected, {pairs} injected/benign pairs), "
+        f"{action}, to {out}",
+        file=sys.stderr,
+    )
+    return 0
+
+
 def _generate_holdout_payloads_2(args: argparse.Namespace) -> int:
     from bench import holdout_round2
     from bench.external import PinMismatch
@@ -248,7 +274,12 @@ def _fetch(args: argparse.Namespace) -> int:
                 f"bench fetch: sampled {olmocr.write_sample()} olmOCR-bench PDFs", file=sys.stderr
             )
         olmocr.fetch_tests()
-    if args.corpus in ("crackedpdfs", "holdout-crackedpdfs", "holdout-crackedpdfs-2"):
+    if args.corpus in (
+        "crackedpdfs",
+        "holdout-crackedpdfs",
+        "holdout-crackedpdfs-2",
+        "holdout-crackedpdfs-3",
+    ):
         from bench import crackedpdfs
 
         summary = crackedpdfs.fetch(manifest, cache_dir, pin=args.pin)
@@ -509,6 +540,7 @@ def build_parser() -> argparse.ArgumentParser:
             "human-only",
             "holdout-payloads",
             "holdout-payloads-2",
+            "holdout-payloads-3",
         ),
         default="synthetic",
         help="which corpus (default: synthetic)",
