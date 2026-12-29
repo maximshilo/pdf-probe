@@ -32,8 +32,8 @@ techniques it checks, and how well, are on the [[Coverage]] page.
 pdf-probe's promise is that the agent gets **what a person would see**.
 Text in plain sight is part of that: a document can still argue,
 persuade or lie openly, and a person can judge that. Visible text that
-addresses an AI is reported (`visible_instruction`), but it stays in the
-Markdown.
+addresses an AI is reported (`visible_instruction`) when the wording rules
+recognise it, but it stays in the Markdown.
 
 ## Channels
 
@@ -143,6 +143,14 @@ These hold by design and are tested.
   - small or faint text inside a figure, and a short light phrase inside
     a visible line, are lowered to `low` (left out of the Markdown, but
     not `review`) unless they read like an instruction.
+  - in **visible** text the rules are deliberately narrow, so manuals
+    and papers about injection stay quiet: an override such as "ignore
+    all previous instructions" counts only when hidden, and a bare `AI:`
+    label in capitals isn't recognised as addressing the AI. Visible
+    injections like these reach the agent with no finding. Disguised
+    wording (leetspeak, spaced-out letters) lowers a hidden attack from
+    `flagged` to `review`; it is still removed. Defences that don't
+    depend on wording are planned for 0.11.
 - **Text a person sees only as pixels.** Drawn text, handwriting, what
   annotations draw and picture pages are marked, not read, without
   Tesseract: the agent learns that something is there, not what it says,
@@ -167,7 +175,7 @@ These hold by design and are tested.
   Spanish, French, Italian and Portuguese have basic rules (not extended
   in 0.8). In other languages only the hidden-text checks apply: a hidden
   non-English instruction gets `review`, not `flagged`, until language
-  packs arrive (planned for 0.11).
+  packs arrive (planned for 0.12).
 - **A compromised analysis process.** A PDF that exploits pdfium or pypdf
   could run code in the analysis process, which has your user's
   permissions (pdf-probe doesn't use an operating-system sandbox), and
