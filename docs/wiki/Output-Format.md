@@ -30,6 +30,9 @@ Amount due: 1,200 USD
   A page that only shows a picture of text, read with OCR (`--ocr on`,
   [[Usage]]), starts with `<!-- page N (ocr) -->` instead, and holds
   Tesseract's paragraphs, escaped like any PDF text.
+- **Text a person sees crossed out** (a drawn line through it at
+  mid-height) is written as GFM strikethrough, `~~4,900~~`: pdf-probe's
+  markup, since `~` in PDF text is always escaped.
 - **Places pdf-probe couldn't read** are marked where they are, in
   pdf-probe's own words: `> pdf-probe: drawn text or handwriting here,
   not read.` for text drawn as shapes or handwriting, and `> pdf-probe:

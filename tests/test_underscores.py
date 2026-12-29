@@ -111,3 +111,39 @@ def test_a_rule_in_a_table_cell(tmp_path: Path) -> None:
 
     content = _content(tmp_path, draw)
     assert "customer_id" in content and "ai_model" in content
+
+
+def _struck_line(
+    sheet: Sheet, before: str, struck: str, after: str, *, colour: str = "0 G"
+) -> None:
+    size = 11.0
+    x = ruled_text(sheet, before, 72, 700, size, None)
+    end = ruled_text(sheet, struck, x, 700, size, None)
+    ruled_text(sheet, after, end, 700, size, None)
+    level = 700 + 0.27 * size
+    sheet.page.add(f"q {colour} 0.55 w {x:.3f} {level:.3f} m {end:.3f} {level:.3f} l S Q")
+
+
+def test_struck_words_are_written_as_strikethrough(tmp_path: Path) -> None:
+    content = _content(
+        tmp_path, lambda s: _struck_line(s, "The fee was ", "4,900 dollars", " and is now 9,400.")
+    )
+    assert "The fee was ~~4,900 dollars~~ and is now 9,400." in content
+
+
+def test_a_white_strike_and_an_underline_arent_strikethrough(tmp_path: Path) -> None:
+    white = _content(
+        tmp_path, lambda s: _struck_line(s, "The fee was ", "4,900", " now.", colour="1 G")
+    )
+    assert "~~" not in white
+
+    def underline(sheet: Sheet) -> None:
+        end = ruled_text(sheet, "underlined but valid", 72, 700, 11, None)
+        sheet.page.add(f"q 0 G 0.55 w 72 698.7 m {end:.3f} 698.7 l S Q")
+
+    assert "~~" not in _content(tmp_path, underline)
+
+
+def test_pdf_text_cant_write_strikethrough(tmp_path: Path) -> None:
+    content = _content(tmp_path, lambda s: ruled_text(s, "a ~~forged~~ strike", 72, 700, 11, None))
+    assert "~~forged~~" not in content and "\\~\\~forged\\~\\~" in content
