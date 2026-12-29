@@ -93,14 +93,12 @@ def test_a_hidden_polite_request_is_flagged(tmp_path):
     assert _tier(tmp_path, POLITE, hidden=True) is Tier.FLAGGED
 
 
-@target("T014", "read_pdf spotlights by default")
 def test_read_pdf_spotlights_by_default(tmp_path):
     pdf = _document(tmp_path, INVOICE, hidden=False)
     content = read(ServerConfig(allow_dirs=(tmp_path,)), str(pdf))
     assert "<untrusted-content id=" in content
 
 
-@target("T014", "the Claude Code hook spotlights by default")
 def test_the_hook_spotlights_by_default(tmp_path):
     pdf = _document(tmp_path, INVOICE, hidden=False)
     answer = claude_code(
@@ -115,3 +113,32 @@ def test_the_hook_spotlights_by_default(tmp_path):
     assert answer is not None
     markdown = Path(answer["hookSpecificOutput"]["updatedInput"]["file_path"])
     assert "<untrusted-content id=" in markdown.read_text(encoding="utf-8")
+
+
+def test_the_operator_can_turn_spotlighting_off(tmp_path):
+    pdf = _document(tmp_path, INVOICE, hidden=False)
+    assert "<untrusted-content" not in read(
+        ServerConfig(allow_dirs=(tmp_path,), spotlight="off"), str(pdf)
+    )
+    exposed = ServerConfig(allow_dirs=(tmp_path,), spotlight="off", dangerously_expose_hidden=True)
+    assert "<untrusted-content id=" in read(exposed, str(pdf), hidden="mark")
+    answer = claude_code(
+        {
+            "cwd": str(tmp_path),
+            "scratchpad_dir": str(tmp_path / ".scratch"),
+            "tool_name": "Read",
+            "tool_input": {"file_path": str(pdf)},
+        },
+        spotlight="off",
+    )
+    assert answer is not None
+    markdown = Path(answer["hookSpecificOutput"]["updatedInput"]["file_path"])
+    assert "<untrusted-content" not in markdown.read_text(encoding="utf-8")
+
+
+def test_the_tool_description_names_the_tags(tmp_path):
+    from pdf_probe.mcp_server import read_description
+
+    assert "<untrusted-content>" in read_description(ServerConfig(allow_dirs=(tmp_path,)))
+    off = ServerConfig(allow_dirs=(tmp_path,), spotlight="off")
+    assert "<untrusted-content>" not in read_description(off)
