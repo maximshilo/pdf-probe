@@ -91,7 +91,9 @@ Findings without a technique, about the file itself:
 - **Changed after signing** (`medium`): a signature covers less than the
   whole file. Other incremental updates are `info`.
 - **Text-drawing content no page uses** (`low`); other unreferenced
-  streams (`info`).
+  streams (`info`). A linearized file's hint streams, which its
+  linearization dictionary finds by offset rather than by reference,
+  aren't counted, unless they draw text.
 - **Text another extractor reads that isn't drawn on the page** (`low`):
   words pypdf extracts that pdfium doesn't find.
 - **Look-alike letters** (`low`): Latin words containing Cyrillic or Greek
