@@ -352,6 +352,9 @@ class Access:
 
 READING_BUDGET = Budget(seconds=90.0, calls=300)
 """When pages are read into the content (about 2 s a page)."""
+PLACES_BUDGET = Budget(seconds=30.0, calls=40)
+"""In `auto`: reading the places pdf-probe would otherwise mark as not read
+(drawn text, handwriting, annotation drawings, picture pages; D-054)."""
 
 
 def access(mode: str, render: Callable[[], Render], budget: Budget | None = None) -> Access:

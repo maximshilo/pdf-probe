@@ -61,10 +61,12 @@ from pdf_probe.model import (
     page_ranges,
     unread_summary,
 )
-from pdf_probe.ocr_pages import OcrPage
+from pdf_probe.ocr_pages import OcrPage, OcrParagraph
 from pdf_probe.tokens import estimate
 
 EMPTY_PAGE = "_No visible text on this page._"
+OCR_MARKER = "<!-- ocr -->"
+"""Before text OCR read off a drawing, handwriting or an annotation (D-054)."""
 UNREAD_NOTE = "drawn text or handwriting here, not read."
 UNREAD_PAGE_NOTE = "this page shows pictures or drawings, not read."
 """pdf-probe's markers for visible content it couldn't read (D-048). They say
@@ -101,15 +103,18 @@ def render_content(
     options: ContentOptions | None = None,
     sha256: str = "",
     ocr_pages: Mapping[int, OcrPage] | None = None,
+    ocr_places: Mapping[tuple[int, BBox], Sequence[OcrParagraph]] | None = None,
 ) -> Content:
     """The content Markdown for `document`, with its omissions record.
 
     `sha256` is the file's hash; spotlighting derives its id from it.
     `ocr_pages` are pages without text of their own, as OCR read them: their
-    paragraphs fill the page, after a marker that says so."""
+    paragraphs fill the page, after a marker that says so. `ocr_places` are
+    places of drawn text, handwriting or annotation drawings OCR read
+    (D-054): their text goes where they are, after an `<!-- ocr -->` marker."""
     options = options or ContentOptions()
     markdown, omissions = _markdown(
-        document, findings, verdict, version, options, sha256, ocr_pages or {}
+        document, findings, verdict, version, options, sha256, ocr_pages or {}, ocr_places or {}
     )
     hidden = hidden_omissions(document, findings) if options.hidden == "exclude" else []
     return Content(markdown, tuple(hidden + omissions))
@@ -144,6 +149,7 @@ def _markdown(
     options: ContentOptions,
     sha256: str,
     ocr_pages: Mapping[int, OcrPage],
+    ocr_places: Mapping[tuple[int, BBox], Sequence[OcrParagraph]],
 ) -> tuple[str, list[Omission]]:
     removed = removed_span_ids(findings)
     tagged = options.spotlight != "off" or options.hidden == "mark"
@@ -152,6 +158,9 @@ def _markdown(
     laid_out = []
     invisible: list[Omission] = []
     unread = _unread_notes(findings)
+    for (number, box), found in ocr_places.items():
+        text = "\n".join(paragraph.text for paragraph in found)
+        unread.setdefault(number, []).append((box, text, "ocr"))
     for page in document.pages:
         spans, outside, stripped = _page_spans(page, removed, options, labels)
         blocks = page_blocks(spans, page.objects, unread.get(page.number, ()))
@@ -189,9 +198,9 @@ def _markdown(
     return "\n\n".join(out) + "\n", _furniture_omissions(furniture) + invisible + limited
 
 
-def _unread_notes(findings: Sequence[Finding]) -> dict[int, list[tuple[BBox, str]]]:
+def _unread_notes(findings: Sequence[Finding]) -> dict[int, list[tuple[BBox, str, str]]]:
     """Per page, the places to mark as not read, with pdf-probe's words."""
-    notes: dict[int, list[tuple[BBox, str]]] = {}
+    notes: dict[int, list[tuple[BBox, str, str]]] = {}
     for finding in findings:
         if finding.page is None or finding.bbox is None or not is_unread(finding):
             continue
@@ -202,7 +211,7 @@ def _unread_notes(findings: Sequence[Finding]) -> dict[int, list[tuple[BBox, str
             if word not in ANNOTATION_WORDS.values():
                 word = "annotation"
             text = f"{'an' if word[0] in 'aeiou' else 'a'} {word} here, not read."
-        notes.setdefault(finding.page, []).append((finding.bbox, text))
+        notes.setdefault(finding.page, []).append((finding.bbox, text, "note"))
     return notes
 
 
@@ -554,6 +563,10 @@ def _structure(
             if kind == "note":
                 out.append(_note(value))  # type: ignore[arg-type]
                 continue
+            if kind == "ocr":
+                paragraphs = [writer.text(line) for line in str(value).split("\n")]
+                out.append(OCR_MARKER + "\n" + "\n\n".join(paragraphs))
+                continue
             if kind == "table":
                 out.append(_table(value, writer))  # type: ignore[arg-type]
                 continue
@@ -570,8 +583,8 @@ def _structure(
 
 
 def _units(block: Block, body: float) -> list[Unit]:
-    if block.kind == "note":
-        return [("note", block.note)]
+    if block.kind in ("note", "ocr"):
+        return [(block.kind, block.note)]
     if block.kind == "margin":
         return [("margin", list(block.lines))]
     if block.table is not None:

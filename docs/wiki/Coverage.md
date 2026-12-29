@@ -146,10 +146,22 @@ on hand-labelled samples of the benign corpus:
 | What | How it's found | Measured | Known gaps |
 |---|---|---|---|
 | Text drawn as vector shapes (outlined text, wordmark logos) | Path geometry (D-050, D-051): rows of letter-shaped marks with curves or several segments, in one ink, apart from other graphics, at least body-text size. Straight strokes that touch are joined into one glyph | human-only: 5/6 drawn-text documents; benign: 176/178 marked rows really drawn text (2 false, in figures of two papers); olmOCR-bench (not used for tuning): 4/5 | Text drawn inside a chart or diagram belongs to the figure and isn't marked. A line in several colours, and words of fewer than four marks, aren't found |
-| Handwriting flattened into the page (Notability, iPad markup) | As above | human-only: 6/6 | Strokes in white aren't counted as ink, even on a dark background |
+| Handwriting flattened into the page (Notability, iPad markup) | As above | human-only: 6/6 marked; with Tesseract, 6/6 read correctly | Strokes in white aren't counted as ink, even on a dark background |
 | What annotations draw that isn't text (pen drawings, shapes, comment icons, stamps drawn as pictures) | The page rendered with and without its annotations: one that is visible and changes pixels is marked by kind, in pdf-probe's words (`a stamp here, not read.`); in `fast`, having an appearance is enough (D-052) | human-only: 6/6 ink, 6/6 shapes, 6/6 stamps (read or marked) | A stamp's name and a sticky note's text aren't transcribed: a person sees only the drawing or the icon. Highlights, underlines and link borders mark text that is already in the text layer, and aren't marked |
 | Text an annotation or form field draws (FreeText comments, a stamp's word, filled-in values, checkboxes) | Read, not marked: each page is flattened in a throwaway copy and its appearances read like page text; a checkbox becomes `[x]` or `[ ]`, and a field viewers redraw from its value (`NeedAppearances`) shows that value (D-053) | human-only: 36/36 transcribed (FreeText, text fields, choices, checkboxes) | Hidden text in an appearance is caught like page text. What an annotation stores but doesn't show is a `low` finding when it contradicts the drawing, and never reaches the Markdown |
 | A page that is only pictures or drawings, with no text at all | No text, and images or drawn rows on the page | human-only: 6/6 image pages, 6/6 drawn pages; olmOCR-bench: 15/15 sampled marks are scans of text without a text layer | Marked whether or not the picture holds text (pdf-probe can't tell without OCR): a blank scanned cover is marked too |
+
+**With Tesseract** (D-054), each place is read before it is marked, in
+`auto` too, within a budget (30 s, 40 calls; `on` and `thorough` read
+more). Text read with enough confidence goes in where it is, after
+`<!-- ocr -->`, and its wording is checked: drawn text that reads like an
+instruction to an AI is raised one level, since no text-based check
+would see it. Places are read with the page's own text switched off, so
+handwriting over a paragraph is read without the paragraph. Human-only
+corpus with Tesseract 5.5: 20/21 places read or marked, 19 of 21 that
+only OCR can read are right (the two misses are confident misreads).
+A stamp whose standard name contradicts what it shows (`/Approved` on a
+stamp reading REJECTED) is a `low` finding.
 
 Charts, diagrams, maps, logos-as-images, signature lines, table grids
 and photos on pages with text aren't marked (human-only: 12/12

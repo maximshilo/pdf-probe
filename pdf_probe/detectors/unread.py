@@ -137,10 +137,10 @@ class UnreadDetector:
         pictures = {page.number for page in candidates(document)}
         findings: list[Finding] = []
         for page in document.pages:
-            findings += _annotation_findings(page, context)
-            if page.number in context.ocr_pages:
-                continue  # read into the content by OCR
-            findings += _page_findings(page, page.number in pictures)
+            found = _annotation_findings(page, context)
+            if page.number not in context.ocr_pages:  # else read into the content by OCR
+                found += _page_findings(page, page.number in pictures)
+            findings += [f for f in found if (f.page, f.bbox) not in context.ocr_places]
         return findings
 
 

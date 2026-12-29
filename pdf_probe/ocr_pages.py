@@ -15,10 +15,12 @@ images over a good part of it, or many vector paths.
 from __future__ import annotations
 
 import statistics
+from collections.abc import Sequence
 from dataclasses import dataclass
 
-from pdf_probe.model import BBox, Document, Page
+from pdf_probe.model import UNREAD_PAGE, BBox, Document, Finding, Page
 from pdf_probe.ocr import PSM_PAGE, Access, Word
+from pdf_probe.taxonomy import Channel
 
 PURPOSE = "Reading pages that are only images of text"
 MAX_TEXT_LETTERS = 20
@@ -76,7 +78,9 @@ def read(document: Document, access: Access) -> dict[int, OcrPage]:
     return pages
 
 
-def paragraphs_of(words: list[Word]) -> list[OcrParagraph]:
+def paragraphs_of(
+    words: list[Word], *, min_words: int = MIN_WORDS, min_confidence: float = MIN_CONFIDENCE
+) -> list[OcrParagraph]:
     """Tesseract's paragraphs (block, paragraph), each as one line of text,
     in its reading order; words broken by a hyphen at a line end are joined."""
     grouped: dict[tuple[int, int], list[Word]] = {}
@@ -84,9 +88,9 @@ def paragraphs_of(words: list[Word]) -> list[OcrParagraph]:
         grouped.setdefault((word.block, word.paragraph), []).append(word)
     paragraphs = []
     for members in grouped.values():
-        if len(members) < MIN_WORDS:
+        if len(members) < min_words:
             continue
-        if statistics.mean(w.confidence for w in members) < MIN_CONFIDENCE:
+        if statistics.mean(w.confidence for w in members) < min_confidence:
             continue
         text = ""
         line = None
@@ -103,3 +107,44 @@ def paragraphs_of(words: list[Word]) -> list[OcrParagraph]:
             box = box.union(word.box)
         paragraphs.append(OcrParagraph(text, box))
     return paragraphs
+
+
+PLACES_PURPOSE = "Reading drawn text, handwriting and what annotations draw"
+MIN_PLACE_CONFIDENCE = 60.0
+"""A place is read only when OCR is this sure of its words (on average);
+a lone word (a stamp's) counts, unlike on whole pages."""
+PLACE_MARGIN = 4.0
+"""Points of page added around a place before it is read."""
+
+
+def read_places(
+    places: Sequence[Finding], access: Access, annotated: Access
+) -> tuple[dict[int, OcrPage], dict[tuple[int, BBox], tuple[OcrParagraph, ...]]]:
+    """OCR of the places pdf-probe couldn't read otherwise (D-048, D-054):
+    whole pages of pictures, and regions of drawn text, handwriting or what
+    annotations draw (rendered with annotations, by `annotated`). Returns
+    the pages and the regions that read as text; the rest stay unread."""
+    pages: dict[int, OcrPage] = {}
+    regions: dict[tuple[int, BBox], tuple[OcrParagraph, ...]] = {}
+    for place in places:
+        if place.page is None or place.bbox is None:
+            continue
+        whole = any(signal.detail == UNREAD_PAGE for signal in place.signals)
+        reader = annotated if place.channel is Channel.ANNOTATION else access
+        region = None if whole else _grown(place.bbox, PLACE_MARGIN)
+        words = reader.read(place.page, region, purpose=PLACES_PURPOSE, psm=PSM_PAGE)
+        if not words:
+            continue
+        if whole:
+            paragraphs = paragraphs_of(words)
+            if paragraphs:
+                pages[place.page] = OcrPage(place.page, tuple(paragraphs))
+            continue
+        found = paragraphs_of(words, min_words=1, min_confidence=MIN_PLACE_CONFIDENCE)
+        if found:
+            regions[(place.page, place.bbox)] = tuple(found)
+    return pages, regions
+
+
+def _grown(box: BBox, margin: float) -> BBox:
+    return BBox(box.x0 - margin, box.y0 - margin, box.x1 + margin, box.y1 + margin)

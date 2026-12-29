@@ -58,33 +58,34 @@ __all__ = ["Block", "Line", "Table", "body_size", "clean_text", "page_blocks"]
 def page_blocks(
     spans: Sequence[Span],
     objects: Sequence[PageObject] = (),
-    notes: Sequence[tuple[BBox, str]] = (),
+    notes: Sequence[tuple[BBox, str, str]] = (),
 ) -> list[Block]:
     """The page's visible spans as blocks of lines, in reading order.
 
     `objects` are the page's painted objects, whose rules outline tables.
-    `notes` are places pdf-probe has something to say about (content it
-    couldn't read), each with its words: they take part in the reading
-    order and become `note` blocks where they are."""
+    `notes` are places pdf-probe has something to say about, as (box, text,
+    kind): a `note` in its own words (content it couldn't read), or `ocr`,
+    text OCR read there. They take part in the reading order and become
+    blocks of that kind where they are."""
     usable = [span for span in _expanded(spans) if clean_text(span.text).strip()]
     if not usable:
-        return [Block((), box, kind="note", note=text) for box, text in _top_down(notes)]
+        return [Block((), box, kind=kind, note=text) for box, text, kind in _top_down(notes)]
     upright = [span for span in usable if span.rotation == 0]
     turned = [span for span in usable if span.rotation != 0]
     rtl = is_rtl("".join(span.text for span in upright))
     size = body_size(upright or usable)
     tables, pieces = find_tables(fragments(upright, size), objects, size)
-    stand_ins: dict[int, Table | tuple[BBox, str]] = {}
+    stand_ins: dict[int, Table | tuple[BBox, str, str]] = {}
     for table in tables:
         stand_in = Line(table.fragments[0].spans, table.bbox, "", table.bbox.y1, size)
         stand_ins[id(stand_in)] = table
         pieces.append(stand_in)
     over_text = [note for note in notes if any(s.bbox.intersection(note[0]) for s in usable)]
     free = [note for note in notes if note not in over_text]
-    for index, (box, text) in enumerate(free):
+    for index, (box, text, kind) in enumerate(free):
         anchor = replace(upright[0] if upright else usable[0], id=f"note-{index:04d}", bbox=box)
         stand_in = Line((anchor,), box, "", box.y1, size)
-        stand_ins[id(stand_in)] = (box, text)
+        stand_ins[id(stand_in)] = (box, text, kind)
         pieces.append(stand_in)
     blocks: list[Block] = []
     for region in reading_order(pieces, size, rtl):
@@ -100,19 +101,19 @@ def page_blocks(
             if isinstance(found, Table):
                 blocks.append(Block((), found.bbox, kind="table", table=found))
             else:
-                blocks.append(Block((), found[0], kind="note", note=found[1]))
+                blocks.append(Block((), found[0], kind=found[2], note=found[1]))
         if run:
             blocks.append(_block(run, rtl))
-    for box, text in _top_down(over_text):
+    for box, text, kind in _top_down(over_text):
         # Drawn over the text (handwriting on a paragraph): after the last
         # block it covers, so the paragraph stays whole.
         covered = [i for i, block in enumerate(blocks) if block.bbox.intersection(box)]
         position = covered[-1] + 1 if covered else len(blocks)
-        blocks.insert(position, Block((), box, kind="note", note=text))
+        blocks.insert(position, Block((), box, kind=kind, note=text))
     return blocks + margin_blocks(turned)
 
 
-def _top_down(notes: Sequence[tuple[BBox, str]]) -> list[tuple[BBox, str]]:
+def _top_down(notes: Sequence[tuple[BBox, str, str]]) -> list[tuple[BBox, str, str]]:
     return sorted(notes, key=lambda note: (-note[0].y1, note[0].x0))
 
 

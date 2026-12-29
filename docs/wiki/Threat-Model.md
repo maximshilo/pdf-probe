@@ -128,12 +128,13 @@ These hold by design and are tested.
   - small or faint text inside a figure, and a short light phrase inside
     a visible line, are lowered to `low` (left out of the Markdown, but
     not `review`) unless they read like an instruction.
-- **Text a person sees only as pixels.** Text drawn as images or vector
-  paths is read only with Tesseract and `--ocr on`, and only on pages
-  that have almost no text of their own (scans, screenshots, slides
-  exported as pictures). A picture of text on an ordinary page isn't
-  read: the agent doesn't get it, and an instruction in it isn't
-  checked. An "OCR layer" over an unrelated image looks like an ordinary
+- **Text a person sees only as pixels.** Text drawn as vector paths,
+  handwriting, what annotations draw, and pages that are pictures are
+  marked as not read, and the verdict says the result is incomplete. With
+  Tesseract they are read (within a budget) and their wording is checked.
+  A picture of text on an ordinary page (a screenshot in a paper) is
+  neither read nor marked: the agent doesn't get it, and an instruction
+  in it isn't checked. An "OCR layer" over an unrelated image looks like an ordinary
   scan unless Tesseract is installed (pdf-probe then reads sampled lines
   off the image and compares); fonts that remap glyphs without glyph
   names are caught only with Tesseract, and only when the extracted text

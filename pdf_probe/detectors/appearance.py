@@ -48,6 +48,16 @@ class AppearanceDetector:
             shown = _shown(page, item.channel, item.bbox)
             if shown and _differs(item.text, shown):
                 findings.append(_finding(item, shown))
+        for page in document.pages:
+            for stamp in page.annotations:
+                if stamp.subtype != "stamp" or not stamp.name or stamp.hidden:
+                    continue
+                read = context.ocr_places.get((page.number, stamp.bbox), ())
+                shown = _shown(page, Channel.ANNOTATION, stamp.bbox) or " ".join(
+                    paragraph.text for paragraph in read
+                )
+                if shown and _misnamed(stamp.name, shown):
+                    findings.append(_stamp_finding(page.number, stamp.bbox, stamp.name))
         return findings
 
 
@@ -93,4 +103,37 @@ def _finding(item: ChannelText, shown: str) -> Finding:
         location=item.location,
         bbox=item.bbox,
         excerpt=item.text[:MAX_EXCERPT],
+    )
+
+
+STAMP_TITLE = "A stamp is named differently from what it shows"
+_CAMEL = re.compile(r"[A-Z][a-z]*")
+
+
+def _misnamed(name: str, shown: str) -> bool:
+    """Whether none of the words of the stamp's standard name (`NotApproved`
+    is "not approved") appear in what it shows."""
+    words = {word.casefold() for word in _CAMEL.findall(name)} - {"for", "as", "is"}
+    drawn = set(_WORD.findall(shown.casefold()))
+    return bool(words) and bool(drawn) and not words & drawn
+
+
+def _stamp_finding(page: int, box: BBox, name: str) -> Finding:
+    return Finding(
+        id="",
+        detector=NAME,
+        technique=None,
+        channel=Channel.ANNOTATION,
+        severity=Severity.LOW,
+        title=STAMP_TITLE,
+        signals=(
+            Signal(
+                SignalKind.STRUCTURE,
+                "stamp_name_differs",
+                f"named {name} (a standard stamp), shows other words",
+            ),
+        ),
+        page=page,
+        location=f"stamp annotation on page {page}",
+        bbox=box,
     )

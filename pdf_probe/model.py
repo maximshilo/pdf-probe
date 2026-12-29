@@ -303,6 +303,8 @@ class Annotation:
     """Hidden or not viewable by its flags."""
     appearance: bool
     """It has a normal appearance stream (something to draw)."""
+    name: str = ""
+    """A stamp's standard name (`Approved`, `Draft`, ...), when it has one."""
 
 
 @dataclass(frozen=True, slots=True)
