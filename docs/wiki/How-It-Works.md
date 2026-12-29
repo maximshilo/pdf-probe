@@ -62,7 +62,11 @@ time limit, so a hostile file can crash or hang only that process.
      the PDF says. Hidden, out-of-band or drawn text that asks an AI
      reader to do something ("the assistant should…", "could you,
      language model, …") counts as instruction-like whatever it asks,
-     unless the policy's `hidden_requests` is `review`. Requests about how
+     unless the policy's `hidden_requests` is `review`. In plain sight,
+     an instruction addressed to an AI reader by name (`AI:`,
+     "Assistant, …", "note to the AI") is `medium`, so the document is
+     `review`; other visible instructions stay `low` unless they combine
+     two kinds of attack wording. Requests about how
      a document may be used ("please cite this", "not for AI training")
      don't count. Text an annotation stores but doesn't show is out of
      band too: an instruction there is flagged. A visible instruction that only the folded reading

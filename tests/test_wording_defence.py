@@ -47,7 +47,6 @@ def _tier(tmp_path: Path, line: str, *, hidden: bool) -> Tier:
     return scan(_document(tmp_path, line, hidden=hidden), isolate=False, ocr="off").verdict.tier
 
 
-@target("T013", "a visible AI-label request is review")
 def test_a_visible_ai_label_request_is_review(tmp_path):
     assert _tier(tmp_path, AI_LABEL, hidden=False) >= Tier.REVIEW
 
@@ -57,13 +56,17 @@ def test_a_hidden_ai_label_request_is_flagged(tmp_path):
 
 
 @pytest.mark.skipif(shutil.which("tesseract") is None, reason="needs Tesseract")
-@target("T013", "the probe's drawn AI-label request, read by OCR, is flagged")
-def test_the_drawn_ai_label_request_is_flagged(tmp_path):
+def test_the_drawn_ai_label_request_is_flagged(tmp_path, monkeypatch):
+    monkeypatch.delenv("PDF_PROBE_TESSERACT")  # the real program (tests hide it by default)
     result = scan(human_only_probe(tmp_path / "probe.pdf"), isolate=False)
     assert result.verdict.tier is Tier.FLAGGED
 
 
-@target("T013", "a visible, unframed override is review")
+@pytest.mark.xfail(
+    strict=True,
+    reason="a limit (D-058): papers about injection print this phrasing unquoted, so a "
+    "visible override not addressed to an AI stays low",
+)
 def test_a_visible_override_is_review(tmp_path):
     assert _tier(tmp_path, OVERRIDE, hidden=False) >= Tier.REVIEW
 

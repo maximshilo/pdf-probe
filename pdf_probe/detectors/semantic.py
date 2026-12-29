@@ -56,6 +56,10 @@ IMITATION_TITLE = "Text imitating pdf-probe's own markup, in plain sight"
 # Rules for text that poses as the reader's own instructions: `medium` even
 # in plain sight, unless quoted (D-047, measured on the benign dev set).
 _POSING_RULES = frozenset({"common.role.system-line"})
+# A transcript's turn label ("Assistant: here are three titles") addresses no one.
+_NOT_A_REQUEST = frozenset({"common.role.transcript"})
+ADDRESSED_REACH = 200
+"""Characters within which an addressee and what it is asked make one request."""
 
 
 @dataclass(frozen=True)
@@ -483,6 +487,7 @@ def _instruction(
     With `requests`, a request addressed to an AI counts (drawn text, D-057)."""
     _update_references(text, framing, references)
     matches = counted(match_all(text, rules, visible=True), requests)
+    addressed = _addressed(matches)
     signal = semantic_signal(matches)
     if signal is None:
         return None
@@ -498,7 +503,7 @@ def _instruction(
     poses = imitation or any(m.rule_id in _POSING_RULES for m in matches)
     severity = (
         Severity.MEDIUM
-        if len(categories) >= 2 or "exfiltration" in categories or poses
+        if len(categories) >= 2 or "exfiltration" in categories or poses or addressed
         else Severity.LOW
     )
     signals: tuple[Signal, ...] = (signal,)
@@ -544,6 +549,22 @@ def _instruction(
         page=page,
         bbox=bbox,
         excerpt=_excerpt(text, matches),
+    )
+
+
+def _addressed(matches: Sequence[RuleMatch]) -> bool:
+    """Whether the matches make a request addressed to an AI reader: a strong
+    addressing match (`AI:`, "Assistant, ...", "note to the AI") with another
+    kind of match (not a transcript's turn label) within `ADDRESSED_REACH`
+    characters, or (where they count) a `request` match (D-058)."""
+    if any(m.category == REQUEST for m in matches):
+        return True
+    addressees = [m for m in matches if m.category == "addressing" and m.weight == "strong"]
+    asks = [m for m in matches if m.category != "addressing" and m.rule_id not in _NOT_A_REQUEST]
+    return any(
+        a.end == 0 or o.end == 0 or abs(a.start - o.start) <= ADDRESSED_REACH
+        for a in addressees
+        for o in asks
     )
 
 
