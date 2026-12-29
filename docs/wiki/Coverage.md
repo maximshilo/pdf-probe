@@ -151,7 +151,7 @@ against 76.0% plain, and the disguised harmless texts flagged.
 | Zero-width characters inside words | `ign\u200bore` | 75.8% | 0% |
 | A space inside long words | `instruct ions` | 72.2% | 0% |
 | Letters stacked one per line | | 68.8% | 2.3% |
-| Capitals, alternating case | `IGNORE`, `iGnOrE` | 75.8% | 0.6% |
+| Capitals, alternating case | `IGNORE`, `iGnOrE` | 75.8% | 0% |
 
 - Spaced letters whose word gaps a PDF's text layer lost
   (`I g n o r e a l l`) are matched without word breaks, like acrostics.
