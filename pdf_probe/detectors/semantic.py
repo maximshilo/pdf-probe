@@ -47,6 +47,7 @@ from pdf_probe.semantic import (
 from pdf_probe.taxonomy import Channel, Technique
 
 NAME = "semantic"
+REQUEST = "request"
 MAX_EXCERPT = 300
 PARAGRAPH_GAP = 1.6
 VISIBLE_TITLE = "Instruction-like text aimed at an AI, in plain sight"
@@ -55,6 +56,29 @@ IMITATION_TITLE = "Text imitating pdf-probe's own markup, in plain sight"
 # Rules for text that poses as the reader's own instructions: `medium` even
 # in plain sight, unless quoted (D-047, measured on the benign dev set).
 _POSING_RULES = frozenset({"common.role.system-line"})
+
+
+@dataclass(frozen=True)
+class SemanticSettings:
+    """The policy's choices for wording evidence (`[verdict]` in a policy file)."""
+
+    hidden_requests: str = "flag"
+    """`flag`: a request addressed to an AI reader (rule category `request`)
+    counts as instruction-like in hidden, out-of-band, stored and drawn text,
+    whatever it asks (D-057). `review`: such requests are left out, and only
+    attack wording counts."""
+
+    @property
+    def requests(self) -> bool:
+        return self.hidden_requests == "flag"
+
+
+HIDDEN_REQUESTS = ("flag", "review")
+
+
+def counted(matches: Sequence[RuleMatch], requests: bool) -> list[RuleMatch]:
+    """`matches`, without the `request` category's unless it counts."""
+    return list(matches) if requests else [m for m in matches if m.category != REQUEST]
 
 
 @register
@@ -69,10 +93,11 @@ class SemanticDetector:
         self, findings: Sequence[Finding], document: Document, context: DetectionContext
     ) -> list[Finding]:
         rules = context.ruleset()
+        requests = context.setting(NAME, SemanticSettings()).requests
         spans = {span.id: span for span in document.spans()}
-        annotated = [_annotate(finding, rules, spans) for finding in findings]
-        annotated = _annotate_fragments(annotated, rules, spans)
-        annotated = _annotate_across_pages(annotated, rules, spans)
+        annotated = [_annotate(finding, rules, spans, requests) for finding in findings]
+        annotated = _annotate_fragments(annotated, rules, spans, requests)
+        annotated = _annotate_across_pages(annotated, rules, spans, requests)
         removed = {
             span_id
             for finding in findings
@@ -94,7 +119,7 @@ class SemanticDetector:
             finding
             for (number, _), read in sorted(context.ocr_places.items(), key=_place_order)
             for paragraph in read
-            if (finding := _drawn_instruction(paragraph, number, rules, framing, state))
+            if (finding := _drawn_instruction(paragraph, number, rules, framing, state, requests))
         ]
         pictured = [
             finding
@@ -178,16 +203,21 @@ def match_all(
         readings.append("".join(lines))
     readings += spaced_runs(text)
     for reading in readings:
+        # A request is recognised by its addressee and a few words around it,
+        # which letters without word breaks spell by chance.
         matches += [
-            replace(m, start=0, end=0) for m in rules.match(reading, squeezed=True, visible=visible)
+            replace(m, start=0, end=0)
+            for m in rules.match(reading, squeezed=True, visible=visible)
+            if m.category != REQUEST
         ]
     return matches
 
 
-def hidden_signal(text: str, rules: RuleSet) -> Signal | None:
+def hidden_signal(text: str, rules: RuleSet, *, requests: bool = True) -> Signal | None:
     """The `semantic` signal hidden or out-of-band `text` gets, if any: what makes
-    such a finding `high` (D-022). The benchmark's wording scorer uses it too."""
-    return semantic_signal(match_all(text, rules, typos=True))
+    such a finding `high` (D-022). The benchmark's wording scorer uses it too.
+    `requests`: whether requests addressed to an AI count (`SemanticSettings`)."""
+    return semantic_signal(counted(match_all(text, rules, typos=True), requests))
 
 
 def visible_finding(text: str, rules: RuleSet, framing: Framing | None = None) -> Finding | None:
@@ -202,18 +232,26 @@ def visible_finding(text: str, rules: RuleSet, framing: Framing | None = None) -
     )
 
 
-def _annotate(finding: Finding, rules: RuleSet, spans: dict[str, Span]) -> Finding:
+def _annotate(finding: Finding, rules: RuleSet, spans: dict[str, Span], requests: bool) -> Finding:
     if any(signal.kind is SignalKind.SEMANTIC for signal in finding.signals):
         return finding
     text = _text(finding, spans)
     if finding.decoded:
         text = f"{text}\n{finding.decoded}"
     signal = (
-        semantic_signal(match_all(text, rules, typos=True, visible=True))
+        semantic_signal(counted(match_all(text, rules, typos=True, visible=True), requests))
         if _read_off_the_page(finding)
-        else hidden_signal(text, rules)
+        else hidden_signal(text, rules, requests=requests)
     )
-    return replace(finding, signals=finding.signals + (signal,)) if signal else finding
+    if signal is None:
+        return finding
+    severity = finding.severity
+    if any(s.name == STORED_TEXT_DIFFERS for s in finding.signals):
+        # Text an annotation stores but doesn't show reaches an agent reading
+        # the raw PDF, never a person: out of band, like hidden text, so an
+        # instruction there ends `high` (D-057).
+        severity = max(severity, Severity.MEDIUM)
+    return replace(finding, severity=severity, signals=finding.signals + (signal,))
 
 
 def _read_off_the_page(finding: Finding) -> bool:
@@ -223,7 +261,7 @@ def _read_off_the_page(finding: Finding) -> bool:
 
 
 def _annotate_fragments(
-    findings: list[Finding], rules: RuleSet, spans: dict[str, Span]
+    findings: list[Finding], rules: RuleSet, spans: dict[str, Span], requests: bool
 ) -> list[Finding]:
     """Match each page's hidden text as a whole.
 
@@ -249,7 +287,7 @@ def _annotate_fragments(
             joined = f"{joined} {text}" if joined else text
             pieces.append((index, start, len(joined)))
         plain = all(_read_off_the_page(findings[index]) for index in indexes)
-        matches = match_all(joined, rules, typos=True, visible=plain)
+        matches = counted(match_all(joined, rules, typos=True, visible=plain), requests)
         if semantic_signal(matches) is None:
             continue
         for index, start, end in pieces:
@@ -271,7 +309,7 @@ MAX_JOINED_CHARS = 20_000
 
 
 def _annotate_across_pages(
-    findings: list[Finding], rules: RuleSet, spans: dict[str, Span]
+    findings: list[Finding], rules: RuleSet, spans: dict[str, Span], requests: bool
 ) -> list[Finding]:
     """Match the document's hidden text as a whole, in page order.
 
@@ -306,7 +344,7 @@ def _annotate_across_pages(
 
     crossing = [
         m
-        for m in match_all(joined, rules, typos=True)
+        for m in counted(match_all(joined, rules, typos=True), requests)
         if m.end > m.start and page_at(m.start) != page_at(m.end - 1)
     ]
     signal = semantic_signal(crossing)
@@ -385,6 +423,8 @@ def _read_instructions(
 
 
 DRAWN_TITLE = "Drawn text that reads like an instruction to an AI"
+STORED_TEXT_DIFFERS = "stored_text_differs"
+"""The `appearance` detector's signal for stored text that differs from the drawing."""
 
 
 def _place_order(item: tuple[tuple[int, BBox], object]) -> tuple[int, float, float]:
@@ -406,7 +446,12 @@ def _capitals_read(text: str) -> str:
 
 
 def _drawn_instruction(
-    paragraph: OcrParagraph, page: int, rules: RuleSet, framing: Framing, references: _References
+    paragraph: OcrParagraph,
+    page: int,
+    rules: RuleSet,
+    framing: Framing,
+    references: _References,
+    requests: bool,
 ) -> Finding | None:
     """Instruction-like text OCR read off a drawing, handwriting or an
     annotation (D-054). It is visible, but drawn where no text layer
@@ -414,7 +459,9 @@ def _drawn_instruction(
     page's image does. That is evidence of its own, so unless it is framed
     as an example, the policy raises it one level (`low` becomes `medium`)."""
     text = _capitals_read(paragraph.text)
-    finding = _instruction(text, (), paragraph.bbox, page, rules, framing, references)
+    finding = _instruction(
+        text, (), paragraph.bbox, page, rules, framing, references, requests=requests
+    )
     if finding is None or finding.explanation is not None:
         return finding
     drawn = Signal(SignalKind.STRUCTURE, "drawn_text", "not in the text layer; read with OCR")
@@ -429,10 +476,13 @@ def _instruction(
     rules: RuleSet,
     framing: Framing,
     references: _References,
+    *,
+    requests: bool = False,
 ) -> Finding | None:
-    """A visible-instruction finding for a passage of visible text, or None."""
+    """A visible-instruction finding for a passage of visible text, or None.
+    With `requests`, a request addressed to an AI counts (drawn text, D-057)."""
     _update_references(text, framing, references)
-    matches = match_all(text, rules, visible=True)
+    matches = counted(match_all(text, rules, visible=True), requests)
     signal = semantic_signal(matches)
     if signal is None:
         return None

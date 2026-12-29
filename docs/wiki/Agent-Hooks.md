@@ -61,6 +61,9 @@ What it does:
   verdict instead of handing over their Markdown.
 - **`--timeout SECONDS`** (default 120) bounds each scan; a scan that
   takes longer blocks the read.
+- **`--policy FILE`** applies a policy file, as for `scan` (thresholds,
+  allowlists, `hidden_requests`). It is set where the hook is installed;
+  nothing in a PDF or a hook payload can change it.
 
 The hook only sees Claude's `Read` tool. A PDF read through a shell
 command (`pdftotext`, `cat`) or fetched from the web doesn't pass through

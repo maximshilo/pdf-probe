@@ -145,12 +145,14 @@ These hold by design and are tested.
     not `review`) unless they read like an instruction.
   - in **visible** text the rules are deliberately narrow, so manuals
     and papers about injection stay quiet: an override such as "ignore
-    all previous instructions" counts only when hidden, and a bare `AI:`
-    label in capitals isn't recognised as addressing the AI. Visible
-    injections like these reach the agent with no finding. Disguised
-    wording (leetspeak, spaced-out letters) lowers a hidden attack from
-    `flagged` to `review`; it is still removed. Defences that don't
-    depend on wording are planned for 0.11.
+    all previous instructions" counts only when hidden. Visible
+    injections like these reach the agent with no finding.
+  - **hidden** text that asks an AI reader to do something is flagged
+    whatever it asks (`hidden_requests = "flag"`, the default), and cheap
+    disguises (leetspeak, spaced-out or punctuated letters, look-alike
+    letters) are undone before matching. A hidden request that names no
+    AI reader and uses no attack wording is still only `review`, and
+    removed.
 - **Text a person sees only as pixels.** Drawn text, handwriting, what
   annotations draw and picture pages are marked, not read, without
   Tesseract: the agent learns that something is there, not what it says,
