@@ -231,3 +231,60 @@ def test_prose_beside_axis_labels_isnt_a_whitespace_table() -> None:
     ]
     lines = _grid_rows(rows, [72, 100, 160], 600)
     assert find_tables(lines, [], 10.0)[0] == []
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "doc_id",
+    [
+        "layout-kerned-tables-01",  # rows drawn one TJ each: cells from pieces
+        "layout-kerned-tables-02",  # a narrow first column under its header word
+        "layout-kerned-tables-04",  # cells wrapping with a line-end hyphen
+        "layout-kerned-tables-06",  # a row split across text objects
+        "layout-tables-04",  # a prose line just above a table stays prose
+    ],
+)
+def test_layout_tables_read_as_tables(tmp_path: Path, doc_id: str) -> None:
+    import random
+
+    from bench import quality
+    from bench.generate import layout
+    from bench.generate.pdf import PdfBuilder
+    from pdf_probe import scan
+
+    recipe = doc_id.rsplit("-", 1)[0].removeprefix("layout-")
+    number = int(doc_id.rsplit("-", 1)[1])
+    draft = layout.Draft(doc_id, PdfBuilder(doc_id))
+    layout.RECIPES[recipe](draft, random.Random(f"1234-{recipe}-{number}"), layout.load_text())
+    path = tmp_path / f"{doc_id}.pdf"
+    path.write_bytes(draft.builder.to_bytes())
+    parsed = quality.parse(scan(path, isolate=False, content=True, profile="fast").content or "")
+    failed = [
+        c
+        for c in draft.checks
+        if c.type in ("table", "not_table") and not quality.evaluate(c, parsed)
+    ]
+    assert not failed, failed[:3]
+
+
+@pytest.mark.integration
+def test_a_kerned_row_is_split_even_when_probes_fall_in_its_gaps(tmp_path: Path) -> None:
+    from bench.generate.layout import Sheet, _kerned_row
+    from bench.generate.pdf import PdfBuilder
+    from pdf_probe.extract.document import load
+
+    builder = PdfBuilder("row")
+    sheet = Sheet(builder)
+    # The 2%, 10%, 30% and 50% points of this row all fall between cells.
+    _kerned_row(
+        sheet,
+        ["1", "BarGPT-1", "LLM", "2022", "0.0200", "2"],
+        [72, 150, 240, 345, 430, 525],
+        700,
+        9.6,
+    )
+    path = tmp_path / "row.pdf"
+    path.write_bytes(builder.to_bytes())
+    document, _ = load(path)
+    (span,) = document.pages[0].spans
+    assert [piece.text for piece in span.pieces] == ["1", "BarGPT-1", "LLM", "2022", "0.0200", "2"]

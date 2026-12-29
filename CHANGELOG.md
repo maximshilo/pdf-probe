@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Tables drawn one row per text object (as pdfTeX writes `tabular`) lost their structure. Some rows came out as prose, because the cells of a row whose probe points all fell in the gaps between cells weren't found. A narrow first column merged with the next one under its header word, and a cell that wrapped onto a second line with a hyphen ended the table. Rows now find their cells, headers are split where the rows below start their columns, and wrapped cells stay in their cell, joined (`CASCADE`, not `CAS- CADE`).
 - `pdf-probe flatten` copies lost every filled-in form value and ticked box: pdfium draws form widgets only in a form environment, which pdf-probe never starts. Each page's annotation appearances are now merged into its content in memory before it is drawn, so a copy shows what a viewer shows. Fields without an appearance of their own still aren't drawn.
 
 ## [0.9.0] - 2026-12-28

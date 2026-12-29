@@ -31,13 +31,13 @@ from __future__ import annotations
 import re
 import statistics
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from pdf_probe.layout.lines import Line
+from pdf_probe.layout.lines import Line, join_line
 from pdf_probe.layout.lines import fragments as split_fragments
 from pdf_probe.layout.lists import BULLETS
 from pdf_probe.layout.text import PDFIUM_HYPHEN
-from pdf_probe.model import BBox, PageObject
+from pdf_probe.model import BBox, PageObject, Span
 
 # A path this thin (points) and at least this long is a rule.
 RULE_THICKNESS = 2.5
@@ -70,6 +70,8 @@ MAX_EMPTY_RULED = 0.5
 MAX_EMPTY_WHITESPACE = 0.3
 # Whitespace tables: rows at most this many text sizes apart, cells short.
 MAX_ROW_GAP = 2.5
+CONTINUATION_GAP = 0.6
+"""Sizes between a row and a line continuing one of its cells."""
 MAX_CELL_CHARS = 30
 MAX_CELL_WORDS = 4
 # Lines of prose mostly continue a sentence; table cells rarely start in
@@ -379,7 +381,26 @@ def _grid(rows: Sequence[Sequence[Line]], columns: Sequence[float]) -> tuple[tup
 
 def _cell_text(fragments: Sequence[Line]) -> str:
     ordered = sorted(fragments, key=lambda f: (-f.baseline, f.bbox.x0))
-    text = " ".join(f.text.strip() for f in ordered if f.text.strip())
+    text = ""
+    previous: Line | None = None
+    for fragment in ordered:
+        piece = fragment.text.strip()
+        if not piece:
+            continue
+        if not text:
+            text = piece
+        elif (
+            previous is not None
+            and fragment.baseline < previous.baseline - 0.5 * fragment.size
+            and text[-1:] in ("-", PDFIUM_HYPHEN)
+            and text[-2:-1].isalpha()
+            and piece[:1].isalpha()
+        ):
+            # A word the cell wrapped with a line-end hyphen: CAS- / CADE.
+            text = text[:-1] + piece
+        else:
+            text += " " + piece
+        previous = fragment
     return text.replace(PDFIUM_HYPHEN, "-")
 
 
@@ -392,18 +413,104 @@ def _empty_share(grid: Sequence[Sequence[str]]) -> float:
 
 
 def _whitespace_tables(fragments: Sequence[Line], size: float) -> list[Table]:
-    rows = _rows_by_baseline(fragments, size)
+    origin: dict[int, Line] = {}
+    rows = _split_by_rows_below(_rows_by_baseline(fragments, size), size, origin)
     tables: list[Table] = []
     index = 0
     while index < len(rows):
         run, columns = _run(rows, index, size)
         table = _whitespace_table(run, columns) if len(run) >= 3 else None
         if table is not None:
-            tables.append(table)
+            # The fragments a split came from are the ones the table uses up.
+            used = tuple(dict.fromkeys(origin.get(id(f), f) for f in table.fragments))
+            tables.append(replace(table, fragments=used))
             index += len(run)
         else:
             index += 1
     return tables
+
+
+def _split_by_rows_below(
+    rows: list[list[Line]], size: float, origin: dict[int, Line]
+) -> list[list[Line]]:
+    """Rows whose fragments are split where the next two rows both start a
+    column inside them, at a gap between words: a header whose narrow first
+    column ran into the second (`emp_id first_name` over `1` and `Noa`)."""
+    result = [list(row) for row in rows]
+    for index in range(len(result) - 2):
+        below = result[index + 1 : index + 3]
+        if any(len(row) <= len(result[index]) for row in below):
+            continue
+        starts = [f.bbox.x0 for f in below[0]]
+        agreed = [x for x in starts if any(abs(x - f.bbox.x0) <= 0.5 * size for f in below[1])]
+        split: list[Line] = []
+        for fragment in result[index]:
+            parts = _split_at(fragment, agreed, size)
+            if any(len(part.text.split()) > MAX_CELL_WORDS for part in parts):
+                parts = [fragment]  # a line of prose above the table, not a header
+            if len(parts) > 1:
+                origin.update((id(part), fragment) for part in parts)
+            split += parts
+        result[index] = split
+    return result
+
+
+def _split_at(fragment: Line, starts: Sequence[float], size: float) -> list[Line]:
+    """`fragment` split before the spans that begin at one of `starts`."""
+    inside = [x for x in starts if fragment.bbox.x0 + 0.5 * size < x < fragment.bbox.x1]
+    if not inside:
+        return [fragment]
+    spans = sorted(
+        (part for span in fragment.spans for part in _split_span(span, inside, size)),
+        key=lambda s: s.bbox.x0,
+    )
+    pieces: list[list[Span]] = [[]]
+    for span in spans:
+        begins = any(abs(span.bbox.x0 - x) <= 0.5 * size for x in inside)
+        if begins and pieces[-1] and span.bbox.x0 - pieces[-1][-1].bbox.x1 > 0.15 * size:
+            pieces.append([])
+        pieces[-1].append(span)
+    if len(pieces) == 1:
+        return [fragment]
+    return [join_line(piece) for piece in pieces]
+
+
+def _split_span(span: Span, starts: Sequence[float], size: float) -> list[Span]:
+    """`span` split at the word gap nearest each of `starts` that falls
+    inside it: one text object can hold the words of two columns (a
+    header's `id model`, the end of `model_id` and the start of
+    `model_name`). The position is estimated from the span's width, its
+    glyphs taken as evenly wide, and the cut moved to the nearest space."""
+    text = span.text
+    width = span.bbox.x1 - span.bbox.x0
+    cuts = []
+    for x in starts:
+        if not span.bbox.x0 + 0.5 * size < x < span.bbox.x1 - 0.5 * size or width <= 0:
+            continue
+        estimate = round((x - span.bbox.x0) / width * len(text))
+        spaces = [i for i, char in enumerate(text) if char.isspace() and 0 < i < len(text) - 1]
+        if spaces:
+            cuts.append(min(spaces, key=lambda i: abs(i - estimate)))
+    if not cuts:
+        return [span]
+    parts = []
+    begin = 0
+    for cut in sorted(set(cuts)) + [len(text)]:
+        piece = text[begin:cut]
+        if piece.strip():
+            x0 = span.bbox.x0 + width * begin / len(text)
+            x1 = span.bbox.x0 + width * cut / len(text)
+            parts.append(
+                replace(
+                    span,
+                    id=f"{span.id}:c{begin}",
+                    text=piece.strip(),
+                    bbox=BBox(x0, span.bbox.y0, x1, span.bbox.y1),
+                    pieces=(),
+                )
+            )
+        begin = cut + 1
+    return parts
 
 
 def _run(
@@ -420,6 +527,10 @@ def _run(
     for row in rows[start + 1 :]:
         previous = run[-1]
         gap = min(f.bbox.y0 for f in previous) - max(f.bbox.y1 for f in row)
+        if len(row) == 1 and len(run) >= 2 and _continues(row[0], previous, columns, size):
+            # A cell's text wrapped onto a line of its own: part of the row above.
+            run[-1] = [*previous, row[0]]
+            continue
         if len(row) < 2 or gap > MAX_ROW_GAP * size:
             break
         updated = [column[:] for column in columns]
@@ -442,6 +553,25 @@ def _run(
         columns = updated
         run.append(row)
     return run, columns
+
+
+def _continues(
+    fragment: Line, previous: Sequence[Line], columns: Sequence[Sequence[float]], size: float
+) -> bool:
+    """Whether `fragment`, alone on its line, continues a cell of the row
+    above: right under it, inside one column after the first, starting
+    where that column's text in the row above starts."""
+    gap = min(f.bbox.y0 for f in previous) - fragment.bbox.y1
+    if gap > CONTINUATION_GAP * size:
+        return False
+    hits = [
+        i for i, (x0, x1) in enumerate(columns) if fragment.bbox.x0 < x1 and fragment.bbox.x1 > x0
+    ]
+    if len(hits) != 1 or hits[0] == 0:
+        return False
+    x0, x1 = columns[hits[0]]
+    above = [f for f in previous if f.bbox.x0 < x1 and f.bbox.x1 > x0]
+    return bool(above) and abs(above[0].bbox.x0 - fragment.bbox.x0) <= 0.5 * size
 
 
 def _disjoint(columns: Sequence[Sequence[float]]) -> bool:
