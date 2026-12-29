@@ -372,6 +372,25 @@ def check_spotlight_default(repo: Repo) -> list[str]:
     return problems
 
 
+@check("hidden-requests-default", "the docs state the default hidden_requests as the code sets it")
+def check_hidden_requests_default(repo: Repo) -> list[str]:
+    source = "pdf_probe/detectors/semantic.py"
+    if not (repo.root / source).exists():
+        return []
+    found = re.search(r'hidden_requests: str = "(\w+)"', repo.text(source))
+    if found is None:
+        return [f"{source}: can't find SemanticSettings.hidden_requests' default"]
+    default = found.group(1)
+    problems = []
+    example = repo.text("docs/policy.example.toml")
+    if f'hidden_requests = "{default}"' not in example:
+        problems.append(f'docs/policy.example.toml doesn\'t set hidden_requests = "{default}"')
+    usage = repo.text("docs/wiki/Usage.md")
+    if f"`{default}`, the default" not in usage:
+        problems.append(f"docs/wiki/Usage.md doesn't say hidden_requests' default is `{default}`")
+    return problems
+
+
 # `none` labels benign benchmark entries; findings never carry it.
 _UNREPORTED_TECHNIQUES = {"none"}
 
