@@ -246,6 +246,8 @@ def test_prose_beside_axis_labels_isnt_a_whitespace_table() -> None:
         "layout-stacked-ruled-tables-02",  # headers wider than columns half an em apart
         "layout-stacked-ruled-tables-03",  # names in a monospaced font 1.1 ems from Type
         "layout-stacked-ruled-tables-04",  # monospaced first column of data tables
+        "layout-underscore-lookalikes-01",  # a form's blanks above a table ruled under rows
+        "layout-underscore-lookalikes-06",
     ],
 )
 def test_layout_tables_read_as_tables(tmp_path: Path, doc_id: str) -> None:
@@ -472,3 +474,35 @@ def test_pieces_of_one_line_in_a_cell_read_left_to_right() -> None:
     rules = [_rule(72, y - 0.4, 420, y + 0.4) for y in (700, 686, 646)]
     [table], _ = find_tables(_moved(fragments), rules, 10)
     assert ("Filing", "You Spouse") in table.rows
+
+
+@pytest.mark.unit
+def test_form_blanks_and_a_paragraph_stay_out_of_the_table_between_them() -> None:
+    blanks = [
+        _fragment("Date:", 72, 702),
+        _rule(102, 700.6, 160, 701.4),  # a blank after its label
+        _fragment("Total", 72, 680),
+        _rule(100, 681.6, 380, 682.4),  # a leader to the amount
+        _fragment("4,900", 385, 680),
+        _rule(72, 659.6, 252, 660.4),  # a signature line, its label under it
+        _fragment("Sign", 72, 650),
+    ]
+    rows = [["Structure", "Span"], ["North bridge", "40"], ["Weir", "12"]]
+    table = [
+        _fragment(cell, x, 620 - 18 * r)
+        for r, row in enumerate(rows)
+        for cell, x in zip(row, (72, 222), strict=True)
+    ]
+    rules = [_rule(72, 615.6 - 18 * r, 292, 616.4 - 18 * r) for r in range(3)]
+    closing = [
+        _fragment(
+            "The committee agreed to review weight restrictions on the older crossings", 72, 558
+        ),
+        _fragment("next spring.", 72, 546),
+    ]
+    rules.append(_rule(72, 541.6, 132, 542.4))
+    fragments = [f for f in blanks if isinstance(f, Line)] + table + closing
+    objects = [o for o in blanks if isinstance(o, PageObject)] + rules
+    tables, rest = find_tables(fragments, objects, 10)
+    assert [t.rows for t in tables] == [tuple(tuple(row) for row in rows)]
+    assert {f.text for f in rest} == {f.text for f in fragments} - {c for r in rows for c in r}
