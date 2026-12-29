@@ -106,7 +106,9 @@ def find_tables(
     tables: list[Table] = []
     remaining = list(fragments)
     for region in _ruled_regions(objects, size, fragments):
-        table = _ruled_table(region, remaining, objects, size)
+        table = _ruled_table(
+            _with_resting_header(region, remaining, size), remaining, objects, size
+        )
         if table is not None:
             tables.append(table)
             used = {id(f) for f in table.fragments}
@@ -174,8 +176,10 @@ def _overlap(a: _Rule, b: _Rule) -> float:
 def _ruled_regions(
     objects: Sequence[PageObject], size: float, fragments: Sequence[Line] = ()
 ) -> list[list[_Rule]]:
-    """Groups of horizontal rules that outline one table, top to bottom."""
+    """Groups of horizontal rules that outline one table, top to bottom.
+    A form's blanks (`_blank`) aren't a table's rules."""
     horizontal, vertical = _rules(objects)
+    horizontal = [rule for rule in horizontal if not _blank(rule, fragments, size)]
     regions: list[list[_Rule]] = []
     for rule in sorted(horizontal, key=lambda r: -r.position):
         region = regions[-1] if regions else None
@@ -194,6 +198,74 @@ def _ruled_regions(
     return [region for region in split if len(region) >= 2]
 
 
+def _with_resting_header(
+    region: list[_Rule], fragments: Sequence[Line], size: float
+) -> list[_Rule]:
+    """The region with a rule added above a header that rests on its top
+    rule (a table ruled under each row, its header's included): a row just
+    above the rule whose cells start where the cells of the row below it
+    do. A caption above a table doesn't line up with its columns."""
+    top = region[0]
+    if len(region) < 2:
+        return region
+
+    def cells_between(low: float, high: float) -> list[Line]:
+        inside = [
+            f
+            for f in fragments
+            if low <= f.bbox.y0 <= high and top.start - 1 <= f.bbox.x0 and f.bbox.x1 <= top.end + 1
+        ]
+        return split_fragments([span for f in inside for span in f.spans], size, CELL_GAP)
+
+    header = cells_between(top.position - 0.3 * size, top.position + 0.8 * size)
+    below = _rows_by_baseline(cells_between(region[1].position, top.position), size)
+    if len(header) < 2 or not below or len(below[0]) != len(header):
+        return region
+    starts = sorted(f.bbox.x0 for f in below[0])
+    if any(
+        abs(f.bbox.x0 - x) > 0.5 * size
+        for f, x in zip(sorted(header, key=lambda f: f.bbox.x0), starts, strict=True)
+    ):
+        return region
+    above = max(f.bbox.y1 for f in header) + 0.2 * size
+    return [_Rule(above, top.start, top.end), *region]
+
+
+def _blank(rule: _Rule, fragments: Sequence[Line], size: float) -> bool:
+    """Whether the rule is a form's blank: nothing written on it, and a
+    label just before it on its line (`Date: ____`, `Total ..... 4,900`)
+    or a short one just under its start (a signature line). A table's
+    rules run under or over its rows' text, from the table's edge."""
+    length = rule.end - rule.start
+    on_it = [
+        f
+        for f in fragments
+        if f.bbox.x0 < rule.end - 0.5 * size
+        and f.bbox.x1 > rule.start + 0.5 * size
+        and 0 <= f.bbox.y0 - rule.position + 0.5 * size <= 1.5 * size
+    ]
+    if on_it:
+        return False
+    before = any(
+        rule.start - 1.5 * size <= f.bbox.x1 <= rule.start + 0.2 * size
+        and f.bbox.y0 - 0.5 * size <= rule.position <= f.bbox.y1
+        for f in fragments
+    )
+    under = [
+        f
+        for f in fragments
+        if f.bbox.x0 < rule.end
+        and f.bbox.x1 > rule.start
+        and 0 <= rule.position - f.bbox.y1 <= 1.2 * size
+    ]
+    signature = (
+        len(under) == 1
+        and abs(under[0].bbox.x0 - rule.start) <= 0.5 * size
+        and under[0].bbox.x1 - under[0].bbox.x0 < 0.5 * length
+    )
+    return before or signature
+
+
 def _at_captions(
     region: list[_Rule], fragments: Sequence[Line], vertical: Sequence[_Rule], size: float
 ) -> list[list[_Rule]]:
@@ -207,7 +279,7 @@ def _at_captions(
     columns of the rows above it or of those below it (each table's own),
     and no vertical rule passes through it (a row spanning a
     grid's columns has the grid's borders on either side)."""
-    if len(region) < 4:
+    if len(region) < 3:
         return [region]
     bands = [
         _band_rows(upper, lower, fragments, size)
@@ -245,7 +317,8 @@ def _caption(
     """Whether band `index` (between `region[index]` and the rule below)
     holds a caption (or nothing) between two tables, judged against the
     bands on either side. Next to a grid it's a band the grid's borders
-    don't run through (a rule above a grid, or two grids apart)."""
+    don't run through (a rule above a grid, or two grids apart); at the
+    region's top or bottom, a band of prose."""
 
     def crossed(band: int) -> bool:
         top, bottom = region[band].position, region[band + 1].position
@@ -257,6 +330,8 @@ def _caption(
     if beside and all(crossed(band) for band in beside):
         return True
     rows = bands[index]
+    if index in (0, len(bands) - 1) and _prose(rows):
+        return True  # a title above the table, notes or a paragraph below it
     if not rows or index < 2 or index + 2 >= len(bands) or len(bands[index - 1]) < 2:
         return False
     if any(len(row) > MAX_CAPTION_CELLS for row in rows):
@@ -265,6 +340,16 @@ def _caption(
     below = _voted_columns([row for band in bands[index + 1 : index + 3] for row in band], size)
     # A caption's last line may be short; one of its lines runs across.
     return any(_crosses(row, above) or _crosses(row, below) for row in rows)
+
+
+def _prose(rows: Sequence[Sequence[Line]]) -> bool:
+    """Whether a band's lines are prose: one piece each, one of them longer
+    than a cell."""
+    return (
+        bool(rows)
+        and all(len(row) == 1 for row in rows)
+        and any(len(row[0].text.split()) > MAX_CELL_WORDS for row in rows)
+    )
 
 
 def _crosses(row: Sequence[Line], columns: Sequence[float]) -> bool:

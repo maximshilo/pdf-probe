@@ -938,11 +938,17 @@ def underscore_lookalikes(draft: Draft, rng: random.Random, text: Text) -> None:
         ruled_text(sheet, cells[0], MARGIN, y, size, None)
         ruled_text(sheet, cells[1], MARGIN + 150, y, size, None)
         sheet.rule(MARGIN, y - size * 0.4, MARGIN + 220, y - size * 0.4, 0.4)
+        # Since P009-T019: the form's blanks and the paragraph below stay
+        # out of the table (answer keys only; the drawing is unchanged).
+        for column, cell in enumerate(cells):
+            draft.check("table", cell, row=row, col=column, group="form-beside-table")
     sheet.y -= size * 6
     closing = _paragraphs(rng, text, 1, 1)[0]
     sheet.paragraph(closing, size=size)
     sheet.rule(MARGIN, sheet.y, MARGIN + 60, sheet.y, 0.5)
     draft.check("absent", "_", group="underscore-lookalike")
+    for label in ("Name:", "Date:", "Place:", "Total", "Signature", closing):
+        draft.check("not_table", label, group="form-beside-table")
 
 
 def strikethrough(draft: Draft, rng: random.Random, text: Text) -> None:

@@ -751,6 +751,9 @@ with a vertical rule breaking the header rule. Since 0.10 (P009-T002):
   than their columns with columns as little as half an em apart, and a
   first column in a font as narrow as TeX's typewriter. Groups `stacked`,
   `stacked-wrapped` and `stacked-caption` (captions stay out of tables).
+  Since P009-T019 the look-alikes page also checks that its form's blanks
+  and closing paragraph stay out of the table ruled under each row
+  (`form-beside-table`).
 
 Seventeen recipes, six seeded variants each; two variants per recipe are
 the **test** split, never used for tuning.
