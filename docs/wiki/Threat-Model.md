@@ -50,6 +50,21 @@ recognise it, but it stays in the Markdown.
 
 These hold by design and are tested.
 
+**Wording detection is triage.** pdf-probe's wording rules decide
+whether hidden text is `flagged` or `review`, and whether visible text
+is reported. A dictionary can always be got around by new wording, so
+nothing below depends on it:
+
+- hidden text is removed from the Markdown whatever it says;
+- visible content pdf-probe couldn't read is marked, and the verdict
+  says **incomplete**;
+- agents get the document's text between spotlight tags that say it is
+  data (the default for the CLI, the MCP server and the hook);
+- hidden text that asks an AI reader to do something is flagged whatever
+  it asks (`hidden_requests`, on by default);
+- cheap disguises (leetspeak, spaced-out letters, look-alike letters)
+  are undone before the rules run, so they don't lower a verdict.
+
 - **Fail closed.** A file pdf-probe can't analyse (damaged, encrypted
   without the right password, over a limit, crashed or timed out) is
   `quarantine`: exit code `3`, no Markdown, never `clean`. A step that
@@ -200,9 +215,9 @@ These hold by design and are tested.
   the original file another way. The Claude Code hook covers Claude
   Code's Read tool; elsewhere, give the agent the MCP server or the
   Markdown and keep the PDFs out of its reach.
-- **Spotlighting is a mitigation.** `--spotlight` marks the document's
-  text as data for the model; models may still follow it. The ids make a
-  forged tag recognisable, not ignorable.
+- **Spotlighting is a mitigation.** The spotlight tags (on by default)
+  mark the document's text as data for the model; models may still follow
+  it. The ids make a forged tag recognisable, not ignorable.
 - **Reports quote attacks.** The `.md`, `.html`, `.json` and `.sarif`
   reports, `--json`, `--hidden mark`/`include` and the MCP server's
   research mode contain the hidden text, labelled as the document's.

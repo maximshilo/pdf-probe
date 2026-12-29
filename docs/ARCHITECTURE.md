@@ -75,7 +75,9 @@ pdf_probe/
 │                                #   invisible and broken words undone, with offsets into the original
 ├── rules/                       # Built-in rules: common.toml and one file per language;
 │                                #   framing/<lang>.toml: cues that introduce quoted examples
-├── policy.py                    # Policy (TOML), severity raise, the high rule, allowlists, verdict
+├── policy.py                    # Policy (TOML), severity raise, the high rule, allowlists, verdict;
+│                                #   `hidden_requests` reaches the semantic detector as
+│                                #   SemanticSettings via Policy.settings() (D-057)
 ├── content.py                   # Content Markdown: visible spans only, verdict header, hidden
 │                                #   modes, inert links, spotlighting, page and token limits,
 │                                #   "not read" markers where the unread detector found content
