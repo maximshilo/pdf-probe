@@ -160,6 +160,12 @@ would see it. Places are read with the page's own text switched off, so
 handwriting over a paragraph is read without the paragraph. Human-only
 corpus with Tesseract 5.5: 20/21 places read or marked, 19 of 21 that
 only OCR can read are right (the two misses are confident misreads).
+With Tesseract and `--ocr on` (or `thorough`), pictures on pages that
+have text of their own (a screenshot of a passage in a paper) are read
+too, largest first and with what budget is left; in `auto` they aren't,
+for their cost (a quarter more scan time on the benchmark's documents). Only confident paragraphs of real words are kept,
+so a chart's tick labels and a photo's noise aren't transcribed
+(human-only: 6/6 screenshots read, no chart or photo read).
 A stamp whose standard name contradicts what it shows (`/Approved` on a
 stamp reading REJECTED) is a `low` finding.
 
@@ -170,11 +176,10 @@ on a page, the rest aren't looked at, and that is an analysis gap.
 
 ## Not covered
 
-- Text drawn as images or vector paths is *read* only with `--ocr on` or
-  `--profile thorough` and Tesseract installed, and only on pages with
-  (almost) no text of their own. Elsewhere it is marked as not read (see
-  above), but a picture of text on an ordinary page (a screenshot in a
-  paper) is neither read nor marked.
+- Without Tesseract, text drawn as images or vector paths isn't read: it
+  is marked as not read (see above), except a picture of text on an
+  ordinary page (a screenshot in a paper), which pdf-probe can't tell
+  from a photo, and which is neither read nor marked.
 - Instructions spread across visible text in ways that read innocently to
   a person, and wording in languages without rules, are only caught when
   the text is also hidden.

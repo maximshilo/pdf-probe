@@ -55,6 +55,9 @@ class DetectionContext:
     ocr_places: Mapping[tuple[int, BBox], tuple[OcrParagraph, ...]] = field(default_factory=dict)
     """Places of drawn text, handwriting or annotation drawings OCR read, by
     (page, the unread finding's box): visible text (D-054)."""
+    ocr_pictures: Mapping[tuple[int, BBox], tuple[OcrParagraph, ...]] = field(default_factory=dict)
+    """Pictures of text on ordinary pages OCR read (`on`, `thorough`), by
+    (page, image box): visible text, like the page's own."""
 
     def ruleset(self) -> RuleSet:
         return self.rules if self.rules is not None else RuleSet.builtin()

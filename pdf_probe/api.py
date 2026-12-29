@@ -42,7 +42,7 @@ from pdf_probe.model import (
 from pdf_probe.ocr import MODES as OCR_MODES
 from pdf_probe.ocr import PLACES_BUDGET, READING_BUDGET
 from pdf_probe.ocr import access as ocr_access
-from pdf_probe.ocr_pages import OcrParagraph, read_places
+from pdf_probe.ocr_pages import OcrParagraph, picture_places, read_pictures, read_places
 from pdf_probe.ocr_pages import read as read_image_pages
 from pdf_probe.policy import Policy, decide
 from pdf_probe.render import PageImages, RenderOptions, render_evidence
@@ -428,6 +428,7 @@ def _analyse(
     try:
         image_pages = read_image_pages(document, ocr) if reading else {}
         ocr_places: dict[tuple[int, BBox], tuple[OcrParagraph, ...]] = {}
+        ocr_pictures: dict[tuple[int, BBox], tuple[OcrParagraph, ...]] = {}
         if ocr_mode != "off" and places_ocr.available:
             # After the built-in detectors registered, so their order stands.
             from pdf_probe.detectors import builtin  # noqa: F401
@@ -440,8 +441,12 @@ def _analyse(
             )
             read_pages, ocr_places = read_places(places, places_ocr, annotated_ocr)
             image_pages = {**read_pages, **image_pages}
+            if reading:
+                # Pictures of text on ordinary pages, with what budget is left:
+                # only when asked to read more (`on`, `thorough`), for their cost.
+                ocr_pictures = read_pictures(picture_places(document), places_ocr)
         context = DetectionContext(
-            profile, render, policy.settings(), rules, ocr, image_pages, ocr_places
+            profile, render, policy.settings(), rules, ocr, image_pages, ocr_places, ocr_pictures
         )
         findings, detector_gaps = run_all(document, context)
         gaps = list(load_gaps) + list(render.gaps if render else ()) + detector_gaps
@@ -460,7 +465,7 @@ def _analyse(
                 content_options,
                 sha256=sha256,
                 ocr_pages=image_pages,
-                ocr_places=ocr_places,
+                ocr_places={**ocr_places, **ocr_pictures},
             )
     finally:
         for opened in images:
