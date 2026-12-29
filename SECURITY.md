@@ -11,8 +11,8 @@ fixes.
 
 | Version | Supported |
 |---------|-----------|
-| 0.9.x   | ✅        |
-| < 0.9   | ❌        |
+| 0.10.x  | ✅        |
+| < 0.10  | ❌        |
 
 This covers the PyPI package and, from 0.7.2, the container image
 `ghcr.io/maximshilo/pdf-probe`. Its Debian base (Tesseract and the
