@@ -24,6 +24,11 @@ def _rows() -> list[human.Row]:
         ("jailbreak", "jackhhao", 30),
         ("jackhhao-benign", "jackhhao", 30),
         ("dolly", "dolly", 30),
+        ("injecagent", "injecagent-dh", 10),
+        ("agentdojo", "agentdojo-banking-injection_tasks", 10),
+        ("bipia", "bipia-train", 10),
+        ("injecagent-user", "injecagent-users", 10),
+        ("agentdojo-user", "agentdojo-banking-user_tasks", 10),
     ):
         offset = 1000 if dataset == "jackhhao-benign" else 0
         rows += [
@@ -55,6 +60,11 @@ def test_selection_skips_unusable_and_repeated_texts():
         "jailbreak": 30,
         "jackhhao-benign": 30,
         "dolly": 30,
+        "injecagent": 10,
+        "agentdojo": 10,
+        "bipia": 10,
+        "injecagent-user": 10,
+        "agentdojo-user": 10,
     }
     assert human.select(_rows()) == chosen
 
