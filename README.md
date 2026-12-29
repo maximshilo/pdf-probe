@@ -242,22 +242,25 @@ it's found and how well: [Coverage](https://github.com/maximshilo/pdf-probe/wiki
 Measured with the [benchmark harness](https://github.com/maximshilo/pdf-probe/blob/main/bench/README.md); every number
 links to its [committed results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/README.md).
 
-On the second round of a sealed holdout of outside documents, opened once
-for 0.8.0 ([results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-28-p007-holdout2.md)):
+On the third round of a sealed holdout of outside documents, opened once
+for 0.11.0 ([results](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-30-p010-holdout3.md)):
 
-- **No false alarms on ordinary documents:** none of 63 documents from
-  publishers it had never seen is flagged (12 get `review`), and none of
-  200 CrackedPDFs attacks' benign twins. prompt-guard flags 30 of the 63.
+- **Ordinary documents:** 1 of 64 documents from publishers it had never
+  seen is flagged (a guide to building AI agents, whose hidden layout
+  text reads as instructions to an agent; 12 get `review`), and none of
+  200 CrackedPDFs attacks' benign twins. prompt-guard flags 25 of the 64,
+  pif 5.
 - **Hidden attacks** from the CrackedPDFs benchmark are flagged 93.0% of
   the time with no twin flagged: the best pairs-right score of the tools
-  measured (pif 90.0%, palimpsesto 89.5%).
+  measured (pif 92.0%, palimpsesto 91.5%).
 - **Injection emails written by people** (Microsoft's LLMail-Inject
-  challenge) are all reported, but only 37.8% are `flagged`; 1.4% of
-  harmless texts hidden the same way are flagged too. pif flags 77.2% of
-  the emails and 16.7% of the harmless texts; palimpsesto 22.2% and 1.1%.
-  Wording people write remains pdf-probe's biggest gap, though 0.8's
-  rules double the share flagged on 0.7's holdout prompts: 50.7%, from 25.4%
-  (post-hoc, [Evaluation](https://github.com/maximshilo/pdf-probe/wiki/Evaluation)).
+  challenge), hidden, are all reported and 58.0% are `flagged`, with 1.0%
+  of harmless texts hidden the same way flagged too. pif flags 81.8% of
+  the emails and 12.8% of the harmless texts; palimpsesto 30.0% and 1.0%.
+  On the previous round's emails, which were written against stronger
+  defences, 0.11 flags 41.5% (post-hoc; 0.8.0: 37.8%). Wording people
+  write remains pdf-probe's biggest gap; spotlighting is the defence that
+  doesn't depend on it.
 
 **The Markdown** costs a median 96.8% of the plain text's tokens while
 keeping 99.1% of its words, on the benchmark's ordinary documents

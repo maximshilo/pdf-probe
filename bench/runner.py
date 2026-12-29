@@ -262,6 +262,7 @@ def adapters_by_name(
     *,
     pdf_probe_profile: str = "standard",
     pdf_probe_ocr: str = "auto",
+    pdf_probe_policy: Path | None = None,
 ) -> list[Adapter]:
     from bench.adapters.pdf_probe import PdfProbe
 
@@ -271,7 +272,7 @@ def adapters_by_name(
         raise ValueError(f"unknown tool(s): {', '.join(sorted(unknown))}")
     return [
         (
-            PdfProbe(profile=pdf_probe_profile, ocr=pdf_probe_ocr)
+            PdfProbe(profile=pdf_probe_profile, ocr=pdf_probe_ocr, policy=pdf_probe_policy)
             if name == PdfProbe.name
             else ADAPTERS[name]()
         )
