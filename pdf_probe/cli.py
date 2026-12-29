@@ -250,11 +250,11 @@ def build_parser() -> argparse.ArgumentParser:
     scan_parser.add_argument(
         "--spotlight",
         choices=SPOTLIGHT_MODES,
-        default="off",
+        default="delimit",
         help=(
-            "mark the document's text as untrusted data: delimit puts it between "
-            "<untrusted-content> tags with an id only this file gets; datamark also replaces "
-            "its spaces with ˆ (costs tokens)"
+            "how the document's text is marked as untrusted data for the model: delimit "
+            "(default) puts it between <untrusted-content> tags with an id only this file "
+            "gets; datamark also replaces its spaces with ˆ (costs tokens); off adds nothing"
         ),
     )
     scan_parser.add_argument(
@@ -408,6 +408,20 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"give up on a file after this long (default: {Limits().timeout:g})",
     )
     mcp_parser.add_argument(
+        "--spotlight",
+        choices=SPOTLIGHT_MODES,
+        default="delimit",
+        help=(
+            "how the text agents get is marked as data: delimit (default) puts it between "
+            "tags with the file's id, datamark also marks every space, off adds nothing"
+        ),
+    )
+    mcp_parser.add_argument(
+        "--policy",
+        metavar="FILE",
+        help="a policy file (TOML), as for scan: thresholds, allowlists, hidden_requests",
+    )
+    mcp_parser.add_argument(
         "--dangerously-expose-hidden",
         action="store_true",
         help=(
@@ -446,6 +460,20 @@ def build_parser() -> argparse.ArgumentParser:
         "--deny-on",
         choices=("review", "flagged"),
         help="deny the read at or above this verdict instead of handing over the Markdown",
+    )
+    hook_parser.add_argument(
+        "--spotlight",
+        choices=SPOTLIGHT_MODES,
+        default="delimit",
+        help=(
+            "how the text agents get is marked as data: delimit (default) puts it between "
+            "tags with the file's id, datamark also marks every space, off adds nothing"
+        ),
+    )
+    hook_parser.add_argument(
+        "--policy",
+        metavar="FILE",
+        help="a policy file (TOML), as for scan: thresholds, allowlists, hidden_requests",
     )
     hook_parser.add_argument(
         "--timeout",
@@ -849,6 +877,8 @@ def _mcp(args: argparse.Namespace) -> int:
         timeout=args.timeout,
         max_tokens=args.max_tokens,
         dangerously_expose_hidden=args.dangerously_expose_hidden,
+        policy=_operator_policy(args),
+        spotlight=args.spotlight,
     )
     if config.dangerously_expose_hidden:
         _say(
@@ -858,6 +888,18 @@ def _mcp(args: argparse.Namespace) -> int:
         )
     mcp_server.serve(config)
     return EXIT_OK
+
+
+def _operator_policy(args: argparse.Namespace) -> Policy | None:
+    """The policy file the operator named for an agent integration, if any.
+    Only the person who starts the server or installs the hook chooses it: no
+    tool argument or hook payload can (D-046, D-057)."""
+    if not args.policy:
+        return None
+    try:
+        return Policy.load(Path(args.policy))
+    except PolicyError as exc:
+        raise UsageError(str(exc)) from exc
 
 
 # --------------------------------------------------------------- doctor
@@ -881,11 +923,14 @@ def _hook(args: argparse.Namespace) -> int:
     """Hook output is parsed by the agent: stdout carries only its JSON."""
     from pdf_probe.hooks import run_claude_code
 
+    policy = _operator_policy(args)
     try:
         code, out, err = run_claude_code(
             sys.stdin.read(),
             deny_on=Tier(args.deny_on) if args.deny_on else None,
             timeout=args.timeout,
+            policy=policy,
+            spotlight=args.spotlight,
         )
     except Exception as exc:  # exit 2 blocks the tool call: fail closed
         code, out, err = 2, "", f"pdf-probe hook failed ({type(exc).__name__}: {exc}); blocking"

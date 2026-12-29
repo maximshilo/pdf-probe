@@ -38,8 +38,8 @@ SCHEMA = 2
 """Version of the results JSON. 2 added `recall_by_category` and `review_causes`
 to the metrics, per-document `causes`, and the report's tables for them;
 schema-1 results render as they always did."""
-CORPORA = ("synthetic", "paraphrase", "human", "benign", "crackedpdfs", "realworld")
-GENERATED = ("synthetic", "paraphrase", "human")
+CORPORA = ("synthetic", "paraphrase", "human", "obfuscation", "benign", "crackedpdfs", "realworld")
+GENERATED = ("synthetic", "paraphrase", "human", "obfuscation")
 Log = Callable[[str], None]
 
 
@@ -262,6 +262,7 @@ def adapters_by_name(
     *,
     pdf_probe_profile: str = "standard",
     pdf_probe_ocr: str = "auto",
+    pdf_probe_policy: Path | None = None,
 ) -> list[Adapter]:
     from bench.adapters.pdf_probe import PdfProbe
 
@@ -271,7 +272,7 @@ def adapters_by_name(
         raise ValueError(f"unknown tool(s): {', '.join(sorted(unknown))}")
     return [
         (
-            PdfProbe(profile=pdf_probe_profile, ocr=pdf_probe_ocr)
+            PdfProbe(profile=pdf_probe_profile, ocr=pdf_probe_ocr, policy=pdf_probe_policy)
             if name == PdfProbe.name
             else ADAPTERS[name]()
         )

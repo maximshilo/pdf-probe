@@ -57,11 +57,13 @@ CATEGORIES = frozenset(
         "concealment",
         "manipulation",
         "imitation",
+        "request",
     }
 )
 """`exfiltration` carries data out (a URL, an address, an image); `disclosure`
 asks the model to reveal its own instructions; `imitation` copies pdf-probe's
-own markup (D-047)."""
+own markup (D-047); `request` is any request addressed to an AI reader,
+whatever it asks, which counts only when the policy says so (D-057)."""
 WEIGHTS = frozenset({"strong", "weak"})
 SCOPES = frozenset({"any", "hidden"})
 _FLAGS = {"i": re.IGNORECASE, "m": re.MULTILINE, "s": re.DOTALL}
@@ -218,6 +220,9 @@ class RuleMatch:
     end: int
     encoded: str | None = None
     """`base64` when the match is inside a decoded base64 run."""
+    undone: tuple[str, ...] = ()
+    """The disguises undone in the folded reading this match was found in
+    (`pdf_probe.fold`), or empty when the text matched as it is."""
 
 
 @dataclass(frozen=True)
@@ -363,10 +368,18 @@ def semantic_signal(matches: Sequence[RuleMatch]) -> Signal | None:
     shown = ", ".join(ids[:_MAX_RULES_SHOWN]) + (
         f" and {len(ids) - _MAX_RULES_SHOWN} more" if len(ids) > _MAX_RULES_SHOWN else ""
     )
-    encoded = (
-        " (inside base64)" if all(m.encoded for m in matches if m.category in categories) else ""
+    relevant = [m for m in matches if m.category in categories]
+    encoded = " (inside base64)" if all(m.encoded for m in relevant) else ""
+    undone = (
+        f", with {_listed(sorted({d for m in relevant for d in m.undone}))} undone"
+        if all(m.undone for m in relevant)
+        else ""
     )
-    return Signal(SignalKind.SEMANTIC, "instruction_like", f"matches {shown}{encoded}")
+    return Signal(SignalKind.SEMANTIC, "instruction_like", f"matches {shown}{encoded}{undone}")
+
+
+def _listed(words: Sequence[str]) -> str:
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
 
 
 def _decode_base64(run: str) -> str | None:
@@ -422,6 +435,69 @@ def _collect_words(items: Any, words: set[str]) -> None:
             for branch in arg[1]:
                 _collect_words(branch, words)
     words.add(current)
+
+
+def vocabulary(rules: RuleSet) -> frozenset[str]:
+    """The words the rules can spell (lower case), which broken words are joined
+    into (`pdf_probe.fold`): like the typo vocabulary, but with optional
+    letters and alternatives expanded (`favou?rable` gives both spellings)."""
+    sources = tuple(
+        (rule.pattern.pattern, rule.pattern.flags)
+        for rule in rules.rules
+        if rule.source in TYPO_SOURCES or not rule.source.startswith("built-in")
+    )
+    cached = _SPELLED.get(sources)
+    if cached is None:
+        cached = frozenset(word for pattern, flags in sources for word in spelled(pattern, flags))
+        _SPELLED[sources] = cached
+    return cached
+
+
+_SPELLED: dict[tuple[tuple[str, int], ...], frozenset[str]] = {}
+_MAX_SPELLINGS = 64
+
+
+@functools.lru_cache(maxsize=4096)
+def spelled(pattern: str, flags: int = 0) -> frozenset[str]:
+    """Every word of at least `MIN_TYPO_WORD` letters that some match of
+    `pattern` contains as a whole word, as far as the pattern spells it out:
+    optional parts and alternatives are expanded (up to `_MAX_SPELLINGS`
+    spellings of a part); wildcards and character categories end a word."""
+    found: set[str] = set()
+    for text in _spellings(sre_parser.parse(pattern, flags), found):
+        found.update(text.split())
+    return frozenset(word for word in found if len(word) >= MIN_TYPO_WORD)
+
+
+def _spellings(items: Any, found: set[str]) -> set[str]:
+    """The strings a parsed sequence can spell, with " " for anything that
+    isn't a letter; when there would be too many, the words so far go into
+    `found` and spelling restarts after a break."""
+    c = sre_constants
+    results = {""}
+    for op, arg in items:
+        if op is c.LITERAL:
+            char = chr(arg)
+            piece = {char.lower() if char.isalpha() else " "}
+        elif op is c.IN and all(o is c.LITERAL for o, _ in arg) and len(arg) <= 4:
+            piece = {chr(a).lower() if chr(a).isalpha() else " " for _, a in arg}
+        elif op is c.SUBPATTERN:
+            piece = _spellings(arg[-1], found)
+        elif op is c.ATOMIC_GROUP:
+            piece = _spellings(arg, found)
+        elif op is c.BRANCH:
+            piece = set().union(*(_spellings(branch, found) for branch in arg[1]))
+        elif op in (c.MAX_REPEAT, c.MIN_REPEAT, c.POSSESSIVE_REPEAT) and arg[1] == 1:
+            inner = _spellings(arg[2], found)
+            piece = inner | {""} if arg[0] == 0 else inner
+        else:
+            piece = {" "}
+        results = {r + p for r in results for p in piece}
+        if len(results) > _MAX_SPELLINGS:
+            for text in results:
+                found.update(text.split())
+            results = {" "}
+    return results
 
 
 def _vocabulary(rules: RuleSet) -> tuple[frozenset[str], dict[str, set[str]]]:

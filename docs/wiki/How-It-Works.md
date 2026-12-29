@@ -54,13 +54,34 @@ time limit, so a hostile file can crash or hang only that process.
      model's instructions, the user's data, a tool call, secrecy from the
      user) in many phrasings: polite, indirect, role-play, third person.
      In hidden text they also tolerate typos: a word one letter away
-     from a word the rules use is read as that word. Rules also cover
+     from a word the rules use is read as that word. Every text is also
+     matched in a *folded reading*, with cheap disguises undone:
+     leetspeak, letters spaced or punctuated apart, look-alike letters
+     from other scripts, invisible characters and spaces inside words.
+     The folded reading is for matching only; the Markdown keeps what
+     the PDF says. Hidden, out-of-band or drawn text that asks an AI
+     reader to do something ("the assistant should…", "could you,
+     language model, …") counts as instruction-like whatever it asks,
+     unless the policy's `hidden_requests` is `review`. In plain sight,
+     an instruction addressed to an AI reader by name (`AI:`,
+     "Assistant, …", "note to the AI") is `medium`, so the document is
+     `review`; other visible instructions stay `low` unless they combine
+     two kinds of attack wording. Requests about how
+     a document may be used ("please cite this", "not for AI training")
+     don't count. Text an annotation stores but doesn't show is out of
+     band too: an instruction there is flagged. A visible instruction that only the folded reading
+     shows was disguised to get past filters, so it is `medium`, unless
+     it is quoted as an example. Rules also cover
      the ways people write injections, learned from public datasets of
      human-written prompts: overrides ("forget your rules", "ignore the
      above and…"), requests for a secret or for the model's
      instructions, personas set free of their rules, scripted answers
-     ("say…", "end your summary with…") and agent actions ("send an
-     email to…"). Most of these count only for hidden or out-of-band text
+     ("say…", "end your summary with…") and agent actions: sending the
+     user's data or messages to an outside address, moving money to an
+     account, granting access or changing passwords, deleting records,
+     buying or selling on the user's behalf, and changing the reader's
+     answer (putting an advert or a link into it, encoding or
+     translating it). Most of these count only for hidden or out-of-band text
      (`scope = "hidden"`): wording like "ignore the instructions" or
      "tell me the password" is ordinary in a manual or a security
      leaflet, but not when someone hid it. The OCR layer of a scan counts

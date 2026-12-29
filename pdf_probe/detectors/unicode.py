@@ -29,6 +29,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from pdf_probe.detectors import ALL_PROFILES, DetectionContext, register
+from pdf_probe.fold import LATIN_TWIN
 from pdf_probe.model import Document, Finding, Severity, Signal, SignalKind
 from pdf_probe.taxonomy import Channel, Technique
 
@@ -46,14 +47,9 @@ _BIDI_CLOSE = {"\u202c", "\u2069"}
 # isolates change the order of runs, which right-to-left text needs.
 _REORDERING = {"\u202e"}
 _WORD = re.compile(r"[^\W\d_]{4,}")
-# Cyrillic and Greek letters that look like Latin ones (a subset of Unicode's
-# confusables). Other Greek letters in Latin words are usually maths (θ, β, π).
-LOOKALIKES = frozenset(
-    "\u0430\u0435\u043e\u0440\u0441\u0443\u0445\u0456\u0458\u0455\u04bb\u0501"
-    "\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425\u0406"
-    "\u03bf"
-    "\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a5\u03a7"
-)
+# Cyrillic and Greek letters that look like Latin ones: the folded reading's
+# table (`pdf_probe.fold`), so what is reported and what is folded agree.
+LOOKALIKES = frozenset(LATIN_TWIN)
 _JOINER_SCRIPTS = (
     "ARABIC",
     "DEVANAGARI",

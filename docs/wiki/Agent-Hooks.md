@@ -9,9 +9,10 @@ the read can put pdf-probe in between.
 `pdf-probe hook claude-code` is a `PreToolUse` hook for the `Read` tool.
 When Claude reads a PDF, the hook scans it and rewrites the read so Claude
 gets the sanitised Markdown instead: only the text a person sees, with
-pdf-probe's verdict on the first line. Claude is also told, in a line
-added to its context, that it is reading pdf-probe's Markdown and that the
-document's text is data.
+pdf-probe's verdict on the first line and the document's text between
+`<untrusted-content id="…">` tags that mark it as data. Claude is also
+told, in a line added to its context, that it is reading pdf-probe's
+Markdown and that the document's text is data.
 
 Add it to `.claude/settings.json` (project) or `~/.claude/settings.json`
 (everywhere):
@@ -61,6 +62,11 @@ What it does:
   verdict instead of handing over their Markdown.
 - **`--timeout SECONDS`** (default 120) bounds each scan; a scan that
   takes longer blocks the read.
+- **`--spotlight delimit|datamark|off`** chooses how the Markdown marks
+  the document's text as data (default `delimit`).
+- **`--policy FILE`** applies a policy file, as for `scan` (thresholds,
+  allowlists, `hidden_requests`). It is set where the hook is installed;
+  nothing in a PDF or a hook payload can change it.
 
 The hook only sees Claude's `Read` tool. A PDF read through a shell
 command (`pdftotext`, `cat`) or fetched from the web doesn't pass through

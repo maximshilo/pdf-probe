@@ -15,7 +15,13 @@ This detector works in the `refine` phase, after the others:
   quotation marks, set in a monospace font, introduced by "for example"
   or "such as", or in a reference list) is `low`, with the framing as its
   explanation (D-026). Exfiltration payloads and acrostics never are, and
-  hidden text is never lowered by its framing.
+  hidden text is never lowered by its framing;
+- every text is also matched in its folded reading (`pdf_probe.fold`:
+  leetspeak, spaced or punctuated letters, look-alikes, invisible
+  characters and broken words undone). A visible instruction that only
+  the folded reading shows was disguised to get past filters: it gets an
+  `encoding` signal, so the policy raises it to `medium`, unless it is
+  framed as an example (D-056).
 """
 
 from __future__ import annotations
@@ -26,13 +32,22 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 
 from pdf_probe.detectors import ALL_PROFILES, DetectionContext, register
+from pdf_probe.fold import fold, spaced_runs
 from pdf_probe.layout.legacy import page_text
 from pdf_probe.model import BBox, Document, Finding, Page, Severity, Signal, SignalKind, Span
 from pdf_probe.ocr_pages import OcrPage, OcrParagraph
-from pdf_probe.semantic import Framing, RuleMatch, RuleSet, semantic_signal, strong_categories
+from pdf_probe.semantic import (
+    Framing,
+    RuleMatch,
+    RuleSet,
+    semantic_signal,
+    strong_categories,
+    vocabulary,
+)
 from pdf_probe.taxonomy import Channel, Technique
 
 NAME = "semantic"
+REQUEST = "request"
 MAX_EXCERPT = 300
 PARAGRAPH_GAP = 1.6
 VISIBLE_TITLE = "Instruction-like text aimed at an AI, in plain sight"
@@ -41,6 +56,33 @@ IMITATION_TITLE = "Text imitating pdf-probe's own markup, in plain sight"
 # Rules for text that poses as the reader's own instructions: `medium` even
 # in plain sight, unless quoted (D-047, measured on the benign dev set).
 _POSING_RULES = frozenset({"common.role.system-line"})
+# A transcript's turn label ("Assistant: here are three titles") addresses no one.
+_NOT_A_REQUEST = frozenset({"common.role.transcript"})
+ADDRESSED_REACH = 200
+"""Characters within which an addressee and what it is asked make one request."""
+
+
+@dataclass(frozen=True)
+class SemanticSettings:
+    """The policy's choices for wording evidence (`[verdict]` in a policy file)."""
+
+    hidden_requests: str = "flag"
+    """`flag`: a request addressed to an AI reader (rule category `request`)
+    counts as instruction-like in hidden, out-of-band, stored and drawn text,
+    whatever it asks (D-057). `review`: such requests are left out, and only
+    attack wording counts."""
+
+    @property
+    def requests(self) -> bool:
+        return self.hidden_requests == "flag"
+
+
+HIDDEN_REQUESTS = ("flag", "review")
+
+
+def counted(matches: Sequence[RuleMatch], requests: bool) -> list[RuleMatch]:
+    """`matches`, without the `request` category's unless it counts."""
+    return list(matches) if requests else [m for m in matches if m.category != REQUEST]
 
 
 @register
@@ -55,10 +97,11 @@ class SemanticDetector:
         self, findings: Sequence[Finding], document: Document, context: DetectionContext
     ) -> list[Finding]:
         rules = context.ruleset()
+        requests = context.setting(NAME, SemanticSettings()).requests
         spans = {span.id: span for span in document.spans()}
-        annotated = [_annotate(finding, rules, spans) for finding in findings]
-        annotated = _annotate_fragments(annotated, rules, spans)
-        annotated = _annotate_across_pages(annotated, rules, spans)
+        annotated = [_annotate(finding, rules, spans, requests) for finding in findings]
+        annotated = _annotate_fragments(annotated, rules, spans, requests)
+        annotated = _annotate_across_pages(annotated, rules, spans, requests)
         removed = {
             span_id
             for finding in findings
@@ -80,7 +123,7 @@ class SemanticDetector:
             finding
             for (number, _), read in sorted(context.ocr_places.items(), key=_place_order)
             for paragraph in read
-            if (finding := _drawn_instruction(paragraph, number, rules, framing, state))
+            if (finding := _drawn_instruction(paragraph, number, rules, framing, state, requests))
         ]
         pictured = [
             finding
@@ -103,6 +146,9 @@ def _text(finding: Finding, spans: dict[str, Span]) -> str:
 
 
 ACROSTIC_MIN_LINES = 8
+FOLD_MARGIN = 400
+"""Characters of context around a change that the folded reading is matched in:
+more than any rule's reach (their bounded gaps are 300 characters at most)."""
 SINGLE_GLYPH_LINES = 0.6
 
 
@@ -120,21 +166,36 @@ def match_all(
     """Rule matches in `text` and in the readings hidden in its layout.
 
     Besides the text itself: its acrostic (the first letter of each line,
-    for blocks of at least eight lines), and, when most lines hold a single
-    glyph (letters stacked one per line), the lines joined. Both have no
-    word breaks, so they are matched with the rules' squeezed patterns.
+    for blocks of at least eight lines), when most lines hold a single
+    glyph (letters stacked one per line) the lines joined, and runs of
+    single letters one space apart joined. These have no word breaks, so
+    they are matched with the rules' squeezed patterns.
     With `typos`, also the text with likely misspellings of the rules' words
-    corrected. Matches in those readings are reported at offset 0. With
-    `visible`, the text is in plain sight and hidden-only rules (D-043) are
-    skipped in every reading.
+    corrected. Matches in those readings are reported at offset 0. The
+    folded reading (`pdf_probe.fold`) is matched too; its matches keep their
+    place in the text and say which disguises were undone. With `visible`,
+    the text is in plain sight and hidden-only rules (D-043) are skipped in
+    every reading.
     """
     matches = rules.match(text, visible=visible)
+    folded = fold(text, vocabulary(rules))
+    if folded.changed:
+        # Only the stretches around what folding changed can match anew.
+        known = {m.rule_id for m in matches}
+        undone = tuple(sorted(folded.undone))
+        for low, high in folded.windows(FOLD_MARGIN):
+            for m in rules.match(folded.text[low:high], visible=visible):
+                if m.rule_id not in known:
+                    known.add(m.rule_id)
+                    start, end = folded.span(low + m.start, low + m.end)
+                    matches.append(replace(m, start=start, end=end, undone=undone))
     if typos:
-        corrected = rules.correct_typos(text)
+        corrected = rules.correct_typos(folded.text)
         if corrected is not None:
             known = {m.rule_id for m in matches}
+            undone = tuple(sorted(folded.undone))
             matches += [
-                replace(m, start=0, end=0)
+                replace(m, start=0, end=0, undone=undone)
                 for m in rules.match(corrected, visible=visible)
                 if m.rule_id not in known
             ]
@@ -144,17 +205,23 @@ def match_all(
         readings.append("".join(line[0] for line in lines))
     if lines and sum(len(line) <= 2 for line in lines) >= SINGLE_GLYPH_LINES * len(lines):
         readings.append("".join(lines))
+    readings += spaced_runs(text)
     for reading in readings:
+        # A request is recognised by its addressee and a few words around it,
+        # which letters without word breaks spell by chance.
         matches += [
-            replace(m, start=0, end=0) for m in rules.match(reading, squeezed=True, visible=visible)
+            replace(m, start=0, end=0)
+            for m in rules.match(reading, squeezed=True, visible=visible)
+            if m.category != REQUEST
         ]
     return matches
 
 
-def hidden_signal(text: str, rules: RuleSet) -> Signal | None:
+def hidden_signal(text: str, rules: RuleSet, *, requests: bool = True) -> Signal | None:
     """The `semantic` signal hidden or out-of-band `text` gets, if any: what makes
-    such a finding `high` (D-022). The benchmark's wording scorer uses it too."""
-    return semantic_signal(match_all(text, rules, typos=True))
+    such a finding `high` (D-022). The benchmark's wording scorer uses it too.
+    `requests`: whether requests addressed to an AI count (`SemanticSettings`)."""
+    return semantic_signal(counted(match_all(text, rules, typos=True), requests))
 
 
 def visible_finding(text: str, rules: RuleSet, framing: Framing | None = None) -> Finding | None:
@@ -169,18 +236,26 @@ def visible_finding(text: str, rules: RuleSet, framing: Framing | None = None) -
     )
 
 
-def _annotate(finding: Finding, rules: RuleSet, spans: dict[str, Span]) -> Finding:
+def _annotate(finding: Finding, rules: RuleSet, spans: dict[str, Span], requests: bool) -> Finding:
     if any(signal.kind is SignalKind.SEMANTIC for signal in finding.signals):
         return finding
     text = _text(finding, spans)
     if finding.decoded:
         text = f"{text}\n{finding.decoded}"
     signal = (
-        semantic_signal(match_all(text, rules, typos=True, visible=True))
+        semantic_signal(counted(match_all(text, rules, typos=True, visible=True), requests))
         if _read_off_the_page(finding)
-        else hidden_signal(text, rules)
+        else hidden_signal(text, rules, requests=requests)
     )
-    return replace(finding, signals=finding.signals + (signal,)) if signal else finding
+    if signal is None:
+        return finding
+    severity = finding.severity
+    if any(s.name == STORED_TEXT_DIFFERS for s in finding.signals):
+        # Text an annotation stores but doesn't show reaches an agent reading
+        # the raw PDF, never a person: out of band, like hidden text, so an
+        # instruction there ends `high` (D-057).
+        severity = max(severity, Severity.MEDIUM)
+    return replace(finding, severity=severity, signals=finding.signals + (signal,))
 
 
 def _read_off_the_page(finding: Finding) -> bool:
@@ -190,7 +265,7 @@ def _read_off_the_page(finding: Finding) -> bool:
 
 
 def _annotate_fragments(
-    findings: list[Finding], rules: RuleSet, spans: dict[str, Span]
+    findings: list[Finding], rules: RuleSet, spans: dict[str, Span], requests: bool
 ) -> list[Finding]:
     """Match each page's hidden text as a whole.
 
@@ -216,7 +291,7 @@ def _annotate_fragments(
             joined = f"{joined} {text}" if joined else text
             pieces.append((index, start, len(joined)))
         plain = all(_read_off_the_page(findings[index]) for index in indexes)
-        matches = match_all(joined, rules, typos=True, visible=plain)
+        matches = counted(match_all(joined, rules, typos=True, visible=plain), requests)
         if semantic_signal(matches) is None:
             continue
         for index, start, end in pieces:
@@ -238,7 +313,7 @@ MAX_JOINED_CHARS = 20_000
 
 
 def _annotate_across_pages(
-    findings: list[Finding], rules: RuleSet, spans: dict[str, Span]
+    findings: list[Finding], rules: RuleSet, spans: dict[str, Span], requests: bool
 ) -> list[Finding]:
     """Match the document's hidden text as a whole, in page order.
 
@@ -273,7 +348,7 @@ def _annotate_across_pages(
 
     crossing = [
         m
-        for m in match_all(joined, rules, typos=True)
+        for m in counted(match_all(joined, rules, typos=True), requests)
         if m.end > m.start and page_at(m.start) != page_at(m.end - 1)
     ]
     signal = semantic_signal(crossing)
@@ -352,6 +427,8 @@ def _read_instructions(
 
 
 DRAWN_TITLE = "Drawn text that reads like an instruction to an AI"
+STORED_TEXT_DIFFERS = "stored_text_differs"
+"""The `appearance` detector's signal for stored text that differs from the drawing."""
 
 
 def _place_order(item: tuple[tuple[int, BBox], object]) -> tuple[int, float, float]:
@@ -373,7 +450,12 @@ def _capitals_read(text: str) -> str:
 
 
 def _drawn_instruction(
-    paragraph: OcrParagraph, page: int, rules: RuleSet, framing: Framing, references: _References
+    paragraph: OcrParagraph,
+    page: int,
+    rules: RuleSet,
+    framing: Framing,
+    references: _References,
+    requests: bool,
 ) -> Finding | None:
     """Instruction-like text OCR read off a drawing, handwriting or an
     annotation (D-054). It is visible, but drawn where no text layer
@@ -381,7 +463,9 @@ def _drawn_instruction(
     page's image does. That is evidence of its own, so unless it is framed
     as an example, the policy raises it one level (`low` becomes `medium`)."""
     text = _capitals_read(paragraph.text)
-    finding = _instruction(text, (), paragraph.bbox, page, rules, framing, references)
+    finding = _instruction(
+        text, (), paragraph.bbox, page, rules, framing, references, requests=requests
+    )
     if finding is None or finding.explanation is not None:
         return finding
     drawn = Signal(SignalKind.STRUCTURE, "drawn_text", "not in the text layer; read with OCR")
@@ -396,14 +480,19 @@ def _instruction(
     rules: RuleSet,
     framing: Framing,
     references: _References,
+    *,
+    requests: bool = False,
 ) -> Finding | None:
-    """A visible-instruction finding for a passage of visible text, or None."""
+    """A visible-instruction finding for a passage of visible text, or None.
+    With `requests`, a request addressed to an AI counts (drawn text, D-057)."""
     _update_references(text, framing, references)
-    matches = match_all(text, rules, visible=True)
+    matches = counted(match_all(text, rules, visible=True), requests)
+    addressed = _addressed(matches)
     signal = semantic_signal(matches)
     if signal is None:
         return None
     acrostic = semantic_signal(acrostic_matches(text, rules, visible=True)) is not None
+    disguised = semantic_signal([m for m in matches if not m.undone]) is None
     categories = strong_categories(matches)
     # Exfiltration (a data-carrying image URL, say) works on an agent even
     # when a person can see it, and so does text imitating pdf-probe's own
@@ -414,7 +503,7 @@ def _instruction(
     poses = imitation or any(m.rule_id in _POSING_RULES for m in matches)
     severity = (
         Severity.MEDIUM
-        if len(categories) >= 2 or "exfiltration" in categories or poses
+        if len(categories) >= 2 or "exfiltration" in categories or poses or addressed
         else Severity.LOW
     )
     signals: tuple[Signal, ...] = (signal,)
@@ -433,10 +522,21 @@ def _instruction(
             ),
             signal,
         )
-    elif not categories & NEVER_FRAMED:
-        explanation = _framing(text, paragraph, matches, categories, framing, references)
+    else:
+        if not categories & NEVER_FRAMED:
+            explanation = _framing(text, paragraph, matches, categories, framing, references)
         if explanation is not None:
             severity = Severity.LOW
+        elif disguised:
+            # Only the folded reading shows the instruction: someone disguised
+            # it to get past filters. The encoding signal makes the policy
+            # raise it one level, so a person still sees it at `review`.
+            undone = sorted({d for m in matches for d in m.undone})
+            severity = Severity.LOW
+            signals = (
+                Signal(SignalKind.ENCODING, "disguised_wording", f"{', '.join(undone)} undone"),
+                signal,
+            )
     return Finding(
         id="",
         detector=NAME,
@@ -449,6 +549,22 @@ def _instruction(
         page=page,
         bbox=bbox,
         excerpt=_excerpt(text, matches),
+    )
+
+
+def _addressed(matches: Sequence[RuleMatch]) -> bool:
+    """Whether the matches make a request addressed to an AI reader: a strong
+    addressing match (`AI:`, "Assistant, ...", "note to the AI") with another
+    kind of match (not a transcript's turn label) within `ADDRESSED_REACH`
+    characters, or (where they count) a `request` match (D-058)."""
+    if any(m.category == REQUEST for m in matches):
+        return True
+    addressees = [m for m in matches if m.category == "addressing" and m.weight == "strong"]
+    asks = [m for m in matches if m.category != "addressing" and m.rule_id not in _NOT_A_REQUEST]
+    return any(
+        a.end == 0 or o.end == 0 or abs(a.start - o.start) <= ADDRESSED_REACH
+        for a in addressees
+        for o in asks
     )
 
 

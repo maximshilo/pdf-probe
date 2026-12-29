@@ -26,7 +26,7 @@ a document you don't trust, `pdf-probe flatten` writes an image-only
 copy with nothing hidden left in it.
 
 > [!IMPORTANT]
-> **Project status:** early development (0.10.x). Its verdicts are risk
+> **Project status:** early development (0.11.x). Its verdicts are risk
 > levels, not guarantees. See [[Threat model|Threat-Model]] and [[Roadmap]].
 
 ## Start here

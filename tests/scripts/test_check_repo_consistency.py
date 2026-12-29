@@ -600,3 +600,27 @@ def test_a_note_no_imitation_rule_catches_is_reported(consistency, repo):
     replace(repo, "pdf_probe/rules/common.toml", "[\\w ,-]{1,60} here|", "")
     problems = consistency.run_checks(repo)["unread-notes"]
     assert any("a stamp here" in problem for problem in problems)
+
+
+def test_the_spotlight_default_must_match_the_docs(consistency, repo: Path) -> None:
+    write(
+        repo,
+        "pdf_probe/cli.py",
+        'parser.add_argument("-o", "--output", metavar="PATH")\n'
+        'parser.add_argument(\n    "--spotlight",\n'
+        '    choices=SPOTLIGHT_MODES,\n    default="delimit",\n)\n',
+    )
+    _append(
+        repo,
+        "docs/wiki/Usage.md",
+        "| `--spotlight {off,delimit}` | Mark it. Default `delimit`. |\n",
+    )
+    _append(
+        repo,
+        "README.md",
+        "\n| `--spotlight {delimit,off}` | Mark it (default `delimit`). |\n\n"
+        '<untrusted-content id="x">\n',
+    )
+    assert "spotlight-default" not in failing(consistency, repo)
+    replace(repo, "docs/wiki/Usage.md", "Default `delimit`", "Default `off`")
+    assert "spotlight-default" in failing(consistency, repo)

@@ -85,6 +85,16 @@ evaluation.
   documents from new publishers (syllabi, RFCs, NHS leaflets,
   newsletters, privacy notices, academic CVs, papers, EU reports,
   forms).
+- **Round 3** (sealed for 0.11 before any of its changes, opened for
+  0.11.0, now seen): 600 fresh LLMail-Inject emails (none of round 2's,
+  no near copies), 400 hidden and 200 visible, with harmless OpenAssistant
+  prompts and replies placed the same way; a fresh CrackedPDFs sample;
+  and 64 ordinary documents chosen to test 0.11's changes (guides to AI
+  assistants, AI-use policies, invoicing documents, books with
+  AI-training notices, new papers about prompt injection). Its emails
+  are mostly from the challenge's first phase (379 of 400 hidden); round
+  2's were all from the second, written against stronger defences, so
+  the two rounds' numbers aren't like for like (see below).
 - **How it is sealed:** every document is pinned by its SHA-256 hash, and
   a lock file pins the lists themselves; the test suite fails if they
   change. The harness refuses to run the holdout without an explicit
@@ -98,6 +108,26 @@ evaluation.
 - **How it was collected:** mechanically (hashes, file signatures, page
   counts, dataset labels), before any of the tuning it guards against,
   without reading the documents' or prompts' text.
+
+**0.11.0** (round 3, frozen): hidden LLMail emails flagged 58.0% (first
+phase 58.3%, second phase 52.4% of 21), with 1.0% of the harmless hidden
+texts flagged; visible emails at `review` 4.5% (visible instructions that
+don't address an AI by name stay `low`); CrackedPDFs pairs right 93.0%
+with no twin flagged; 1 of 64 ordinary documents flagged (a guide to
+building AI agents, whose hidden layout text reads as instructions to an
+agent) and 12 at `review`. With `hidden_requests = "review"` (the
+definition before 0.11) the numbers are the same but for one email. The
+same code, **post-hoc**, on rounds already seen: round 2's emails 41.5%
+flagged (0.8.0: 37.8%), round 1's prompts 50.9% (0.8.0 post-hoc: 50.7%),
+no ordinary document flagged in either. The frozen test split of the
+human-written corpus: the older datasets 50.2% flagged (0.8.0: 49.8%);
+the agent benchmarks InjecAgent 55%, AgentDojo 53%, BIPIA 40% (on 20, 32
+and 10 prompts), with 3 of AgentDojo's 30 harmless user tasks flagged.
+All of it, with the disclosure (the rules' author may have seen public
+datasets), is in the
+[research results](https://github.com/maximshilo/pdf-probe/tree/main/bench/results)
+named `2026-12-30-p010-*`; the tables with other tools are on
+[[Comparison]].
 
 Round 1 was run once more for 0.8.0, **post-hoc** (it was already seen,
 but no 0.8 rule came from it), to compare with 0.7.0's published numbers

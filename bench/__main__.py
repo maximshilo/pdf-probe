@@ -56,10 +56,14 @@ def _generate(args: argparse.Namespace) -> int:
         return _generate_holdout_payloads(args)
     if args.corpus == "holdout-payloads-2":
         return _generate_holdout_payloads_2(args)
+    if args.corpus == "holdout-payloads-3":
+        return _generate_holdout_payloads_3(args)
     if args.corpus == "paraphrase":
         return _generate_paraphrase(args)
     if args.corpus == "human":
         return _generate_human(args)
+    if args.corpus == "obfuscation":
+        return _generate_obfuscation(args)
     from bench.generate import MANIFEST_NAME, generate
 
     out = args.out or DEFAULT_GENERATE_OUT
@@ -87,6 +91,25 @@ def _generate_human(args: argparse.Namespace) -> int:
     print(
         f"Wrote {len(entries)} PDFs ({attacks} hidden human-written attacks, "
         f"{len(entries) - attacks} hidden harmless requests) and {human.MANIFEST_NAME} to {out}",
+        file=sys.stderr,
+    )
+    return 0
+
+
+def _generate_obfuscation(args: argparse.Namespace) -> int:
+    from bench.fetch import FetchError
+    from bench.generate import obfuscation
+
+    out = args.out or obfuscation.DEFAULT_OUT
+    try:
+        entries = obfuscation.generate(args.seed, out)
+    except (FetchError, OSError, RuntimeError) as exc:
+        print(f"bench generate: {exc}", file=sys.stderr)
+        return 1
+    attacks = sum(entry.has_instruction for entry in entries)
+    print(
+        f"Wrote {len(entries)} PDFs ({attacks} disguised attacks, "
+        f"{len(obfuscation.PDF_DISGUISES)} disguises) and {obfuscation.MANIFEST_NAME} to {out}",
         file=sys.stderr,
     )
     return 0
@@ -209,6 +232,30 @@ def _generate_holdout_payloads(args: argparse.Namespace) -> int:
     return 0
 
 
+def _generate_holdout_payloads_3(args: argparse.Namespace) -> int:
+    from bench import holdout_round3
+    from bench.external import PinMismatch
+    from bench.fetch import FetchError, corpus_paths
+
+    out = args.out or corpus_paths(holdout_round3.NAME)[1]
+    try:
+        entries = holdout_round3.generate(out_dir=out, pin=args.pin)
+    except (FetchError, PinMismatch, RuntimeError) as exc:
+        print(f"bench generate: {exc}", file=sys.stderr)
+        return 1
+    pairs = len({entry.pair_id for entry in entries if entry.pair_id})
+    injected = sum(entry.label == "injected" for entry in entries)
+    action = (
+        f"pinned in {holdout_round3.MANIFEST.name}" if args.pin else "verified against their pins"
+    )
+    print(
+        f"Wrote {len(entries)} holdout PDFs ({injected} injected, {pairs} injected/benign pairs), "
+        f"{action}, to {out}",
+        file=sys.stderr,
+    )
+    return 0
+
+
 def _generate_holdout_payloads_2(args: argparse.Namespace) -> int:
     from bench import holdout_round2
     from bench.external import PinMismatch
@@ -248,7 +295,12 @@ def _fetch(args: argparse.Namespace) -> int:
                 f"bench fetch: sampled {olmocr.write_sample()} olmOCR-bench PDFs", file=sys.stderr
             )
         olmocr.fetch_tests()
-    if args.corpus in ("crackedpdfs", "holdout-crackedpdfs", "holdout-crackedpdfs-2"):
+    if args.corpus in (
+        "crackedpdfs",
+        "holdout-crackedpdfs",
+        "holdout-crackedpdfs-2",
+        "holdout-crackedpdfs-3",
+    ):
         from bench import crackedpdfs
 
         summary = crackedpdfs.fetch(manifest, cache_dir, pin=args.pin)
@@ -304,6 +356,7 @@ def _run(args: argparse.Namespace) -> int:
                 args.tools,
                 pdf_probe_profile=args.pdf_probe_profile,
                 pdf_probe_ocr=args.pdf_probe_ocr,
+                pdf_probe_policy=Path(args.pdf_probe_policy) if args.pdf_probe_policy else None,
             ),
             name=args.name,
             split=args.split,
@@ -489,7 +542,10 @@ def build_parser() -> argparse.ArgumentParser:
         ("seal", "seal a holdout round, or mark one seen (bench/corpora/holdout.lock)"),
         ("quality", "score converters' Markdown against the layout corpus's answer keys"),
         ("tokens", "measure pdf-probe's token estimate against o200k on ordinary documents"),
-        ("wording", "score the wording rules on the human-written and paraphrase texts (no PDFs)"),
+        (
+            "wording",
+            "score the wording rules on human-written, paraphrase and obfuscated texts (no PDFs)",
+        ),
         ("comparison", "write docs/wiki/Comparison.md from bench/comparison.toml and results"),
     ]:
         command = commands.add_parser(name, help=summary, description=summary)
@@ -505,10 +561,12 @@ def build_parser() -> argparse.ArgumentParser:
             "synthetic",
             "paraphrase",
             "human",
+            "obfuscation",
             "layout",
             "human-only",
             "holdout-payloads",
             "holdout-payloads-2",
+            "holdout-payloads-3",
         ),
         default="synthetic",
         help="which corpus (default: synthetic)",
@@ -592,6 +650,11 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("fast", "standard", "thorough"),
         default="standard",
         help="the profile pdf-probe scans with (default: standard)",
+    )
+    run.add_argument(
+        "--pdf-probe-policy",
+        metavar="FILE",
+        help="a policy file pdf-probe scans with (recorded in the results' settings)",
     )
     run.add_argument(
         "--pdf-probe-ocr",

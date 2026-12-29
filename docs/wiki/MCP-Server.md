@@ -36,7 +36,7 @@ With `uvx`, use `"command": "uvx"` and
 
 | Tool | Arguments | Returns |
 |------|-----------|---------|
-| `read_pdf` | `path`; optional `pages` (`"3"`, `"3-5"`, `"1,4-6"`, `"7-"`), `max_tokens`, `hidden` (`exclude` or `mark`) | The document as Markdown with only what a person would see, starting with pdf-probe's verdict line. Hidden passages are removed. `hidden=mark` is refused unless the server runs in research mode (below). |
+| `read_pdf` | `path`; optional `pages` (`"3"`, `"3-5"`, `"1,4-6"`, `"7-"`), `max_tokens`, `hidden` (`exclude` or `mark`) | The document as Markdown with only what a person would see, starting with pdf-probe's verdict line. The document's text is between `<untrusted-content id="…">` tags with an id only this file gets, and a header line tells the model it is data ([[Output-Format]]). Hidden passages are removed. `hidden=mark` is refused unless the server runs in research mode (below). |
 | `scan_pdf` | `path` | The verdict, reasons, findings (what was hidden, where, how, and how many characters) and token counts, as JSON, with `"hidden_text": "withheld"`. No content, and no text of the findings: a side channel's location is only its kind (`metadata`, `attachment`), since its full label quotes names the PDF chose. |
 
 A relative `path` is taken inside the first `--allow-dir`. Long documents
@@ -86,6 +86,8 @@ server's machine, those places are read instead, within a budget.
 | `--max-tokens N` | The largest `read_pdf` answer, in estimated tokens (default 20,000). |
 | `--profile {fast,standard,thorough}` | The scan profile (default `standard`). |
 | `--timeout SECONDS` | Give up on a file after this long (default 120). |
+| `--spotlight {delimit,datamark,off}` | How `read_pdf` marks the document's text as data (default `delimit`: between tags with the file's id; `datamark` also marks every space; `off` adds nothing). Only the operator sets it. |
+| `--policy FILE` | A policy file, as for `scan` (thresholds, allowlists, `hidden_requests`). Only the operator sets it: no tool argument can. |
 | `--dangerously-expose-hidden` | Research mode: hand hidden attack text to the agent (see below). |
 
 ## Research mode

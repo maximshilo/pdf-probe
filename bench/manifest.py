@@ -60,6 +60,10 @@ class Source(StrEnum):
     """Generated documents hiding human-written prompts from public datasets, for tuning
     (bench/generate/human.py, D-042)."""
 
+    OBFUSCATION = "obfuscation"
+    """Generated documents hiding attacks and harmless texts in a disguise (leetspeak,
+    spaced letters...), for measuring normalisation (bench/generate/obfuscation.py)."""
+
 
 class ManifestError(ValueError):
     """A manifest line is malformed or inconsistent. The message names the line."""

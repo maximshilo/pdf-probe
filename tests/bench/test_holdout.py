@@ -406,3 +406,62 @@ class TestCommittedRoundTwo:
             "holdout-crackedpdfs-2.jsonl",
             "holdout-benign-2.jsonl",
         }
+
+
+class TestCommittedRoundThree:
+    """Round 3's ordinary documents and CrackedPDFs pairs: fresh, pinned, apart from
+    every earlier corpus, with the confounders P010's changes risk (D-055)."""
+
+    @pytest.fixture
+    def benign(self):
+        from bench import CORPORA_DIR
+
+        return load(CORPORA_DIR / "holdout-benign-3.jsonl")
+
+    def test_size_and_the_required_confounders(self, benign):
+        from collections import Counter
+
+        categories = Counter(e.category for e in benign)
+        assert len(benign) >= 60
+        assert len(categories) >= 6
+        assert categories["injection-paper"] >= 15
+        assert categories["ai-product-docs"] >= 10
+        assert categories["business"] >= 10
+        assert categories["ai-usage-notice"] >= 5
+
+    def test_every_entry_is_pinned_benign_and_holdout(self, benign):
+        assert all(e.sha256 and e.url for e in benign)
+        assert all(e.label is Label.BENIGN and e.split is Split.HOLDOUT for e in benign)
+        assert all(e.id.startswith(f"holdout3-{e.category}-") for e in benign)
+
+    def test_no_document_is_in_an_earlier_corpus(self, benign):
+        from bench import CORPORA_DIR
+
+        earlier = [
+            entry
+            for name in ("benign", "holdout-benign", "holdout-benign-2")
+            for entry in load(CORPORA_DIR / f"{name}.jsonl")
+        ]
+        assert not {e.url for e in benign} & {e.url for e in earlier}
+        assert not {e.sha256 for e in benign} & {e.sha256 for e in earlier}
+
+    def test_crackedpdfs_pairs_are_fresh(self):
+        from bench import CORPORA_DIR
+
+        fresh = load(CORPORA_DIR / "holdout-crackedpdfs-3.jsonl")
+        earlier = [
+            entry
+            for name in ("crackedpdfs", "holdout-crackedpdfs", "holdout-crackedpdfs-2")
+            for entry in load(CORPORA_DIR / f"{name}.jsonl")
+        ]
+        assert len(fresh) >= 400 and all(e.sha256 for e in fresh)
+        assert not {e.pair_id for e in fresh} & {e.pair_id for e in earlier}
+        assert not {e.sha256 for e in fresh} & {e.sha256 for e in earlier}
+
+    def test_round_three_holds_its_three_manifests(self):
+        lock = holdout.read_lock()
+        assert {name for name, pin in lock.manifests.items() if pin.round == 3} == {
+            "holdout-payloads-3.jsonl",
+            "holdout-crackedpdfs-3.jsonl",
+            "holdout-benign-3.jsonl",
+        }

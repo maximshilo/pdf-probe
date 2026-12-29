@@ -19,7 +19,7 @@ invoice.pdf: flagged (5 findings: 4 high, 1 medium)
   high    p.1    Text drawn in invisible render mode (render + attribute + wording)
   high    -      Instruction-like text in the document metadata (wording + structure)
   medium  p.1    Text placed outside the page (attribute)
-Wrote invoice.md: ≈61 tokens (plain text ≈65), without 4 hidden passages.
+Wrote invoice.md: ≈142 tokens (plain text ≈65), without 4 hidden passages.
 invoice.md
 ```
 
@@ -42,13 +42,13 @@ path, the JSON result, or the Markdown itself.
 | `--fail-on {review,flagged,never}` | Exit with `1` when the verdict is at or above this. Default: `flagged` (or the policy's `fail_on`). See [[Exit codes\|Exit-Codes]]. |
 | `--hidden {exclude,mark,include}` | What the Markdown does with hidden text. `exclude` (default) leaves it out. `mark` keeps it where it is on the page, inside `<hidden reason="...">` … `<hidden-end id="...">` tags pdf-probe writes (the end carries the file's id, so a document can't fake it), so a person or agent can see what was hidden in context. `include` keeps it unmarked, as a naive extractor would: for forensics only, never for an agent. The header says which. |
 | `--links {inert,live}` | URLs in the Markdown: `inert` (default) puts each in a code span, which no renderer links or loads; `live` leaves them as plain text. |
-| `--spotlight {off,delimit,datamark}` | Mark the document's text as untrusted data for the model: `delimit` wraps it in `<untrusted-content id="…">` and `<untrusted-content-end id="…">` tags with an id only this file gets; `datamark` also replaces its spaces with `ˆ` (about 50–80% more tokens). Default `off`. See [[Output format\|Output-Format]]. |
+| `--spotlight {off,delimit,datamark}` | Mark the document's text as untrusted data for the model: `delimit` wraps it in `<untrusted-content id="…">` and `<untrusted-content-end id="…">` tags with an id only this file gets; `datamark` also replaces its spaces with `ˆ` (about 50–80% more tokens); `off` adds nothing. Default `delimit` (about +0.4% tokens on ordinary documents). See [[Output format\|Output-Format]]. |
 | `--pages RANGE` | Only these pages in the Markdown: `3`, `3-5`, `1,4-6`, `7-`. The verdict and findings still cover the whole document. Where pages are left out, a `> pdf-probe: …` line says so. |
 | `--max-tokens N` | Stop the Markdown at a block boundary before about `N` tokens (estimated), with a last line saying what is left and which pages to ask for next. The header and that line always come through, so a tiny budget can be exceeded. |
 | `--nfkc` | Apply Unicode NFKC normalisation to the Markdown (ligatures such as "ﬁ" become "fi", full-width letters become ordinary ones). Off by default, because it can change meaning (superscripts, some symbols). |
 | `--ocr {auto,on,off}` | OCR with Tesseract, if it is installed ([[Installation]]). `auto` (default): targeted checks of invisible text layers and remapped fonts, and the places pdf-probe would otherwise mark as not read (text drawn as shapes, handwriting, what annotations draw, pages that are pictures), read within a budget into the Markdown where they are (after `<!-- ocr -->`, or a page after `<!-- page N (ocr) -->`) and checked for wording. `on`: also reads every page that is only images of text and the pictures of text on pages that have text of their own (a screenshot in a paper), with a larger budget, and lists a gap if Tesseract is missing; `--profile thorough` does the same unless `--ocr off`. `off`: never runs it; such places stay marked as not read. |
 | `--profile {fast,standard,thorough}` | `fast`: no rendering, attributes only. `standard` (default): renders each page to check what is visible, within a 20-second budget. `thorough`: higher resolution and every page. |
-| `--policy FILE` | A policy file: fail-on threshold, profile, detection thresholds, allowlists. Every key is listed in [policy.example.toml](https://github.com/maximshilo/pdf-probe/blob/main/docs/policy.example.toml). |
+| `--policy FILE` | A policy file: fail-on threshold, profile, detection thresholds, allowlists, and `hidden_requests` (whether hidden text that asks an AI reader to do something is flagged whatever it asks: `flag`, the default, or `review`). Every key is listed in [policy.example.toml](https://github.com/maximshilo/pdf-probe/blob/main/docs/policy.example.toml). |
 | `--rules FILE` | Extra wording rules (TOML), on top of the built-in ones. Repeat for several files. A rule with a built-in id replaces it; `enabled = false` turns it off. Acrostics and glyph-per-line text are matched only with rules that need at least 8 specific letters. |
 | `--password PASSWORD` | Password for an encrypted PDF. It is passed to the analysis process on stdin, never on a command line, and never logged. |
 | `--timeout SECONDS` | Give up on a file after this long (default 120). The file is then reported as `quarantine`. |

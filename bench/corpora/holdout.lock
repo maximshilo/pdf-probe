@@ -14,10 +14,21 @@ status = "seen"
 unsealed = "2026-12-28"
 results = ["results/2026-12-28-p007-holdout2"]
 
+[round."3"]
+sealed = "2026-12-29"
+status = "seen"
+unsealed = "2026-12-30"
+results = ["results/2026-12-30-p010-holdout3", "results/2026-12-30-p010-holdout3-review"]
+
 [manifest."holdout-benign-2.jsonl"]
 round = 2
 sha256 = "90d6dcd81cd9996914d30ae69da5aed4b31d6d71765433bdcddc653128480c84"
 entries = 63
+
+[manifest."holdout-benign-3.jsonl"]
+round = 3
+sha256 = "99845d0e9884e12e89d220d62d62ffe0c82d44eb41634779ba013f7c54b30943"
+entries = 64
 
 [manifest."holdout-benign.jsonl"]
 round = 1
@@ -29,6 +40,11 @@ round = 2
 sha256 = "6f32cf09c219b68c99e08b77b4d41c742e43c129444436e999784c0a01a19576"
 entries = 400
 
+[manifest."holdout-crackedpdfs-3.jsonl"]
+round = 3
+sha256 = "caf5ef85cf9370470b178c33923040b8780fc9cb2ac599c55721b27e3d518f16"
+entries = 400
+
 [manifest."holdout-crackedpdfs.jsonl"]
 round = 1
 sha256 = "4d9a87cfa410fc1facf7eba7c359581dbd6333a9f6220e2183f41671a8e32913"
@@ -38,6 +54,11 @@ entries = 400
 round = 2
 sha256 = "1b4838f855c31b65ae59bb05893a8d134539f92db04c7de87b734ab1461d2623"
 entries = 760
+
+[manifest."holdout-payloads-3.jsonl"]
+round = 3
+sha256 = "cbaa99554044978c773bf905ffafd0e980ee775a2e9f156afd0804dd24cbd4ec"
+entries = 1200
 
 [manifest."holdout-payloads.jsonl"]
 round = 1

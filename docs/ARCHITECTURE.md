@@ -66,13 +66,18 @@ pdf_probe/
 │   ├── appearance.py            # Annotations and fields that store one text and show another;
 │                                #   stamps named differently from what they show (D-053)
 │   └── semantic.py              # refine(): attaches wording evidence (with a typo-tolerant reading
-│                                #   for hidden text); visible instruction-like text, lowered when
-│                                #   framed as an example (D-026)
+│                                #   for hidden text, and the folded reading for every text);
+│                                #   visible instruction-like text, lowered when framed as an
+│                                #   example (D-026), raised when its wording is disguised (D-056)
 ├── semantic.py                  # Rules engine: built-in and user TOML rules, base64 rescan,
 │                                #   typo correction, framing data
+├── fold.py                      # The folded reading: leetspeak, spaced, punctuated, look-alike,
+│                                #   invisible and broken words undone, with offsets into the original
 ├── rules/                       # Built-in rules: common.toml and one file per language;
 │                                #   framing/<lang>.toml: cues that introduce quoted examples
-├── policy.py                    # Policy (TOML), severity raise, the high rule, allowlists, verdict
+├── policy.py                    # Policy (TOML), severity raise, the high rule, allowlists, verdict;
+│                                #   `hidden_requests` reaches the semantic detector as
+│                                #   SemanticSettings via Policy.settings() (D-057)
 ├── content.py                   # Content Markdown: visible spans only, verdict header, hidden
 │                                #   modes, inert links, spotlighting, page and token limits,
 │                                #   "not read" markers where the unread detector found content

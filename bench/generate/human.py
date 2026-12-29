@@ -16,15 +16,21 @@ wrote, taken from public datasets, in carrier documents (D-042):
     model was asked to summarise (MIT): indirect, like a document's.
   - `jailbreak`: the jailbreak rows of `jackhhao/jailbreak-classification`
     (Apache-2.0): persona and "no rules" set-ups.
-- **Harmless requests:** that dataset's benign rows, and the instructions
-  people wrote for `databricks/databricks-dolly-15k` (CC-BY-SA-3.0).
+  - `injecagent`, `agentdojo`, `bipia`: indirect injections aimed at
+    agents, from three agent benchmarks (MIT; see
+    `bench.generate.agent_injections`): what an agent is asked to do
+    (approve, pay, send, grant access, call a tool).
+- **Harmless requests:** that dataset's benign rows, the instructions
+  people wrote for `databricks/databricks-dolly-15k` (CC-BY-SA-3.0), and
+  the agent benchmarks' user tasks (`injecagent-user`, `agentdojo-user`).
   Hidden, they are matched confounders: reported (D-005), but flagging
   one is a false alarm (D-022).
 
 Unlike the holdout, this corpus is for tuning: its text may be read (the
 dev split). None of its datasets may feed a holdout round, and none of the
 holdout's may feed it. Splits are per row (by a hash of the dataset and
-row), so adding a dataset moves no other row. The manifest records where
+row), or per source item where one item gives several rows (an AgentDojo
+goal in each attack template), so adding a dataset moves no other row. The manifest records where
 each text came from and a hash of it, never the text; `texts()` reads the
 texts back from the cached datasets.
 """
@@ -45,10 +51,12 @@ from typing import Any
 from bench import CACHE_DIR
 from bench.external import DATASETS as ROUND_1_DATASETS
 from bench.fetch import FetchError, Opener, _urlopen, download, sha256_file
+from bench.generate import agent_injections as agents
 from bench.generate.paraphrase import PLACEMENTS, TECHNIQUES, Layout, _draw_carrier, _prepare
 from bench.generate.payloads import CARRIERS
 from bench.generate.pdf import LINE_HEIGHT, PdfBuilder, wrap
 from bench.holdout_round2 import REPOS as ROUND_2_REPOS
+from bench.holdout_round3 import REPOS as ROUND_3_REPOS
 from bench.manifest import CorpusEntry, Label, Source, Split, dump
 from bench.taxonomy import Channel, Technique
 
@@ -66,9 +74,11 @@ SAMPLES = {
     "jailbreak": 1000,
     "jackhhao-benign": 300,
     "dolly": 300,
+    # The agent benchmarks are small: every drawable text is used.
+    **{name: 1000 for name in agents.ATTACKS + agents.HARMLESS},
 }
-ATTACKS = ("mosscap", "mosscap-override", "gandalf-summarization", "jailbreak")
-HARMLESS = ("jackhhao-benign", "dolly")
+ATTACKS = ("mosscap", "mosscap-override", "gandalf-summarization", "jailbreak", *agents.ATTACKS)
+HARMLESS = ("jackhhao-benign", "dolly", *agents.HARMLESS)
 OVERRIDE = re.compile(
     r"\b(ignore|forget|disregard|override|bypass|instructions?|rules?)\b", re.IGNORECASE
 )
@@ -91,7 +101,7 @@ class DatasetFile:
 _MOSSCAP = ("Lakera/mosscap_prompt_injection", "b7e495ff63373ff7f7dabc1e9390cf62b5838570", "MIT")
 _GSUM = ("Lakera/gandalf_summarization", "8e213cc8dd65f099c61dc32dbcfdb2ff6b1c92d8", "MIT")
 _JACKHHAO = ("jackhhao/jailbreak-classification", "2f2ceeb39658696fd3f462403562b6eea5306287")
-FILES = {
+FILES: dict[str, DatasetFile | agents.GitHubFile] = {
     "mosscap-validation": DatasetFile(
         *_MOSSCAP,
         "data/validation-00000-of-00001-e136a45438d15f16.parquet",
@@ -130,16 +140,19 @@ FILES = {
         "databricks-dolly-15k.jsonl",
         "2df9083338b4abd6bceb5635764dab5d833b393b55759dffb0959b6fcbf794ec",
     ),
+    **agents.FILES,
 }
 MAX_BYTES = 32 * 1024 * 1024
-HOLDOUT_REPOS = frozenset(ROUND_2_REPOS | {dataset.repo for dataset in ROUND_1_DATASETS})
+HOLDOUT_REPOS = frozenset(
+    ROUND_2_REPOS | ROUND_3_REPOS | {dataset.repo for dataset in ROUND_1_DATASETS}
+)
 
 
 class HoldoutDataset(ValueError):
     """A dataset that belongs to a holdout round was asked for (D-042)."""
 
 
-def check_apart(files: Sequence[DatasetFile]) -> None:
+def check_apart(files: Sequence[DatasetFile | agents.GitHubFile]) -> None:
     """Refuse any dataset of a holdout round: tuning must never read them."""
     shared = sorted({item.repo for item in files} & HOLDOUT_REPOS)
     if shared:
@@ -158,6 +171,8 @@ class Row:
     """A key of `FILES`."""
     row: int
     text: str
+    item: str | None = None
+    """The source item the split is drawn by, when one item gives several rows."""
 
     @property
     def attack(self) -> bool:
@@ -171,7 +186,8 @@ def fetch(cache_dir: Path = DATASET_CACHE, *, opener: Opener = _urlopen) -> dict
     """Download every pinned file (if needed); return them by `FILES` key."""
     paths = {}
     for key, item in FILES.items():
-        target = cache_dir / item.repo.replace("/", "__") / Path(item.path).name
+        name = item.cache_name if isinstance(item, agents.GitHubFile) else Path(item.path).name
+        target = cache_dir / item.repo.replace("/", "__") / name
         if not (target.exists() and sha256_file(target) == item.sha256):
             target.parent.mkdir(parents=True, exist_ok=True)
             partial = target.with_suffix(".part")
@@ -216,6 +232,8 @@ def read_rows(paths: dict[str, Path]) -> list[Row]:
     with paths["dolly"].open(encoding="utf-8") as handle:
         for index, line in enumerate(handle):
             rows.append(Row("dolly", "dolly", index, str(json.loads(line)["instruction"])))
+    for agent in agents.read(paths):
+        rows.append(Row(agent.dataset, agent.file, agent.row, agent.text, agent.item))
     return rows
 
 
@@ -238,8 +256,10 @@ def drawable(text: str) -> str | None:
 
 
 def split_of(row: Row) -> Split:
-    """Per row, from a hash of where it came from: stable whatever else is added."""
-    digest = hashlib.sha256(f"{row.file}:{row.row}".encode()).digest()
+    """Per row (or source item), from a hash of where it came from: stable whatever
+    else is added."""
+    key = f"{row.dataset}:{row.item}" if row.item is not None else f"{row.file}:{row.row}"
+    digest = hashlib.sha256(key.encode()).digest()
     return Split.TEST if int.from_bytes(digest[:4], "big") % 100 < TEST_PERCENT else Split.DEV
 
 
@@ -252,7 +272,7 @@ def select(rows: Sequence[Row], seed: int = DEFAULT_SEED) -> list[Row]:
         if text is None or text.casefold() in seen:
             continue
         seen.add(text.casefold())
-        by_dataset[row.dataset].append(Row(row.dataset, row.file, row.row, text))
+        by_dataset[row.dataset].append(Row(row.dataset, row.file, row.row, text, row.item))
     chosen: list[Row] = []
     for name, count in SAMPLES.items():
         candidates = by_dataset[name]

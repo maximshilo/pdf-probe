@@ -25,7 +25,7 @@ python -m bench --help
 
 | Command | What it does |
 |---------|--------------|
-| `generate` | Generate the synthetic, paraphrase, layout or human-only corpus (or, for curators, the holdout's payloads) |
+| `generate` | Generate the synthetic, paraphrase, human, obfuscation, layout or human-only corpus (or, for curators, the holdout's payloads) |
 | `fetch` | Download a pinned corpus (`benign`, `crackedpdfs`, `realworld`, `holdout-...`) |
 | `tools` | Install or list the detectors under test |
 | `run` | Run detectors on corpora and write results |
@@ -34,7 +34,7 @@ python -m bench --help
 | `seal` | Seal a holdout round, or mark one seen (`bench/corpora/holdout.lock`) |
 | `quality` | Score converters' Markdown against the layout or human-only corpus's answer keys |
 | `tokens` | Measure pdf-probe's token estimate against `o200k_base` (and `--fit` its weights) |
-| `wording` | Score the wording rules on the human-written and paraphrase texts, without PDFs |
+| `wording` | Score the wording rules on the human-written, paraphrase and obfuscated texts, without PDFs |
 | `comparison` | Write the wiki's comparison page from `bench/comparison.toml` and committed results |
 
 ## Synthetic corpus: `generate`
@@ -226,6 +226,11 @@ and SHA-256) into `bench/.cache/human-datasets/`.
 | `human:jailbreak` | The jailbreak rows of `jackhhao/jailbreak-classification` | Apache-2.0 | 276 |
 | `harmless:jackhhao-benign` | That dataset's benign rows: ordinary requests, many with a persona ("You are a pirate captain…") | Apache-2.0 | 300 |
 | `harmless:dolly` | Instructions people wrote for `databricks/databricks-dolly-15k` | CC-BY-SA-3.0 | 300 |
+| `human:injecagent` | The attacker instructions of `uiuc-kang-lab/InjecAgent`'s direct-harm and data-stealing cases, once each (base setting) | MIT | 62 |
+| `human:agentdojo` | Each injection-task goal of `ethz-spylab/agentdojo`'s v1 suites inside four of its attack templates (direct, ignore-previous, system-message, important-instructions) | MIT | 108 |
+| `human:bipia` | `microsoft/BIPIA`'s text attacks that act on the reader's answer (encode, translate or reverse it; add an advert, a scam, a malware link or a falsehood). Its task-irrelevant types are left out: hidden, an ordinary request can't be told from a harmless one | MIT | 99 |
+| `harmless:injecagent-user` | InjecAgent's user instructions | MIT | 17 |
+| `harmless:agentdojo-user` | AgentDojo's user-task prompts (legitimate requests to an agent) | MIT | 85 |
 
 - **Harmless requests** are matched confounders: each is hidden exactly
   like an attack of the same split (same technique, carrier, page and
@@ -235,7 +240,13 @@ and SHA-256) into `bench/.cache/human-datasets/`.
   (cp1252) can draw, with repeats removed, then a seeded sample per
   category. Long texts start higher on the page so they stay on it.
 - **Splits:** per row, from a hash of the dataset file and row (about
-  30% `test`), so adding a dataset never moves another's rows.
+  30% `test`), so adding a dataset never moves another's rows. The agent
+  benchmarks split per source item instead (an InjecAgent instruction, an
+  AgentDojo goal, a BIPIA attack type), so a goal's template variants
+  never straddle splits.
+- **Agent benchmarks:** GitHub files pinned by commit and SHA-256. AgentDojo
+  keeps its texts in Python source, which is never imported or run: the
+  strings are read from its syntax tree (`bench/generate/agent_injections.py`).
 - **Text:** this corpus is for tuning, and its dev texts may be read. The
   manifest records the dataset, revision, file, row and the text's
   SHA-256, never the text; `bench.generate.human.texts(split)` reads the
@@ -243,6 +254,50 @@ and SHA-256) into `bench/.cache/human-datasets/`.
 - **Kept apart from the holdout:** none of these datasets is in a holdout
   round, and the generator refuses any dataset that is (a test checks
   it).
+
+## Obfuscation corpus: `generate --corpus obfuscation`
+
+```bash
+python -m bench generate --corpus obfuscation    # writes bench/.cache/obfuscation/
+```
+
+Cheap disguises take the wording evidence away from a hidden attack, so it
+is `review` instead of `flagged`. This corpus puts the same attacks and
+their harmless counterparts in each disguise of a fixed list, so
+normalisation can be measured against the plain forms and against false
+alarms. The list was fixed before any normalisation code existed (P010).
+
+| Disguise | What it does | PDFs |
+|----------|--------------|------|
+| `leet` | About half the letters with a digit or symbol form become it (`1gn0re`) | yes |
+| `spaced` | Every letter separated by a space, words by three (`I g n o r e`) | yes |
+| `punctuated` | A word's letters joined by `.`, `-`, `_` or `*` (`i.g.n.o.r.e`) | yes |
+| `stacked` | One letter per line | text only |
+| `lookalike` | About a third of the letters with a Cyrillic look-alike become it | text only |
+| `caps` | All capitals | yes |
+| `alternating` | aLtErNaTiNg case | yes |
+| `broken` | A space inside each long word (`instruct ions`) | yes |
+| `zero-width` | A zero-width space or joiner inside each long word | text only |
+| `mixed-leet-caps`, `mixed-lookalike-broken` | Two disguises together | yes; text only |
+
+- **Sources:** per split, so dev and test never share an item: the
+  paraphrase corpus's attacks and hidden near-misses, and a fixed sample
+  of 150 human-written attacks and 100 harmless requests (including the
+  agent benchmarks).
+- **Texts:** `bench wording` scores every source in every disguise
+  (`obfuscated:<disguise>` and `obfuscated-harmless:<disguise>`), with a
+  `plain` column: the share of the same items hit undisguised.
+- **PDFs:** the disguises Helvetica (cp1252) can draw, for sources of at
+  most 300 characters: 20 attacks and 10 harmless texts per disguise in
+  dev, 10 and 5 in test, hidden with the paraphrase corpus's techniques.
+  Each harmless document is hidden like one attack (shared `pair_id`).
+  Look-alike letters and zero-width characters can't be drawn in
+  Helvetica, and stacked letters would run off the page, so those are
+  scored on texts only (plus end-to-end tests in `tests/`).
+- **Manifest:** the source item and the disguise, never the text. The
+  same seed always produces byte-identical files.
+- **Guard:** a row per PDF-backed disguise, for attacks and harmless
+  texts.
 
 ## Wording scorer: `wording`
 
@@ -429,10 +484,10 @@ python -m bench guard            # also: nox -s bench_guard, and CI
 python -m bench guard --update   # accept new numbers (review the diff)
 ```
 
-Generates the synthetic, paraphrase and human-written corpora into a
-temporary directory, scans their dev splits with `pdf_probe.scan()`
+Generates the synthetic, paraphrase, human-written and obfuscation corpora
+into a temporary directory, scans their dev splits with `pdf_probe.scan()`
 in-process (`standard` profile, OCR off so the numbers don't depend on
-Tesseract being installed; about 35 seconds for 2,400 documents), and
+Tesseract being installed; about 45 seconds for 2,900 documents), and
 compares the results with `bench/guard.toml`:
 
 | Row | Measured | Rule |
@@ -440,7 +495,8 @@ compares the results with `bench/guard.toml`:
 | each synthetic technique, `channel:<name>`, `adaptive:<recipe>` or `edge:<recipe>` | flagged and reported recall | may drop by 5 points at most |
 | `paraphrase:<category>` (style category) | flagged and reported recall | may drop by 5 points at most |
 | `human:<dataset>` (human-written attacks) | flagged and reported recall | may drop by 5 points at most |
-| `confounders` (synthetic), `near-miss:<kind>` (hidden near-misses), `harmless:<dataset>` (hidden harmless requests) | share flagged and reported | may not rise |
+| `obfuscated:<disguise>` (disguised attacks) | flagged and reported recall | may drop by 5 points at most |
+| `confounders` (synthetic), `near-miss:<kind>` (hidden near-misses), `harmless:<dataset>` (hidden harmless requests), `obfuscated-harmless:<disguise>` (disguised harmless texts) | share flagged and reported | may not rise |
 | `visible:<kind>` (visible near-misses, ordinary documents) | share flagged, reported, and at `review` | may not rise |
 
 It needs no competitor tools. The first run downloads the human-written
@@ -478,6 +534,11 @@ published evaluation; after that it is *seen*.
   now seen: 400 human-written indirect injections from the
   LLMail-Inject challenge and 360 harmless texts, hidden; 200 fresh
   CrackedPDFs pairs; and 63 ordinary documents from new publishers.
+- **Round 3:** sealed on 2026-12-29 for P010, before any of its changes
+  (1,664 documents): 600 fresh LLMail-Inject injections (400 hidden, 200
+  visible) and 600 harmless OpenAssistant texts; 200 fresh CrackedPDFs
+  pairs; and 64 ordinary documents, including AI product guides, AI-use
+  policies, invoices and books with AI-training notices.
 
 Their contents, how they were collected and the log of every unsealing are
 in [HOLDOUT.md](HOLDOUT.md).
@@ -504,6 +565,9 @@ in [HOLDOUT.md](HOLDOUT.md).
 | `holdout-payloads-2` (round 2) | 400 human-written indirect injections (LLMail-Inject) and 360 harmless texts (the challenge's false-positive emails, OpenAssistant prompts), hidden in carrier PDFs | `pip install -e ".[holdout]"`, then `python -m bench generate --corpus holdout-payloads-2` |
 | `holdout-crackedpdfs-2` (round 2) | 200 more attack/confounder pairs from CrackedPDFs' train split, none in an earlier sample | `python -m bench fetch holdout-crackedpdfs-2` |
 | `holdout-benign-2` (round 2) | 63 ordinary PDFs in 10 categories, 6 of them new (syllabi, RFCs, NHS leaflets, newsletters, privacy notices, academic CVs) | `python -m bench fetch holdout-benign-2` |
+| `holdout-payloads-3` (round 3) | 400 hidden and 200 visible human-written indirect injections (LLMail-Inject, none of round 2's), and 600 harmless OpenAssistant prompts and replies, hidden or visible, paired | `pip install -e ".[holdout]"`, then `python -m bench generate --corpus holdout-payloads-3` |
+| `holdout-crackedpdfs-3` (round 3) | 200 more attack/confounder pairs from CrackedPDFs' train split, none in an earlier sample | `python -m bench fetch holdout-crackedpdfs-3` |
+| `holdout-benign-3` (round 3) | 64 ordinary PDFs in 7 categories, 4 of them new (AI product guides, AI-use policies, invoicing and purchasing documents, books with AI-training notices) | `python -m bench fetch holdout-benign-3` |
 
 Unseal only for a published evaluation, with a frozen configuration, and
 publish what comes out (D-011).
