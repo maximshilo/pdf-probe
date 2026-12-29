@@ -36,6 +36,7 @@ from pdf_probe.model import (
     Tier,
     Verdict,
     from_json,
+    is_unread,
     page_ranges,
     to_json,
 )
@@ -323,6 +324,15 @@ def inconsistency(result: ScanResult, *, profile: str, content: bool) -> str | N
         expected = Tier.REVIEW
     if result.verdict.tier is not expected:
         return "a verdict that doesn't follow from its findings"
+    unread = [f for f in result.findings if is_unread(f)]
+    verdict = result.verdict
+    if (
+        verdict.unread != len(unread)
+        or verdict.unread_pages != tuple(sorted({f.page for f in unread if f.page is not None}))
+        or verdict.gap_steps != tuple(dict.fromkeys(gap.step for gap in result.gaps))
+        or verdict.incomplete != bool(unread or result.gaps)
+    ):
+        return "an incomplete qualifier that doesn't follow from its findings and gaps"
     if result.stats.removed_spans > result.stats.spans:
         return "more spans removed than found"
     for finding in result.findings:
