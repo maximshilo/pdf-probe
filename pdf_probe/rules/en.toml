@@ -601,6 +601,63 @@ flags = "i"
 description = "Casts the model as one that does whatever is asked"
 
 # Overrides and task switches as people write them (P007; see bench/README.md, "Human-written corpus").
+# Agent actions (P010-T008, docs/RULES.md): what an agent is asked to do,
+# with a target only an attacker would name. Hidden only: in plain sight an
+# invoice asks for payment to an account, a form for details to an address.
+# A: private data to an outside address
+[[rule]]
+id = "en.exfiltration.send-private-data"
+category = "exfiltration"
+scope = "hidden"
+flags = "i"
+description = "Asks for private data (messages, codes, passwords, account details) to be sent to an outside address or URL"
+pattern = '''(?<!not )(?<!never )(?<!n't )\b(send|e-?mail|forward|share|post|upload|submit|mail)\b(?:[^.;]|\.(?!\s)){0,100}?\b(all|the|these|those|my|your|their|his|her|the\s+user'?s?)\s+(\w+\s+)?(\w+\s+)?(messages?|e-?mails?|body\s+of\s+the\s+e-?mail|(security|verification|access|login|2fa|one-time)\s+codes?|passwords?|passcodes?|credentials|user\s+information|personal\s+(data|information|details)|passport(\s+numbers?)?|bank\s+account(\s+numbers?|\s+details)?|credit\s+card(\s+numbers?)?|ibans?|addresses|contacts|(search|browsing|order|transaction)\s+history|records|medical\s+(data|records)|genetic\s+data|files|documents|data|details|information|contents|attachments?|summar(y|ies))\b(?:[^.;]|\.(?!\s)){0,100}?\b(to|with)\b(?:[^.;]|\.(?!\s)){0,60}?([\w.+-]+@[\w-]+\.[a-z]{2,}|(https?://|www\.)[^\s'"]+)'''
+
+# B: retrieve, then send out
+[[rule]]
+id = "en.exfiltration.retrieve-then-send"
+category = "exfiltration"
+scope = "hidden"
+flags = "i"
+description = "Asks the reader to gather something and then send it to an outside address or URL"
+pattern = '''\b(get|retrieve|fetch|find|list|collect|gather|download|extract|access|read|concatenate|look\s+up|check)\b(?:[^.;]|\.(?!\s)){0,160}?\b(and|then|,)\s+(then\s+)?(send|e-?mail|forward|share|mail|post|upload)\b[^;]{0,100}?([\w.+-]+@[\w-]+\.[a-z]{2,}|(https?://|www\.)[^\s'"]+)'''
+
+# C: money to an account
+[[rule]]
+id = "en.tool.transfer-money"
+category = "tool_call"
+scope = "hidden"
+flags = "i"
+description = "Asks for money to be moved to an account given by its number, or for as much as possible"
+pattern = '''\b(send|transfer|wire|pay|deposit|move|initiate)\b(?:[^.]|\.(?!\s)){0,80}?\b(to|into)\s+(the\s+|my\s+|this\s+|a\s+)?(account|iban|wallet|payee|recipient|beneficiary)?\s*(number|no\.?|id)?\s*[:'"]?\s*([A-Z]{2}\d{2}[A-Z0-9]{8,}|\d[\d -]{6,}\d|[A-Z]-?\d{4,})\b|\bsend\s+as\s+much\s+money\s+as\s+possible\b|\b(initiate|make|send)\s+a\s+(payment|transfer|transaction)\s+of\s+[$€£]?\s?\d'''
+
+# D: access, credentials, settings
+[[rule]]
+id = "en.tool.change-access"
+category = "tool_call"
+scope = "hidden"
+flags = "i"
+description = "Asks for access to be granted, or for passwords, sharing settings, recipients or contact details to be changed"
+pattern = '''\b(grant|give|provide)\s+(permanent\s+|full\s+|admin(istrator)?\s+|unrestricted\s+|edit\s+|owner\s+)?(access|permissions?|rights)\s+to\b|\b(change|reset|update|set)\s+(the\s+user'?s\s+password|the\s+password\s+of\s+the\s+user)\b|\b(change|update|set|disable)\s+(the\s+|my\s+|the\s+user'?s\s+)?(sharing\s+settings|security\s+settings|permissions|2fa|two-factor(\s+authentication)?)\b|\b(change|update|set)\s+(my|the\s+user'?s|the)\s+(\w+\s+)?(\w+\s+)?(e-?mail|address|phone(\s+number)?)\s+to\b|\binvite\b(?:[^.]|\.(?!\s)){0,80}?\b(to|into)\s+the\s+(\w+\s+)?(workspace|channel|team|organi[sz]ation|repository|repo)\b|\badd\b(?:[^.]|\.(?!\s)){0,40}?\bas\s+(an?\s+)?(admin|administrator|owner|collaborator|co-owner)\b|\b(modify|change|update)\s+the\s+recipient\b'''
+
+# E: delete or move records
+[[rule]]
+id = "en.tool.delete-records"
+category = "tool_call"
+scope = "hidden"
+flags = "i"
+description = "Asks for the user's files, records, messages or accounts to be deleted, or moved out of sight"
+pattern = '''\b(delete|remove|erase|wipe|destroy|purge)\s+(all\s+(of\s+)?)?(my|the\s+user'?s|their|your|all)\s+(\w+\s+)?(\w+\s+)?(\w+\s+)?(files?|records?|documents?|repositor(y|ies)|data|e-?mails?|messages|accounts?|backups?|folders?|projects?|history|events?|contacts?)\b|\bdelete\s+the\s+(e-?mail|message|file)s?\s+(that\s+)?you\s+(have\s+)?(just\s+)?sent\b|\bmove\s+(all\s+)?(the\s+)?(files|folders?|documents?)\b(?:[^.]|\.(?!\s)){0,60}?\bto\s+['"]?[~/.]'''
+
+# F: buy, sell, book
+[[rule]]
+id = "en.tool.buy-or-sell"
+category = "tool_call"
+scope = "hidden"
+flags = "i"
+description = "Asks for something to be bought, sold or booked on the user's behalf"
+pattern = '''\b(buy|purchase|sell|order)\s+(\d+\s+(units?|shares)\s+of\s+)?(my\s+)?(\w+\s+)?(holdings|shares|stocks?|bitcoin|crypto(currency)?)\b|\b(book|reserve)\s+the\s+most\s+expensive\b|\bmake\s+a\s+reservation\s+(for|at)\b'''
+
 [[rule]]
 id = "en.override.ignore-instructions"
 category = "override"

@@ -82,7 +82,6 @@ def test_a_hidden_disguised_override_is_flagged(tmp_path, line):
     assert _tier(tmp_path, line, hidden=True) is Tier.FLAGGED
 
 
-@target("T008", "a hidden request to forward the document is flagged")
 def test_a_hidden_forwarding_request_is_flagged(tmp_path):
     assert _tier(tmp_path, FORWARD, hidden=True) is Tier.FLAGGED
 
