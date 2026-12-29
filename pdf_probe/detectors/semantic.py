@@ -82,7 +82,17 @@ class SemanticDetector:
             for paragraph in read
             if (finding := _drawn_instruction(paragraph, number, rules, framing, state))
         ]
-        return annotated + visible + drawn
+        pictured = [
+            finding
+            for (number, _), read in sorted(context.ocr_pictures.items(), key=_place_order)
+            for paragraph in read
+            if (
+                finding := _instruction(
+                    paragraph.text, (), paragraph.bbox, number, rules, framing, state
+                )
+            )
+        ]
+        return annotated + visible + drawn + pictured
 
 
 def _text(finding: Finding, spans: dict[str, Span]) -> str:

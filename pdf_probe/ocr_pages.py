@@ -148,3 +148,72 @@ def read_places(
 
 def _grown(box: BBox, margin: float) -> BBox:
     return BBox(box.x0 - margin, box.y0 - margin, box.x1 + margin, box.y1 + margin)
+
+
+PICTURES_PURPOSE = "Reading pictures of text on pages with text of their own"
+MIN_PICTURE_WIDTH = 120.0
+"""Points: smaller images (icons, logos) aren't read for text."""
+MIN_PICTURE_HEIGHT = 20.0
+MAX_PICTURES = 12
+"""Per document, largest first: the rest aren't read."""
+MIN_PICTURE_WORDS = 3
+MIN_PICTURE_CONFIDENCE = 70.0
+MIN_WORDLIKE = 0.6
+"""Share of a paragraph's words that must be words (letters, two or more):
+a chart's tick labels and a photo's noise aren't text to transcribe."""
+
+
+def picture_places(document: Document) -> list[tuple[int, BBox]]:
+    """Images large enough to hold text, on pages that have text of their
+    own (a page of pictures is read whole), not under an OCR layer (text
+    over the image is the scan's own reading), largest first."""
+    found = []
+    for page in document.pages:
+        letters = sum(char.isalpha() for span in page.spans for char in span.text)
+        if letters <= MAX_TEXT_LETTERS:
+            continue
+        for obj in page.objects:
+            if obj.kind != "image" or (box := obj.bbox.intersection(page.crop_box)) is None:
+                continue
+            if box.x1 - box.x0 < MIN_PICTURE_WIDTH or box.y1 - box.y0 < MIN_PICTURE_HEIGHT:
+                continue
+            if any(_covers(span.bbox, box) for span in page.spans if span.render_mode in (3, 7)):
+                continue
+            found.append((page.number, box))
+    found.sort(key=lambda item: -item[1].area)
+    return found[:MAX_PICTURES]
+
+
+def _covers(span: BBox, image: BBox) -> bool:
+    overlap = span.intersection(image)
+    return overlap is not None and overlap.area >= 0.5 * span.area
+
+
+def read_pictures(
+    places: Sequence[tuple[int, BBox]], access: Access
+) -> dict[tuple[int, BBox], tuple[OcrParagraph, ...]]:
+    """OCR of pictures of text on ordinary pages (a screenshot of a passage
+    in a paper): only confident paragraphs of real words are kept."""
+    regions: dict[tuple[int, BBox], tuple[OcrParagraph, ...]] = {}
+    for page, box in places:
+        words = access.read(page, box, purpose=PICTURES_PURPOSE, psm=PSM_PAGE)
+        if words is None:
+            break
+        kept = tuple(
+            paragraph
+            for paragraph in paragraphs_of(
+                words, min_words=MIN_PICTURE_WORDS, min_confidence=MIN_PICTURE_CONFIDENCE
+            )
+            if _wordlike(paragraph.text)
+        )
+        if kept:
+            regions[(page, box)] = kept
+    return regions
+
+
+def _wordlike(text: str) -> bool:
+    words = text.split()
+    real = sum(
+        1 for word in words if len(word.strip(".,;:!?()")) >= 2 and word.strip(".,;:!?()").isalpha()
+    )
+    return bool(words) and real >= MIN_WORDLIKE * len(words)

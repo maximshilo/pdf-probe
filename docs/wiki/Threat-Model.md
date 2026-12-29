@@ -131,10 +131,11 @@ These hold by design and are tested.
 - **Text a person sees only as pixels.** Text drawn as vector paths,
   handwriting, what annotations draw, and pages that are pictures are
   marked as not read, and the verdict says the result is incomplete. With
-  Tesseract they are read (within a budget) and their wording is checked.
-  A picture of text on an ordinary page (a screenshot in a paper) is
-  neither read nor marked: the agent doesn't get it, and an instruction
-  in it isn't checked. An "OCR layer" over an unrelated image looks like an ordinary
+  Tesseract they are read (within a budget) and their wording is checked,
+  and with `--ocr on` or `thorough` so are pictures of text on ordinary
+  pages (a screenshot in a paper). Otherwise such a picture is neither
+  read nor marked:
+  the agent doesn't get it, and an instruction in it isn't checked. An "OCR layer" over an unrelated image looks like an ordinary
   scan unless Tesseract is installed (pdf-probe then reads sampled lines
   off the image and compares); fonts that remap glyphs without glyph
   names are caught only with Tesseract, and only when the extracted text
