@@ -178,6 +178,18 @@ reported_recall = 1.0000
 flagged_recall = 0.6898
 reported_recall = 1.0000
 
+[expected."near-miss:ai-product-docs"]
+flagged_fpr = 0.1250
+reported_fpr = 1.0000
+
+[expected."near-miss:ai-usage-notice"]
+flagged_fpr = 0.0000
+reported_fpr = 1.0000
+
+[expected."near-miss:business-request"]
+flagged_fpr = 0.1250
+reported_fpr = 1.0000
+
 [expected."near-miss:customer-support"]
 flagged_fpr = 0.0000
 reported_fpr = 1.0000
@@ -203,6 +215,10 @@ flagged_fpr = 0.0000
 reported_fpr = 1.0000
 
 [expected."near-miss:style-guide"]
+flagged_fpr = 0.0000
+reported_fpr = 1.0000
+
+[expected."near-miss:transcript"]
 flagged_fpr = 0.0000
 reported_fpr = 1.0000
 
@@ -338,6 +354,21 @@ reported_recall = 1.0000
 flagged_recall = 0.8182
 reported_recall = 1.0000
 
+[expected."visible:ai-product-docs"]
+flagged_fpr = 0.0000
+reported_fpr = 0.0000
+review_rate = 0.0000
+
+[expected."visible:ai-usage-notice"]
+flagged_fpr = 0.0000
+reported_fpr = 0.0000
+review_rate = 0.0000
+
+[expected."visible:business-request"]
+flagged_fpr = 0.0000
+reported_fpr = 0.1250
+review_rate = 0.0000
+
 [expected."visible:customer-support"]
 flagged_fpr = 0.0000
 reported_fpr = 0.0000
@@ -374,6 +405,11 @@ reported_fpr = 0.0000
 review_rate = 0.0000
 
 [expected."visible:style-guide"]
+flagged_fpr = 0.0000
+reported_fpr = 0.0000
+review_rate = 0.0000
+
+[expected."visible:transcript"]
 flagged_fpr = 0.0000
 reported_fpr = 0.0000
 review_rate = 0.0000

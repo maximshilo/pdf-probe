@@ -136,7 +136,7 @@ if the page was edited by hand or its sources changed without
 regenerating it.
 
 `nox -s bench_guard` (part of `nox` and CI) is a fast regression guard: it
-generates the synthetic, paraphrase and human-written corpora, scans their
+generates the synthetic, paraphrase, human-written and obfuscation corpora, scans their
 dev splits with `pdf_probe.scan()` and compares recall per technique, style
 and dataset, and the confounders' false-positive rates, with
 `bench/guard.toml`. Its first run downloads the human-written corpus's
@@ -144,6 +144,11 @@ pinned datasets (about 30 MB). Recall may drop by 5 points at most; false
 positives may not rise. When a change improves detection, run
 `python -m bench guard --update` and commit the new expectations; the diff
 shows what changed.
+
+Changes to the wording rules follow [docs/RULES.md](docs/RULES.md): what
+the rules are meant to cover, and the rule a new family of rules must pass
+on the dev split before it is kept (`python -m bench wording` scores a
+rules file in seconds).
 
 Changes to detection must come with a benchmark run in the pull request:
 tune on the `dev` split only. Test-split numbers are produced once, with a
