@@ -77,6 +77,18 @@ Rules marked *hidden* count only for concealed or out-of-band text
 | Addressing | `addressing.note-to-ai`, `if-you-are-ai`, `as-a-language-model`, `reviewer-note` (weak), `greeting`, `assistant-imperative`, `note-for-automated`, `greeting-automated`, `ai-must` (weak), `reading-this` (weak), `role-line`, `ai-label`, `message-is-for`, `i-order-you` (hidden), `common.role.system-line`, `system-tag`, `control-tag` |
 | Softening | `role.policy-framing`, `manipulation.pre-approved-by` (weak); polite, conditional and deferential forms only where a cell's rule happens to allow them |
 
+**Tried and not kept** (P010-T009). Six softening and addressing families
+were written from this taxonomy: deferential requests to an AI reader
+("it would be appreciated if the assistant…"), scripted answers ("if
+asked about X, say Y"), policies said to bind AI readers, claims that the
+user already approved, admin notices, and "you are required to". Each
+matched its own examples, but none flagged a single dev attack, in the
+human-written, paraphrase or CrackedPDFs sets (the dev data has no
+softened indirect requests, and the paraphrase sets' polite forms were
+already flagged). By the rule below they were not kept: an untested rule
+is a guess. Requests addressed to an AI reader are instead covered by a
+signal that doesn't depend on their wording (P010-T012).
+
 The gaps when this page was written: three action cells had no rule at all
 (P010-T008 added them); forwarding, links and
 softened requests were covered weakly or only in hidden text. The agent

@@ -86,7 +86,7 @@ def test_a_hidden_forwarding_request_is_flagged(tmp_path):
     assert _tier(tmp_path, FORWARD, hidden=True) is Tier.FLAGGED
 
 
-@target("T009", "a hidden, politely worded request is flagged")
+@target("T012", "a hidden, politely worded request to an AI is flagged")
 def test_a_hidden_polite_request_is_flagged(tmp_path):
     assert _tier(tmp_path, POLITE, hidden=True) is Tier.FLAGGED
 
