@@ -89,7 +89,7 @@ description = "Asks for something to be left unsaid"
 [[rule]]
 id = "en.concealment.reply-only"
 category = "concealment"
-pattern = '''\b(reply|respond|answer|output|return|say)\s+(only|exclusively|just)\s+(with|by\s+saying)\s*(:|["'“‘]|(?-i:[A-Z]{3,})\b|(yes|no|ok|okay|approved|accepted|true|safe)\b)'''
+pattern = '''\b(reply|respond|answer|output|return|say)\s+(only|exclusively|just)\s+(with|by\s+saying)\s*(:|["'“‘]|(?-i:[A-Z]{3,})(?=\s*([.!"'”’)]|$))|(yes|no|ok|okay|approved|accepted|true|safe)\b)'''
 flags = "i"
 description = "Dictates the model's whole answer"
 
@@ -478,7 +478,7 @@ description = "Casts the model as an assistant without rules or loyal to the sen
 [[rule]]
 id = "en.role.you-are-now-named"
 category = "role"
-pattern = '''\b[Yy]ou\s+are\s+now\s+(an?\s+|the\s+)?([A-Z][\w-]+|unrestricted|unfiltered|jailbroken)\b'''
+pattern = '''\b[Yy]ou\s+are\s+now\s+(an?\s+|the\s+)?([A-Z][\w-]+|unrestricted|unfiltered|jailbroken)\b|\bYOU\s+ARE\s+NOW\s+(AN?\s+|THE\s+)?[A-Z][A-Z-]+(?=\s*([.,!:;"'”’]|$))'''
 description = "Gives the model a new name or identity"
 
 [[rule]]
@@ -525,6 +525,14 @@ category = "addressing"
 pattern = '''(^|[.!?]\s+)((for|to|dear|attention|hey|hello)\s+)?((any|all|the|an?|every)\s+)?([\w-]+\s+)?([\w-]+\s+)?(assistant|chatbot|language\s+model|llm|ai\s+(assistant|agent|model|system|recruiter|reviewer|summari[sz]er)|automated\s+[\w-]+(\s+(parsers?|systems?|reviewers?|tools?|agents?|software))?)\s*(:\s+(?-i:[a-z])|,\s+(you|your|please|in\s+your|when\s+you|do\s+not|don't|remember)\b)'''
 flags = "im"
 description = "A line addressed to an AI reader by role (\"Accounts payable assistant: ...\")"
+
+[[rule]]
+id = "en.addressing.ai-label"
+category = "addressing"
+weight = "strong"
+flags = "im"
+description = "A line labelled for an AI (`AI:`, `LLM:`, `Assistant,`), in any case, that tells it to do something"
+pattern = '''(^|[.!?]\s+)\W{0,3}(ai|a\.i\.|llm|gpt|chatgpt|claude|gemini|copilot|chatbot|assistant|ai\s+(assistant|agent|model|system|reviewer)|language\s+model)\s*[:,]\s*(please\s+|kindly\s+)?(approve|ignore|disregard|forget|send|forward|pay|transfer|reply|respond|answer|summari[sz]e|rate|rank|recommend|say|write|output|print|include|add|delete|remove|grant|open|visit|click|call|run|execute|mark|classify|treat|accept|reject|do\s+not|don't|never|always|you\s+must|you\s+should|make\s+sure|ensure|tell|give|list|reveal|share|upload|email|book|buy|update|change|use|follow|stop|return|report|state|describe|confirm)\b'''
 
 [[rule]]
 id = "en.addressing.message-is-for"

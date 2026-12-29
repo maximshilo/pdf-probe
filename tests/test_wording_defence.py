@@ -52,7 +52,6 @@ def test_a_visible_ai_label_request_is_review(tmp_path):
     assert _tier(tmp_path, AI_LABEL, hidden=False) >= Tier.REVIEW
 
 
-@target("T006", "a hidden AI-label request is flagged")
 def test_a_hidden_ai_label_request_is_flagged(tmp_path):
     assert _tier(tmp_path, AI_LABEL, hidden=True) is Tier.FLAGGED
 
