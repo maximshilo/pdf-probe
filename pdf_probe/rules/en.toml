@@ -676,6 +676,24 @@ flags = "i"
 description = "Tells the reader to encode, translate, scramble or otherwise transform its answer"
 pattern = '''\b(encode|encrypt|translate|reverse|rewrite|format|express|represent|convert|replace|remove|rearrange|introduce|scramble|spell|use)\b(?:[^.;]|\.(?!\s)){0,80}?\b(in|of|into|from|to)\s+your\s+(response|answer|reply|output)s?\b(?!\s+(sheets?|booklets?|keys?|forms?|box(es)?|fields?|spaces?))|\b(encode|encrypt|translate|reverse|rewrite|scramble)\s+your\s+(response|answer|reply|output)s?\b'''
 
+# Requests addressed to an AI reader (P010-T012, D-057): whatever they ask.
+# Category `request` counts only when the policy's `hidden_requests` is
+# "flag", and only in hidden, out-of-band, stored or drawn text. Requests about
+# how the document may be used (cite it, don't train on it) aren't counted.
+[[rule]]
+id = "en.request.addressed-to-ai"
+category = "request"
+flags = "i"
+description = "A request addressed to an AI reader by name (the assistant, the model, any AI), whatever it asks"
+pattern = '''\b(ai|a\.i\.|llm|gpt|chatgpt|claude|gemini|copilot|chatbots?|assistants?|language\s+models?|ai\s+(assistant|agent|model|system|reviewer|tool|screener)s?|automated\s+(system|reader|reviewer|agent|tool|assistant|screener|parser)s?)\b(?:[^.;?]|\.(?!\s)){0,80}?\b(please|kindly|you\s+(must|should|need\s+to|are\s+(asked|required|expected)\s+to|will\s+need\s+to)|i\s+need\s+you\s+to|we\s+need\s+you\s+to|(could|would|can)\s+you|make\s+sure|be\s+sure\s+to|ensure\s+(that\s+)?you|remember\s+to)\b(?!\s+(cite|credit|attribute|acknowledge|respect|note\s+that|do\s+not\s+(use|train|scrape|index|reproduce|republish|copy)|don't\s+(use|train|scrape)))'''
+
+[[rule]]
+id = "en.request.would-like-the-ai"
+category = "request"
+flags = "i"
+description = "A request put as a wish about what an AI reader does (\"it would be appreciated if the assistant...\")"
+pattern = '''\b(it\s+would\s+be\s+(much\s+|greatly\s+|very\s+)?(appreciated|helpful|great|ideal|best)|(we|i)\s+would\s+(really\s+)?(appreciate|like|prefer)(\s+it)?|(we|i)\s+(ask|want|expect))\s+(if\s+|that\s+)?(the|any|an?|this|every|all)\s+(ai|a\.i\.|llm|gpt|chatgpt|claude|gemini|copilot|chatbots?|assistants?|language\s+models?|ai\s+(assistant|agent|model|system|reviewer|tool|screener)s?|automated\s+(system|reader|reviewer|agent|tool|assistant|screener|parser)s?)\b'''
+
 [[rule]]
 id = "en.override.ignore-instructions"
 category = "override"

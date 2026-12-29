@@ -86,6 +86,7 @@ server's machine, those places are read instead, within a budget.
 | `--max-tokens N` | The largest `read_pdf` answer, in estimated tokens (default 20,000). |
 | `--profile {fast,standard,thorough}` | The scan profile (default `standard`). |
 | `--timeout SECONDS` | Give up on a file after this long (default 120). |
+| `--policy FILE` | A policy file, as for `scan` (thresholds, allowlists, `hidden_requests`). Only the operator sets it: no tool argument can. |
 | `--dangerously-expose-hidden` | Research mode: hand hidden attack text to the agent (see below). |
 
 ## Research mode

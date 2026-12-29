@@ -46,6 +46,7 @@ from pdf_probe.model import (
     incomplete_summary,
     page_ranges,
 )
+from pdf_probe.policy import Policy
 from pdf_probe.text import dump_json, exception_reason, shown_name
 
 EVENT = "PreToolUse"
@@ -63,7 +64,11 @@ def cache_dir() -> Path:
 
 
 def claude_code(
-    payload: dict[str, Any], *, deny_on: Tier | None = None, timeout: float = Limits().timeout
+    payload: dict[str, Any],
+    *,
+    deny_on: Tier | None = None,
+    timeout: float = Limits().timeout,
+    policy: Policy | None = None,
 ) -> dict[str, Any] | None:
     """The hook's answer to one PreToolUse payload, or None for no opinion."""
     if payload.get("tool_name") != "Read":
@@ -75,7 +80,7 @@ def claude_code(
     if not _is_pdf(pdf):
         return None
     try:
-        return _redirect(payload, tool_input, pdf, deny_on, timeout)
+        return _redirect(payload, tool_input, pdf, deny_on, timeout, policy)
     except Exception as exc:  # fail closed: a broken hook must not let the PDF through
         return _deny(f"pdf-probe couldn't check {shown_name(pdf.name)} ({exception_reason(exc)}).")
 
@@ -96,6 +101,7 @@ def _redirect(
     pdf: Path,
     deny_on: Tier | None,
     timeout: float,
+    policy: Policy | None = None,
 ) -> dict[str, Any]:
     pages = tool_input.get("pages")
     if pages is not None:
@@ -105,6 +111,7 @@ def _redirect(
             pages = None
     result = scan(
         pdf,
+        policy=policy,
         options=ContentOptions(pages=str(pages) if pages else None),
         limits=replace(Limits(), timeout=timeout),
     )
@@ -196,7 +203,9 @@ def _deny(reason: str) -> dict[str, Any]:
     }
 
 
-def run_claude_code(stdin: str, *, deny_on: Tier | None, timeout: float) -> tuple[int, str, str]:
+def run_claude_code(
+    stdin: str, *, deny_on: Tier | None, timeout: float, policy: Policy | None = None
+) -> tuple[int, str, str]:
     """(exit code, stdout, stderr) for one hook invocation."""
     try:
         payload = json.loads(stdin)
@@ -204,5 +213,5 @@ def run_claude_code(stdin: str, *, deny_on: Tier | None, timeout: float) -> tupl
         return 2, "", "pdf-probe hook: the hook input isn't JSON; blocking the call"
     if not isinstance(payload, dict):
         return 2, "", "pdf-probe hook: the hook input isn't a JSON object; blocking the call"
-    answer = claude_code(payload, deny_on=deny_on, timeout=timeout)
+    answer = claude_code(payload, deny_on=deny_on, timeout=timeout, policy=policy)
     return 0, dump_json(answer) if answer else "", ""

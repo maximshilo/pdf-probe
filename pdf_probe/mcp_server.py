@@ -42,6 +42,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from pdf_probe.api import Limits, scan
 from pdf_probe.content import spotlight_nonce
 from pdf_probe.model import ContentOptions, ScanResult, Tier, page_ranges
+from pdf_probe.policy import Policy
 from pdf_probe.text import dump_json
 from pdf_probe.text import shown_name as shown
 
@@ -82,6 +83,8 @@ class ServerConfig:
     password: str = field(default="", repr=False)
     dangerously_expose_hidden: bool = False
     """Hand hidden text to agents (D-046): only the operator sets it, for research."""
+    policy: Policy | None = None
+    """The operator's policy file (`--policy`); None means the defaults."""
 
 
 def read_description(config: ServerConfig) -> str:
@@ -237,6 +240,7 @@ def _scan(file: Path, config: ServerConfig, options: ContentOptions | None) -> S
 
     result = scan(
         file,
+        policy=config.policy,
         profile=config.profile,
         password=config.password,
         limits=replace(Limits(), timeout=config.timeout),

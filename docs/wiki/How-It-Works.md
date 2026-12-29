@@ -59,7 +59,13 @@ time limit, so a hostile file can crash or hang only that process.
      leetspeak, letters spaced or punctuated apart, look-alike letters
      from other scripts, invisible characters and spaces inside words.
      The folded reading is for matching only; the Markdown keeps what
-     the PDF says. A visible instruction that only the folded reading
+     the PDF says. Hidden, out-of-band or drawn text that asks an AI
+     reader to do something ("the assistant should…", "could you,
+     language model, …") counts as instruction-like whatever it asks,
+     unless the policy's `hidden_requests` is `review`. Requests about how
+     a document may be used ("please cite this", "not for AI training")
+     don't count. Text an annotation stores but doesn't show is out of
+     band too: an instruction there is flagged. A visible instruction that only the folded reading
      shows was disguised to get past filters, so it is `medium`, unless
      it is quoted as an example. Rules also cover
      the ways people write injections, learned from public datasets of

@@ -41,6 +41,8 @@ from pathlib import Path
 from typing import Any
 
 from pdf_probe.detectors import PROFILES
+from pdf_probe.detectors.semantic import HIDDEN_REQUESTS, SemanticSettings
+from pdf_probe.detectors.semantic import NAME as SEMANTIC
 from pdf_probe.detectors.unicode import UnicodeThresholds
 from pdf_probe.detectors.visibility import VisibilityThresholds
 from pdf_probe.model import (
@@ -97,6 +99,9 @@ class Policy:
     visibility: VisibilityThresholds = field(default_factory=VisibilityThresholds)
     unicode: UnicodeThresholds = field(default_factory=UnicodeThresholds)
     allow: Allowlist = field(default_factory=Allowlist)
+    hidden_requests: str = SemanticSettings().hidden_requests
+    """`flag` or `review`: whether hidden text that asks an AI reader to do
+    something counts as instruction-like whatever it asks (D-057)."""
 
     @classmethod
     def default(cls) -> Policy:
@@ -121,12 +126,17 @@ class Policy:
         _known(data, {"verdict", "scan", "thresholds", "allow"}, source, "")
         verdict = _table(data, "verdict", source)
         scan = _table(data, "scan", source)
-        _known(verdict, {"fail_on"}, source, "verdict.")
+        _known(verdict, {"fail_on", "hidden_requests"}, source, "verdict.")
         _known(scan, {"profile"}, source, "scan.")
         fail_on = verdict.get("fail_on", "flagged")
         if fail_on not in FAIL_ON_CHOICES:
             raise PolicyError(
                 f"{source}: verdict.fail_on must be one of {', '.join(FAIL_ON_CHOICES)}"
+            )
+        hidden_requests = verdict.get("hidden_requests", SemanticSettings().hidden_requests)
+        if hidden_requests not in HIDDEN_REQUESTS:
+            raise PolicyError(
+                f"{source}: verdict.hidden_requests must be one of {', '.join(HIDDEN_REQUESTS)}"
             )
         profile = scan.get("profile", "standard")
         if profile not in PROFILES:
@@ -153,12 +163,16 @@ class Policy:
             fail_on=None if fail_on == "never" else Tier(fail_on),
             profile=profile,
             allow=Allowlist(**lists),
+            hidden_requests=hidden_requests,
             **values,
         )
 
     def settings(self) -> dict[str, Any]:
         """Per-detector thresholds, for `DetectionContext.settings`."""
-        return {name: getattr(self, name) for name in _THRESHOLDS}
+        return {
+            **{name: getattr(self, name) for name in _THRESHOLDS},
+            SEMANTIC: SemanticSettings(self.hidden_requests),
+        }
 
     def fails(self, tier: Tier) -> bool:
         """Whether `tier` reaches the `fail_on` threshold (exit code 1)."""

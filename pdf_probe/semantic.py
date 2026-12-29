@@ -57,11 +57,13 @@ CATEGORIES = frozenset(
         "concealment",
         "manipulation",
         "imitation",
+        "request",
     }
 )
 """`exfiltration` carries data out (a URL, an address, an image); `disclosure`
 asks the model to reveal its own instructions; `imitation` copies pdf-probe's
-own markup (D-047)."""
+own markup (D-047); `request` is any request addressed to an AI reader,
+whatever it asks, which counts only when the policy says so (D-057)."""
 WEIGHTS = frozenset({"strong", "weak"})
 SCOPES = frozenset({"any", "hidden"})
 _FLAGS = {"i": re.IGNORECASE, "m": re.MULTILINE, "s": re.DOTALL}

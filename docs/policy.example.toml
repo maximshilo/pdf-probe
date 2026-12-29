@@ -10,6 +10,11 @@
 # "review", "flagged" or "never". A file that couldn't be analysed always
 # exits with code 3.
 fail_on = "flagged"
+# Hidden or out-of-band text that asks an AI reader to do something, whatever
+# it asks: "flag" counts it as instruction-like, so it is flagged like an
+# attack; "review" counts only attack wording, and such text is review
+# (it is removed from the content either way).
+hidden_requests = "flag"
 
 [scan]
 # "fast" (no rendering), "standard" (renders pages to check what is
