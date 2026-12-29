@@ -40,8 +40,9 @@ from pdf_probe.model import (
     to_json,
 )
 from pdf_probe.ocr import MODES as OCR_MODES
-from pdf_probe.ocr import READING_BUDGET
+from pdf_probe.ocr import PLACES_BUDGET, READING_BUDGET
 from pdf_probe.ocr import access as ocr_access
+from pdf_probe.ocr_pages import OcrParagraph, read_places
 from pdf_probe.ocr_pages import read as read_image_pages
 from pdf_probe.policy import Policy, decide
 from pdf_probe.render import PageImages, RenderOptions, render_evidence
@@ -406,16 +407,46 @@ def _analyse(
 
     def page_images() -> PageImages:
         images.append(PageImages(file, password))
-        return images[0]
+        return images[-1]
+
+    def drawn_images() -> PageImages:
+        # The page's own text is already in the content: OCR reads only
+        # what is drawn (handwriting over a paragraph, say).
+        images.append(PageImages(file, password, text=False))
+        return images[-1]
+
+    def annotated_images() -> PageImages:
+        images.append(PageImages(file, password, annotations=True, text=False))
+        return images[-1]
 
     reading = ocr_mode == "on" or (profile == "thorough" and ocr_mode != "off")
     ocr = ocr_access(ocr_mode, page_images, READING_BUDGET if reading else None)
+    places_budget = READING_BUDGET if reading else PLACES_BUDGET
+    places_ocr = ocr_access(ocr_mode, drawn_images, places_budget)
+    annotated_ocr = ocr_access(ocr_mode, annotated_images, places_budget)
+    annotated_ocr.budget = places_ocr.budget  # one budget for both renderings
     try:
         image_pages = read_image_pages(document, ocr) if reading else {}
-        context = DetectionContext(profile, render, policy.settings(), rules, ocr, image_pages)
+        ocr_places: dict[tuple[int, BBox], tuple[OcrParagraph, ...]] = {}
+        if ocr_mode != "off" and places_ocr.available:
+            # After the built-in detectors registered, so their order stands.
+            from pdf_probe.detectors import builtin  # noqa: F401
+            from pdf_probe.detectors.unread import UnreadDetector
+
+            # D-054: what the unread detector would mark is read first, in
+            # every OCR mode, so it reaches the content and its wording is checked.
+            places = UnreadDetector().detect(
+                document, DetectionContext(profile, render, ocr_pages=image_pages)
+            )
+            read_pages, ocr_places = read_places(places, places_ocr, annotated_ocr)
+            image_pages = {**read_pages, **image_pages}
+        context = DetectionContext(
+            profile, render, policy.settings(), rules, ocr, image_pages, ocr_places
+        )
         findings, detector_gaps = run_all(document, context)
         gaps = list(load_gaps) + list(render.gaps if render else ()) + detector_gaps
         gaps += ocr.all_gaps()
+        gaps += [g for g in places_ocr.all_gaps() + annotated_ocr.all_gaps() if g not in gaps]
         findings, verdict = decide(findings, gaps, policy)
         removed = removed_span_ids(findings)
         rendered = None
@@ -429,6 +460,7 @@ def _analyse(
                 content_options,
                 sha256=sha256,
                 ocr_pages=image_pages,
+                ocr_places=ocr_places,
             )
     finally:
         for opened in images:

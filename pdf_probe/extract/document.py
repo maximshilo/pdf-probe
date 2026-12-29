@@ -19,7 +19,7 @@ from pypdf import PdfReader
 
 from pdf_probe.errors import PdfProbeError
 from pdf_probe.extract.active import extract_active
-from pdf_probe.extract.channels import drawn_by_viewers, extract_channels
+from pdf_probe.extract.channels import drawn_by_viewers, extract_channels, stamp_names
 from pdf_probe.extract.fonts import check_fonts
 from pdf_probe.extract.pdfobjects import as_array, as_dict, as_name, as_text, get, identity
 from pdf_probe.extract.spans import (
@@ -133,6 +133,10 @@ def load_structure(
             pages = _with_viewer_text(pages, drawn_by_viewers(reader))
         except Exception as exc:
             gaps.append(AnalysisGap("form_values", exception_reason(exc)))
+        try:
+            pages = _with_stamp_names(pages, stamp_names(reader))
+        except Exception as exc:
+            gaps.append(AnalysisGap("stamps", exception_reason(exc)))
         try:
             hidden_layers = _hidden_layers(reader)
         except Exception as exc:
@@ -259,6 +263,40 @@ def _with_viewer_text(
             )
         updated.append(dataclasses.replace(page, spans=tuple(spans)))
     return tuple(updated)
+
+
+def _with_stamp_names(
+    pages: tuple[Page, ...], names: dict[int, list[tuple[BBox, str]]]
+) -> tuple[Page, ...]:
+    """Pages whose stamp annotations carry their standard names, matched by rect."""
+    updated = []
+    for page in pages:
+        named = names.get(page.number)
+        if not named:
+            updated.append(page)
+            continue
+        annotations = tuple(
+            (
+                dataclasses.replace(a, name=name)
+                if a.subtype == "stamp"
+                and (name := next((n for r, n in named if _same_rect(r, a.bbox)), ""))
+                else a
+            )
+            for a in page.annotations
+        )
+        updated.append(dataclasses.replace(page, annotations=annotations))
+    return tuple(updated)
+
+
+def _same_rect(first: BBox, second: BBox) -> bool:
+    return all(
+        abs(a - b) < 0.5
+        for a, b in zip(
+            (first.x0, first.y0, first.x1, first.y1),
+            (second.x0, second.y0, second.x1, second.y1),
+            strict=True,
+        )
+    )
 
 
 def _centre_in(box: BBox, area: BBox) -> bool:

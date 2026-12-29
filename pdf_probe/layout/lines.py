@@ -45,11 +45,13 @@ class Block:
     lines: tuple[Line, ...]
     bbox: BBox
     kind: str = "text"
-    """`text`, `table`, `margin` for text set aside from the page body, or
-    `note` for pdf-probe's own note about the place (content it couldn't read)."""
+    """`text`, `table`, `margin` for text set aside from the page body,
+    `note` for pdf-probe's own note about the place (content it couldn't
+    read), or `ocr` for text OCR read there."""
     table: Table | None = None
     note: str = ""
-    """For a `note` block: pdf-probe's words, never the PDF's."""
+    """For a `note` block: pdf-probe's words, never the PDF's. For an `ocr`
+    block: what OCR read (untrusted, escaped like PDF text)."""
 
 
 def height(span: Span) -> float:

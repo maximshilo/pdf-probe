@@ -24,9 +24,9 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol, TypeVar
 
-from pdf_probe.model import AnalysisGap, Document, Finding
+from pdf_probe.model import AnalysisGap, BBox, Document, Finding
 from pdf_probe.ocr import Access
-from pdf_probe.ocr_pages import OcrPage
+from pdf_probe.ocr_pages import OcrPage, OcrParagraph
 from pdf_probe.render import RenderEvidence
 from pdf_probe.semantic import RuleSet
 from pdf_probe.text import exception_reason
@@ -52,6 +52,9 @@ class DetectionContext:
     """OCR of page regions, for checks the text layer can't settle (D-034)."""
     ocr_pages: Mapping[int, OcrPage] = field(default_factory=dict)
     """Pages that only show pictures of text, as OCR read them (visible text)."""
+    ocr_places: Mapping[tuple[int, BBox], tuple[OcrParagraph, ...]] = field(default_factory=dict)
+    """Places of drawn text, handwriting or annotation drawings OCR read, by
+    (page, the unread finding's box): visible text (D-054)."""
 
     def ruleset(self) -> RuleSet:
         return self.rules if self.rules is not None else RuleSet.builtin()

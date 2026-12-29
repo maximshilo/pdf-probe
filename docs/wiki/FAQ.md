@@ -111,9 +111,11 @@ pdf-probe reads the OCR text layer, and recognises it: invisible text over
 the page image is reported as `info`, not as hidden text, and kept in the
 Markdown. With [Tesseract](Installation#ocr-tesseract) installed it also
 checks that layer against the image. A scan with no text layer (or text
-drawn as vector paths) yields no text by default; with `--ocr on` (or
-`--profile thorough`) such pages are read with Tesseract and their text
-goes into the Markdown after a `<!-- page N (ocr) -->` marker.
+drawn as vector paths) is read with Tesseract, when it is installed, and
+its text goes into the Markdown after a `<!-- page N (ocr) -->` marker
+(by default within a budget; `--ocr on` reads more). Without Tesseract,
+such a page is marked `> pdf-probe: this page shows pictures or drawings,
+not read.` and the verdict says it is incomplete.
 
 ### What licence is it under? Can I use it commercially?
 

@@ -234,11 +234,7 @@ def _page_inks(pdf: pdfium.PdfDocument, page: Page, options: RenderOptions) -> d
         if crop.area * scale * scale > options.max_pixels:
             scale = (options.max_pixels / crop.area) ** 0.5
         with_text = _render(handle, scale)
-        for obj in handle.get_objects(max_depth=MAX_FORM_DEPTH):
-            if obj.type == pdfium_c.FPDF_PAGEOBJ_TEXT:
-                pdfium_c.FPDFTextObj_SetTextRenderMode(
-                    obj.raw, pdfium_c.FPDF_TEXTRENDERMODE_INVISIBLE
-                )
+        _hide_text(handle)
         without_text = _render(handle, scale)
         to_device = _DeviceMapper(handle, with_text.size)
     finally:
@@ -250,6 +246,13 @@ def _page_inks(pdf: pdfium.PdfDocument, page: Page, options: RenderOptions) -> d
         span.id: _measure(span, boxes, neighbours[span.id], diff, without_text, scale)
         for span in page.spans
     }
+
+
+def _hide_text(handle: pdfium.PdfPage) -> None:
+    """Switch every text object on the page to invisible render mode."""
+    for obj in handle.get_objects(max_depth=MAX_FORM_DEPTH):
+        if obj.type == pdfium_c.FPDF_PAGEOBJ_TEXT:
+            pdfium_c.FPDFTextObj_SetTextRenderMode(obj.raw, pdfium_c.FPDF_TEXTRENDERMODE_INVISIBLE)
 
 
 def _render(handle: pdfium.PdfPage, scale: float, *, annotations: bool = False) -> Image.Image:
@@ -408,12 +411,24 @@ def _median(histogram: Sequence[int]) -> int:
 
 class PageImages:
     """Pages of one document rendered for OCR (`ocr.Reader`): grayscale, the
-    CropBox, without annotations, at up to `max_pixels`. The last page
+    CropBox, without annotations (unless asked to draw them, to read what
+    they draw), with or without the page's own text (without, to read only
+    what is drawn over it), at up to `max_pixels`. The last page
     rendered is kept, since checks often read several regions of a page."""
 
-    def __init__(self, source: Path | bytes, password: str = "", max_pixels: int = 12_000_000):
+    def __init__(
+        self,
+        source: Path | bytes,
+        password: str = "",
+        max_pixels: int = 12_000_000,
+        *,
+        annotations: bool = False,
+        text: bool = True,
+    ):
         self._pdf = open_pdf(source, password)
         self._max_pixels = max_pixels
+        self._annotations = annotations
+        self._text = text
         self._cached: tuple[int, float, Image.Image, _DeviceMapper] | None = None
 
     def close(self) -> None:
@@ -443,7 +458,9 @@ class PageImages:
                 raise ValueError(f"page {number} is too large to render")
             if width * height * scale * scale > self._max_pixels:
                 scale = (self._max_pixels / (width * height)) ** 0.5
-            image = _render(handle, scale)
+            if not self._text:
+                _hide_text(handle)
+            image = _render(handle, scale, annotations=self._annotations)
             mapper = _DeviceMapper(handle, image.size)
         finally:
             handle.close()

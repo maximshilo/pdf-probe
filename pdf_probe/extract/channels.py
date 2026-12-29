@@ -439,3 +439,54 @@ def _inherited(field: Any, key: str) -> Any:
             return node_dict.get(key)
         node = node_dict.get("/Parent")
     return None
+
+
+STANDARD_STAMPS = frozenset(
+    {
+        "Approved",
+        "Experimental",
+        "NotApproved",
+        "AsIs",
+        "Expired",
+        "NotForPublicRelease",
+        "Confidential",
+        "Final",
+        "Sold",
+        "Departmental",
+        "ForComment",
+        "TopSecret",
+        "Draft",
+        "ForPublicRelease",
+        "Completed",
+        "InformationOnly",
+        "PreliminaryResults",
+        "Rejected",
+        "Void",
+        "Accepted",
+        "Received",
+        "Paid",
+    }
+)
+"""Acrobat's standard stamp names (without the `SB`/`SH` set prefixes)."""
+
+
+def stamp_names(reader: PdfReader) -> dict[int, list[tuple[BBox, str]]]:
+    """Per page, the standard names of stamp annotations, by rect: what the
+    stamp claims to say, to compare with what it shows (D-054)."""
+    found: dict[int, list[tuple[BBox, str]]] = {}
+    walk = Walk(MAX_WIDGETS)
+    for number, page in enumerate(reader.pages, start=1):
+        for annotation in as_array(page.get("/Annots")) or []:
+            stamp = as_dict(annotation)
+            if stamp is None or not walk.visit(annotation):
+                continue
+            if as_name(stamp.get("/Subtype")) != "/Stamp":
+                continue
+            name = (as_name(stamp.get("/Name")) or "")[1:]
+            for prefix in ("SB", "SH"):
+                if name.startswith(prefix) and name[len(prefix) :] in STANDARD_STAMPS:
+                    name = name[len(prefix) :]
+            rect = _rect(stamp.get("/Rect"))
+            if name in STANDARD_STAMPS and rect is not None:
+                found.setdefault(number, []).append((rect, name))
+    return found

@@ -221,9 +221,10 @@ def build_parser() -> argparse.ArgumentParser:
         choices=OCR_MODES,
         default="auto",
         help=(
-            "OCR with Tesseract, if it is installed: auto (default) uses it to check invisible "
-            "text layers and remapped fonts; on also reads pages that are only images of text "
-            "into the Markdown, and notes when Tesseract is missing; off never runs it"
+            "OCR with Tesseract, if it is installed: auto (default) checks invisible text "
+            "layers and remapped fonts, and reads what pdf-probe would otherwise mark as not "
+            "read (drawn text, handwriting, stamps, picture pages) within a budget; on reads "
+            "more, and notes when Tesseract is missing; off never runs it"
         ),
     )
     scan_parser.add_argument(

@@ -78,11 +78,12 @@ def test_an_image_only_page_is_read_with_ocr_on(
     assert "<!-- page 1 (ocr) -->" in content
     assert "Quarterly figures were checked\n\nNotes follow below" in content
     assert "not read" not in content  # OCR read it: nothing to mark
-    # auto (the default) and off don't read it: the page is marked as not read (D-048).
-    for mode in ("auto", "off"):
-        other = scan(path, content=True, ocr=mode).content or ""
-        assert "(ocr)" not in other and "_No visible text on this page._" not in other
-        assert "> pdf-probe: this page shows pictures or drawings, not read." in other
+    # auto (the default) reads it too, as a place pdf-probe would mark (D-054)...
+    assert "<!-- page 1 (ocr) -->" in (scan(path, content=True, ocr="auto").content or "")
+    # ...and off doesn't: the page is marked as not read (D-048).
+    other = scan(path, content=True, ocr="off").content or ""
+    assert "(ocr)" not in other and "_No visible text on this page._" not in other
+    assert "> pdf-probe: this page shows pictures or drawings, not read." in other
 
 
 def test_the_thorough_profile_reads_image_pages(
