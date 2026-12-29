@@ -347,6 +347,31 @@ def check_cli_flags(repo: Repo) -> list[str]:
     return problems
 
 
+@check("spotlight-default", "the docs state the CLI's --spotlight default as cli.py sets it")
+def check_spotlight_default(repo: Repo) -> list[str]:
+    cli = repo.text("pdf_probe/cli.py")
+    if '"--spotlight"' not in cli:
+        return []
+    found = re.search(r'"--spotlight",\s*choices=SPOTLIGHT_MODES,\s*default="(\w+)"', cli)
+    if found is None:
+        return ["pdf_probe/cli.py: can't find the scan command's --spotlight default"]
+    default = found.group(1)
+    problems = []
+    usage = repo.text("docs/wiki/Usage.md")
+    row = next((line for line in usage.splitlines() if line.startswith("| `--spotlight ")), "")
+    if f"Default `{default}`" not in row:
+        problems.append(f"docs/wiki/Usage.md's --spotlight row doesn't say Default `{default}`")
+    readme = repo.text("README.md")
+    row = next((line for line in readme.splitlines() if "`--spotlight {" in line), "")
+    if f"default `{default}`" not in row:
+        problems.append(f"README.md's --spotlight row doesn't say default `{default}`")
+    if default != "off" and "<untrusted-content id=" not in readme:
+        problems.append(
+            "README.md's sample Markdown has no spotlight tags, but they are the default"
+        )
+    return problems
+
+
 # `none` labels benign benchmark entries; findings never carry it.
 _UNREPORTED_TECHNIQUES = {"none"}
 

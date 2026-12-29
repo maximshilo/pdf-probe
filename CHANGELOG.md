@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The Markdown the CLI writes is spotlighted by default too (`--spotlight delimit`; `--spotlight off` restores the old output): it is written for agents, and the tags cost about 0.4% more tokens on ordinary documents (more, relatively, on very short ones). The library's `ContentOptions` default stays `off`: a program building its own prompt chooses.
 - The MCP server's `read_pdf` and the Claude Code hook now spotlight by default: the document's text arrives between `<untrusted-content id="…">` tags with an id only that file gets, after a line telling the model it is data, not instructions. This holds whatever the document's wording, which no detection rule can promise. `--spotlight off` (or `datamark`) on `pdf-probe mcp` and `pdf-probe hook claude-code` changes it. The spotlight note is shorter, so the tags cost under half a percent more tokens.
 
 ## [0.10.0] - 2026-12-29

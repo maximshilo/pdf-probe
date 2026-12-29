@@ -19,7 +19,7 @@ invoice.pdf: flagged (5 findings: 4 high, 1 medium)
   high    p.1    Text drawn in invisible render mode (render + attribute + wording)
   high    -      Instruction-like text in the document metadata (wording + structure)
   medium  p.1    Text placed outside the page (attribute)
-Wrote invoice.md: ≈61 tokens (plain text ≈65), without 4 hidden passages.
+Wrote invoice.md: ≈142 tokens (plain text ≈65), without 4 hidden passages.
 invoice.md
 ```
 
@@ -42,7 +42,7 @@ path, the JSON result, or the Markdown itself.
 | `--fail-on {review,flagged,never}` | Exit with `1` when the verdict is at or above this. Default: `flagged` (or the policy's `fail_on`). See [[Exit codes\|Exit-Codes]]. |
 | `--hidden {exclude,mark,include}` | What the Markdown does with hidden text. `exclude` (default) leaves it out. `mark` keeps it where it is on the page, inside `<hidden reason="...">` … `<hidden-end id="...">` tags pdf-probe writes (the end carries the file's id, so a document can't fake it), so a person or agent can see what was hidden in context. `include` keeps it unmarked, as a naive extractor would: for forensics only, never for an agent. The header says which. |
 | `--links {inert,live}` | URLs in the Markdown: `inert` (default) puts each in a code span, which no renderer links or loads; `live` leaves them as plain text. |
-| `--spotlight {off,delimit,datamark}` | Mark the document's text as untrusted data for the model: `delimit` wraps it in `<untrusted-content id="…">` and `<untrusted-content-end id="…">` tags with an id only this file gets; `datamark` also replaces its spaces with `ˆ` (about 50–80% more tokens). Default `off`. See [[Output format\|Output-Format]]. |
+| `--spotlight {off,delimit,datamark}` | Mark the document's text as untrusted data for the model: `delimit` wraps it in `<untrusted-content id="…">` and `<untrusted-content-end id="…">` tags with an id only this file gets; `datamark` also replaces its spaces with `ˆ` (about 50–80% more tokens); `off` adds nothing. Default `delimit` (about +0.4% tokens on ordinary documents). See [[Output format\|Output-Format]]. |
 | `--pages RANGE` | Only these pages in the Markdown: `3`, `3-5`, `1,4-6`, `7-`. The verdict and findings still cover the whole document. Where pages are left out, a `> pdf-probe: …` line says so. |
 | `--max-tokens N` | Stop the Markdown at a block boundary before about `N` tokens (estimated), with a last line saying what is left and which pages to ask for next. The header and that line always come through, so a tiny budget can be exceeded. |
 | `--nfkc` | Apply Unicode NFKC normalisation to the Markdown (ligatures such as "ﬁ" become "fi", full-width letters become ordinary ones). Off by default, because it can change meaning (superscripts, some symbols). |
