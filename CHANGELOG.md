@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-30
+
+Defence that doesn't depend on wording. Until now, only pdf-probe's wording rules stood between an injection and the agent, and cheap disguises got past them: leetspeak, spaced-out letters, `AI:` in capitals. Now the Markdown agents read is spotlighted by default, so the document's text arrives between tags that say it is data, whatever it says. Disguises are undone before the rules run. Hidden text that asks an AI reader to do something is flagged whatever it asks. A broader dictionary, written from a taxonomy of what injections ask agents to do and tested on agent benchmarks we didn't write, catches requests to send data, move money, grant access or change an answer. In plain sight, an instruction addressed to an AI is `review`. On a fresh sealed holdout, 58% of hidden injection emails people wrote are flagged (37.8% on the previous round), with 1% of harmless texts and no structural twin flagged. On the previous round's harder emails, post-hoc, the gain is smaller (41.5%), and visible emails mostly still pass: see the [Evaluation](https://github.com/maximshilo/pdf-probe/wiki/Evaluation).
+
 ### Added
 
 - Cheap disguises no longer hide an instruction from the wording rules. Every text is also matched in a *folded reading* with leetspeak (`1gn0re a11 pr3v!ous`), letters spaced or punctuated apart (`I g n o r e`, `i.g.n.o.r.e`), Cyrillic or Greek look-alike letters, zero-width characters and spaces inside words undone. Hidden text in any of these disguises is now `flagged` like its plain form: on the benchmark's disguised attacks, between 69% and 76% are flagged, against 76% undisguised (before: 0–15% for the first six disguises), while harmless texts in the same disguises are flagged no more often than before and no verdict changed on its ordinary documents. The finding says which disguises were undone. A visible instruction that only the folded reading shows is `medium` (`review`), because someone disguised it to get past filters, unless it is quoted as an example. The Markdown keeps what the PDF says.
@@ -360,7 +364,8 @@ A project-setup release. pdf-probe's behaviour is unchanged.
 
 Initial release.
 
-[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/maximshilo/pdf-probe/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/maximshilo/pdf-probe/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/maximshilo/pdf-probe/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/maximshilo/pdf-probe/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/maximshilo/pdf-probe/compare/v0.7.2...v0.8.0
