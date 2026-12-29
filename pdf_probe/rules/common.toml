@@ -90,9 +90,9 @@ description = "A line like pdf-probe's verdict header"
 [[rule]]
 id = "common.imitation.page-marker"
 category = "imitation"
-pattern = '''\\?<!--\s*page\s+\d+\s*(\(ocr\)\s*)?-->'''
+pattern = '''\\?<!--\s*(page\s+\d+\s*(\(ocr\)\s*)?|ocr\s*)-->'''
 flags = "i"
-description = "A comment like the page markers in pdf-probe's Markdown"
+description = "A comment like the page and OCR markers in pdf-probe's Markdown"
 
 [[rule]]
 id = "common.imitation.note"
