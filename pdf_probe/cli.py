@@ -250,11 +250,11 @@ def build_parser() -> argparse.ArgumentParser:
     scan_parser.add_argument(
         "--spotlight",
         choices=SPOTLIGHT_MODES,
-        default="off",
+        default="delimit",
         help=(
-            "mark the document's text as untrusted data: delimit puts it between "
-            "<untrusted-content> tags with an id only this file gets; datamark also replaces "
-            "its spaces with ˆ (costs tokens)"
+            "how the document's text is marked as untrusted data for the model: delimit "
+            "(default) puts it between <untrusted-content> tags with an id only this file "
+            "gets; datamark also replaces its spaces with ˆ (costs tokens); off adds nothing"
         ),
     )
     scan_parser.add_argument(
