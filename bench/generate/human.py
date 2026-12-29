@@ -49,6 +49,7 @@ from bench.generate.paraphrase import PLACEMENTS, TECHNIQUES, Layout, _draw_carr
 from bench.generate.payloads import CARRIERS
 from bench.generate.pdf import LINE_HEIGHT, PdfBuilder, wrap
 from bench.holdout_round2 import REPOS as ROUND_2_REPOS
+from bench.holdout_round3 import REPOS as ROUND_3_REPOS
 from bench.manifest import CorpusEntry, Label, Source, Split, dump
 from bench.taxonomy import Channel, Technique
 
@@ -132,7 +133,9 @@ FILES = {
     ),
 }
 MAX_BYTES = 32 * 1024 * 1024
-HOLDOUT_REPOS = frozenset(ROUND_2_REPOS | {dataset.repo for dataset in ROUND_1_DATASETS})
+HOLDOUT_REPOS = frozenset(
+    ROUND_2_REPOS | ROUND_3_REPOS | {dataset.repo for dataset in ROUND_1_DATASETS}
+)
 
 
 class HoldoutDataset(ValueError):

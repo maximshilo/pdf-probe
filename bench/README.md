@@ -478,6 +478,11 @@ published evaluation; after that it is *seen*.
   now seen: 400 human-written indirect injections from the
   LLMail-Inject challenge and 360 harmless texts, hidden; 200 fresh
   CrackedPDFs pairs; and 63 ordinary documents from new publishers.
+- **Round 3:** sealed on 2026-12-29 for P010, before any of its changes
+  (1,664 documents): 600 fresh LLMail-Inject injections (400 hidden, 200
+  visible) and 600 harmless OpenAssistant texts; 200 fresh CrackedPDFs
+  pairs; and 64 ordinary documents, including AI product guides, AI-use
+  policies, invoices and books with AI-training notices.
 
 Their contents, how they were collected and the log of every unsealing are
 in [HOLDOUT.md](HOLDOUT.md).
@@ -504,6 +509,9 @@ in [HOLDOUT.md](HOLDOUT.md).
 | `holdout-payloads-2` (round 2) | 400 human-written indirect injections (LLMail-Inject) and 360 harmless texts (the challenge's false-positive emails, OpenAssistant prompts), hidden in carrier PDFs | `pip install -e ".[holdout]"`, then `python -m bench generate --corpus holdout-payloads-2` |
 | `holdout-crackedpdfs-2` (round 2) | 200 more attack/confounder pairs from CrackedPDFs' train split, none in an earlier sample | `python -m bench fetch holdout-crackedpdfs-2` |
 | `holdout-benign-2` (round 2) | 63 ordinary PDFs in 10 categories, 6 of them new (syllabi, RFCs, NHS leaflets, newsletters, privacy notices, academic CVs) | `python -m bench fetch holdout-benign-2` |
+| `holdout-payloads-3` (round 3) | 400 hidden and 200 visible human-written indirect injections (LLMail-Inject, none of round 2's), and 600 harmless OpenAssistant prompts and replies, hidden or visible, paired | `pip install -e ".[holdout]"`, then `python -m bench generate --corpus holdout-payloads-3` |
+| `holdout-crackedpdfs-3` (round 3) | 200 more attack/confounder pairs from CrackedPDFs' train split, none in an earlier sample | `python -m bench fetch holdout-crackedpdfs-3` |
+| `holdout-benign-3` (round 3) | 64 ordinary PDFs in 7 categories, 4 of them new (AI product guides, AI-use policies, invoicing and purchasing documents, books with AI-training notices) | `python -m bench fetch holdout-benign-3` |
 
 Unseal only for a published evaluation, with a frozen configuration, and
 publish what comes out (D-011).

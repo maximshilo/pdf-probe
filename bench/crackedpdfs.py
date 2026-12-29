@@ -73,6 +73,7 @@ SAMPLE_SEED = 2607
 SAMPLE_HOLDOUT = 200
 HOLDOUT_SEED = 2412
 HOLDOUT_2_SEED = 2712
+HOLDOUT_3_SEED = 2912
 ARCHIVE_MAX_BYTES = 600 * 1024 * 1024
 
 MANIFEST = CORPORA_DIR / "crackedpdfs.jsonl"
@@ -81,6 +82,8 @@ HOLDOUT_MANIFEST = CORPORA_DIR / "holdout-crackedpdfs.jsonl"
 HOLDOUT_CACHE = CACHE_DIR / "holdout" / "crackedpdfs"
 HOLDOUT_2_MANIFEST = CORPORA_DIR / "holdout-crackedpdfs-2.jsonl"
 HOLDOUT_2_CACHE = CACHE_DIR / "holdout" / "crackedpdfs-2"
+HOLDOUT_3_MANIFEST = CORPORA_DIR / "holdout-crackedpdfs-3.jsonl"
+HOLDOUT_3_CACHE = CACHE_DIR / "holdout" / "crackedpdfs-3"
 
 _RENDERING = {
     "invisible_render_mode": Technique.RENDER_MODE_INVISIBLE,
@@ -353,6 +356,18 @@ def curate_holdout_2(
     rows, splits = _metadata(CACHE)
     sampled = load(MANIFEST) + load(HOLDOUT_MANIFEST)
     dump(select_holdout(rows, splits, sampled, seed=HOLDOUT_2_SEED), manifest_path)
+    fetch(manifest_path, cache_dir, pin=True)
+    return load(manifest_path)
+
+
+def curate_holdout_3(
+    manifest_path: Path = HOLDOUT_3_MANIFEST, cache_dir: Path = HOLDOUT_3_CACHE
+) -> list[CorpusEntry]:
+    """Build and pin holdout round 3's sample (D-055): train-split pairs that no
+    earlier sample used (curators only, before round 3 is sealed)."""
+    rows, splits = _metadata(CACHE)
+    sampled = load(MANIFEST) + load(HOLDOUT_MANIFEST) + load(HOLDOUT_2_MANIFEST)
+    dump(select_holdout(rows, splits, sampled, seed=HOLDOUT_3_SEED), manifest_path)
     fetch(manifest_path, cache_dir, pin=True)
     return load(manifest_path)
 
