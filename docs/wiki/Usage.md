@@ -46,7 +46,7 @@ path, the JSON result, or the Markdown itself.
 | `--pages RANGE` | Only these pages in the Markdown: `3`, `3-5`, `1,4-6`, `7-`. The verdict and findings still cover the whole document. Where pages are left out, a `> pdf-probe: …` line says so. |
 | `--max-tokens N` | Stop the Markdown at a block boundary before about `N` tokens (estimated), with a last line saying what is left and which pages to ask for next. The header and that line always come through, so a tiny budget can be exceeded. |
 | `--nfkc` | Apply Unicode NFKC normalisation to the Markdown (ligatures such as "ﬁ" become "fi", full-width letters become ordinary ones). Off by default, because it can change meaning (superscripts, some symbols). |
-| `--ocr {auto,on,off}` | OCR with Tesseract, if it is installed ([[Installation]]). `auto` (default): targeted checks of invisible text layers and remapped fonts, and the places pdf-probe would otherwise mark as not read (text drawn as shapes, handwriting, what annotations draw, pages that are pictures), read within a budget into the Markdown where they are (after `<!-- ocr -->`, or a page after `<!-- page N (ocr) -->`) and checked for wording. `on`: also reads every page that is only images of text, with a larger budget, and lists a gap if Tesseract is missing; `--profile thorough` does the same unless `--ocr off`. `off`: never runs it; such places stay marked as not read. |
+| `--ocr {auto,on,off}` | OCR with Tesseract, if it is installed ([[Installation]]). `auto` (default): targeted checks of invisible text layers and remapped fonts, and the places pdf-probe would otherwise mark as not read (text drawn as shapes, handwriting, what annotations draw, pages that are pictures), read within a budget into the Markdown where they are (after `<!-- ocr -->`, or a page after `<!-- page N (ocr) -->`) and checked for wording. `on`: also reads every page that is only images of text and the pictures of text on pages that have text of their own (a screenshot in a paper), with a larger budget, and lists a gap if Tesseract is missing; `--profile thorough` does the same unless `--ocr off`. `off`: never runs it; such places stay marked as not read. |
 | `--profile {fast,standard,thorough}` | `fast`: no rendering, attributes only. `standard` (default): renders each page to check what is visible, within a 20-second budget. `thorough`: higher resolution and every page. |
 | `--policy FILE` | A policy file: fail-on threshold, profile, detection thresholds, allowlists. Every key is listed in [policy.example.toml](https://github.com/maximshilo/pdf-probe/blob/main/docs/policy.example.toml). |
 | `--rules FILE` | Extra wording rules (TOML), on top of the built-in ones. Repeat for several files. A rule with a built-in id replaces it; `enabled = false` turns it off. Acrostics and glyph-per-line text are matched only with rules that need at least 8 specific letters. |
@@ -73,6 +73,27 @@ pdf-probe big.pdf --pages 3-5 --max-tokens 4000 -o -   # a part, within a budget
 When stderr is a terminal and a scan takes more than a second, a one-line
 spinner shows it is working; it is erased when the scan finishes. Output
 on stdout is UTF-8, whatever the locale or platform.
+
+### When the verdict says incomplete
+
+```console
+$ pdf-probe review.pdf
+review.pdf: clean, incomplete (3 findings: 1 low, 2 info)
+  Minor findings only; use --json to see them.
+  Incomplete: 2 places not read (pages 2-3), marked in the Markdown.
+```
+
+`incomplete` means a person sees something pdf-probe couldn't read: text
+drawn as shapes, handwriting, a stamp or other annotation drawing, or a
+page that is only a picture. Each place is marked where it is in the
+Markdown (`> pdf-probe: drawn text or handwriting here, not read.`), and
+an agent reading it learns that something is there, not what it says.
+The tier is unchanged (here `clean`: nothing hidden was found), and so is
+the exit code. To read such places, install
+[Tesseract](Installation#ocr-tesseract): `--ocr auto` (the default) then
+reads them within a budget and checks their wording. Otherwise, have a
+person look at those pages. `incomplete` also appears when an analysis
+step didn't finish; the summary names the step.
 
 ### Seeing what was hidden
 

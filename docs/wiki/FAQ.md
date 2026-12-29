@@ -117,6 +117,20 @@ its text goes into the Markdown after a `<!-- page N (ocr) -->` marker
 such a page is marked `> pdf-probe: this page shows pictures or drawings,
 not read.` and the verdict says it is incomplete.
 
+### Why does my clean PDF say incomplete?
+
+`clean, incomplete` means nothing hidden was found, but a person sees
+something on the page that pdf-probe couldn't read: text drawn as shapes
+(an outlined logo or heading), handwriting or pen marks (Notability,
+iPad markup), a stamp, or a page that is only a picture. Each place is
+marked in the Markdown (`> pdf-probe: drawn text or handwriting here, not
+read.`), so an agent knows something is there, not what it says; an
+instruction in it isn't checked. It can also mean an analysis step didn't
+finish, which the summary names. Install
+[Tesseract](Installation#ocr-tesseract) to have those places read and
+checked (`--ocr auto`, the default, does it within a budget), or look at
+the marked pages yourself. The exit code doesn't change.
+
 ### What licence is it under? Can I use it commercially?
 
 Apache-2.0. pdf-probe deliberately depends only on permissively licensed

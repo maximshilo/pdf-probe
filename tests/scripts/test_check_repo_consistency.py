@@ -564,3 +564,39 @@ def test_a_hand_edited_comparison_page_is_reported(consistency, repo):
 
     _append(repo, "docs/wiki/Comparison.md", "\nA hand-written claim.\n")
     assert failing(consistency, repo) == {"comparison"}
+
+
+def _notes(repo: Path) -> None:
+    write(
+        repo,
+        "pdf_probe/content.py",
+        'UNREAD_NOTE = "drawn text or handwriting here, not read."\n'
+        'UNREAD_PAGE_NOTE = "this page shows pictures or drawings, not read."\n',
+    )
+    write(repo, "pdf_probe/model.py", 'ANNOTATION_WORDS = {\n    "stamp": "stamp",\n}\n')
+    write(
+        repo,
+        "pdf_probe/rules/common.toml",
+        "[[rule]]\nid = \"note\"\npattern = '''pdf-probe\\s*:\\s*([\\w ,-]{1,60} here|this page "
+        "shows pictures or drawings), not read'''\n",
+    )
+
+
+def test_quoted_unread_notes_agree(consistency, repo):
+    _notes(repo)
+    _append(repo, "docs/wiki/Home.md", "\n`> pdf-probe: a stamp here,\n  not read.`\n")
+    assert "unread-notes" not in failing(consistency, repo)
+
+
+def test_a_note_pdf_probe_doesnt_write_is_reported(consistency, repo):
+    _notes(repo)
+    _append(repo, "docs/wiki/Home.md", "\n`> pdf-probe: drawn text here, not read.`\n")
+    problems = consistency.run_checks(repo)["unread-notes"]
+    assert problems and "drawn text here, not read." in problems[0]
+
+
+def test_a_note_no_imitation_rule_catches_is_reported(consistency, repo):
+    _notes(repo)
+    replace(repo, "pdf_probe/rules/common.toml", "[\\w ,-]{1,60} here|", "")
+    problems = consistency.run_checks(repo)["unread-notes"]
+    assert any("a stamp here" in problem for problem in problems)

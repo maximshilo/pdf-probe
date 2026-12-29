@@ -32,7 +32,14 @@ Amount due: 1,200 USD
   Tesseract's paragraphs, escaped like any PDF text.
 - **Text a person sees crossed out** (a drawn line through it at
   mid-height) is written as GFM strikethrough, `~~4,900~~`: pdf-probe's
-  markup, since `~` in PDF text is always escaped.
+  markup, since `~` in PDF text is always escaped. **Underscores drawn as
+  short rules** (as LaTeX's default font draws them) are written as `_`
+  (`ai_model`, not `ai model`).
+- **What annotations and form fields show** is content, where it is:
+  FreeText comments, a stamp's word, filled-in values, and checkboxes as
+  `[x]` or `[ ]`. It is read from what they draw, not from what they
+  store: a value an annotation keeps but doesn't show never reaches the
+  Markdown, and when it contradicts the drawing that is a finding.
 - **Places pdf-probe couldn't read** are marked where they are, in
   pdf-probe's own words: `> pdf-probe: drawn text or handwriting here,
   not read.` for text drawn as shapes or handwriting, and `> pdf-probe:
@@ -42,7 +49,9 @@ Amount due: 1,200 USD
   ...) for what an annotation draws. Such a page used to say `_No visible text on this page._`,
   which is now kept for pages that really show nothing. These markers
   make the verdict incomplete. Text in a PDF that imitates them is a
-  finding of its own.
+  finding of its own. With Tesseract, a place is read before it is
+  marked: its text follows an `<!-- ocr -->` comment where the place is,
+  escaped like any PDF text, and the place isn't marked or counted.
 - **The page's visible text in reading order**, one paragraph per line
   and a blank line between paragraphs:
   - columns are read one after the other, whatever their number; a title
@@ -78,11 +87,15 @@ Amount due: 1,200 USD
   - **tables** become GFM tables (the first row as the header): ruled
     tables from their lines (including paper-style tables with a rule
     above, one under the header and one at the bottom of a long body, set
-    in smaller type than the text), and unruled ones when at least three
-    rows of short cells line up in columns. Label/value forms, text in columns
-    and side-by-side lists stay text. A row the PDF draws as one piece
-    of text (TeX and report generators often do) is split at the wide
-    gaps between its characters, so its cells come apart too;
+    in smaller type than the text, and tables ruled under each row), and
+    unruled ones when at least three rows of short cells line up in
+    columns. Tables stacked a caption apart are separate tables, and the
+    caption, a title above a table or notes below it stay text, as do a
+    form's blanks next to one. A cell's wrapped lines stay in the cell
+    (`CASCADE`, not `CAS-` and `CADE` in two rows). Label/value forms,
+    text in columns and side-by-side lists stay text. A row the PDF draws
+    as one piece of text (TeX and report generators often do) is split at
+    the gaps between its cells, so its cells come apart too;
   - superscripts and subscripts stay on their line (`x1`, `10−9`);
   - rotated text in the margin (an arXiv stamp, say) comes after the
     page's text;

@@ -45,8 +45,12 @@ base install, which works offline and downloads nothing at run time.
 With [Tesseract](https://github.com/tesseract-ocr/tesseract) (Apache-2.0)
 installed, pdf-probe checks that an invisible "OCR layer" says what the
 image under it shows, catches fonts that show one text and extract
-another, and (with `--ocr on`) reads pages that are only images of text
-into the Markdown. It is a separate program, not a Python package:
+another, and reads what a person sees that the text layer lacks (text
+drawn as shapes, handwriting, stamps, pages that are pictures) into the
+Markdown, checking its wording; without it, those places are only marked
+and the verdict says `incomplete`. With `--ocr on` it also reads pictures
+of text on ordinary pages. It is a separate program, not a Python
+package:
 
 | System | Command |
 |--------|---------|

@@ -15,7 +15,8 @@ time limit, so a hostile file can crash or hang only that process.
 2. **Render.** Each page is rendered twice, with and without its text.
    The difference shows how much ink each piece of text actually puts on
    the page. Text that leaves no mark, or only a faint smudge, is hidden,
-   whatever the reason.
+   whatever the reason. Pages with annotations are also rendered without
+   them, to see which ones draw something a person sees.
 3. **Detect.** Independent checks each report findings with their
    evidence:
    - *visibility*: hidden page text, explained by its attributes (white
@@ -92,7 +93,9 @@ time limit, so a hostile file can crash or hang only that process.
    (as LaTeX draws them) are written back as `_`, from their shape and
    place against the words around them: thin, at the baseline, snug
    against a word, not under one. Words crossed out by a drawn line are
-   written as `~~struck~~`. Places pdf-probe couldn't read are
+   written as `~~struck~~`. Tables come from rules and aligned columns;
+   a band between rules that holds a caption, or a form's blank, ends
+   one. Places pdf-probe couldn't read are
    marked where they are (`> pdf-probe: … not read.`), and the verdict
    says it is incomplete. With Tesseract they are read first, and their
    text goes in after an `<!-- ocr -->` marker (a page that is only
@@ -135,8 +138,10 @@ Exceeding a limit is `quarantine`, never `clean`.
   lines of each layer (on up to five pages) are read off the image and
   compared, and a layer the image contradicts is reported as hidden text.
   Without Tesseract the check is listed as an analysis gap.
-- A picture of text on a page that has text of its own isn't read: OCR
-  only reads pages that are almost nothing but pictures.
+- A picture of text on a page that has text of its own (a screenshot in
+  a paper) is read only with Tesseract and `--ocr on` or `thorough`; in
+  `auto` it is neither read nor marked. Without Tesseract, drawn text,
+  handwriting and picture pages are marked, not read.
 - Some placements just past the thresholds pass as visible: text mostly
   on the page but cut by its edge, and an instruction cut into clauses
   inside ordinary sentences ([[Threat model|Threat-Model]]).
