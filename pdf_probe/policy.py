@@ -22,6 +22,9 @@ fixed order:
    `medium`, otherwise `clean`. (`quarantine`, for files that couldn't be
    analysed, is decided by the caller.) Analysis gaps are listed in the
    reasons and never lower the tier.
+5. **Incomplete.** Whatever the tier, the verdict says when pdf-probe may
+   have missed something (D-048): visible content it couldn't read
+   (`unread` findings) or an analysis step that didn't finish (gaps).
 
 A policy file is TOML; `docs/policy.example.toml` lists every key with its
 default. Unknown keys are errors, so a typo can't silently do nothing.
@@ -40,7 +43,16 @@ from typing import Any
 from pdf_probe.detectors import PROFILES
 from pdf_probe.detectors.unicode import UnicodeThresholds
 from pdf_probe.detectors.visibility import VisibilityThresholds
-from pdf_probe.model import AnalysisGap, Finding, Severity, SignalKind, Tier, Verdict
+from pdf_probe.model import (
+    AnalysisGap,
+    Finding,
+    Severity,
+    SignalKind,
+    Tier,
+    Verdict,
+    is_unread,
+    unread_summary,
+)
 
 ALLOWED = "allowed by policy"
 FAIL_ON_CHOICES = ("review", "flagged", "never")
@@ -164,7 +176,15 @@ def decide(
         tier = Tier.REVIEW
     else:
         tier = Tier.CLEAN
-    return decided, Verdict(tier, reasons(decided, gaps, tier))
+    unread = [f for f in decided if is_unread(f)]
+    verdict = Verdict(
+        tier,
+        incomplete=bool(unread or gaps),
+        unread=len(unread),
+        unread_pages=tuple(sorted({f.page for f in unread if f.page is not None})),
+        gap_steps=tuple(dict.fromkeys(gap.step for gap in gaps)),
+    )
+    return decided, dataclasses.replace(verdict, reasons=reasons(decided, gaps, verdict))
 
 
 def _raise(finding: Finding) -> Finding:
@@ -183,9 +203,10 @@ def _cap(finding: Finding, policy: Policy) -> Finding:
 
 
 def reasons(
-    findings: Sequence[Finding], gaps: Sequence[AnalysisGap], tier: Tier
+    findings: Sequence[Finding], gaps: Sequence[AnalysisGap], verdict: Verdict
 ) -> tuple[str, ...]:
     """Up to three short sentences explaining the tier, written by pdf-probe only."""
+    tier = verdict.tier
     out: list[str] = []
     if tier is Tier.CLEAN:
         out.append("nothing hidden or instruction-like was found")
@@ -196,6 +217,8 @@ def reasons(
         rest = sum(1 for f in findings if f.severity >= Severity.MEDIUM) - len(listed)
         if rest > 0:
             out.append(f"and {rest} more finding{'s' if rest != 1 else ''} needing review")
+    if verdict.unread:
+        out = out[:2] + [f"incomplete: {unread_summary(verdict)}"]
     if gaps:
         noun = "analysis gap" if len(gaps) == 1 else "analysis gaps"
         out = out[:2] + [f"{len(gaps)} {noun}: {gaps[0].reason}"]

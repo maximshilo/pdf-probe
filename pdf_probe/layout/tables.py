@@ -5,13 +5,16 @@ cross a wide gap, so each is a cell candidate) before reading order is
 worked out; a table then takes part in the reading order as one piece.
 
 - **Ruled tables** come from thin path objects: horizontal rules that
-  overlap and sit within a few rows of each other outline a region, and
-  the region's columns come from vertical rules or, without them (the
-  three rules of a typical paper table), from gaps most of its rows share
-  (cells are split at narrower gaps inside a ruled region). Rows come
-  from the horizontal rules when they separate most of the text's rows (a
-  grid, where a cell's wrapped text stays one cell), otherwise from the
-  text's baselines. A row drawn as one text object (as TeX often does)
+  overlap and sit within a few rows of each other outline a region, split
+  where a band between two rules holds a caption rather than a row (tables
+  stacked a caption apart). The region's columns come from vertical rules
+  or, without them (the three rules of a typical paper table), from gaps
+  most of its rows share (cells are split at narrower gaps inside a ruled
+  region, and at narrower still where the header and the rows agree on a
+  column's start). Rows come from the horizontal rules when they separate
+  most of the text's rows (a grid, where a cell's wrapped text stays one
+  cell), otherwise from the text's baselines, with a cell's wrapped lines
+  joined to its row. A row drawn as one text object (as TeX often does)
   arrives already split at its wide character gaps (`Span.pieces`).
 - **Whitespace tables** have no rules: at least three consecutive rows of
   at least two fragments that line up in columns, each fragment in one
@@ -31,13 +34,13 @@ from __future__ import annotations
 import re
 import statistics
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from pdf_probe.layout.lines import Line
+from pdf_probe.layout.lines import WORD_GAP, Line, join_line
 from pdf_probe.layout.lines import fragments as split_fragments
 from pdf_probe.layout.lists import BULLETS
-from pdf_probe.layout.text import PDFIUM_HYPHEN
-from pdf_probe.model import BBox, PageObject
+from pdf_probe.layout.text import PDFIUM_HYPHEN, glyph_offsets
+from pdf_probe.model import BBox, PageObject, Span
 
 # A path this thin (points) and at least this long is a rule.
 RULE_THICKNESS = 2.5
@@ -56,6 +59,8 @@ SAME_WIDTH = 0.9
 # A path at least this many text sizes wide and high is a drawing.
 DRAWING_SIZE = 3.0
 MAX_COLUMNS = 50
+# A caption between two ruled tables has at most this many pieces a line.
+MAX_CAPTION_CELLS = 2
 # Cells of a ruled table are split at gaps this many text sizes wide, and a
 # column boundary needs this share of the rows to leave it free.
 CELL_GAP = 0.6
@@ -70,6 +75,10 @@ MAX_EMPTY_RULED = 0.5
 MAX_EMPTY_WHITESPACE = 0.3
 # Whitespace tables: rows at most this many text sizes apart, cells short.
 MAX_ROW_GAP = 2.5
+CONTINUATION_GAP = 0.6
+"""Sizes between a row and a line continuing one of its cells."""
+WRAPPING_WIDTH = 8.0
+"""Sizes a ruled table's column spans at least if its cells wrap."""
 MAX_CELL_CHARS = 30
 MAX_CELL_WORDS = 4
 # Lines of prose mostly continue a sentence; table cells rarely start in
@@ -97,7 +106,9 @@ def find_tables(
     tables: list[Table] = []
     remaining = list(fragments)
     for region in _ruled_regions(objects, size, fragments):
-        table = _ruled_table(region, remaining, objects, size)
+        table = _ruled_table(
+            _with_resting_header(region, remaining, size), remaining, objects, size
+        )
         if table is not None:
             tables.append(table)
             used = {id(f) for f in table.fragments}
@@ -165,8 +176,10 @@ def _overlap(a: _Rule, b: _Rule) -> float:
 def _ruled_regions(
     objects: Sequence[PageObject], size: float, fragments: Sequence[Line] = ()
 ) -> list[list[_Rule]]:
-    """Groups of horizontal rules that outline one table, top to bottom."""
-    horizontal, _ = _rules(objects)
+    """Groups of horizontal rules that outline one table, top to bottom.
+    A form's blanks (`_blank`) aren't a table's rules."""
+    horizontal, vertical = _rules(objects)
+    horizontal = [rule for rule in horizontal if not _blank(rule, fragments, size)]
     regions: list[list[_Rule]] = []
     for rule in sorted(horizontal, key=lambda r: -r.position):
         region = regions[-1] if regions else None
@@ -181,7 +194,166 @@ def _ruled_regions(
                 region.append(rule)
                 continue
         regions.append([rule])
-    return [region for region in regions if len(region) >= 2]
+    split = [part for region in regions for part in _at_captions(region, fragments, vertical, size)]
+    return [region for region in split if len(region) >= 2]
+
+
+def _with_resting_header(
+    region: list[_Rule], fragments: Sequence[Line], size: float
+) -> list[_Rule]:
+    """The region with a rule added above a header that rests on its top
+    rule (a table ruled under each row, its header's included): a row just
+    above the rule whose cells start where the cells of the row below it
+    do. A caption above a table doesn't line up with its columns."""
+    top = region[0]
+    if len(region) < 2:
+        return region
+
+    def cells_between(low: float, high: float) -> list[Line]:
+        inside = [
+            f
+            for f in fragments
+            if low <= f.bbox.y0 <= high and top.start - 1 <= f.bbox.x0 and f.bbox.x1 <= top.end + 1
+        ]
+        return split_fragments([span for f in inside for span in f.spans], size, CELL_GAP)
+
+    header = cells_between(top.position - 0.3 * size, top.position + 0.8 * size)
+    below = _rows_by_baseline(cells_between(region[1].position, top.position), size)
+    if len(header) < 2 or not below or len(below[0]) != len(header):
+        return region
+    starts = sorted(f.bbox.x0 for f in below[0])
+    if any(
+        abs(f.bbox.x0 - x) > 0.5 * size
+        for f, x in zip(sorted(header, key=lambda f: f.bbox.x0), starts, strict=True)
+    ):
+        return region
+    above = max(f.bbox.y1 for f in header) + 0.2 * size
+    return [_Rule(above, top.start, top.end), *region]
+
+
+def _blank(rule: _Rule, fragments: Sequence[Line], size: float) -> bool:
+    """Whether the rule is a form's blank: nothing written on it, and a
+    label just before it on its line (`Date: ____`, `Total ..... 4,900`)
+    or a short one just under its start (a signature line). A table's
+    rules run under or over its rows' text, from the table's edge."""
+    length = rule.end - rule.start
+    on_it = [
+        f
+        for f in fragments
+        if f.bbox.x0 < rule.end - 0.5 * size
+        and f.bbox.x1 > rule.start + 0.5 * size
+        and 0 <= f.bbox.y0 - rule.position + 0.5 * size <= 1.5 * size
+    ]
+    if on_it:
+        return False
+    before = any(
+        rule.start - 1.5 * size <= f.bbox.x1 <= rule.start + 0.2 * size
+        and f.bbox.y0 - 0.5 * size <= rule.position <= f.bbox.y1
+        for f in fragments
+    )
+    under = [
+        f
+        for f in fragments
+        if f.bbox.x0 < rule.end
+        and f.bbox.x1 > rule.start
+        and 0 <= rule.position - f.bbox.y1 <= 1.2 * size
+    ]
+    signature = (
+        len(under) == 1
+        and abs(under[0].bbox.x0 - rule.start) <= 0.5 * size
+        and under[0].bbox.x1 - under[0].bbox.x0 < 0.5 * length
+    )
+    return before or signature
+
+
+def _at_captions(
+    region: list[_Rule], fragments: Sequence[Line], vertical: Sequence[_Rule], size: float
+) -> list[list[_Rule]]:
+    """The region split at each band that holds a caption between two
+    tables rather than a row: tables stacked a caption apart have their
+    rules a row or two apart, like one table's.
+
+    A caption comes after the previous table's body (a band of several
+    rows; a table's header comes after its caption or nothing), its lines
+    are one or two pieces (a label and its text), and its text crosses the
+    columns of the rows above it or of those below it (each table's own),
+    and no vertical rule passes through it (a row spanning a
+    grid's columns has the grid's borders on either side)."""
+    if len(region) < 3:
+        return [region]
+    bands = [
+        _band_rows(upper, lower, fragments, size)
+        for upper, lower in zip(region, region[1:], strict=False)
+    ]
+    parts: list[list[_Rule]] = [[region[0]]]
+    for index in range(len(bands)):
+        lower = region[index + 1]
+        # The band after a caption is the next table's header.
+        if (len(parts[-1]) > 1 or index == 0) and _caption(index, bands, region, vertical, size):
+            parts.append([lower])
+        else:
+            parts[-1].append(lower)
+    return parts
+
+
+def _band_rows(
+    upper: _Rule, lower: _Rule, fragments: Sequence[Line], size: float
+) -> list[list[Line]]:
+    box = BBox(
+        min(upper.start, lower.start), lower.position, max(upper.end, lower.end), upper.position
+    )
+    inside = [f for f in fragments if _centre_in(f, box)]
+    cells = split_fragments([span for f in inside for span in f.spans], size, CELL_GAP)
+    return _rows_by_baseline(cells, size, own_size=True)
+
+
+def _caption(
+    index: int,
+    bands: Sequence[list[list[Line]]],
+    region: Sequence[_Rule],
+    vertical: Sequence[_Rule],
+    size: float,
+) -> bool:
+    """Whether band `index` (between `region[index]` and the rule below)
+    holds a caption (or nothing) between two tables, judged against the
+    bands on either side. Next to a grid it's a band the grid's borders
+    don't run through (a rule above a grid, or two grids apart); at the
+    region's top or bottom, a band of prose."""
+
+    def crossed(band: int) -> bool:
+        top, bottom = region[band].position, region[band + 1].position
+        return any(rule.start < bottom + 1 and rule.end > top - 1 for rule in vertical)
+
+    if crossed(index):
+        return False
+    beside = [band for band in (index - 1, index + 1) if 0 <= band < len(bands)]
+    if beside and all(crossed(band) for band in beside):
+        return True
+    rows = bands[index]
+    if index in (0, len(bands) - 1) and _prose(rows):
+        return True  # a title above the table, notes or a paragraph below it
+    if not rows or index < 2 or index + 2 >= len(bands) or len(bands[index - 1]) < 2:
+        return False
+    if any(len(row) > MAX_CAPTION_CELLS for row in rows):
+        return False  # a row of the table: its cells fill the columns
+    above = _voted_columns([row for band in bands[index - 2 : index] for row in band], size)
+    below = _voted_columns([row for band in bands[index + 1 : index + 3] for row in band], size)
+    # A caption's last line may be short; one of its lines runs across.
+    return any(_crosses(row, above) or _crosses(row, below) for row in rows)
+
+
+def _prose(rows: Sequence[Sequence[Line]]) -> bool:
+    """Whether a band's lines are prose: one piece each, one of them longer
+    than a cell."""
+    return (
+        bool(rows)
+        and all(len(row) == 1 for row in rows)
+        and any(len(row[0].text.split()) > MAX_CELL_WORDS for row in rows)
+    )
+
+
+def _crosses(row: Sequence[Line], columns: Sequence[float]) -> bool:
+    return any(f.bbox.x0 < x < f.bbox.x1 for f in row for x in columns)
 
 
 def _same_width(a: _Rule, b: _Rule) -> bool:
@@ -257,22 +429,245 @@ def _ruled_table(
         # No vertical rules, or one dividing two groups of columns (a full
         # grid is ruled throughout): the gaps most rows share are columns.
         voted = _voted_columns(baseline_rows, size)
+        header = _header(region, cells, baseline_rows, left, right)
+        voted = _seconded(voted, baseline_rows, header, right, size)
         columns = sorted(columns + [x for x in voted if all(abs(x - c) > size for c in columns)])
+        columns = sorted(columns + _narrow_columns(baseline_rows, header, columns, size))
     if not columns or len(columns) + 1 > MAX_COLUMNS:
         return None
     bands = [rule.position for rule in region]
     # Rules mark the rows only when they separate most of the text's rows
     # (a grid); the three rules of a paper table don't.
-    rows = baseline_rows
+    rows = [_split_crossing(row, columns, size) for row in baseline_rows]
     if len(bands) - 1 >= GRID_RULES * len(baseline_rows):
-        rows = _rows_between(cells, bands) or baseline_rows
+        rows = _rows_between(cells, bands) or rows
         rows = [part for row in rows for part in _split_band(row, columns, size)]
+    else:
+        rows = _with_wrapped_cells(rows, columns, size)
     if len(rows) < 2 and len(region) < 3:
         return None
     grid = _without_empty_columns(_grid(rows, columns))
     if len(grid) < 2 or len(grid[0]) < 2 or _empty_share(grid) > MAX_EMPTY_RULED:
         return None
     return Table(box, grid, tuple(inside), "ruled")
+
+
+def _header(
+    region: Sequence[_Rule],
+    cells: Sequence[Line],
+    rows: Sequence[Sequence[Line]],
+    left: float,
+    right: float,
+) -> list[Line]:
+    """The table's header: the text above the first rule across the table
+    under its top one (a rule under part of the header groups its columns),
+    or else the first row; nothing if that is a single cell (a title)."""
+    header = [f for row in rows[:1] for f in row]
+    across = [rule for rule in region[1:-1] if rule.end - rule.start >= SAME_WIDTH * (right - left)]
+    if across:
+        header = [f for f in cells if f.baseline > across[0].position] or header
+    return header if len(header) >= 2 else []
+
+
+def _seconded(
+    columns: Sequence[float],
+    rows: Sequence[Sequence[Line]],
+    header: Sequence[Line],
+    right: float,
+    size: float,
+) -> list[float]:
+    """The voted column boundaries that rows agree on: at least three rows
+    have a cell gap there, or two and the header has text in the column.
+    The wide spaces of a justified line in a wrapped cell win the vote (no
+    other row reaches across them) but start no column."""
+    kept: list[float] = []
+    for index, x in enumerate(columns):
+        gaps = 0
+        for row in rows:
+            ordered = sorted(row, key=lambda f: f.bbox.x0)
+            if any(
+                a.bbox.x1 < x < b.bbox.x0 and b.bbox.x0 - a.bbox.x1 >= CELL_GAP * size
+                for a, b in zip(ordered, ordered[1:], strict=False)
+            ):
+                gaps += 1
+        end = columns[index + 1] if index + 1 < len(columns) else right
+        headed = not header or any(f.bbox.x0 < end and f.bbox.x1 > x for f in header)
+        if gaps >= 3 or (gaps >= 2 and headed):
+            kept.append(x)
+    return kept
+
+
+def _narrow_columns(
+    rows: Sequence[Sequence[Line]], header: Sequence[Line], columns: Sequence[float], size: float
+) -> list[float]:
+    """Column boundaries at gaps narrower than a cell gap (columns set
+    tight, a few points apart) where the table agrees on them: a word of
+    most body rows starts there, no word of any body row runs across it,
+    and a word of the header starts there too (a header wider than its
+    columns is split by `_split_crossing`), after no word ending in a
+    comma (a list going on). Words of prose start all over; a column
+    starts in one place. A gap that already has one of `columns` gets no
+    second."""
+    heads = {id(f) for f in header}
+    body = [row for row in rows if not any(id(f) in heads for f in row)]
+    texts = [[word for f in row for word in _word_boxes(f)] for row in body]
+    lines = [[(start, end) for start, end, _ in line] for line in texts]
+    titles = [(start, end) for f in header for start, end, _ in _word_boxes(f)]
+    needed = max(2, COLUMN_VOTES * len(lines))
+    found: list[float] = []
+    candidates = sorted({round(start, 1) for line in lines for start, _ in line[1:]})
+    for x0 in candidates:
+        aligned = [start for line in lines for start, _ in line if abs(start - x0) <= 0.5 * size]
+        if len(aligned) < needed:
+            continue
+        boundary = min(aligned) - 0.1 * size
+        if any(start < boundary < end for line in lines for start, end in line):
+            continue
+        near = any(-0.3 * size <= start - boundary <= size for start, _ in titles)
+        # The header's word positions are estimates (`glyph_offsets`).
+        across = any(
+            start < boundary - 0.3 * size and end > boundary + 0.3 * size for start, end in titles
+        )
+        if across or not near:
+            continue
+        before = [
+            max((w for w in line if w[1] <= boundary), key=lambda w: w[1], default=None)
+            for line in texts
+        ]
+        if any(word is not None and word[2].endswith((",", ";")) for word in before):
+            continue  # a list going on (`3.8, 4.9, 5.6`), not a new column
+        if any(
+            not any(
+                min(boundary, x) <= start and end <= max(boundary, x)
+                for line in lines
+                for start, end in line
+            )
+            for x in [*columns, *found]
+        ):
+            continue  # no word between them: the same gap
+        found.append(boundary)
+    return found
+
+
+def _word_boxes(fragment: Line) -> list[tuple[float, float, str]]:
+    """The fragment's words as (x0, x1, text)."""
+    return [
+        (word[0].bbox.x0, word[-1].bbox.x1, "".join(part.text for part in word))
+        for word in _words(fragment)
+    ]
+
+
+def _split_crossing(row: Sequence[Line], columns: Sequence[float], size: float) -> list[Line]:
+    """The row with each cell that runs across column boundaries split at
+    the word gap nearest each boundary: a header wider than its column
+    (`emp_id first_name`), or two cells closer than a cell gap. A cell
+    stays whole if its pieces wouldn't each land in a column of their own,
+    or would be more than a word each (a heading spanning columns, a line
+    of prose or a footnote)."""
+    result: list[Line] = []
+    for fragment in row:
+        inside = [
+            x for x in columns if fragment.bbox.x0 + 0.5 * size < x < fragment.bbox.x1 - 0.5 * size
+        ]
+        words = _words(fragment) if inside else []
+        if len(words) < 2:
+            result.append(fragment)
+            continue
+        gaps = [(a[-1].bbox.x1 + b[0].bbox.x0) / 2 for a, b in zip(words, words[1:], strict=False)]
+        cuts = sorted({min(range(len(gaps)), key=lambda i: abs(gaps[i] - x)) for x in inside})
+        lines = []
+        begin = 0
+        for cut in [*cuts, len(words) - 1]:
+            group = words[begin : cut + 1]
+            line = join_line([span for word in group for span in word])
+            # The words' boxes are estimates: keep the spaces between them.
+            lines.append(replace(line, text=" ".join(join_line(word).text for word in group)))
+            begin = cut + 1
+        placed = [
+            sum(1 for x in columns if (line.bbox.x0 + line.bbox.x1) / 2 > x) for line in lines
+        ]
+        distinct = len(set(placed)) == len(placed) == len(inside) + 1
+        # Columns this close hold a word each (names, types, numbers); only
+        # the last may hold text.
+        single = all(len(line.text.split()) == 1 for line in lines[:-1])
+        short = len(lines[-1].text.split()) <= MAX_CELL_WORDS
+        result += lines if distinct and single and short else [fragment]
+    return result
+
+
+def _words(fragment: Line) -> list[list[Span]]:
+    """The fragment's words, each the spans (or parts of spans) it's made of."""
+    size = fragment.size or 1.0
+    parts = sorted(
+        (part for span in fragment.spans for part in _split_words(span)), key=lambda s: s.bbox.x0
+    )
+    words: list[list[Span]] = []
+    for part in parts:
+        # Parts of one span were cut at its spaces: each starts a word.
+        joins = words and _source(part) != _source(words[-1][-1])
+        if joins and part.bbox.x0 - words[-1][-1].bbox.x1 <= WORD_GAP * size:
+            words[-1].append(part)
+        else:
+            words.append([part])
+    return words
+
+
+def _source(span: Span) -> str:
+    """The id of the span `span` was cut from (`_split_span`)."""
+    return span.id.split(":c", 1)[0]
+
+
+def _split_words(span: Span) -> list[Span]:
+    """`span` cut at each space inside it, each word placed by its
+    characters' typical widths (`glyph_offsets`)."""
+    text = span.text
+    if not text.strip() or span.bbox.x1 <= span.bbox.x0:
+        return [span] if text.strip() else []
+    spaces = [i for i, char in enumerate(text) if char.isspace() and 0 < i < len(text) - 1]
+    return _cut(span, spaces, glyph_offsets(text, span.monospace))
+
+
+def _with_wrapped_cells(
+    rows: Sequence[Sequence[Line]], columns: Sequence[float], size: float
+) -> list[list[Line]]:
+    """Rows with the lines that continue a cell of the row above joined to
+    it: all in one column after the first, starting where that column's
+    text above starts, below a line that ran to the column's right edge (it
+    wrapped because it was full) in a column wide enough to hold text that
+    wraps (a column of numbers is as wide as each of them). A justified
+    line's wide spaces can make it several cells."""
+
+    def column(fragment: Line) -> int:
+        centre = (fragment.bbox.x0 + fragment.bbox.x1) / 2
+        return sum(1 for x in columns if centre > x)
+
+    widest: dict[int, float] = {}
+    starts: dict[int, float] = {}
+    for row in rows:
+        for fragment in row:
+            index = column(fragment)
+            widest[index] = max(widest.get(index, fragment.bbox.x1), fragment.bbox.x1)
+            starts[index] = min(starts.get(index, fragment.bbox.x0), fragment.bbox.x0)
+    joined: list[list[Line]] = []
+    for row in rows:
+        previous = joined[-1] if joined else None
+        indices = {column(fragment) for fragment in row}
+        if previous is not None and len(indices) == 1 and 0 not in indices:
+            index = indices.pop()
+            above = [f for f in previous if column(f) == index]
+            lowest = min(above, key=lambda f: f.baseline) if above else None
+            if (
+                lowest is not None
+                and lowest.bbox.y0 - max(f.bbox.y1 for f in row) <= CONTINUATION_GAP * size
+                and abs(min(f.bbox.x0 for f in above) - min(f.bbox.x0 for f in row)) <= 0.5 * size
+                and max(f.bbox.x1 for f in above if f.baseline == lowest.baseline)
+                >= widest[index] - size
+                and widest[index] - starts[index] >= WRAPPING_WIDTH * size
+            ):
+                joined[-1] = [*previous, *row]
+                continue
+        joined.append(list(row))
+    return joined
 
 
 def _without_empty_columns(grid: Sequence[Sequence[str]]) -> tuple[tuple[str, ...], ...]:
@@ -378,8 +773,36 @@ def _grid(rows: Sequence[Sequence[Line]], columns: Sequence[float]) -> tuple[tup
 
 
 def _cell_text(fragments: Sequence[Line]) -> str:
-    ordered = sorted(fragments, key=lambda f: (-f.baseline, f.bbox.x0))
-    text = " ".join(f.text.strip() for f in ordered if f.text.strip())
+    # Line by line, left to right: pieces of one line (a box and its label)
+    # can sit a point or two apart in height.
+    lines: list[list[Line]] = []
+    for fragment in sorted(fragments, key=lambda f: -f.baseline):
+        if lines and lines[-1][0].baseline - fragment.baseline <= 0.5 * fragment.size:
+            lines[-1].append(fragment)
+        else:
+            lines.append([fragment])
+    ordered = [f for line in lines for f in sorted(line, key=lambda f: f.bbox.x0)]
+    text = ""
+    previous: Line | None = None
+    for fragment in ordered:
+        piece = fragment.text.strip()
+        if not piece:
+            continue
+        if not text:
+            text = piece
+        elif (
+            previous is not None
+            and fragment.baseline < previous.baseline - 0.5 * fragment.size
+            and text[-1:] in ("-", PDFIUM_HYPHEN)
+            and text[-2:-1].isalpha()
+            and piece[:1].isalpha()
+            and "-" not in text[:-1].rsplit(" ", 1)[-1]  # safe-and- / sound keeps it
+        ):
+            # A word the cell wrapped with a line-end hyphen: CAS- / CADE.
+            text = text[:-1] + piece
+        else:
+            text += " " + piece
+        previous = fragment
     return text.replace(PDFIUM_HYPHEN, "-")
 
 
@@ -392,18 +815,112 @@ def _empty_share(grid: Sequence[Sequence[str]]) -> float:
 
 
 def _whitespace_tables(fragments: Sequence[Line], size: float) -> list[Table]:
-    rows = _rows_by_baseline(fragments, size)
+    origin: dict[int, Line] = {}
+    rows = _split_by_rows_below(_rows_by_baseline(fragments, size), size, origin)
     tables: list[Table] = []
     index = 0
     while index < len(rows):
         run, columns = _run(rows, index, size)
         table = _whitespace_table(run, columns) if len(run) >= 3 else None
         if table is not None:
-            tables.append(table)
+            # The fragments a split came from are the ones the table uses up.
+            used = tuple(dict.fromkeys(origin.get(id(f), f) for f in table.fragments))
+            tables.append(replace(table, fragments=used))
             index += len(run)
         else:
             index += 1
     return tables
+
+
+def _split_by_rows_below(
+    rows: list[list[Line]], size: float, origin: dict[int, Line]
+) -> list[list[Line]]:
+    """Rows whose fragments are split where the next two rows both start a
+    column inside them, at a gap between words: a header whose narrow first
+    column ran into the second (`emp_id first_name` over `1` and `Noa`)."""
+    result = [list(row) for row in rows]
+    for index in range(len(result) - 2):
+        below = result[index + 1 : index + 3]
+        if any(len(row) <= len(result[index]) for row in below):
+            continue
+        starts = [f.bbox.x0 for f in below[0]]
+        agreed = [x for x in starts if any(abs(x - f.bbox.x0) <= 0.5 * size for f in below[1])]
+        split: list[Line] = []
+        for fragment in result[index]:
+            parts = _split_at(fragment, agreed, size)
+            if any(len(part.text.split()) > MAX_CELL_WORDS for part in parts):
+                parts = [fragment]  # a line of prose above the table, not a header
+            if len(parts) > 1:
+                origin.update((id(part), fragment) for part in parts)
+            split += parts
+        result[index] = split
+    return result
+
+
+def _split_at(fragment: Line, starts: Sequence[float], size: float) -> list[Line]:
+    """`fragment` split before the spans that begin at one of `starts`."""
+    inside = [x for x in starts if fragment.bbox.x0 + 0.5 * size < x < fragment.bbox.x1]
+    if not inside:
+        return [fragment]
+    spans = sorted(
+        (part for span in fragment.spans for part in _split_span(span, inside, size)),
+        key=lambda s: s.bbox.x0,
+    )
+    pieces: list[list[Span]] = [[]]
+    for span in spans:
+        begins = any(abs(span.bbox.x0 - x) <= 0.5 * size for x in inside)
+        if begins and pieces[-1] and span.bbox.x0 - pieces[-1][-1].bbox.x1 > 0.15 * size:
+            pieces.append([])
+        pieces[-1].append(span)
+    if len(pieces) == 1:
+        return [fragment]
+    return [join_line(piece) for piece in pieces]
+
+
+def _split_span(span: Span, starts: Sequence[float], size: float) -> list[Span]:
+    """`span` split at the word gap nearest each of `starts` that falls
+    inside it: one text object can hold the words of two columns (a
+    header's `id model`, the end of `model_id` and the start of
+    `model_name`). The position is estimated from the span's width, its
+    glyphs taken as evenly wide, and the cut moved to the nearest space."""
+    text = span.text
+    width = span.bbox.x1 - span.bbox.x0
+    cuts = []
+    for x in starts:
+        if not span.bbox.x0 + 0.5 * size < x < span.bbox.x1 - 0.5 * size or width <= 0:
+            continue
+        estimate = round((x - span.bbox.x0) / width * len(text))
+        spaces = [i for i, char in enumerate(text) if char.isspace() and 0 < i < len(text) - 1]
+        if spaces:
+            cuts.append(min(spaces, key=lambda i: abs(i - estimate)))
+    return _cut(span, cuts, [i / len(text) for i in range(len(text) + 1)])
+
+
+def _cut(span: Span, cuts: Sequence[int], offsets: Sequence[float]) -> list[Span]:
+    """`span` cut at the spaces at `cuts`, each part's box placed by
+    `offsets` (the share of the span's width before each character)."""
+    if not cuts:
+        return [span]
+    text = span.text
+    width = span.bbox.x1 - span.bbox.x0
+    parts = []
+    begin = 0
+    for cut in sorted(set(cuts)) + [len(text)]:
+        piece = text[begin:cut]
+        if piece.strip():
+            x0 = span.bbox.x0 + width * offsets[begin]
+            x1 = span.bbox.x0 + width * offsets[cut]
+            parts.append(
+                replace(
+                    span,
+                    id=f"{span.id}:c{begin}",
+                    text=piece.strip(),
+                    bbox=BBox(x0, span.bbox.y0, x1, span.bbox.y1),
+                    pieces=(),
+                )
+            )
+        begin = cut + 1
+    return parts
 
 
 def _run(
@@ -420,6 +937,10 @@ def _run(
     for row in rows[start + 1 :]:
         previous = run[-1]
         gap = min(f.bbox.y0 for f in previous) - max(f.bbox.y1 for f in row)
+        if len(row) == 1 and len(run) >= 2 and _continues(row[0], previous, columns, size):
+            # A cell's text wrapped onto a line of its own: part of the row above.
+            run[-1] = [*previous, row[0]]
+            continue
         if len(row) < 2 or gap > MAX_ROW_GAP * size:
             break
         updated = [column[:] for column in columns]
@@ -442,6 +963,25 @@ def _run(
         columns = updated
         run.append(row)
     return run, columns
+
+
+def _continues(
+    fragment: Line, previous: Sequence[Line], columns: Sequence[Sequence[float]], size: float
+) -> bool:
+    """Whether `fragment`, alone on its line, continues a cell of the row
+    above: right under it, inside one column after the first, starting
+    where that column's text in the row above starts."""
+    gap = min(f.bbox.y0 for f in previous) - fragment.bbox.y1
+    if gap > CONTINUATION_GAP * size:
+        return False
+    hits = [
+        i for i, (x0, x1) in enumerate(columns) if fragment.bbox.x0 < x1 and fragment.bbox.x1 > x0
+    ]
+    if len(hits) != 1 or hits[0] == 0:
+        return False
+    x0, x1 = columns[hits[0]]
+    above = [f for f in previous if f.bbox.x0 < x1 and f.bbox.x1 > x0]
+    return bool(above) and abs(above[0].bbox.x0 - fragment.bbox.x0) <= 0.5 * size
 
 
 def _disjoint(columns: Sequence[Sequence[float]]) -> bool:

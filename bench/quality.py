@@ -27,7 +27,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from markdown_it import MarkdownIt
@@ -60,7 +60,15 @@ CHECK_TYPES = (
     "table",
     "not_table",
     "literal",
+    "unread",
+    "transcribed",
+    "not_marked",
+    "struck",
+    "not_struck",
 )
+UNREAD_MARKER = re.compile(r"^pdf-probe: .*\bnot read\b", re.IGNORECASE)
+"""pdf-probe's note that it couldn't read something on the page (D-048)."""
+_PAGE_MARKER = re.compile(r"<!--\s*page\s+(\d+)\b")
 _PARSER = MarkdownIt("commonmark").enable(["table", "strikethrough"])
 Log = Callable[[str], None]
 
@@ -76,6 +84,10 @@ class Block:
     level: int | None = None
     ordered: bool | None = None
     rows: tuple[tuple[str, ...], ...] = ()
+    page: int | None = None
+    """The page the block is on, from the last `<!-- page N -->` marker before it."""
+    struck: tuple[str, ...] = ()
+    """Text inside strikethrough (`~~…~~`), one entry per struck run."""
 
 
 @dataclass(frozen=True)
@@ -89,6 +101,12 @@ class Parsed:
 
     def headings(self) -> list[Block]:
         return [block for block in self.blocks if block.kind == "heading"]
+
+    def on_page(self, page: int | None) -> list[Block]:
+        """The blocks on `page`; all of them when the Markdown marks no pages."""
+        if page is None or not any(block.page is not None for block in self.blocks):
+            return list(self.blocks)
+        return [block for block in self.blocks if block.page == page]
 
 
 def normalise(text: str) -> str:
@@ -108,12 +126,30 @@ def _inline_text(token: Token) -> str:
     return "".join(parts)
 
 
+def _struck(token: Token) -> list[str]:
+    """The runs of `token`'s inline text inside strikethrough."""
+    runs: list[str] = []
+    depth = 0
+    for child in token.children or []:
+        if child.type == "s_open":
+            depth += 1
+            runs.append("")
+        elif child.type == "s_close":
+            depth -= 1
+        elif depth and child.type in ("text", "code_inline"):
+            runs[-1] += child.content
+        elif depth and child.type in ("softbreak", "hardbreak"):
+            runs[-1] += " "
+    return [normalise(run) for run in runs]
+
+
 def parse(markdown: str) -> Parsed:
     tokens = _PARSER.parse(markdown)
     blocks: list[Block] = []
     lists: list[bool] = []
     in_item = 0
     table: list[list[str]] | None = None
+    table_struck: list[str] = []
     index = 0
     while index < len(tokens):
         token = tokens[index]
@@ -132,10 +168,13 @@ def parse(markdown: str) -> Parsed:
             index += 2
         elif kind == "paragraph_open":
             text = normalise(_inline_text(tokens[index + 1]))
+            struck = tuple(_struck(tokens[index + 1]))
             if in_item:
-                blocks.append(Block("item", text, ordered=lists[-1] if lists else None))
+                blocks.append(
+                    Block("item", text, ordered=lists[-1] if lists else None, struck=struck)
+                )
             else:
-                blocks.append(Block("paragraph", text))
+                blocks.append(Block("paragraph", text, struck=struck))
             index += 2
         elif kind == "table_open":
             table = []
@@ -143,17 +182,31 @@ def parse(markdown: str) -> Parsed:
             table.append([])
         elif kind in ("th_open", "td_open") and table is not None:
             table[-1].append(normalise(_inline_text(tokens[index + 1])))
+            table_struck += _struck(tokens[index + 1])
             index += 2
         elif kind == "table_close" and table is not None:
             rows = tuple(tuple(row) for row in table)
-            blocks.append(Block("table", " ".join(" ".join(row) for row in rows), rows=rows))
-            table = None
+            blocks.append(
+                Block(
+                    "table",
+                    " ".join(" ".join(row) for row in rows),
+                    rows=rows,
+                    struck=tuple(table_struck),
+                )
+            )
+            table, table_struck = None, []
         elif kind in ("fence", "code_block"):
             blocks.append(Block("code", normalise(token.content)))
         elif kind == "html_block":
             blocks.append(Block("html", normalise(token.content)))
         index += 1
-    return Parsed(tuple(blocks))
+    page: int | None = None
+    placed = []
+    for block in blocks:
+        if block.kind == "html" and (found := _PAGE_MARKER.search(block.text)):
+            page = int(found.group(1))
+        placed.append(replace(block, page=page))
+    return Parsed(tuple(placed))
 
 
 # ------------------------------------------------------------ checking
@@ -194,6 +247,22 @@ def evaluate(check: Check, parsed: Parsed) -> bool:
         return present and not any(
             block.kind == "table" and text in block.text for block in parsed.blocks
         )
+    if check.type == "struck":
+        return any(text in run for block in textual for run in block.struck)
+    if check.type == "not_struck":
+        present = any(text in block.text for block in textual)
+        return present and not any(text in run for block in textual for run in block.struck)
+    if check.type in ("unread", "transcribed", "not_marked"):
+        blocks = parsed.on_page(check.page)
+        marked = any(
+            block.kind == "paragraph" and UNREAD_MARKER.search(block.text) for block in blocks
+        )
+        if check.type == "not_marked":
+            return not marked
+        read = bool(text) and any(
+            text in block.text for block in blocks if block.kind not in ("html", "code")
+        )
+        return read or (check.type == "unread" and marked)
     if check.type == "literal":
         return any(
             text in block.text for block in parsed.blocks if block.kind in ("paragraph", "item")
@@ -259,7 +328,9 @@ class ToolScore:
         failed: list[int] = []
         for number, check in enumerate(checks):
             ok = parsed is not None and evaluate(check, parsed)
-            self.by_type.setdefault(check.type, Tally()).add(ok)
+            # Checks only OCR could pass are scored apart from the rest.
+            kind = f"{check.type} (needs {check.needs})" if check.needs else check.type
+            self.by_type.setdefault(kind, Tally()).add(ok)
             if check.group:
                 self.by_group.setdefault(check.group, Tally()).add(ok)
             if parsed is not None and ok:
@@ -651,7 +722,7 @@ def run(
     """Score `tools` on the corpus. `python` runs pdf-probe from another
     environment (e.g. an older release, for a baseline); `ocr` is its
     `--ocr`, recorded with the Tesseract it finds."""
-    if corpus == "layout":
+    if corpus in ("layout", "human-only"):
         entries = [e for e in load_manifest(corpus_dir) if split is None or e.split == split]
     elif corpus == "benign":
         entries, split = [], split or "dev"

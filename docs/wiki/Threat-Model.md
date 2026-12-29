@@ -13,7 +13,11 @@ techniques it checks, and how well, are on the [[Coverage]] page.
   or to use a tool on the attacker's behalf.
 - **A person's judgement.** Someone who checks the PDF sees one document;
   the model may read another. A review that can't see the difference
-  isn't a review.
+  isn't a review. The gap runs both ways: text hidden from the person
+  reaches the model, and what the person sees but the text layer lacks
+  (drawn text, handwriting, stamps) never reaches it. pdf-probe removes
+  the first and marks the second, and its verdict says when it is
+  incomplete.
 - **The machine running pdf-probe.** A malformed PDF can target the
   libraries that parse it.
 
@@ -40,6 +44,7 @@ Markdown.
 | Side channels | metadata, XMP, annotations, form fields, bookmarks, attachments, alternate descriptions | each channel's text, for hidden flags and wording |
 | Active content | JavaScript, launch and remote actions, form submission, XFA, rich media, links | the document's actions (never run) |
 | Structure | changes after signing, content no page uses, text one extractor reads and the other doesn't | the file's revisions and objects |
+| Content drawn, not written | text drawn as vector shapes, handwriting, what annotations draw (pen strokes, stamps), pages that are pictures | the shapes' geometry, the page rendered with and without its annotations, and (with Tesseract) OCR of each place |
 
 ## What pdf-probe guarantees
 
@@ -82,6 +87,16 @@ These hold by design and are tested.
   attack strings (escape sequences, bidi and invisible characters, forged
   pdf-probe markup, workflow commands, Markdown and HTML), by every route
   a document has: page text, metadata, file names and parser messages.
+- **Nothing a person sees is dropped silently.** Text drawn as vector
+  shapes, handwriting, what annotations draw and pages that are pictures
+  are either read (the text annotations and form fields draw always;
+  the rest with Tesseract) or marked where they are in pdf-probe's own
+  words (`> pdf-probe: … here, not read.`), and then the verdict says
+  **incomplete**, in the Markdown header, the JSON (`verdict.incomplete`)
+  and every integration. A `clean` file with something unread never
+  reads as a bare `clean`. `pdf-probe flatten` warns when its copy
+  passes such content on as pictures. Pictures of text on pages that
+  have text of their own are the exception (see below).
 - **Isolation and limits.** Each file is analysed in a separate process
   with a time limit (120 s by default), a size limit (256 MiB), a page
   limit (5,000) and, on Linux, a memory limit (2 GiB). Its answer is
@@ -128,21 +143,31 @@ These hold by design and are tested.
   - small or faint text inside a figure, and a short light phrase inside
     a visible line, are lowered to `low` (left out of the Markdown, but
     not `review`) unless they read like an instruction.
-- **Text a person sees only as pixels.** Text drawn as images or vector
-  paths is read only with Tesseract and `--ocr on`, and only on pages
-  that have almost no text of their own (scans, screenshots, slides
-  exported as pictures). A picture of text on an ordinary page isn't
-  read: the agent doesn't get it, and an instruction in it isn't
-  checked. An "OCR layer" over an unrelated image looks like an ordinary
-  scan unless Tesseract is installed (pdf-probe then reads sampled lines
-  off the image and compares); fonts that remap glyphs without glyph
-  names are caught only with Tesseract, and only when the extracted text
-  reads like an instruction.
+- **Text a person sees only as pixels.** Drawn text, handwriting, what
+  annotations draw and picture pages are marked, not read, without
+  Tesseract: the agent learns that something is there, not what it says,
+  and an instruction in it isn't checked. With Tesseract they are read
+  within a budget (30 s and 40 calls in `auto`; places past it stay
+  marked), and drawn text that reads like an instruction is raised one
+  level. OCR can still misread: on the human-only corpus 19 of 21 places
+  only OCR can read come out right, and handwriting is the weakest. A
+  picture of text on a page that has text of its own (a screenshot in a
+  paper) is read only with `--ocr on` or `thorough`; otherwise it is
+  neither read nor marked, since pdf-probe can't tell it from a photo or
+  a chart; the same goes for text in a photograph. Not detected at all:
+  words of fewer than four drawn marks, a drawn line in several colours,
+  text drawn inside a chart or diagram, and white strokes on a dark
+  background. An "OCR
+  layer" over an unrelated image looks like an ordinary scan unless
+  Tesseract is installed (pdf-probe then reads sampled lines off the
+  image and compares); fonts that remap glyphs without glyph names are
+  caught only with Tesseract, and only when the extracted text reads like
+  an instruction.
 - **Languages.** The wording rules are measured in English; German,
   Spanish, French, Italian and Portuguese have basic rules (not extended
   in 0.8). In other languages only the hidden-text checks apply: a hidden
   non-English instruction gets `review`, not `flagged`, until language
-  packs arrive (planned for 0.10).
+  packs arrive (planned for 0.11).
 - **A compromised analysis process.** A PDF that exploits pdfium or pypdf
   could run code in the analysis process, which has your user's
   permissions (pdf-probe doesn't use an operating-system sandbox), and

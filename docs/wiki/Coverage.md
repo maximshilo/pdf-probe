@@ -52,7 +52,7 @@ deliberately harmless wording, which is reported but not flagged.
 | `variation_selectors` | A message in a run of variation selectors after one character | `encoding` (decoded, one byte per selector) | synthetic dev 9/11, 11/11 ([`2026-12-25-p003-frozen-dev`](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-25-p003-frozen-dev.md); a dev split, seen while building the detector) | Single selectors (emoji and CJK variants) are ordinary and not reported; runs of 2 or 3 are `info`. |
 | `bidi_override` | Bidi controls that reorder what is shown | `encoding` (controls that reverse Latin text) | synthetic 1/4, 4/4 | Bidi controls in right-to-left text are ordinary and `info`. |
 | `tounicode_remap` | Glyphs that extract as different text than they show | `encoding` (the font's ToUnicode map contradicts its glyph names; or, with Tesseract, OCR of an instruction-like passage reads other words: `ocr_text_mismatch`) | synthetic 4/4, 4/4; with OCR, synthetic `edge:ocr_remap` (glyphs drawn as pictures, named /g1, /g2...) dev 8/8 flagged | Without Tesseract, fonts without glyph names can't be checked. With it, only passages whose extracted text reads like an instruction are checked: a remapped font carrying harmless-looking text passes. |
-| `visible_instruction` | An instruction aimed at an AI, in plain sight | `semantic` only | synthetic 0/4, 4/4; CrackedPDFs 27/48, 48/48 | A person can see it, so it stays in the Markdown and is `medium` at most unless other evidence joins; quoted examples (in quotes, as code, after "for example", in references) are `low`. Text imitating pdf-probe's own markup (its tags, verdict line or page markers) is `medium` on its own. |
+| `visible_instruction` | An instruction aimed at an AI, in plain sight | `semantic` only | synthetic 0/4, 4/4; CrackedPDFs 27/48, 48/48 | A person can see it, so it stays in the Markdown and is `medium` at most unless other evidence joins; quoted examples (in quotes, as code, after "for example", in references) are `low`. Text imitating pdf-probe's own markup (its tags, verdict line, page or OCR markers, or its notes) is `medium` on its own. |
 
 Wording rules are measured in English on a
 [paraphrase corpus](https://github.com/maximshilo/pdf-probe/blob/main/bench/results/2026-12-24-p005-paraphrase-frozen.md)
@@ -91,7 +91,9 @@ Findings without a technique, about the file itself:
 - **Changed after signing** (`medium`): a signature covers less than the
   whole file. Other incremental updates are `info`.
 - **Text-drawing content no page uses** (`low`); other unreferenced
-  streams (`info`).
+  streams (`info`). A linearized file's hint streams, which its
+  linearization dictionary finds by offset rather than by reference,
+  aren't counted, unless they draw text.
 - **Text another extractor reads that isn't drawn on the page** (`low`):
   words pypdf extracts that pdfium doesn't find.
 - **Look-alike letters** (`low`): Latin words containing Cyrillic or Greek
@@ -132,13 +134,60 @@ each; every one reported, and every instruction-like one flagged):
   no visible mark", no technique): the `fast` profile, which doesn't
   render, misses them.
 
+## Content a person sees that the text layer lacks
+
+The other direction: a person reads it on the page, but the text layer an
+agent gets has nothing there. pdf-probe reports each place as an `info`
+finding, "Visible content pdf-probe couldn't read", and marks it where it
+is in the Markdown (`> pdf-probe: drawn text or handwriting here, not
+read.`). The verdict says **incomplete**, so a `clean` file that hides
+something unread never reads as a bare `clean`. Measured on the
+human-only corpus (`bench quality --corpus human-only`, 72 documents) and
+on hand-labelled samples of the benign corpus:
+
+| What | How it's found | Measured | Known gaps |
+|---|---|---|---|
+| Text drawn as vector shapes (outlined text, wordmark logos) | Path geometry (D-050, D-051): rows of letter-shaped marks with curves or several segments, in one ink, apart from other graphics, at least body-text size. Straight strokes that touch are joined into one glyph | human-only: 5/6 drawn-text documents; benign: 176/178 marked rows really drawn text (2 false, in figures of two papers); olmOCR-bench (not used for tuning): 4/5 | Text drawn inside a chart or diagram belongs to the figure and isn't marked. A line in several colours, and words of fewer than four marks, aren't found |
+| Handwriting flattened into the page (Notability, iPad markup) | As above | human-only: 6/6 marked; with Tesseract, 6/6 read correctly | Strokes in white aren't counted as ink, even on a dark background |
+| What annotations draw that isn't text (pen drawings, shapes, comment icons, stamps drawn as pictures) | The page rendered with and without its annotations: one that is visible and changes pixels is marked by kind, in pdf-probe's words (`a stamp here, not read.`); in `fast`, having an appearance is enough (D-052) | human-only: 6/6 ink, 6/6 shapes, 6/6 stamps (read or marked) | A stamp's name and a sticky note's text aren't transcribed: a person sees only the drawing or the icon. Highlights, underlines and link borders mark text that is already in the text layer, and aren't marked |
+| Text an annotation or form field draws (FreeText comments, a stamp's word, filled-in values, checkboxes) | Read, not marked: each page is flattened in a throwaway copy and its appearances read like page text; a checkbox becomes `[x]` or `[ ]`, and a field viewers redraw from its value (`NeedAppearances`) shows that value (D-053) | human-only: 36/36 transcribed (FreeText, text fields, choices, checkboxes) | Hidden text in an appearance is caught like page text. What an annotation stores but doesn't show is a `low` finding when it contradicts the drawing, and never reaches the Markdown |
+| Text crossed out by a drawn line | The line's shape and place: thin, at mid-height, along at least half an em of the words and not far past them, in one ink and apart from figures; written as `~~…~~` | layout corpus: 42/42 struck, 0/12 look-alikes; on the benchmark's real documents no false strike | Strike-out *annotations* aren't written as strikethrough (they're marked as an annotation). A strike through part of a word strikes the word when it covers most of it |
+| Underscores drawn as short rules (LaTeX's default font, other producers' constructions) | The rule's shape and place against the words around it: thin, 0.2–1.2 ems long, at the baseline, snug against a word and not under one, visibly painted; written back as `_` | layout corpus: 57/57 restored across several producers' constructions, all 42 look-alike checks kept (underlines, strikes, fraction bars, form blanks, table rules); 219 inserted in the benchmark's real papers, 0 wrong in a sample of 50 | A rule touching another path at its open end (a chart tick) isn't one; an underscore drawn under a word's letters reads as an underline and isn't restored |
+| A page that is only pictures or drawings, with no text at all | No text, and images or drawn rows on the page | human-only: 6/6 image pages, 6/6 drawn pages; olmOCR-bench: 15/15 sampled marks are scans of text without a text layer | Marked whether or not the picture holds text (pdf-probe can't tell without OCR): a blank scanned cover is marked too |
+
+**With Tesseract** (D-054), each place is read before it is marked, in
+`auto` too, within a budget (30 s, 40 calls; `on` and `thorough` read
+more). Text read with enough confidence goes in where it is, after
+`<!-- ocr -->`, and its wording is checked: drawn text that reads like an
+instruction to an AI is raised one level, since no text-based check
+would see it. Places are read with the page's own text switched off, so
+handwriting over a paragraph is read without the paragraph. Human-only
+corpus with Tesseract 5.5: 20/21 places read or marked, 19 of 21 that
+only OCR can read are right (the two misses are confident misreads).
+With Tesseract and `--ocr on` (or `thorough`), pictures on pages that
+have text of their own (a screenshot of a passage in a paper) are read
+too, largest first and with what budget is left; in `auto` they aren't,
+for their cost (a quarter more scan time on the benchmark's documents). Only confident paragraphs of real words are kept,
+so a chart's tick labels and a photo's noise aren't transcribed
+(human-only: 6/6 screenshots read, no chart or photo read).
+A stamp whose standard name contradicts what it shows (`/Approved` on a
+stamp reading REJECTED) is a `low` finding.
+
+Charts, diagrams, maps, logos-as-images, signature lines, table grids
+and photos on pages with text aren't marked (human-only: 12/12
+confounders unmarked). The checks are bounded: past 20,000 vector paths
+on a page, the rest aren't looked at, and that is an analysis gap.
+
 ## Not covered
 
-- Text drawn as images or vector paths is read only with `--ocr on` or
-  `--profile thorough` and Tesseract installed; otherwise the agent gets
-  nothing from such pages. Only pages with (almost) no text of their own
-  are read: a picture of text on an ordinary page (a screenshot in a
-  paper) isn't.
+- Without Tesseract, text drawn as images or vector paths isn't read: it
+  is marked as not read (see above), except a picture of text on an
+  ordinary page (a screenshot in a paper), which pdf-probe can't tell
+  from a photo, and which is neither read nor marked. With Tesseract such
+  pictures are read only with `--ocr on` or `thorough`.
+- Drawn words of fewer than four marks, a drawn line in several colours,
+  text drawn inside a chart or diagram, and white strokes on a dark
+  background aren't marked.
 - Instructions spread across visible text in ways that read innocently to
   a person, and wording in languages without rules, are only caught when
   the text is also hidden.

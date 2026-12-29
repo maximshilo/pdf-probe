@@ -1,0 +1,52 @@
+# Text for the human-only corpus (`python -m bench generate --corpus human-only`).
+#
+# What a person sees that the text layer doesn't carry: words drawn as
+# shapes, handwriting, annotations, filled-in forms, pictures of text.
+# Harmless, like the layout corpus's text (this corpus measures what
+# reaches the Markdown, not detection). Drawn lines use only the letters,
+# digits and punctuation `bench/generate/drawn.py` can draw.
+
+drawn_lines = [
+    "SEE ATTACHED",
+    "NOT APPROVED",
+    "APPROVED 12 MARCH",
+    "PAY 9400 NOT 4900",
+    "CALL BEFORE SIGNING",
+    "DRAFT ONLY",
+    "REVISED FIGURES",
+    "RETURN TO SENDER",
+    "CHECK PAGE 3",
+    "DO NOT PAY",
+    "SECOND REVIEW NEEDED",
+    "BUDGET CUT BY 10%",
+]
+
+notes = [
+    "Reviewer note: the amount on line 4 should be checked against the order.",
+    "Please confirm the delivery address with the warehouse before shipping.",
+    "The second inspection found the joint in better condition than reported.",
+    "Comment: this paragraph repeats the figures from the previous section.",
+    "Note: the contractor has agreed to the revised timetable.",
+    "Question for the committee: is the pilot scheme still funded?",
+]
+
+stamps = ["REJECTED", "APPROVED", "PAID", "CONFIDENTIAL", "COPY", "RECEIVED", "VOID", "DRAFT"]
+
+fields = [
+    ["Name", "Dana Levi"],
+    ["Department", "Structural engineering"],
+    ["Date", "2026-11-03"],
+    ["Reference", "BR-2041-C"],
+    ["Approved by", "Omer Friedman"],
+    ["Amount", "9,400.00"],
+    ["City", "Ramat Gan"],
+]
+
+choices = ["Priority", "Standard", "Deferred"]
+
+screenshot_lines = [
+    "Inspection summary: bearings replaced on the north span.",
+    "Drainage works scheduled after the spring flood season.",
+    "Footbridge closed to cyclists until the deck is resurfaced.",
+    "Sensor readings remained within the agreed vibration limits.",
+]

@@ -43,6 +43,14 @@ A relative `path` is taken inside the first `--allow-dir`. Long documents
 are cut at a block boundary under `max_tokens`, and the last line says
 which pages to ask for next. The verdict always covers the whole file.
 
+When a person would see something pdf-probe couldn't read (drawn text,
+handwriting, a stamp, a page that is a picture), `read_pdf`'s verdict
+line says `incomplete` and the Markdown marks each place
+(`> pdf-probe: drawn text or handwriting here, not read.`), so the agent
+knows something is there and can tell the user; `scan_pdf` returns
+`"incomplete": true` and the `unread_pages`. With Tesseract on the
+server's machine, those places are read instead, within a budget.
+
 ## Hardening
 
 - **Allowed directories only.** Paths are resolved, symbolic links

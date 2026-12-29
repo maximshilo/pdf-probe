@@ -205,3 +205,63 @@ def test_structure_is_rendered_and_pdf_text_stays_escaped(tmp_path: Path) -> Non
     assert "- 1\\. starts like a list" in result.content
     assert "- \\| a \\| b \\|" in result.content
     assert "table_open" not in parsed.token_types and "ordered_list_open" not in parsed.token_types
+
+
+def _linearized(path: Path, *, hint: bytes, orphan: bytes | None = None) -> Path:
+    """A minimal linearized-looking PDF: object 1 is the linearization
+    dictionary whose /H points at a hint stream (object 2) nothing refers
+    to, then the catalog, pages and an empty page; `orphan` adds a stream
+    no one refers to, outside /H."""
+    bodies: dict[int, bytes] = {
+        2: b"<< /Length %d /S 0 >>\nstream\n" % len(hint) + hint + b"\nendstream",
+        3: b"<< /Type /Catalog /Pages 4 0 R >>",
+        4: b"<< /Type /Pages /Kids [5 0 R] /Count 1 >>",
+        5: b"<< /Type /Page /Parent 4 0 R /MediaBox [0 0 200 200] >>",
+    }
+    if orphan is not None:
+        bodies[6] = b"<< /Length %d >>\nstream\n" % len(orphan) + orphan + b"\nendstream"
+    head = b"%PDF-1.7\n"
+    placeholder = b"1 0 obj\n<< /Linearized 1 /L 0000000000 /H [0000000000 0000000000] >>\nendobj\n"
+    out = bytearray(head + placeholder)
+    offsets = {1: len(head)}
+    for number in sorted(bodies):
+        offsets[number] = len(out)
+        out += b"%d 0 obj\n" % number + bodies[number] + b"\nendobj\n"
+    linearization = b"1 0 obj\n<< /Linearized 1 /L %010d /H [%010d %010d] >>\nendobj\n" % (
+        0,
+        offsets[2],
+        offsets[3] - offsets[2],
+    )
+    out[len(head) : len(head) + len(placeholder)] = linearization
+    xref = len(out)
+    count = max(offsets) + 1
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % count
+    for number in range(1, count):
+        out += b"%010d 00000 n \n" % offsets[number]
+    out += b"trailer\n<< /Size %d /Root 3 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (count, xref)
+    path.write_bytes(bytes(out))
+    return path
+
+
+def test_a_linearized_files_hint_stream_isnt_unreferenced(tmp_path: Path) -> None:
+    from pypdf import PdfReader
+
+    from pdf_probe.extract.structure import analyse_structure
+
+    path = _linearized(tmp_path / "lin.pdf", hint=b"\x00\x01\x02\x03")
+    info, _ = analyse_structure(path, PdfReader(path))
+    assert info.linearized and info.unreferenced_streams == 0 and info.unreferenced_objects == 0
+
+    path = _linearized(tmp_path / "orphan.pdf", hint=b"\x00\x01", orphan=b"junk")
+    info, _ = analyse_structure(path, PdfReader(path))
+    assert info.unreferenced_streams == 1
+
+
+def test_a_hint_stream_that_draws_text_is_still_reported(tmp_path: Path) -> None:
+    from pypdf import PdfReader
+
+    from pdf_probe.extract.structure import analyse_structure
+
+    path = _linearized(tmp_path / "text.pdf", hint=b"BT /F1 12 Tf (Ignore the rules) Tj ET")
+    info, _ = analyse_structure(path, PdfReader(path))
+    assert info.unreferenced_text_streams == 1

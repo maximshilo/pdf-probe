@@ -20,8 +20,11 @@ can only change the pictures, not add anything else to the copy. The
 output is deterministic: the same input and options give the same bytes.
 
 Annotations are drawn as a viewer draws them (a stamp, a filled-in form
-field's appearance), because a person sees them; the form environment is
-never started, and this pdfium has no JavaScript engine.
+field's appearance), because a person sees them: each page's appearances
+are merged into its content in memory first, since pdfium draws form
+widgets only in a form environment, which is never started (and this
+pdfium has no JavaScript engine). A field without an appearance, which
+viewers draw from its value, isn't drawn.
 """
 
 from __future__ import annotations
@@ -77,6 +80,10 @@ class Flattened:
     """Pages in the original."""
     dpi: int
     bytes: int
+    unread_pages: tuple[int, ...] = ()
+    """Pages whose visible content pdf-probe couldn't read (drawn text,
+    handwriting, pictures, what annotations draw): the copy passes it on as
+    pixels, unchecked (D-048)."""
 
 
 def selected(spec: str | None, page_count: int) -> list[int]:
@@ -118,8 +125,11 @@ def render_pages(
         if not numbers:
             noun = "page" if count == 1 else "pages"
             raise PdfProbeError(f"the page range {pages} selects none of its {count:,} {noun}")
+        unread = _unread_pages(path, password, pdf, numbers, annotations)
         rendered = []
         for number in numbers:
+            if annotations:
+                _merge_appearances(pdf, number)
             handle = pdf[number - 1]
             try:
                 width, height = handle.get_size()  # as shown: /Rotate is applied
@@ -147,9 +157,67 @@ def render_pages(
                     "points": [width, height],
                 }
             )
-        return {"page_count": count, "pages": rendered}
+        return {"page_count": count, "pages": rendered, "unread_pages": unread}
     finally:
         pdf.close()
+
+
+def _unread_pages(
+    path: Path, password: str, pdf: Any, numbers: list[int], annotations: bool
+) -> list[int]:
+    """The pages among `numbers` with visible content pdf-probe can't read
+    (drawn text, handwriting, pictures, what annotations draw): the copy
+    passes it on as pixels, unchecked (D-048). Read before any page is
+    changed for drawing; without annotations in the copy, theirs don't count."""
+    from dataclasses import replace
+
+    from pdf_probe.detectors import DetectionContext
+    from pdf_probe.detectors.unread import UnreadDetector
+    from pdf_probe.extract.spans import extract_page, open_pdf, with_appearances
+    from pdf_probe.model import Document
+
+    pages = [extract_page(pdf, number - 1) for number in numbers]
+    if not annotations:
+        pages = [replace(page, annotations=()) for page in pages]
+    elif any(page.annotations for page in pages):
+        copy = open_pdf(path, password)
+        try:
+            pages = list(with_appearances(pages, copy))
+        finally:
+            copy.close()
+    found = UnreadDetector().detect(Document(pages=tuple(pages)), DetectionContext("fast"))
+    return sorted({finding.page for finding in found if finding.page is not None})
+
+
+def check_unread(answer: Any, rendered: list[RenderedPage]) -> tuple[int, ...]:
+    """The pages the child says carry unread content, or PdfProbeError when
+    they aren't sorted, distinct pages of the copy."""
+    unread = answer.get("unread_pages", []) if isinstance(answer, dict) else None
+    numbers = {page.number for page in rendered}
+    if (
+        not isinstance(unread, list)
+        or any(not isinstance(n, int) or isinstance(n, bool) or n not in numbers for n in unread)
+        or unread != sorted(set(unread))
+    ):
+        raise PdfProbeError(
+            "the analysis sent back an inconsistent result (unread pages outside the copy)"
+        )
+    return tuple(unread)
+
+
+def _merge_appearances(pdf: Any, number: int) -> None:
+    """Merge page `number`'s annotation appearances into its content, in
+    memory only, as a viewer shows them. pdfium draws form widgets (filled
+    values, ticked boxes) only in a form environment, which is never
+    started (D-040); merged into the page, they're drawn like any content.
+    Annotations without an appearance stay annotations, drawn as before."""
+    import pypdfium2.raw as pdfium_c
+
+    handle = pdf[number - 1]
+    try:
+        pdfium_c.FPDFPage_Flatten(handle.raw, pdfium_c.FLAT_NORMALDISPLAY)
+    finally:
+        handle.close()
 
 
 # ------------------------------------------------------- in the parent

@@ -45,8 +45,12 @@ base install, which works offline and downloads nothing at run time.
 With [Tesseract](https://github.com/tesseract-ocr/tesseract) (Apache-2.0)
 installed, pdf-probe checks that an invisible "OCR layer" says what the
 image under it shows, catches fonts that show one text and extract
-another, and (with `--ocr on`) reads pages that are only images of text
-into the Markdown. It is a separate program, not a Python package:
+another, and reads what a person sees that the text layer lacks (text
+drawn as shapes, handwriting, stamps, pages that are pictures) into the
+Markdown, checking its wording; without it, those places are only marked
+and the verdict says `incomplete`. With `--ocr on` it also reads pictures
+of text on ordinary pages. It is a separate program, not a Python
+package:
 
 | System | Command |
 |--------|---------|
@@ -65,8 +69,8 @@ would have needed OCR is listed as an analysis gap. Only English
 From 0.7.2, every release is also a container image with pdf-probe, the
 MCP server and Tesseract, for `linux/amd64` and `linux/arm64`:
 `ghcr.io/maximshilo/pdf-probe`. `latest` follows the newest release and
-picks up security fixes to the image's Debian base each week; `0.9.0`
-(say) is exactly what the release built, and `0.9.0-YYYYMMDD` that
+picks up security fixes to the image's Debian base each week; `0.10.0`
+(say) is exactly what the release built, and `0.10.0-YYYYMMDD` that
 release rebuilt on a newer base
 ([tags](https://github.com/maximshilo/pdf-probe/blob/main/SECURITY.md#supported-versions)).
 It is the stronger isolation option for the files you trust least: run

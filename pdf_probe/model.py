@@ -21,7 +21,7 @@ import math
 import re
 import types
 import typing
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, TypeVar, get_type_hints
@@ -29,9 +29,10 @@ from typing import Any, TypeVar, get_type_hints
 from pdf_probe.taxonomy import Channel, Technique
 from pdf_probe.text import one_line
 
-SCHEMA = 2
+SCHEMA = 3
 """Version of the JSON form of `ScanResult`. Changes only with a release.
-Schema 2 (0.6) added omissions, content options and token counts."""
+Schema 2 (0.6) added omissions, content options and token counts; schema 3
+(0.10) the verdict's `incomplete`, `unread`, `unread_pages` and `gap_steps`."""
 
 _PRECISION = 3
 
@@ -250,6 +251,28 @@ class Span:
     """For a text object whose characters have wide gaps between them (a
     table row drawn in one go): its text split at the gaps, with each part's
     horizontal extent. Empty for ordinary text."""
+    generated: bool = False
+    """Text a viewer draws from form data rather than from the PDF's drawing
+    (a field's value without an appearance, a checkbox's state): pdf-probe
+    wrote the span, so there is no ink to measure (D-053)."""
+
+
+@dataclass(frozen=True, slots=True)
+class PathShape:
+    """How a vector path is built and painted: enough to tell a letter drawn
+    as a shape from a rule, a box or a tick (D-050)."""
+
+    segments: int
+    """Segments read, at most `extract.spans.MAX_SEGMENTS`."""
+    curves: bool
+    """Any Bézier segment."""
+    diagonals: bool
+    """Any straight segment that is neither horizontal nor vertical on the page."""
+    stroked: bool
+    filled: bool
+    stroke: Color | None = None
+    closed: bool = False
+    """The path ends where it started, or closes itself (a box, a letter's outline)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -262,6 +285,26 @@ class PageObject:
     fill: Color | None
     opaque: bool
     clip: BBox | None = None
+    shape: PathShape | None = None
+    """For paths: their segments and paint (None past a page's cap)."""
+
+
+@dataclass(frozen=True, slots=True)
+class Annotation:
+    """An annotation on a page, as a viewer would draw it (D-048): what it
+    is and where, not what it stores (`ChannelText` reads that)."""
+
+    index: int
+    """Its position in the page's annotation list."""
+    subtype: str
+    """The annotation's `/Subtype` as pdfium names it (`stamp`, `ink`, ...)."""
+    bbox: BBox
+    hidden: bool
+    """Hidden or not viewable by its flags."""
+    appearance: bool
+    """It has a normal appearance stream (something to draw)."""
+    name: str = ""
+    """A stamp's standard name (`Approved`, `Draft`, ...), when it has one."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -274,6 +317,13 @@ class Page:
     objects: tuple[PageObject, ...]
     pypdf_text: str = ""
     """The page's text as pypdf extracts it; keeps characters pdfium drops."""
+    annotations: tuple[Annotation, ...] = ()
+    """Annotations on the page. The text their appearances draw (and form
+    values viewers draw) is in `spans`, with channel `annotation` or
+    `form_field`, after the page's own text."""
+    unshaped_paths: int = 0
+    """Paths past the cap whose shapes weren't read (drawn text isn't looked
+    for among them: an analysis gap)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -411,10 +461,84 @@ class AnalysisGap:
         object.__setattr__(self, "reason", one_line(self.reason))
 
 
+UNREAD = "unread"
+"""The signal name of a finding about visible content pdf-probe couldn't
+read (text drawn as shapes, handwriting, an annotation's drawing): `info`,
+marked in the Markdown, and it makes the verdict incomplete (D-048)."""
+
+
+UNREAD_PAGE = "a page of pictures or drawings with no text of its own"
+"""The `unread` signal's detail for a whole page (marked at its top)."""
+
+
+ANNOTATION_WORDS = {
+    "stamp": "stamp",
+    "ink": "pen drawing or handwriting",
+    "freetext": "text box",
+    "text": "comment icon",
+    "square": "shape",
+    "circle": "shape",
+    "polygon": "shape",
+    "polyline": "shape",
+    "line": "line",
+    "strikeout": "strike-out mark",
+    "caret": "insertion mark",
+    "redact": "redaction",
+    "watermark": "watermark",
+    "fileattachment": "attachment icon",
+}
+"""pdf-probe's words for what an annotation draws, by pdfium's subtype name.
+Highlights, underlines, squiggles and link borders mark text that is in the
+text layer, so they aren't unread; any other subtype is an "annotation"."""
+NOT_UNREAD = frozenset(
+    {"highlight", "underline", "squiggly", "link", "popup", "widget", "xfawidget"}
+)
+
+
+def annotation_word(subtype: str) -> str:
+    """pdf-probe's word for an annotation of `subtype` (never the PDF's)."""
+    return ANNOTATION_WORDS.get(subtype, "annotation")
+
+
+def is_unread(finding: Finding) -> bool:
+    """Whether `finding` is about visible content pdf-probe couldn't read."""
+    return any(signal.name == UNREAD for signal in finding.signals)
+
+
 @dataclass(frozen=True, slots=True)
 class Verdict:
     tier: Tier
     reasons: tuple[str, ...] = ()
+    incomplete: bool = False
+    """pdf-probe may have missed something: visible content it couldn't
+    read, or an analysis step that didn't finish (D-048). The tier stands
+    either way."""
+    unread: int = 0
+    """How many places on the pages pdf-probe couldn't read."""
+    unread_pages: tuple[int, ...] = ()
+    gap_steps: tuple[str, ...] = ()
+    """The analysis steps that didn't finish (pdf-probe's names for them)."""
+
+
+def unread_summary(verdict: Verdict) -> str:
+    """`3 places not read (pages 2-3)`: what the content couldn't carry."""
+    noun = "place" if verdict.unread == 1 else "places"
+    where = f" ({page_list(verdict.unread_pages)})" if verdict.unread_pages else ""
+    return f"{verdict.unread} {noun} not read{where}"
+
+
+def incomplete_summary(verdict: Verdict) -> str:
+    """Why the verdict is incomplete, in pdf-probe's words only (no gap
+    reasons, which quote parsers): `3 places not read (pages 2-3); 1 analysis
+    step didn't finish (render)`. Empty when it isn't."""
+    parts = []
+    if verdict.unread:
+        parts.append(unread_summary(verdict))
+    if verdict.gap_steps:
+        count = len(verdict.gap_steps)
+        noun = "analysis step" if count == 1 else "analysis steps"
+        parts.append(f"{count} {noun} didn't finish ({', '.join(verdict.gap_steps)})")
+    return "; ".join(parts)
 
 
 @dataclass(frozen=True, slots=True)
@@ -447,6 +571,10 @@ class OmissionKind(StrEnum):
 
     INVISIBLE_CHARACTERS = "invisible_characters"
     """Invisible format characters stripped from the text."""
+
+    UNREAD = "unread"
+    """Visible content pdf-probe couldn't read (drawn text, handwriting, a page
+    of pictures), marked where it is (D-048)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -503,6 +631,19 @@ class ContentOptions:
             page_ranges(self.pages)
 
 
+def page_list(numbers: Iterable[int]) -> str:
+    """`page 3` or `pages 1-3, 7`, for page numbers in any order."""
+    ordered = sorted(set(numbers))
+    groups: list[list[int]] = []
+    for number in ordered:
+        if groups and number == groups[-1][-1] + 1:
+            groups[-1].append(number)
+        else:
+            groups.append([number])
+    parts = [f"{g[0]}" if len(g) == 1 else f"{g[0]}-{g[-1]}" for g in groups]
+    return ("page " if len(ordered) == 1 else "pages ") + ", ".join(parts)
+
+
 def page_ranges(spec: str) -> tuple[tuple[int, int | None], ...]:
     """`"1,4-6,9-"` as ((1, 1), (4, 6), (9, None)). Raises ValueError if invalid."""
     if not _PAGE_RANGE.match(spec):
@@ -550,7 +691,8 @@ class ScanResult:
     @classmethod
     def from_json(cls, data: dict[str, Any]) -> ScanResult:
         schema = data.get("schema")
-        if schema != SCHEMA:
+        # Schema 3 only added fields with defaults, so schema 2 still reads.
+        if schema not in (2, SCHEMA):
             written = " (written by pdf-probe 0.4 or 0.5)" if schema == 1 else ""
             raise ValueError(
                 f"unsupported result schema {schema!r}{written}; "

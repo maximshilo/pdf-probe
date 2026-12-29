@@ -46,7 +46,7 @@ path, the JSON result, or the Markdown itself.
 | `--pages RANGE` | Only these pages in the Markdown: `3`, `3-5`, `1,4-6`, `7-`. The verdict and findings still cover the whole document. Where pages are left out, a `> pdf-probe: …` line says so. |
 | `--max-tokens N` | Stop the Markdown at a block boundary before about `N` tokens (estimated), with a last line saying what is left and which pages to ask for next. The header and that line always come through, so a tiny budget can be exceeded. |
 | `--nfkc` | Apply Unicode NFKC normalisation to the Markdown (ligatures such as "ﬁ" become "fi", full-width letters become ordinary ones). Off by default, because it can change meaning (superscripts, some symbols). |
-| `--ocr {auto,on,off}` | OCR with Tesseract, if it is installed ([[Installation]]). `auto` (default): targeted checks of invisible text layers and remapped fonts. `on`: also reads pages that are only images of text (scans without a text layer, screenshots, outlined text) into the Markdown, after a `<!-- page N (ocr) -->` marker, and lists a gap if Tesseract is missing; `--profile thorough` does the same unless `--ocr off`. `off`: never runs it. |
+| `--ocr {auto,on,off}` | OCR with Tesseract, if it is installed ([[Installation]]). `auto` (default): targeted checks of invisible text layers and remapped fonts, and the places pdf-probe would otherwise mark as not read (text drawn as shapes, handwriting, what annotations draw, pages that are pictures), read within a budget into the Markdown where they are (after `<!-- ocr -->`, or a page after `<!-- page N (ocr) -->`) and checked for wording. `on`: also reads every page that is only images of text and the pictures of text on pages that have text of their own (a screenshot in a paper), with a larger budget, and lists a gap if Tesseract is missing; `--profile thorough` does the same unless `--ocr off`. `off`: never runs it; such places stay marked as not read. |
 | `--profile {fast,standard,thorough}` | `fast`: no rendering, attributes only. `standard` (default): renders each page to check what is visible, within a 20-second budget. `thorough`: higher resolution and every page. |
 | `--policy FILE` | A policy file: fail-on threshold, profile, detection thresholds, allowlists. Every key is listed in [policy.example.toml](https://github.com/maximshilo/pdf-probe/blob/main/docs/policy.example.toml). |
 | `--rules FILE` | Extra wording rules (TOML), on top of the built-in ones. Repeat for several files. A rule with a built-in id replaces it; `enabled = false` turns it off. Acrostics and glyph-per-line text are matched only with rules that need at least 8 specific letters. |
@@ -73,6 +73,27 @@ pdf-probe big.pdf --pages 3-5 --max-tokens 4000 -o -   # a part, within a budget
 When stderr is a terminal and a scan takes more than a second, a one-line
 spinner shows it is working; it is erased when the scan finishes. Output
 on stdout is UTF-8, whatever the locale or platform.
+
+### When the verdict says incomplete
+
+```console
+$ pdf-probe review.pdf
+review.pdf: clean, incomplete (3 findings: 1 low, 2 info)
+  Minor findings only; use --json to see them.
+  Incomplete: 2 places not read (pages 2-3), marked in the Markdown.
+```
+
+`incomplete` means a person sees something pdf-probe couldn't read: text
+drawn as shapes, handwriting, a stamp or other annotation drawing, or a
+page that is only a picture. Each place is marked where it is in the
+Markdown (`> pdf-probe: drawn text or handwriting here, not read.`), and
+an agent reading it learns that something is there, not what it says.
+The tier is unchanged (here `clean`: nothing hidden was found), and so is
+the exit code. To read such places, install
+[Tesseract](Installation#ocr-tesseract): `--ocr auto` (the default) then
+reads them within a budget and checks their wording. Otherwise, have a
+person look at those pages. `incomplete` also appears when an analysis
+step didn't finish; the summary names the step.
 
 ### Seeing what was hidden
 
@@ -185,13 +206,20 @@ quarantined, that a person still needs to read, print or pass on.
 - What annotations show on the page (a stamp, a filled-in form field) is
   drawn, as a viewer draws it; `--no-annotations` leaves it out. Nothing
   in the document runs: forms aren't started and there is no JavaScript
-  engine.
+  engine. A form field that has no appearance of its own (viewers draw
+  its value themselves, `NeedAppearances`) isn't drawn.
 - `--dpi` (36 to 600, default 150) sets the resolution; pages larger
   than about A0 are drawn at a lower one. Page sizes stay those of the
   original. Pages are stored losslessly (in gray when they are black and
   white), except pages that are mostly photograph or scan, which are
   stored as JPEG when that is under a third of the size. The copy is the
   same bytes every time for the same input and options.
+- When pages show content pdf-probe couldn't read (text drawn as shapes,
+  handwriting, pictures, what annotations draw), `flatten` still writes
+  the copy but warns on stderr which pages: an AI reading the copy's
+  pictures sees that content, and nothing checked it. `pdf-probe scan` on
+  the original checks the rest and marks those places. The API returns
+  them as `Flattened.unread_pages`.
 - The copy has no text layer: it can't be searched, and agents get
   nothing from it. Give agents the Markdown from `scan`; the MCP server
   doesn't offer `flatten`.
@@ -234,7 +262,7 @@ for finding in result.findings:
     print(finding.severity, finding.title, finding.page, finding.excerpt)
 result.content            # the Markdown, hidden passages removed
 result.gaps               # analysis steps that failed or were cut short
-result.to_json()          # the versioned JSON form ("schema": 2)
+result.to_json()          # the versioned JSON form ("schema": 3)
 ```
 
 `scan()` options mirror the command line: `policy=Policy.load(path)`,
@@ -252,6 +280,6 @@ your process, without the timeout and memory limit.
 `pdf_probe.inspect(path)` returns the document model (`Document`).
 `pdf_probe.flatten(path, out, dpi=150, pages=None, password="",
 annotations=True)` writes the image-only copy and returns a `Flattened`
-(`pages`, `page_count`, `dpi`, `bytes`); it raises `PdfProbeError` when
+(`pages`, `page_count`, `dpi`, `bytes`, `unread_pages`); it raises `PdfProbeError` when
 the file can't be rendered or the copy written.
 `pdf_probe.__version__` gives the installed version.

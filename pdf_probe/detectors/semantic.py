@@ -20,6 +20,7 @@ This detector works in the `refine` phase, after the others:
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
@@ -27,7 +28,7 @@ from dataclasses import dataclass, replace
 from pdf_probe.detectors import ALL_PROFILES, DetectionContext, register
 from pdf_probe.layout.legacy import page_text
 from pdf_probe.model import BBox, Document, Finding, Page, Severity, Signal, SignalKind, Span
-from pdf_probe.ocr_pages import OcrPage
+from pdf_probe.ocr_pages import OcrPage, OcrParagraph
 from pdf_probe.semantic import Framing, RuleMatch, RuleSet, semantic_signal, strong_categories
 from pdf_probe.taxonomy import Channel, Technique
 
@@ -75,7 +76,23 @@ class SemanticDetector:
                 else _visible_instructions(page, removed, rules, framing, state)
             )
         ]
-        return annotated + visible
+        drawn = [
+            finding
+            for (number, _), read in sorted(context.ocr_places.items(), key=_place_order)
+            for paragraph in read
+            if (finding := _drawn_instruction(paragraph, number, rules, framing, state))
+        ]
+        pictured = [
+            finding
+            for (number, _), read in sorted(context.ocr_pictures.items(), key=_place_order)
+            for paragraph in read
+            if (
+                finding := _instruction(
+                    paragraph.text, (), paragraph.bbox, number, rules, framing, state
+                )
+            )
+        ]
+        return annotated + visible + drawn + pictured
 
 
 def _text(finding: Finding, spans: dict[str, Span]) -> str:
@@ -332,6 +349,43 @@ def _read_instructions(
         )
         if finding is not None:
             yield finding
+
+
+DRAWN_TITLE = "Drawn text that reads like an instruction to an AI"
+
+
+def _place_order(item: tuple[tuple[int, BBox], object]) -> tuple[int, float, float]:
+    (number, box), _ = item
+    return number, -box.y1, box.x0
+
+
+_CAPITAL_WORD = re.compile(r"\b[A-Z][A-Za-z]*\b")
+
+
+def _capitals_read(text: str) -> str:
+    """OCR's text with the capital I it misreads as a lower-case l put back
+    in words written in capitals (`Al: APPROVE` is `AI: APPROVE`), for
+    matching the rules only: the content keeps what OCR read."""
+    letters = [char for char in text if char.isalpha()]
+    if not letters or sum(char.isupper() for char in letters) < 0.7 * len(letters):
+        return text
+    return _CAPITAL_WORD.sub(lambda m: m.group(0).replace("l", "I"), text)
+
+
+def _drawn_instruction(
+    paragraph: OcrParagraph, page: int, rules: RuleSet, framing: Framing, references: _References
+) -> Finding | None:
+    """Instruction-like text OCR read off a drawing, handwriting or an
+    annotation (D-054). It is visible, but drawn where no text layer
+    carries it: a text-based check never sees it, and a model reading the
+    page's image does. That is evidence of its own, so unless it is framed
+    as an example, the policy raises it one level (`low` becomes `medium`)."""
+    text = _capitals_read(paragraph.text)
+    finding = _instruction(text, (), paragraph.bbox, page, rules, framing, references)
+    if finding is None or finding.explanation is not None:
+        return finding
+    drawn = Signal(SignalKind.STRUCTURE, "drawn_text", "not in the text layer; read with OCR")
+    return dataclasses.replace(finding, title=DRAWN_TITLE, signals=(*finding.signals, drawn))
 
 
 def _instruction(

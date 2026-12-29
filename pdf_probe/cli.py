@@ -48,7 +48,9 @@ from pdf_probe.model import (
     ScanResult,
     Severity,
     Tier,
+    page_list,
     page_ranges,
+    unread_summary,
 )
 from pdf_probe.ocr import MODES as OCR_MODES
 from pdf_probe.policy import FAIL_ON_CHOICES, Policy, PolicyError, describe
@@ -69,6 +71,8 @@ _COLOURS = {
     Tier.FLAGGED: "1;31",
     Tier.QUARANTINE: "1;35",
 }
+_QUALIFIER = "1"
+"""Bold, not a colour: `incomplete` qualifies the tier's colour, it isn't a tier."""
 
 
 class UsageError(Exception):
@@ -138,8 +142,10 @@ def build_parser() -> argparse.ArgumentParser:
             f"file); {EXIT_NOT_ANALYSED} the file couldn't be analysed, or the output couldn't be "
             "written. With several files: 3 if any file couldn't be analysed, else 1 if any "
             "reached --fail-on. Verdicts: clean, review (something needs a look), flagged "
-            "(hidden instruction-like content), quarantine (could not analyse). With several "
-            "files, --json prints one JSON object per line (JSONL)."
+            "(hidden instruction-like content), quarantine (could not analyse); a verdict "
+            "followed by 'incomplete' means something a person sees wasn't read (it's marked "
+            "in the Markdown) and doesn't change the exit code. With several files, --json "
+            "prints one JSON object per line (JSONL)."
         ),
     )
     scan_parser.add_argument(
@@ -217,9 +223,10 @@ def build_parser() -> argparse.ArgumentParser:
         choices=OCR_MODES,
         default="auto",
         help=(
-            "OCR with Tesseract, if it is installed: auto (default) uses it to check invisible "
-            "text layers and remapped fonts; on also reads pages that are only images of text "
-            "into the Markdown, and notes when Tesseract is missing; off never runs it"
+            "OCR with Tesseract, if it is installed: auto (default) checks invisible text "
+            "layers and remapped fonts, and reads what pdf-probe would otherwise mark as not "
+            "read (drawn text, handwriting, stamps, picture pages) within a budget; on reads "
+            "more, and notes when Tesseract is missing; off never runs it"
         ),
     )
     scan_parser.add_argument(
@@ -309,7 +316,9 @@ def build_parser() -> argparse.ArgumentParser:
             "fonts, forms, scripts, attachments or metadata of the original survive, so "
             "nothing hidden can either. The last-resort safe copy of a document you don't "
             "trust (one that was quarantined, say) for a person to read or pass on; the copy "
-            "has no text layer, so give agents the Markdown from `pdf-probe scan` instead."
+            "has no text layer, so give agents the Markdown from `pdf-probe scan` instead. "
+            "It warns when pages show content pdf-probe couldn't read (drawn text, "
+            "handwriting, pictures), which the copy passes on unchecked."
         ),
         epilog=(
             f"Exit codes: {EXIT_OK} the copy was written; {EXIT_USAGE} usage error (including a "
@@ -696,6 +705,7 @@ def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> 
 
     code = EXIT_OK
     tiers: dict[Tier, list[str]] = {tier: [] for tier in Tier}
+    incomplete: set[str] = set()
     reported: list[ReportItem] = []
     results = scan_many(
         collected.inputs,
@@ -707,6 +717,8 @@ def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> 
     for item, result in results:
         shown = for_terminal(str(item.path))
         tiers[result.verdict.tier].append(shown)
+        if result.verdict.incomplete:
+            incomplete.add(shown)
         if progress:
             _say(sys.stderr, (_CLEAR_LINE,), end="")
         if result.verdict.tier is Tier.QUARANTINE:
@@ -734,19 +746,30 @@ def _scan_batch(args: argparse.Namespace, paths: list[Path], policy: Policy) -> 
             print(for_terminal(str(written)) if sys.stdout.isatty() else written)
         sys.stdout.flush()
     if not args.quiet:
-        _batch_summary(tiers, collected.skipped_symlinks, sys.stderr)
+        _batch_summary(tiers, incomplete, collected.skipped_symlinks, sys.stderr)
     failed = _write_reports(args, reported)
     return failed if failed is not None else code
 
 
-def _batch_summary(tiers: dict[Tier, list[str]], skipped: int, stream: TextIO) -> None:
+def _batch_summary(
+    tiers: dict[Tier, list[str]], incomplete: set[str], skipped: int, stream: TextIO
+) -> None:
     total = sum(len(paths) for paths in tiers.values())
     counts = ", ".join(f"{len(tiers[tier])} {tier.value}" for tier in Tier if tiers[tier])
+    if incomplete:
+        counts += f"; {len(incomplete)} incomplete"
     lines = [f"Scanned {total} file{'s' if total != 1 else ''}: {counts}"]
     worst = [
-        (tier, path) for tier in reversed(Tier) if tier is not Tier.CLEAN for path in tiers[tier]
+        (tier, path)
+        for tier in reversed(Tier)
+        for path in tiers[tier]
+        if tier is not Tier.CLEAN or path in incomplete
     ]
-    lines += [f"  {tier.value:<10}  {path}" for tier, path in worst[:10]]
+    width = 22 if incomplete else 10
+    lines += [
+        f"  {tier.value + (', incomplete' if path in incomplete else ''):<{width}}  {path}"
+        for tier, path in worst[:10]
+    ]
     if len(worst) > 10:
         lines.append(f"  … and {len(worst) - 10} more (use --json for all of them)")
     if skipped:
@@ -930,6 +953,14 @@ def _flatten(args: argparse.Namespace) -> int:
             f"Wrote {output}: {pages} as pictures at {done.dpi} dpi, "
             f"{_size(done.bytes)}, with no text, scripts or metadata of the original.",
         )
+        if done.unread_pages:
+            verb = "shows" if len(done.unread_pages) == 1 else "show"
+            _say(
+                sys.stderr,
+                f"pdf-probe: {page_list(done.unread_pages)} {verb} content pdf-probe couldn't "
+                "read (drawn text, handwriting, pictures or annotations); an AI reading the "
+                "copy sees it unchecked. Run pdf-probe scan on the original to check the rest.",
+            )
     return EXIT_OK
 
 
@@ -953,7 +984,12 @@ def _summary(
     colour = stream.isatty() and "NO_COLOR" not in os.environ
     quoting = show_text and stream.isatty()
     tier = result.verdict.tier
-    tier_text = (_Code(f"\x1b[{_COLOURS[tier]}m"), tier.value, _RESET) if colour else (tier.value,)
+    tier_text: tuple[str | _Code, ...] = (
+        (_Code(f"\x1b[{_COLOURS[tier]}m"), tier.value, _RESET) if colour else (tier.value,)
+    )
+    if result.verdict.incomplete:
+        qualifier = (", ", _Code(f"\x1b[{_QUALIFIER}m"), "incomplete", _RESET)
+        tier_text += qualifier if colour else (", incomplete",)
     serious = sorted(
         (f for f in result.findings if f.severity >= Severity.MEDIUM),
         key=lambda f: (-f.severity.rank, f.id),
@@ -981,9 +1017,12 @@ def _summary(
         lines.append(f"  … and {hidden} more (use --json for all of them)")
     elif minor and not serious:
         lines.append("  Minor findings only; use --json to see them.")
+    if result.verdict.unread:
+        marked = ", marked in the Markdown" if output is not None else ""
+        lines.append(f"  Incomplete: {unread_summary(result.verdict)}{marked}.")
     if result.gaps:
         noun = "analysis gap" if len(result.gaps) == 1 else "analysis gaps"
-        lines.append(f"  Note: {len(result.gaps)} {noun}: {result.gaps[0].reason}")
+        lines.append(f"  Incomplete: {len(result.gaps)} {noun}: {result.gaps[0].reason}")
     if output not in (None, "-"):
         lines.append(_wrote(result, str(output)))
     if show_text and not quoting:

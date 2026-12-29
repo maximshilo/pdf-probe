@@ -38,9 +38,14 @@ from pdf_probe.layout.paragraphs import (
     paragraph_text,
     paragraphs,
 )
+from pdf_probe.layout.strikes import STRUCK_CLOSE, STRUCK_OPEN
 from pdf_probe.layout.text import collapse_leaders, strip_invisible
 from pdf_probe.markdown import escape_inline, escape_inline_links, escape_line_start
 from pdf_probe.model import (
+    ANNOTATION_WORDS,
+    UNREAD_PAGE,
+    BBox,
+    Channel,
     ContentOptions,
     Document,
     Finding,
@@ -51,12 +56,22 @@ from pdf_probe.model import (
     Span,
     Tier,
     Verdict,
+    incomplete_summary,
+    is_unread,
+    page_list,
     page_ranges,
+    unread_summary,
 )
-from pdf_probe.ocr_pages import OcrPage
+from pdf_probe.ocr_pages import OcrPage, OcrParagraph
 from pdf_probe.tokens import estimate
 
 EMPTY_PAGE = "_No visible text on this page._"
+OCR_MARKER = "<!-- ocr -->"
+"""Before text OCR read off a drawing, handwriting or an annotation (D-054)."""
+UNREAD_NOTE = "drawn text or handwriting here, not read."
+UNREAD_PAGE_NOTE = "this page shows pictures or drawings, not read."
+"""pdf-probe's markers for visible content it couldn't read (D-048). They say
+"not read" so an agent (and `bench quality`) can recognise them."""
 # Characters of left-out furniture kept in its omission record.
 SAMPLE_CHARS = 80
 # A line this long that is part of a finding's text carries the finding (a
@@ -89,15 +104,18 @@ def render_content(
     options: ContentOptions | None = None,
     sha256: str = "",
     ocr_pages: Mapping[int, OcrPage] | None = None,
+    ocr_places: Mapping[tuple[int, BBox], Sequence[OcrParagraph]] | None = None,
 ) -> Content:
     """The content Markdown for `document`, with its omissions record.
 
     `sha256` is the file's hash; spotlighting derives its id from it.
     `ocr_pages` are pages without text of their own, as OCR read them: their
-    paragraphs fill the page, after a marker that says so."""
+    paragraphs fill the page, after a marker that says so. `ocr_places` are
+    places of drawn text, handwriting or annotation drawings OCR read
+    (D-054): their text goes where they are, after an `<!-- ocr -->` marker."""
     options = options or ContentOptions()
     markdown, omissions = _markdown(
-        document, findings, verdict, version, options, sha256, ocr_pages or {}
+        document, findings, verdict, version, options, sha256, ocr_pages or {}, ocr_places or {}
     )
     hidden = hidden_omissions(document, findings) if options.hidden == "exclude" else []
     return Content(markdown, tuple(hidden + omissions))
@@ -132,6 +150,7 @@ def _markdown(
     options: ContentOptions,
     sha256: str,
     ocr_pages: Mapping[int, OcrPage],
+    ocr_places: Mapping[tuple[int, BBox], Sequence[OcrParagraph]],
 ) -> tuple[str, list[Omission]]:
     removed = removed_span_ids(findings)
     tagged = options.spotlight != "off" or options.hidden == "mark"
@@ -139,9 +158,13 @@ def _markdown(
     labels = _Labels(findings, nonce) if options.hidden == "mark" else None
     laid_out = []
     invisible: list[Omission] = []
+    unread = _unread_notes(findings)
+    for (number, box), found in ocr_places.items():
+        text = "\n".join(paragraph.text for paragraph in found)
+        unread.setdefault(number, []).append((box, text, "ocr"))
     for page in document.pages:
         spans, outside, stripped = _page_spans(page, removed, options, labels)
-        blocks = page_blocks(spans, page.objects)
+        blocks = page_blocks(spans, page.objects, unread.get(page.number, ()))
         if outside:
             line = join_line(outside)
             blocks.append(Block((line,), line.bbox))
@@ -155,6 +178,7 @@ def _markdown(
                     chars=stripped,
                 )
             )
+    invisible += unread_omissions(findings)
     furniture = find_furniture(laid_out, _protection(findings))
     pages = [(page.number, _without(blocks, furniture)) for page, blocks in laid_out]
     head = [header(findings, verdict, version, options.hidden, nonce)]
@@ -173,6 +197,32 @@ def _markdown(
     body, limited = _limit(rendered, options, estimate("\n\n".join(head)), read)
     out = head + body + ([f'<untrusted-content-end id="{nonce}">'] if spotlit else [])
     return "\n\n".join(out) + "\n", _furniture_omissions(furniture) + invisible + limited
+
+
+def _unread_notes(findings: Sequence[Finding]) -> dict[int, list[tuple[BBox, str, str]]]:
+    """Per page, the places to mark as not read, with pdf-probe's words."""
+    notes: dict[int, list[tuple[BBox, str, str]]] = {}
+    for finding in findings:
+        if finding.page is None or finding.bbox is None or not is_unread(finding):
+            continue
+        whole = any(signal.detail == UNREAD_PAGE for signal in finding.signals)
+        text = UNREAD_PAGE_NOTE if whole else UNREAD_NOTE
+        if finding.channel is Channel.ANNOTATION:
+            word = finding.signals[0].detail.partition(":")[0]
+            if word not in ANNOTATION_WORDS.values():
+                word = "annotation"
+            text = f"{'an' if word[0] in 'aeiou' else 'a'} {word} here, not read."
+        notes.setdefault(finding.page, []).append((finding.bbox, text, "note"))
+    return notes
+
+
+def unread_omissions(findings: Sequence[Finding]) -> list[Omission]:
+    """One omission per place on a page pdf-probe couldn't read."""
+    return [
+        Omission(OmissionKind.UNREAD, "visible content not read", page=f.page, finding=f.id)
+        for f in findings
+        if is_unread(f)
+    ]
 
 
 def _limit(
@@ -259,14 +309,7 @@ def _note(text: str) -> str:
 
 def _pages(numbers: Sequence[int]) -> str:
     """`pages 1-3, 7` for a sorted list of page numbers."""
-    groups: list[list[int]] = []
-    for number in numbers:
-        if groups and number == groups[-1][-1] + 1:
-            groups[-1].append(number)
-        else:
-            groups.append([number])
-    parts = [f"{g[0]}" if len(g) == 1 else f"{g[0]}-{g[-1]}" for g in groups]
-    return ("page " if len(numbers) == 1 else "pages ") + ", ".join(parts)
+    return page_list(numbers)
 
 
 def _count(number: int, noun: str) -> str:
@@ -483,7 +526,18 @@ class _Writer:
     def text(self, text: str) -> str:
         text = collapse_leaders(text)
         escaped = escape_inline(text) if self.links == "live" else escape_inline_links(text)
+        escaped = _struck(escaped)
         return escaped.replace(" ", DATAMARK) if self.datamark else escaped
+
+
+def _struck(text: str) -> str:
+    """Strikethrough the layout found (`layout.strikes`) as GFM `~~…~~`:
+    pdf-probe's markup, around text that stays escaped. Struck words in
+    neighbouring text objects are one struck run."""
+    if STRUCK_OPEN not in text:
+        return text
+    text = re.sub(f"{STRUCK_CLOSE}(\\s+){STRUCK_OPEN}", r"\1", text)
+    return text.replace(STRUCK_OPEN, "~~").replace(STRUCK_CLOSE, "~~")
 
 
 def _structure(
@@ -518,6 +572,13 @@ def _structure(
                 previous = kind
                 continue
             previous = kind
+            if kind == "note":
+                out.append(_note(value))  # type: ignore[arg-type]
+                continue
+            if kind == "ocr":
+                paragraphs = [writer.text(line) for line in str(value).split("\n")]
+                out.append(OCR_MARKER + "\n" + "\n\n".join(paragraphs))
+                continue
             if kind == "table":
                 out.append(_table(value, writer))  # type: ignore[arg-type]
                 continue
@@ -525,13 +586,17 @@ def _structure(
             text = paragraph_text(group, vocabulary)
             if not text.strip():
                 continue
-            level = headings.level(group, number) if kind == "lines" else None
+            # Text an annotation draws (a stamp's word) is never a heading.
+            own = any(span.channel is Channel.BODY for line in group for span in line.spans)
+            level = headings.level(group, number) if kind == "lines" and own else None
             out.append(("#" * level + " " if level else "") + writer.text(text))
         rendered.append((number, out))
     return rendered
 
 
 def _units(block: Block, body: float) -> list[Unit]:
+    if block.kind in ("note", "ocr"):
+        return [(block.kind, block.note)]
     if block.kind == "margin":
         return [("margin", list(block.lines))]
     if block.table is not None:
@@ -587,8 +652,9 @@ def header(
     nonce: str = "",
 ) -> str:
     """The one-line verdict header. Written by pdf-probe only: no PDF text."""
-    line = f"> pdf-probe {version}: {verdict.tier.value}."
-    if verdict.tier is Tier.CLEAN and not findings:
+    qualifier = ", incomplete" if verdict.incomplete else ""
+    line = f"> pdf-probe {version}: {verdict.tier.value}{qualifier}."
+    if verdict.tier is Tier.CLEAN and not findings and not verdict.incomplete:
         return line
     passages = [f for f in findings if f.severity >= Severity.LOW and f.span_ids]
     pages = sorted({f.page for f in passages if f.page is not None})
@@ -612,6 +678,11 @@ def header(
     review = [f for f in findings if f.severity >= Severity.MEDIUM and not f.span_ids]
     if review:
         parts.append(f"{len(review)} other finding{'s' if len(review) != 1 else ''} to review")
+    if verdict.unread:
+        where = "where it is" if verdict.unread == 1 else "where they are"
+        parts.append(f"{unread_summary(verdict)}, marked {where}")
+    if verdict.gap_steps:
+        parts.append(incomplete_summary(replace(verdict, unread=0)))
     if parts:
         line += " " + "; ".join(parts)[:1].upper() + "; ".join(parts)[1:] + "."
     return line + " Run `pdf-probe scan --json` for details."

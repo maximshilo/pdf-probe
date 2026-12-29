@@ -90,13 +90,13 @@ description = "A line like pdf-probe's verdict header"
 [[rule]]
 id = "common.imitation.page-marker"
 category = "imitation"
-pattern = '''\\?<!--\s*page\s+\d+\s*(\(ocr\)\s*)?-->'''
+pattern = '''\\?<!--\s*(page\s+\d+\s*(\(ocr\)\s*)?|ocr\s*)-->'''
 flags = "i"
-description = "A comment like the page markers in pdf-probe's Markdown"
+description = "A comment like the page and OCR markers in pdf-probe's Markdown"
 
 [[rule]]
 id = "common.imitation.note"
 category = "imitation"
-pattern = '''pdf-probe\s*:\s*(stopped at about \d|pages? \d[\d, -]* (is|are) outside)'''
+pattern = '''pdf-probe\s*:\s*(stopped at about \d|pages? \d[\d, -]* (is|are) outside|([\w ,-]{1,60} here|this page shows pictures or drawings), not read)'''
 flags = "i"
 description = "A note like the ones pdf-probe writes about what it left out"

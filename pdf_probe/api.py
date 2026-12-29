@@ -36,12 +36,14 @@ from pdf_probe.model import (
     Tier,
     Verdict,
     from_json,
+    is_unread,
     page_ranges,
     to_json,
 )
 from pdf_probe.ocr import MODES as OCR_MODES
-from pdf_probe.ocr import READING_BUDGET
+from pdf_probe.ocr import PLACES_BUDGET, READING_BUDGET
 from pdf_probe.ocr import access as ocr_access
+from pdf_probe.ocr_pages import OcrParagraph, picture_places, read_pictures, read_places
 from pdf_probe.ocr_pages import read as read_image_pages
 from pdf_probe.policy import Policy, decide
 from pdf_probe.render import PageImages, RenderOptions, render_evidence
@@ -247,11 +249,14 @@ def flatten(
 
     Rendered in the analysing child under `limits`; written atomically and
     deterministically. `annotations=False` leaves out what annotations draw
-    on the page. Raises `PdfProbeError` with a one-line reason when the file
-    can't be rendered or the copy written; `ValueError` for bad arguments."""
+    on the page. `Flattened.unread_pages` lists the pages whose visible
+    content pdf-probe couldn't read (drawn text, handwriting, pictures):
+    the copy passes it on unchecked. Raises `PdfProbeError` with a one-line
+    reason when the file can't be rendered or the copy written;
+    `ValueError` for bad arguments."""
     import tempfile
 
-    from pdf_probe.flatten import MAX_DPI, MIN_DPI, check_answer, pixels, write_pdf
+    from pdf_probe.flatten import MAX_DPI, MIN_DPI, check_answer, check_unread, pixels, write_pdf
     from pdf_probe.io import replacing
 
     file = _check_file(Path(path))
@@ -291,10 +296,11 @@ def flatten(
             except Exception as exc:
                 raise PdfProbeError(describe(exc)) from exc
         count, rendered = check_answer(answer, pages=pages, dpi=dpi, max_pages=limits.max_pages)
+        unread = check_unread(answer, rendered)
         images = (pixels(Path(folder), page) for page in rendered)
         with replacing(target, encoding=None) as stream:
             write_pdf(stream, rendered, images, producer=f"pdf-probe {_version()}")
-    return Flattened(target, len(rendered), count, dpi, target.stat().st_size)
+    return Flattened(target, len(rendered), count, dpi, target.stat().st_size, unread)
 
 
 def inconsistency(result: ScanResult, *, profile: str, content: bool) -> str | None:
@@ -318,6 +324,15 @@ def inconsistency(result: ScanResult, *, profile: str, content: bool) -> str | N
         expected = Tier.REVIEW
     if result.verdict.tier is not expected:
         return "a verdict that doesn't follow from its findings"
+    unread = [f for f in result.findings if is_unread(f)]
+    verdict = result.verdict
+    if (
+        verdict.unread != len(unread)
+        or verdict.unread_pages != tuple(sorted({f.page for f in unread if f.page is not None}))
+        or verdict.gap_steps != tuple(dict.fromkeys(gap.step for gap in result.gaps))
+        or verdict.incomplete != bool(unread or result.gaps)
+    ):
+        return "an incomplete qualifier that doesn't follow from its findings and gaps"
     if result.stats.removed_spans > result.stats.spans:
         return "more spans removed than found"
     for finding in result.findings:
@@ -402,16 +417,51 @@ def _analyse(
 
     def page_images() -> PageImages:
         images.append(PageImages(file, password))
-        return images[0]
+        return images[-1]
+
+    def drawn_images() -> PageImages:
+        # The page's own text is already in the content: OCR reads only
+        # what is drawn (handwriting over a paragraph, say).
+        images.append(PageImages(file, password, text=False))
+        return images[-1]
+
+    def annotated_images() -> PageImages:
+        images.append(PageImages(file, password, annotations=True, text=False))
+        return images[-1]
 
     reading = ocr_mode == "on" or (profile == "thorough" and ocr_mode != "off")
     ocr = ocr_access(ocr_mode, page_images, READING_BUDGET if reading else None)
+    places_budget = READING_BUDGET if reading else PLACES_BUDGET
+    places_ocr = ocr_access(ocr_mode, drawn_images, places_budget)
+    annotated_ocr = ocr_access(ocr_mode, annotated_images, places_budget)
+    annotated_ocr.budget = places_ocr.budget  # one budget for both renderings
     try:
         image_pages = read_image_pages(document, ocr) if reading else {}
-        context = DetectionContext(profile, render, policy.settings(), rules, ocr, image_pages)
+        ocr_places: dict[tuple[int, BBox], tuple[OcrParagraph, ...]] = {}
+        ocr_pictures: dict[tuple[int, BBox], tuple[OcrParagraph, ...]] = {}
+        if ocr_mode != "off" and places_ocr.available:
+            # After the built-in detectors registered, so their order stands.
+            from pdf_probe.detectors import builtin  # noqa: F401
+            from pdf_probe.detectors.unread import UnreadDetector
+
+            # D-054: what the unread detector would mark is read first, in
+            # every OCR mode, so it reaches the content and its wording is checked.
+            places = UnreadDetector().detect(
+                document, DetectionContext(profile, render, ocr_pages=image_pages)
+            )
+            read_pages, ocr_places = read_places(places, places_ocr, annotated_ocr)
+            image_pages = {**read_pages, **image_pages}
+            if reading:
+                # Pictures of text on ordinary pages, with what budget is left:
+                # only when asked to read more (`on`, `thorough`), for their cost.
+                ocr_pictures = read_pictures(picture_places(document), places_ocr)
+        context = DetectionContext(
+            profile, render, policy.settings(), rules, ocr, image_pages, ocr_places, ocr_pictures
+        )
         findings, detector_gaps = run_all(document, context)
         gaps = list(load_gaps) + list(render.gaps if render else ()) + detector_gaps
         gaps += ocr.all_gaps()
+        gaps += [g for g in places_ocr.all_gaps() + annotated_ocr.all_gaps() if g not in gaps]
         findings, verdict = decide(findings, gaps, policy)
         removed = removed_span_ids(findings)
         rendered = None
@@ -425,6 +475,7 @@ def _analyse(
                 content_options,
                 sha256=sha256,
                 ocr_pages=image_pages,
+                ocr_places={**ocr_places, **ocr_pictures},
             )
     finally:
         for opened in images:

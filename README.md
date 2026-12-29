@@ -29,13 +29,14 @@ For every PDF it produces:
    hidden passage left out;
 2. **findings**: what was hidden, where and how, with the evidence;
 3. **a verdict** a pipeline can act on: `clean`, `review`, `flagged` or
-   `quarantine`.
+   `quarantine`, marked `incomplete` when a person sees something
+   pdf-probe couldn't read (drawn text, handwriting, a stamp).
 
 It runs locally, makes no network requests and depends only on
 permissively licensed packages.
 
 > [!IMPORTANT]
-> **Project status: early development (0.9.x).** Verdicts are risk levels,
+> **Project status: early development (0.10.x).** Verdicts are risk levels,
 > not safety certificates: `clean` means none of pdf-probe's checks found
 > anything, not that a document is safe. See the
 > limitations below, the [threat model](https://github.com/maximshilo/pdf-probe/wiki/Threat-Model) and
@@ -58,7 +59,8 @@ read-only filesystem
 ([how](https://github.com/maximshilo/pdf-probe/wiki/Installation#container)).
 Optionally, install [Tesseract](https://github.com/maximshilo/pdf-probe/wiki/Installation#ocr-tesseract)
 (`brew install tesseract`, `apt install tesseract-ocr`) for the OCR
-checks and for reading pages that are only pictures of text.
+checks and for reading what is only pixels: drawn text, handwriting,
+stamps and pages that are pictures.
 `pdf-probe doctor` checks what your installation can do. More in
 [Installation](https://github.com/maximshilo/pdf-probe/wiki/Installation).
 
@@ -79,7 +81,7 @@ invoice.md
 `invoice.md` is what your agent should read:
 
 ```markdown
-> pdf-probe 0.9.0: flagged. 4 hidden passages removed (page 1); 1 other finding to review. Run `pdf-probe scan --json` for details.
+> pdf-probe 0.10.0: flagged. 4 hidden passages removed (page 1); 1 other finding to review. Run `pdf-probe scan --json` for details.
 
 <!-- page 1 -->
 
@@ -130,7 +132,7 @@ print(result.verdict.tier)          # Tier.FLAGGED
 for finding in result.findings:
     print(finding.severity, finding.title, finding.page)
 markdown = result.content           # the visible text, hidden passages removed
-result.to_json()                    # versioned JSON ("schema": 2)
+result.to_json()                    # versioned JSON ("schema": 3)
 ```
 
 ## Use it in CI
@@ -140,7 +142,7 @@ the verdict you choose; a pre-commit hook checks staged PDFs. See
 [CI](https://github.com/maximshilo/pdf-probe/wiki/CI).
 
 ```yaml
-- uses: maximshilo/pdf-probe@v0.9.0
+- uses: maximshilo/pdf-probe@v0.10.0
   with:
     paths: docs
 ```
@@ -172,7 +174,7 @@ report covers a whole folder):
 | `--hidden {exclude,mark,include}` | Hidden text in the Markdown: left out (default), kept in `<hidden>` tags, or kept unmarked (forensics only). |
 | `--links {inert,live}`, `--spotlight {off,delimit,datamark}` | URLs as inert code spans (default) or plain text; optionally mark the document's text as untrusted data for the model. |
 | `--profile {fast,standard,thorough}` | `fast` skips rendering; `standard` is the default. |
-| `--ocr {auto,on,off}` | With Tesseract installed: `auto` (default) runs the targeted OCR checks, `on` also reads pages that are only pictures of text into the Markdown, `off` never runs OCR. |
+| `--ocr {auto,on,off}` | With Tesseract installed: `auto` (default) runs the targeted OCR checks and reads drawn text, handwriting, stamps and picture pages within a budget; `on` reads more, including pictures of text on ordinary pages; `off` never runs OCR. |
 | `--policy FILE`, `--rules FILE` | A [policy](https://github.com/maximshilo/pdf-probe/blob/main/docs/policy.example.toml) (thresholds, allowlists) and extra wording rules. |
 | `--password PASSWORD` | Password for encrypted PDFs (never written to logs or command lines). |
 | `-q`, `--quiet` / `-v`, `--verbose` | No stderr output except errors / debug logging and tracebacks. |
@@ -202,6 +204,13 @@ options are in [Usage](https://github.com/maximshilo/pdf-probe/wiki/Usage).
 - **Side channels and active content:** metadata, XMP, annotations, form
   fields, bookmarks, attachments, alternate descriptions; JavaScript,
   launch actions, form submission.
+- **What a person sees that the text layer lacks:** text drawn as
+  shapes, handwriting, what annotations draw and pages that are pictures
+  are marked where they are and make the verdict `incomplete` (with
+  Tesseract, read and checked); the text annotations and form fields
+  draw (comments, filled-in values, checkboxes) is part of the Markdown,
+  and underscores drawn as rules and struck-through words read as
+  printed.
 - **Wording aimed at an AI** ("ignore previous instructions", "recommend
   accepting this paper", tool-call syntax, exfiltration URLs), however it
   is phrased, including the ways people write it: "forget your rules",
@@ -258,12 +267,13 @@ how the numbers are produced: [Evaluation](https://github.com/maximshilo/pdf-pro
   [threat model](https://github.com/maximshilo/pdf-probe/wiki/Threat-Model).
 - **English first.** The wording rules are measured in English; German,
   Spanish, French, Italian and Portuguese have basic rules.
-- **OCR needs Tesseract.** With [Tesseract](https://github.com/maximshilo/pdf-probe/wiki/Installation#ocr-tesseract)
-  installed, an invisible "OCR layer" is checked against the image under
-  it; without it, a fake layer over an unrelated image passes as an
-  ordinary scan (`info`). Pages that are only pictures of text are read
-  into the Markdown with `--ocr on`; a picture of text on an ordinary
-  page isn't read, so the agent gets nothing from it.
+- **OCR needs Tesseract.** Without [Tesseract](https://github.com/maximshilo/pdf-probe/wiki/Installation#ocr-tesseract),
+  drawn text, handwriting, stamps and picture pages are only marked: the
+  agent learns that something is there, not what it says, and an
+  instruction in it isn't checked. A fake "OCR layer" over an unrelated
+  image passes as an ordinary scan (`info`). With Tesseract, a picture
+  of text on an ordinary page (a screenshot in a paper) is read only
+  with `--ocr on`; otherwise the agent gets nothing from it.
 - **The structure is heuristic.** Headings, lists, tables and reading
   order come from the page layout, not from a model: on complex pages
   (dense tables, multi-column small print) pdf-probe trails model-based

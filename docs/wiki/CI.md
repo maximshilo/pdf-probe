@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: maximshilo/pdf-probe@v0.9.0
+      - uses: maximshilo/pdf-probe@v0.10.0
         with:
           paths: docs papers      # whitespace-separated; directories are searched for *.pdf
           fail-on: flagged        # review, flagged or never
@@ -38,7 +38,20 @@ Pin the action to a full commit SHA in production workflows.
 | `python-version` | `3.12` | Python to run pdf-probe with. |
 | `version` | (the action's own copy) | A pdf-probe version to install from PyPI instead. |
 
-Outputs: `verdict` (the worst verdict among the files) and `sarif-file`.
+Outputs: `verdict` (the worst verdict among the files), `incomplete` (`true` when pdf-probe may have missed something in any file: visible content it couldn't read, or an analysis step that didn't finish) and `sarif-file`.
+`incomplete` doesn't fail the step. To require a person's look when it is
+set, gate a later step on it:
+
+```yaml
+      - uses: maximshilo/pdf-probe@v0.10.0
+        id: scan
+        with:
+          paths: docs papers
+      - if: steps.scan.outputs.incomplete == 'true'
+        run: |
+          echo "pdf-probe couldn't read some visible content; check the marked pages." >&2
+          exit 1
+```
 Findings appear in the repository's Security tab, one alert per finding,
 pointing at the PDF (PDFs have no lines, so at line 1; the page is in the
 alert's properties). See [[Output format|Output-Format]] for the SARIF
@@ -55,7 +68,7 @@ names, which whoever added a PDF chose: a PDF named
 ```yaml
 repos:
   - repo: https://github.com/maximshilo/pdf-probe
-    rev: v0.9.0
+    rev: v0.10.0
     hooks:
       - id: pdf-probe
         # args: [--fail-on, review]   # stricter

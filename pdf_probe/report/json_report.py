@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 def render(items: Sequence[ReportItem]) -> str:
-    """One file: its result. Several: `{"schema": 2, "files": [...]}`, each entry
+    """One file: its result. Several: `{"schema": 3, "files": [...]}`, each entry
     shaped like a `--json` line (`{"path": ..., **result}`)."""
     if len(items) == 1:
         data: object = replace(items[0].result, content=None).to_json()

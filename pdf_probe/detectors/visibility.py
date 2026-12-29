@@ -52,7 +52,7 @@ from pdf_probe.model import (
 )
 from pdf_probe.render import RENDERED, SpanInk
 from pdf_probe.semantic import semantic_signal
-from pdf_probe.taxonomy import Channel, Technique
+from pdf_probe.taxonomy import Technique
 
 NAME = "visibility"
 MAX_EXCERPT = 300
@@ -244,6 +244,8 @@ def hidden_spans(
     rendered = context.render is not None and context.render.rendered(page.number)
     occluders = _ObjectIndex(page.objects, _around(page.media_box))
     for span in page.spans:
+        if span.generated:
+            continue  # pdf-probe wrote it from form data: nothing drawn to measure
         ink = context.render.ink(span.id) if context.render is not None and rendered else None
         attributes = list(_attributes(span, page, document, ink, occluders, thresholds))
         render = _render_signal(span, ink, thresholds)
@@ -610,7 +612,7 @@ def group(hidden: Sequence[HiddenSpan], t: VisibilityThresholds) -> list[Finding
 
 
 def _belongs(members: list[HiddenSpan], item: HiddenSpan, t: VisibilityThresholds) -> bool:
-    if members[0].technique != item.technique:
+    if members[0].technique != item.technique or members[0].span.channel != item.span.channel:
         return False
     bottom = min(m.span.bbox.y0 for m in members)
     height = max(m.span.effective_size for m in members + [item]) or 1.0
@@ -632,7 +634,7 @@ def _finding(members: list[HiddenSpan]) -> Finding:
         id="",
         detector=NAME,
         technique=first.technique,
-        channel=Channel.BODY,
+        channel=first.span.channel,
         severity=max(member.severity for member in members),
         title=(
             _TITLES.get(first.technique, UNEXPLAINED_TITLE)

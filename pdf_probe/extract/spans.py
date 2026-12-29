@@ -31,7 +31,8 @@ import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 
 from pdf_probe.errors import DecryptionError, PdfProbeError
-from pdf_probe.model import BBox, Color, Page, PageObject, Piece, Span
+from pdf_probe.model import Annotation, BBox, Color, Page, PageObject, PathShape, Piece, Span
+from pdf_probe.taxonomy import Channel
 
 # Font descriptor flags (PDF 32000-1, table 123).
 _FIXED_PITCH = 1
@@ -56,6 +57,10 @@ SPREAD = 0.6
 RULED_SPREAD = 0.4
 # ...and split only at gaps this wide (a column's gap, not justified spacing).
 RULED_PIECE_GAP = 1.2
+# Monospaced text in a ruled table (pdfTeX's `\texttt` names) splits at jumps
+# this wide: half again its space (0.5 to 0.6 ems, which a monospaced font
+# never stretches), where the columns' gap may be as narrow as 1.1 ems.
+MONO_PIECE_GAP = 0.9
 PIECE_GAP = 0.6
 MIN_PIECE_CHARS = 2
 # Coordinates beyond this (points) are clamped: far off any page.
@@ -65,6 +70,14 @@ SKEW_ITALIC = 0.15
 ROTATION_SNAP = 2.0
 # Form XObjects nest; deeper nesting than this is either a bug or an attack.
 MAX_FORM_DEPTH = 16
+# Drawn-text detection (D-050) reads each path's segments; past this many
+# paths on a page (scatter plots, maps) their shapes aren't read.
+MAX_SHAPED_PATHS = 20_000
+# ...nor more than this many segments of one path.
+MAX_SEGMENTS = 64
+# A straight segment is diagonal when its shorter extent is more than this
+# share of its longer one (about 11 degrees off the axes).
+DIAGONAL = 0.2
 # pdfium's error code for a missing or wrong password (FPDF_ERR_PASSWORD).
 _ERR_PASSWORD = 4
 
@@ -107,6 +120,70 @@ def extract_pages(pdf: pdfium.PdfDocument) -> tuple[Page, ...]:
     return tuple(extract_page(pdf, index) for index in range(len(pdf)))
 
 
+APPEARANCE_Z = 1_000_000
+"""Paint order given to text annotations draw: above everything on the page."""
+_WRITTEN = frozenset({"popup", "link", "highlight", "underline", "squiggly"})
+
+
+def with_appearances(pages: Sequence[Page], copy: pdfium.PdfDocument) -> tuple[Page, ...]:
+    """`pages` with the text their visible annotations draw (a FreeText box,
+    a stamp's word, a form field's value) added as spans.
+
+    `copy` is a second, in-memory opening of the same file: each page with
+    such annotations is flattened there (`FPDFPage_Flatten`, appearances
+    merged into the content as a viewer shows them; hidden annotations are
+    left out) and read again. Spans that weren't on the page before, inside
+    an annotation's rect, are what it draws. The original document is
+    never changed, and the copy is never written anywhere."""
+    result = []
+    for page in pages:
+        candidates = [
+            a
+            for a in page.annotations
+            if not a.hidden and a.appearance and a.subtype not in _WRITTEN
+        ]
+        if not candidates:
+            result.append(page)
+            continue
+        handle = copy[page.number - 1]
+        try:
+            flattened = pdfium_c.FPDFPage_Flatten(handle.raw, pdfium_c.FLAT_NORMALDISPLAY)
+        finally:
+            handle.close()
+        if flattened != pdfium_c.FLATTEN_SUCCESS:
+            result.append(page)
+            continue
+        again = extract_page(copy, page.number - 1)
+        known = {_key(span) for span in page.spans}
+        added: list[Span] = []
+        for span in again.spans:
+            if _key(span) in known:
+                continue
+            owner = next((a for a in candidates if _centre_in(span.bbox, a.bbox)), None)
+            if owner is None:
+                continue
+            channel = Channel.FORM_FIELD if owner.subtype == "widget" else Channel.ANNOTATION
+            added.append(
+                replace(
+                    span,
+                    id=f"p{page.number}-s{len(page.spans) + len(added):04d}",
+                    channel=channel,
+                    z=APPEARANCE_Z + len(added),
+                )
+            )
+        result.append(replace(page, spans=page.spans + tuple(added)))
+    return tuple(result)
+
+
+def _key(span: Span) -> tuple[str, int, int]:
+    return span.text.strip(), round(span.bbox.x0), round(span.bbox.y0)
+
+
+def _centre_in(box: BBox, area: BBox) -> bool:
+    x, y = (box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2
+    return area.x0 <= x <= area.x1 and area.y0 <= y <= area.y1
+
+
 def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
     """The spans and painted objects of page `index` (0-based), in paint order."""
     number = index + 1
@@ -121,6 +198,7 @@ def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
         objects: list[PageObject] = []
         handles: list[pdfium.PdfObject] = []
         textless: list[tuple[pdfium.PdfObject, Matrix]] = []
+        paths = 0
         for z, (obj, to_page) in enumerate(_walk(page)):
             if obj.type == pdfium_c.FPDF_PAGEOBJ_TEXT:
                 span = _span(obj, to_page, textpage, number, f"p{number}-s{len(spans):04d}", z)
@@ -132,19 +210,17 @@ def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
                 else:
                     textless.append((obj, to_page))
             elif obj.type in _OBJECT_KINDS:
-                objects.append(_page_object(obj, to_page, z))
+                if obj.type == pdfium_c.FPDF_PAGEOBJ_PATH:
+                    paths += 1
+                objects.append(_page_object(obj, to_page, z, shaped=paths <= MAX_SHAPED_PATHS))
         if textless:
             spans = _redrawn(pdf, page, spans, handles, textless)
         rules = _horizontal_rules(objects)
         if len(rules) >= 2:
             for index, (span, obj) in enumerate(zip(spans, handles, strict=True)):
-                if (
-                    not span.pieces
-                    and not span.monospace
-                    and _spread_out(span, RULED_SPREAD)
-                    and _ruled(span, rules)
-                ):
-                    pieces = _pieces(obj, span, textpage, RULED_PIECE_GAP)
+                if not span.pieces and _spread_out(span, RULED_SPREAD) and _ruled(span, rules):
+                    gap = MONO_PIECE_GAP if span.monospace else RULED_PIECE_GAP
+                    pieces = _pieces(obj, span, textpage, gap)
                     spans[index] = replace(span, pieces=pieces)
         return Page(
             number=number,
@@ -153,6 +229,8 @@ def extract_page(pdf: pdfium.PdfDocument, index: int) -> Page:
             rotation=page.get_rotation(),
             spans=tuple(spans),
             objects=tuple(objects),
+            annotations=_annotations(page),
+            unshaped_paths=max(0, paths - MAX_SHAPED_PATHS),
         )
     finally:
         textpage.close()
@@ -450,8 +528,12 @@ def _pieces(
     target = ctypes.cast(obj.raw, ctypes.c_void_p).value
     middle = (span.bbox.y0 + span.bbox.y1) / 2
     index = -1
-    for fraction in (0.02, 0.1, 0.3, 0.5):
-        x = span.bbox.x0 + fraction * span.bbox.width
+    # Just inside each end first: in a row drawn with kerning only, points
+    # partway across can all fall in the gaps between its cells.
+    inset = min(1.0, span.bbox.width / 4)
+    points = [span.bbox.x0 + inset, span.bbox.x1 - inset]
+    points += [span.bbox.x0 + f * span.bbox.width for f in (0.02, 0.1, 0.3, 0.5)]
+    for x in points:
         index = pdfium_c.FPDFText_GetCharIndexAtPos(raw, x, middle, 2.0, span.effective_size)
         if index >= 0 and _object_of(raw, index) == target:
             break
@@ -499,7 +581,9 @@ def _object_of(textpage: object, index: int) -> int | None:
     return ctypes.cast(obj, ctypes.c_void_p).value if obj else None
 
 
-def _page_object(obj: pdfium.PdfObject, to_page: Matrix, z: int) -> PageObject:
+def _page_object(
+    obj: pdfium.PdfObject, to_page: Matrix, z: int, *, shaped: bool = True
+) -> PageObject:
     handle = obj.raw
     kind = _OBJECT_KINDS[obj.type]
     transparent = bool(pdfium_c.FPDFPageObj_HasTransparency(handle))
@@ -519,6 +603,117 @@ def _page_object(obj: pdfium.PdfObject, to_page: Matrix, z: int) -> PageObject:
         fill=fill,
         opaque=opaque,
         clip=_clip(handle, to_page),
+        shape=_shape(handle, to_page) if kind == "path" and shaped else None,
+    )
+
+
+_ANNOTATION_KINDS = {
+    getattr(pdfium_c, f"FPDF_ANNOT_{name.upper()}"): name
+    for name in (
+        "text",
+        "link",
+        "freetext",
+        "line",
+        "square",
+        "circle",
+        "polygon",
+        "polyline",
+        "highlight",
+        "underline",
+        "squiggly",
+        "strikeout",
+        "stamp",
+        "caret",
+        "ink",
+        "popup",
+        "fileattachment",
+        "sound",
+        "movie",
+        "widget",
+        "screen",
+        "printermark",
+        "trapnet",
+        "watermark",
+        "threed",
+        "richmedia",
+        "xfawidget",
+        "redact",
+    )
+}
+_HIDING_FLAGS = pdfium_c.FPDF_ANNOT_FLAG_HIDDEN | pdfium_c.FPDF_ANNOT_FLAG_NOVIEW
+MAX_ANNOTATIONS = 2_000
+"""Per page; more are a damaged or hostile file, and the rest aren't read."""
+
+
+def _annotations(page: pdfium.PdfPage) -> tuple[Annotation, ...]:
+    """The page's annotations: kind, place, visibility, whether they draw."""
+    found = []
+    count = min(max(pdfium_c.FPDFPage_GetAnnotCount(page.raw), 0), MAX_ANNOTATIONS)
+    for index in range(count):
+        handle = pdfium_c.FPDFPage_GetAnnot(page.raw, index)
+        if not handle:
+            continue
+        try:
+            rect = pdfium_c.FS_RECTF()
+            if not pdfium_c.FPDFAnnot_GetRect(handle, rect):
+                continue
+            kind = _ANNOTATION_KINDS.get(pdfium_c.FPDFAnnot_GetSubtype(handle), "unknown")
+            flags = pdfium_c.FPDFAnnot_GetFlags(handle)
+            appearance = pdfium_c.FPDFAnnot_GetAP(
+                handle, pdfium_c.FPDF_ANNOT_APPEARANCEMODE_NORMAL, None, 0
+            )
+            box = _rounded(
+                BBox(
+                    _finite(min(rect.left, rect.right)),
+                    _finite(min(rect.bottom, rect.top)),
+                    _finite(max(rect.left, rect.right)),
+                    _finite(max(rect.bottom, rect.top)),
+                )
+            )
+            found.append(Annotation(index, kind, box, bool(flags & _HIDING_FLAGS), appearance > 2))
+        finally:
+            pdfium_c.FPDFPage_CloseAnnot(handle)
+    return tuple(found)
+
+
+def _shape(handle: object, to_page: Matrix) -> PathShape:
+    """The path's segments (up to `MAX_SEGMENTS`) and paint, in page space."""
+    fill_mode, stroke = ctypes.c_int(), ctypes.c_int()
+    drawn = bool(pdfium_c.FPDFPath_GetDrawMode(handle, fill_mode, stroke))
+    filled, stroked = drawn and bool(fill_mode.value), drawn and bool(stroke.value)
+    matrix = multiply(_full_matrix(handle), to_page)
+    count = min(max(pdfium_c.FPDFPath_CountSegments(handle), 0), MAX_SEGMENTS)
+    curves = diagonals = closed = False
+    first: tuple[float, float] | None = None
+    previous: tuple[float, float] | None = None
+    x, y = ctypes.c_float(), ctypes.c_float()
+    a, b, c, d, e, f = matrix
+    for index in range(count):
+        segment = pdfium_c.FPDFPath_GetPathSegment(handle, index)
+        if not segment or not pdfium_c.FPDFPathSegment_GetPoint(segment, x, y):
+            continue
+        point = (a * x.value + c * y.value + e, b * x.value + d * y.value + f)
+        kind = pdfium_c.FPDFPathSegment_GetType(segment)
+        first = first or point
+        closed = closed or bool(pdfium_c.FPDFPathSegment_GetClose(segment))
+        if kind == pdfium_c.FPDF_SEGMENT_BEZIERTO:
+            curves = True
+        elif kind == pdfium_c.FPDF_SEGMENT_LINETO and previous is not None:
+            dx, dy = abs(point[0] - previous[0]), abs(point[1] - previous[1])
+            diagonals = diagonals or min(dx, dy) > DIAGONAL * max(dx, dy) > 0
+        previous = point
+    if first is not None and previous is not None and count > 2:
+        closed = closed or (
+            abs(first[0] - previous[0]) < 0.01 and abs(first[1] - previous[1]) < 0.01
+        )
+    return PathShape(
+        segments=count,
+        curves=curves,
+        diagonals=diagonals,
+        stroked=stroked,
+        filled=filled,
+        stroke=_color(pdfium_c.FPDFPageObj_GetStrokeColor, handle) if stroked else None,
+        closed=closed,
     )
 
 

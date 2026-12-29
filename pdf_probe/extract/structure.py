@@ -57,7 +57,8 @@ def analyse_structure(
         after_signature = 0
         gaps.append(AnalysisGap("structure.signatures", exception_reason(exc)))
     try:
-        unreferenced, streams, text_streams, complete = _unreferenced(reader, clock)
+        hints = _linearization(reader) if linearized else set()
+        unreferenced, streams, text_streams, complete = _unreferenced(reader, clock, hints)
         if not complete:
             gaps.append(
                 AnalysisGap(
@@ -107,8 +108,40 @@ def _modified_after_signing(reader: PdfReader, size: int) -> int:
     return count
 
 
-def _unreferenced(reader: PdfReader, clock: Callable[[], float]) -> tuple[int, int, int, bool]:
-    """(unreferenced objects, of which streams, of which with text operators, complete)."""
+def _linearization(reader: PdfReader) -> set[int]:
+    """The object numbers of a linearized file's linearization dictionary and
+    hint streams. The trailer doesn't refer to them: the dictionary is
+    found as the file's first object, and the hint streams by the byte
+    offsets in its `/H`. They aren't content a page could be missing."""
+    offsets = {
+        number: offset
+        for entries in reader.xref.values()
+        for number, offset in entries.items()
+        if isinstance(offset, int)
+    }
+    if not offsets:
+        return set()
+    first = min(offsets, key=lambda number: offsets[number])
+    try:
+        head = reader.get_object(first)
+    except Exception:
+        return set()
+    if not isinstance(head, DictionaryObject) or "/Linearized" not in head:
+        return set()
+    found = {first}
+    hints = head.get("/H")
+    if isinstance(hints, ArrayObject) and len(hints) in (2, 4):
+        wanted = {int(hints[index]) for index in range(0, len(hints), 2)}
+        found |= {number for number, offset in offsets.items() if offset in wanted}
+    return found
+
+
+def _unreferenced(
+    reader: PdfReader, clock: Callable[[], float], exempt: set[int] | None = None
+) -> tuple[int, int, int, bool]:
+    """(unreferenced objects, of which streams, of which with text operators,
+    complete). Objects in `exempt` (a linearized file's hint streams) aren't
+    counted, unless they draw text."""
     start = clock()
     in_file: set[int] = set()
     for entries in reader.xref.values():
@@ -136,7 +169,9 @@ def _unreferenced(reader: PdfReader, clock: Callable[[], float]) -> tuple[int, i
         elif isinstance(obj, ArrayObject):
             pending.extend(obj)
     orphans = in_file - reachable - containers
+    exempt = exempt or set()
     streams = text_streams = 0
+    excused = 0
     for idnum in sorted(orphans):
         if clock() - start > TIME_BUDGET:
             return len(orphans), streams, text_streams, False
@@ -144,10 +179,16 @@ def _unreferenced(reader: PdfReader, clock: Callable[[], float]) -> tuple[int, i
             obj = reader.get_object(idnum)
         except Exception:
             continue
+        draws_text = False
+        if isinstance(obj, StreamObject):
+            peek = bounded_stream_data(obj, MAX_STREAM_PEEK)
+            draws_text = peek is not None and bool(_TEXT_OPERATORS.search(peek))
+        if idnum in exempt and not draws_text:
+            excused += 1  # the linearization dictionary or a hint stream
+            continue
         if not isinstance(obj, StreamObject) or as_name(obj.get("/Type")) in ("/XRef", "/ObjStm"):
             continue
         streams += 1
-        peek = bounded_stream_data(obj, MAX_STREAM_PEEK)
-        if peek is not None and _TEXT_OPERATORS.search(peek):
+        if draws_text:
             text_streams += 1
-    return len(orphans), streams, text_streams, True
+    return len(orphans) - excused, streams, text_streams, True

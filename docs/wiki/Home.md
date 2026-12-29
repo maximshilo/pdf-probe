@@ -16,7 +16,9 @@ it produces:
 2. findings: hidden or injected content (white or microscopic text,
    off-page text, invisible layers, hidden Unicode, instructions aimed at
    an AI in metadata or scripts), with its location and evidence;
-3. an explainable verdict: `clean`, `review`, `flagged` or `quarantine`.
+3. an explainable verdict: `clean`, `review`, `flagged` or `quarantine`,
+   marked `incomplete` when a person sees something pdf-probe couldn't
+   read (drawn text, handwriting, a stamp), which it marks where it is.
 
 Use it from the command line, from Python, as an MCP server for agents,
 as a Claude Code hook, in CI, or in a container. For a person who needs
@@ -24,7 +26,7 @@ a document you don't trust, `pdf-probe flatten` writes an image-only
 copy with nothing hidden left in it.
 
 > [!IMPORTANT]
-> **Project status:** early development (0.9.x). Its verdicts are risk
+> **Project status:** early development (0.10.x). Its verdicts are risk
 > levels, not guarantees. See [[Threat model|Threat-Model]] and [[Roadmap]].
 
 ## Start here

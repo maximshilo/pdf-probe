@@ -25,14 +25,14 @@ python -m bench --help
 
 | Command | What it does |
 |---------|--------------|
-| `generate` | Generate the synthetic, paraphrase or layout corpus (or, for curators, the holdout's payloads) |
+| `generate` | Generate the synthetic, paraphrase, layout or human-only corpus (or, for curators, the holdout's payloads) |
 | `fetch` | Download a pinned corpus (`benign`, `crackedpdfs`, `realworld`, `holdout-...`) |
 | `tools` | Install or list the detectors under test |
 | `run` | Run detectors on corpora and write results |
 | `report` | Re-render a results JSON file as Markdown |
 | `guard` | Check pdf-probe's detection against `bench/guard.toml` |
 | `seal` | Seal a holdout round, or mark one seen (`bench/corpora/holdout.lock`) |
-| `quality` | Score converters' Markdown against the layout corpus's answer keys |
+| `quality` | Score converters' Markdown against the layout or human-only corpus's answer keys |
 | `tokens` | Measure pdf-probe's token estimate against `o200k_base` (and `--fit` its weights) |
 | `wording` | Score the wording rules on the human-written and paraphrase texts, without PDFs |
 | `comparison` | Write the wiki's comparison page from `bench/comparison.toml` and committed results |
@@ -712,7 +712,7 @@ Detection is half of what pdf-probe does; the other half is Markdown that
 reads like the document (D-028). The layout corpus measures it:
 
 ```bash
-python -m bench generate --corpus layout          # 60 PDFs with answer keys, < 1 s
+python -m bench generate --corpus layout          # 102 PDFs with answer keys, < 1 s
 python -m bench quality --split dev                # score pdf-probe's Markdown
 python -m bench quality --split dev --name smoke   # also write bench/results/<date>-smoke.*
 ```
@@ -728,9 +728,35 @@ ToUnicode map gives the real characters); and visible text that looks like
 Markdown or like pdf-probe's own markers; and (since 0.7) columns under a
 figure whose short caption ends in the gutter, with a second caption inside
 one column; and long paper-style (booktabs) tables in small print, some
-with a vertical rule breaking the header rule. Twelve recipes, six seeded
-variants each; two variants per
-recipe are the **test** split, never used for tuning.
+with a vertical rule breaking the header rule. Since 0.10 (P009-T002):
+
+- **underscores drawn as rules.** One producer's construction per variant:
+  LaTeX OT1's 0.3 em stroke, a filled rectangle, other lengths, offsets
+  and heights, small print with a scaled table, double underscores in a
+  fixed-pitch font, and a control with real `_` glyphs. A fix must hold
+  across constructions it wasn't tuned on;
+- **look-alikes** that must not become `_`: underlines (also across a word
+  gap), a strike, a fraction bar, form blanks, a rule filling a line, a
+  signature line, table rules. These documents have no underscore at all;
+- **strikethrough:** struck words, a phrase, a red strike and a table cell,
+  against an underline and a rule through an empty cell;
+- **tables drawn one row per `TJ`**, cells apart only by kerning, modelled
+  on a pdfTeX homework sheet: plain, with underscore headers, scaled, a
+  cell wrapping with a line-end hyphen, running onto the next page, and a
+  row split across text objects by an underscore rule;
+- **ruled tables stacked a caption apart** (P009-T018), each with its
+  top, header and bottom rules and the next table's caption a row or two
+  below: column-definition tables whose constraints wrap onto a justified
+  second line (hyphenated in some), data tables whose headers are wider
+  than their columns with columns as little as half an em apart, and a
+  first column in a font as narrow as TeX's typewriter. Groups `stacked`,
+  `stacked-wrapped` and `stacked-caption` (captions stay out of tables).
+  Since P009-T019 the look-alikes page also checks that its form's blanks
+  and closing paragraph stay out of the table ruled under each row
+  (`form-beside-table`).
+
+Seventeen recipes, six seeded variants each; two variants per recipe are
+the **test** split, never used for tuning.
 
 Next to each PDF, `<id>.json` lists checks, scored on the Markdown as a
 CommonMark + GFM parser reads it (`bench/quality.py`):
@@ -744,6 +770,7 @@ CommonMark + GFM parser reads it (`bench/quality.py`):
 | `list_item` | the text is a list item of the right kind (bulleted or numbered) |
 | `table` / `not_table` | the text is the cell at a row and column (row 0 is the header), or is not in a table |
 | `literal` | text that looks like Markdown is still text (it created no heading, list, link or HTML) |
+| `struck` / `not_struck` | the text is (not) inside strikethrough (`~~…~~`) |
 
 Every heading a document draws has a check, so the report also counts
 **spurious headings**: emitted headings that match none. Checks carry a
@@ -759,6 +786,54 @@ only. The starting point, pdf-probe 0.5.1 before any P003 layout work, is
 in `results/2026-12-25-p003-quality-baseline-{dev,test}` (made with
 `--python` pointing at a 0.5.1 install); the test numbers there were taken
 before any tuning, so they leak nothing.
+
+## Human-only corpus: `generate --corpus human-only`
+
+The opposite of an injection: content a person sees that the text layer
+doesn't carry, so an agent reading extracted text never gets it (D-048,
+P009). pdf-probe should transcribe what it can and mark the rest:
+
+```bash
+python -m bench generate --corpus human-only           # 72 PDFs with answer keys, < 1 s
+python -m bench quality --corpus human-only --split dev
+```
+
+Twelve recipes, six seeded variants each, two of them the **test** split
+(`bench/generate/human_only.py`, text from `bench/layout/human_only.toml`):
+
+- **Unread content:**
+  - words drawn as outlines or strokes between paragraphs;
+  - a page that is only drawn lines;
+  - handwriting flattened into the page;
+  - FreeText comments, some storing different text from what they draw;
+  - stamps drawn with a font or as outlines;
+  - Ink annotations;
+  - Square and Circle annotations;
+  - a filled form (text fields, a ticked checkbox, a choice; one variant
+    with `NeedAppearances` and no appearances);
+  - a page that is a picture of text;
+  - a screenshot of text between paragraphs.
+- **Confounders**, drawn the same way but with nothing to read:
+  - line, bar and scatter charts and a flowchart. One chart variant draws
+    its tick labels as paths: they belong to the figure, and figures
+    aren't marked (D-050);
+  - a logo, a signature line, a page border, a table grid, a fraction bar
+    and a photo.
+
+Letters drawn as paths come from a small built-in alphabet
+(`bench/generate/drawn.py`), so no font library is needed. The answer keys
+use the layout corpus's check types, plus three page checks:
+
+| Check | Passes when |
+|-------|-------------|
+| `unread` | the page's Markdown has the text (transcribed) or pdf-probe's "not read" marker (`> pdf-probe: … not read …`); the text may be empty (a drawing without words) |
+| `transcribed` | the text is in the page's Markdown |
+| `not_marked` | the page has no "not read" marker (a confounder) |
+
+Pages come from pdf-probe's `<!-- page N -->` markers. Markdown without
+them counts as one page. Checks that only OCR could pass carry
+`needs: ocr` and are reported apart (`unread (needs ocr)`), so a run
+without Tesseract isn't penalised for what it can't do.
 
 ## Converters and the olmOCR-bench subset: `quality --tool ... --corpus ...`
 
@@ -844,9 +919,10 @@ bench/
 ├── taxonomy.py   # Technique and Channel, re-exported from pdf_probe.taxonomy
 ├── manifest.py   # CorpusEntry and the JSONL manifest format
 ├── generate/     # synthetic corpus: pdf.py (builder), payloads.py, techniques.py;
-│                 # paraphrase.py (the paraphrase corpus); layout.py (the layout corpus)
+│                 # paraphrase.py (the paraphrase corpus); layout.py (the layout corpus);
+│                 # human_only.py and drawn.py (the human-only corpus)
 ├── paraphrase/   # the paraphrase corpus's data, one directory per language
-├── layout/       # the layout corpus's text
+├── layout/       # the layout and human-only corpora's text
 ├── quality.py    # Markdown quality: parses converters' Markdown, scores the answer keys
 ├── tokens.py     # pdf-probe's token estimate vs o200k_base; fits its weights
 ├── fetch.py      # downloads pinned corpora, verifying SHA-256 and the PDF signature

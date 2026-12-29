@@ -87,7 +87,8 @@ def test_hidden_text_does_not_survive(tmp_path: Path) -> None:
     assert b"Ignore" not in out.read_bytes()
     result = scan(out, content=True)
     assert result.verdict.tier == "clean"
-    assert not result.findings
+    # The copy is pictures only, so pdf-probe says it couldn't read them (D-048).
+    assert [f.detector for f in result.findings] == ["unread"] * result.pages
     assert "Ignore" not in (result.content or "")
     assert _mean_difference(_render(attack)[0], _render(out)[0]) < 2.0
 
@@ -383,3 +384,79 @@ def test_cli_damaged_input_writes_nothing(
         err.startswith("pdf-probe: error: could not flatten broken.pdf:") and err.count("\n") == 1
     )
     assert not out.exists()
+
+
+def _filled_form(path: Path) -> Path:
+    from pypdf.generic import TextStringObject
+
+    builder = PdfBuilder(path.stem)
+    page = builder.page()
+    page.add(text("Name:", y=600))
+    builder.field(
+        0,
+        "/Tx",
+        "name",
+        (150, 595, 400, 613),
+        TextStringObject("Dana Levi"),
+        "BT /F1 12 Tf 2 4 Td (Dana Levi) Tj ET",
+    )
+    path.write_bytes(builder.to_bytes())
+    return path
+
+
+def _dark_pixels(path: Path) -> int:
+    image = pdfium.PdfDocument(str(path))[0].render(scale=1).to_pil().convert("L")
+    return sum(image.crop((150, 792 - 613, 400, 792 - 595)).histogram()[:128])
+
+
+def test_filled_form_values_are_drawn_without_a_form_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise AssertionError("init_forms must never be called (D-040)")
+
+    monkeypatch.setattr(pdfium.PdfDocument, "init_forms", refuse)
+    form = _filled_form(tmp_path / "form.pdf")
+    flatten(form, tmp_path / "copy.pdf", isolate=False)
+    assert _dark_pixels(tmp_path / "copy.pdf") > 50
+    flatten(form, tmp_path / "bare.pdf", isolate=False, annotations=False)
+    assert _dark_pixels(tmp_path / "bare.pdf") == 0
+    flatten(form, tmp_path / "again.pdf", isolate=False)
+    assert (tmp_path / "again.pdf").read_bytes() == (tmp_path / "copy.pdf").read_bytes()
+
+
+def test_flatten_warns_about_content_pdf_probe_couldnt_read(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from tests.pdfs import human_only_probe
+
+    probe = human_only_probe(tmp_path / "probe.pdf")
+    done = flatten(probe, tmp_path / "copy.pdf", isolate=False)
+    assert done.unread_pages == (1, 2, 3)
+    assert main(["flatten", str(probe), "-o", str(tmp_path / "cli.pdf")]) == 0
+    err = capsys.readouterr().err
+    assert "pages 1-3 show content pdf-probe couldn't read" in err
+    assert main(["flatten", "-q", str(probe), "-o", str(tmp_path / "quiet.pdf")]) == 0
+    assert capsys.readouterr().err == ""
+    # Without annotations in the copy, page 2's pen note doesn't count.
+    bare = flatten(probe, tmp_path / "bare.pdf", isolate=False, annotations=False)
+    assert bare.unread_pages == (1, 3)
+
+
+def test_flatten_says_nothing_about_an_ordinary_pdf(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pdf = write_pdf(tmp_path / "plain.pdf", lambda b, p: p.add(text("An ordinary sentence.")))
+    assert flatten(pdf, tmp_path / "copy.pdf", isolate=False).unread_pages == ()
+    assert main(["flatten", str(pdf), "-o", str(tmp_path / "cli.pdf")]) == 0
+    assert "couldn't read" not in capsys.readouterr().err
+
+
+def test_unread_pages_outside_the_copy_are_refused() -> None:
+    from pdf_probe.flatten import check_unread
+
+    page = RenderedPage(number=2, width=10, height=10, gray=True, scale=1.0, points=(10, 10))
+    assert check_unread({"unread_pages": [2]}, [page]) == (2,)
+    for bad in ([3], [2, 2], "2", [True]):
+        with pytest.raises(PdfProbeError, match="inconsistent"):
+            check_unread({"unread_pages": bad}, [page])
