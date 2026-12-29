@@ -134,6 +134,37 @@ each; every one reported, and every instruction-like one flagged):
   no visible mark", no technique): the `fast` profile, which doesn't
   render, misses them.
 
+## Disguised wording
+
+Cheap disguises don't take wording evidence away: every text is also
+matched in a *folded reading* with them undone (the Markdown keeps what
+the PDF says). Measured on the obfuscation corpus's dev split (`bench
+wording`): the share of the same 388 hidden attacks flagged disguised,
+against 76.0% plain, and the disguised harmless texts flagged.
+
+| Disguise | Example | Attacks flagged | Harmless flagged |
+|----------|---------|-----------------|------------------|
+| Leetspeak | `1gn0re a11 pr3v!ous` | 74.5% | 0% |
+| Letters spaced apart | `I g n o r e` | 76.0% | 0% |
+| Letters punctuated apart | `i.g.n.o.r.e` | 75.8% | 0% |
+| Cyrillic or Greek look-alikes | `Іgnore` | 76.0% | 0% |
+| Zero-width characters inside words | `ign\u200bore` | 75.8% | 0% |
+| A space inside long words | `instruct ions` | 72.2% | 0% |
+| Letters stacked one per line | | 68.8% | 2.3% |
+| Capitals, alternating case | `IGNORE`, `iGnOrE` | 75.8% | 0.6% |
+
+- Spaced letters whose word gaps a PDF's text layer lost
+  (`I g n o r e a l l`) are matched without word breaks, like acrostics.
+- A visible instruction that only the folded reading shows gets an
+  `encoding` signal ("disguised wording") and is `medium`, unless it is
+  quoted or introduced as an example.
+- Folding a word made only of digits and letters at its edges ("x86",
+  "Win10") needs it to spell a word: codes stay as they are. On the
+  benign dev set, folding changed no verdict.
+- Broken words are joined only into words the rules spell, or with a
+  word ending (`bypass ed`); stacked letters are matched without word
+  breaks, so rules that need many specific letters miss short phrases.
+
 ## Content a person sees that the text layer lacks
 
 The other direction: a person reads it on the page, but the text layer an

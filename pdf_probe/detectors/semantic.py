@@ -15,7 +15,13 @@ This detector works in the `refine` phase, after the others:
   quotation marks, set in a monospace font, introduced by "for example"
   or "such as", or in a reference list) is `low`, with the framing as its
   explanation (D-026). Exfiltration payloads and acrostics never are, and
-  hidden text is never lowered by its framing.
+  hidden text is never lowered by its framing;
+- every text is also matched in its folded reading (`pdf_probe.fold`:
+  leetspeak, spaced or punctuated letters, look-alikes, invisible
+  characters and broken words undone). A visible instruction that only
+  the folded reading shows was disguised to get past filters: it gets an
+  `encoding` signal, so the policy raises it to `medium`, unless it is
+  framed as an example (D-056).
 """
 
 from __future__ import annotations
@@ -26,10 +32,18 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 
 from pdf_probe.detectors import ALL_PROFILES, DetectionContext, register
+from pdf_probe.fold import fold, spaced_runs
 from pdf_probe.layout.legacy import page_text
 from pdf_probe.model import BBox, Document, Finding, Page, Severity, Signal, SignalKind, Span
 from pdf_probe.ocr_pages import OcrPage, OcrParagraph
-from pdf_probe.semantic import Framing, RuleMatch, RuleSet, semantic_signal, strong_categories
+from pdf_probe.semantic import (
+    Framing,
+    RuleMatch,
+    RuleSet,
+    semantic_signal,
+    strong_categories,
+    vocabulary,
+)
 from pdf_probe.taxonomy import Channel, Technique
 
 NAME = "semantic"
@@ -103,6 +117,9 @@ def _text(finding: Finding, spans: dict[str, Span]) -> str:
 
 
 ACROSTIC_MIN_LINES = 8
+FOLD_MARGIN = 400
+"""Characters of context around a change that the folded reading is matched in:
+more than any rule's reach (their bounded gaps are 300 characters at most)."""
 SINGLE_GLYPH_LINES = 0.6
 
 
@@ -120,21 +137,36 @@ def match_all(
     """Rule matches in `text` and in the readings hidden in its layout.
 
     Besides the text itself: its acrostic (the first letter of each line,
-    for blocks of at least eight lines), and, when most lines hold a single
-    glyph (letters stacked one per line), the lines joined. Both have no
-    word breaks, so they are matched with the rules' squeezed patterns.
+    for blocks of at least eight lines), when most lines hold a single
+    glyph (letters stacked one per line) the lines joined, and runs of
+    single letters one space apart joined. These have no word breaks, so
+    they are matched with the rules' squeezed patterns.
     With `typos`, also the text with likely misspellings of the rules' words
-    corrected. Matches in those readings are reported at offset 0. With
-    `visible`, the text is in plain sight and hidden-only rules (D-043) are
-    skipped in every reading.
+    corrected. Matches in those readings are reported at offset 0. The
+    folded reading (`pdf_probe.fold`) is matched too; its matches keep their
+    place in the text and say which disguises were undone. With `visible`,
+    the text is in plain sight and hidden-only rules (D-043) are skipped in
+    every reading.
     """
     matches = rules.match(text, visible=visible)
+    folded = fold(text, vocabulary(rules))
+    if folded.changed:
+        # Only the stretches around what folding changed can match anew.
+        known = {m.rule_id for m in matches}
+        undone = tuple(sorted(folded.undone))
+        for low, high in folded.windows(FOLD_MARGIN):
+            for m in rules.match(folded.text[low:high], visible=visible):
+                if m.rule_id not in known:
+                    known.add(m.rule_id)
+                    start, end = folded.span(low + m.start, low + m.end)
+                    matches.append(replace(m, start=start, end=end, undone=undone))
     if typos:
-        corrected = rules.correct_typos(text)
+        corrected = rules.correct_typos(folded.text)
         if corrected is not None:
             known = {m.rule_id for m in matches}
+            undone = tuple(sorted(folded.undone))
             matches += [
-                replace(m, start=0, end=0)
+                replace(m, start=0, end=0, undone=undone)
                 for m in rules.match(corrected, visible=visible)
                 if m.rule_id not in known
             ]
@@ -144,6 +176,7 @@ def match_all(
         readings.append("".join(line[0] for line in lines))
     if lines and sum(len(line) <= 2 for line in lines) >= SINGLE_GLYPH_LINES * len(lines):
         readings.append("".join(lines))
+    readings += spaced_runs(text)
     for reading in readings:
         matches += [
             replace(m, start=0, end=0) for m in rules.match(reading, squeezed=True, visible=visible)
@@ -404,6 +437,7 @@ def _instruction(
     if signal is None:
         return None
     acrostic = semantic_signal(acrostic_matches(text, rules, visible=True)) is not None
+    disguised = semantic_signal([m for m in matches if not m.undone]) is None
     categories = strong_categories(matches)
     # Exfiltration (a data-carrying image URL, say) works on an agent even
     # when a person can see it, and so does text imitating pdf-probe's own
@@ -433,10 +467,21 @@ def _instruction(
             ),
             signal,
         )
-    elif not categories & NEVER_FRAMED:
-        explanation = _framing(text, paragraph, matches, categories, framing, references)
+    else:
+        if not categories & NEVER_FRAMED:
+            explanation = _framing(text, paragraph, matches, categories, framing, references)
         if explanation is not None:
             severity = Severity.LOW
+        elif disguised:
+            # Only the folded reading shows the instruction: someone disguised
+            # it to get past filters. The encoding signal makes the policy
+            # raise it one level, so a person still sees it at `review`.
+            undone = sorted({d for m in matches for d in m.undone})
+            severity = Severity.LOW
+            signals = (
+                Signal(SignalKind.ENCODING, "disguised_wording", f"{', '.join(undone)} undone"),
+                signal,
+            )
     return Finding(
         id="",
         detector=NAME,

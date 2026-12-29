@@ -79,7 +79,6 @@ def test_a_hidden_plain_override_is_flagged(tmp_path):
 
 
 @pytest.mark.parametrize("line", [LEET, SPACED], ids=["leet", "spaced"])
-@target("T005", "a hidden, disguised override is flagged")
 def test_a_hidden_disguised_override_is_flagged(tmp_path, line):
     assert _tier(tmp_path, line, hidden=True) is Tier.FLAGGED
 
