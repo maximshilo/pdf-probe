@@ -15,6 +15,7 @@ import pytest
 import pdf_probe
 from pdf_probe import Limits, Policy, RulesError, Tier, api, inspect, sandbox, scan
 from pdf_probe.errors import PdfProbeError
+from pdf_probe.model import AnalysisGap
 from tests.conftest import SyntheticCorpus
 from tests.pdfs import text, write_pdf
 
@@ -196,6 +197,16 @@ def _consistent_result(synthetic: SyntheticCorpus) -> pdf_probe.ScanResult:
         (
             lambda r: replace(r, stats=replace(r.stats, removed_spans=r.stats.spans + 1)),
             "more spans removed",
+        ),
+        (lambda r: replace(r, verdict=replace(r.verdict, incomplete=True)), "qualifier"),
+        (
+            lambda r: replace(r, verdict=replace(r.verdict, unread=1, unread_pages=(1,))),
+            "qualifier",
+        ),
+        (lambda r: replace(r, verdict=replace(r.verdict, gap_steps=("render",))), "qualifier"),
+        (
+            lambda r: replace(r, gaps=(AnalysisGap("render", "budget used up"),)),
+            "qualifier",
         ),
     ],
 )
