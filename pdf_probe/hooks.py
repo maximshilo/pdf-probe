@@ -69,6 +69,7 @@ def claude_code(
     deny_on: Tier | None = None,
     timeout: float = Limits().timeout,
     policy: Policy | None = None,
+    spotlight: str = "delimit",
 ) -> dict[str, Any] | None:
     """The hook's answer to one PreToolUse payload, or None for no opinion."""
     if payload.get("tool_name") != "Read":
@@ -80,7 +81,7 @@ def claude_code(
     if not _is_pdf(pdf):
         return None
     try:
-        return _redirect(payload, tool_input, pdf, deny_on, timeout, policy)
+        return _redirect(payload, tool_input, pdf, deny_on, timeout, policy, spotlight)
     except Exception as exc:  # fail closed: a broken hook must not let the PDF through
         return _deny(f"pdf-probe couldn't check {shown_name(pdf.name)} ({exception_reason(exc)}).")
 
@@ -102,6 +103,7 @@ def _redirect(
     deny_on: Tier | None,
     timeout: float,
     policy: Policy | None = None,
+    spotlight: str = "delimit",
 ) -> dict[str, Any]:
     pages = tool_input.get("pages")
     if pages is not None:
@@ -112,7 +114,7 @@ def _redirect(
     result = scan(
         pdf,
         policy=policy,
-        options=ContentOptions(pages=str(pages) if pages else None),
+        options=ContentOptions(pages=str(pages) if pages else None, spotlight=spotlight),
         limits=replace(Limits(), timeout=timeout),
     )
     tier = result.verdict.tier
@@ -204,7 +206,12 @@ def _deny(reason: str) -> dict[str, Any]:
 
 
 def run_claude_code(
-    stdin: str, *, deny_on: Tier | None, timeout: float, policy: Policy | None = None
+    stdin: str,
+    *,
+    deny_on: Tier | None,
+    timeout: float,
+    policy: Policy | None = None,
+    spotlight: str = "delimit",
 ) -> tuple[int, str, str]:
     """(exit code, stdout, stderr) for one hook invocation."""
     try:
@@ -213,5 +220,7 @@ def run_claude_code(
         return 2, "", "pdf-probe hook: the hook input isn't JSON; blocking the call"
     if not isinstance(payload, dict):
         return 2, "", "pdf-probe hook: the hook input isn't a JSON object; blocking the call"
-    answer = claude_code(payload, deny_on=deny_on, timeout=timeout, policy=policy)
+    answer = claude_code(
+        payload, deny_on=deny_on, timeout=timeout, policy=policy, spotlight=spotlight
+    )
     return 0, dump_json(answer) if answer else "", ""
