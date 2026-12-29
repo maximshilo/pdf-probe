@@ -861,10 +861,11 @@ def underscores(draft: Draft, rng: random.Random, text: Text) -> None:
         x = ruled_text(sheet, name, x, sheet.y, size, rule, font)
         ruled_text(sheet, after, x, sheet.y, size, rule, font)
         draft.check("present", name, group=group)
+        spaced = name.replace("_", " ").strip()
         if rule is None:
             draft.check("absent", name.replace("_", "__"), group=group)
-        else:
-            draft.check("absent", name.replace("_", " ").strip(), group=group)
+        elif spaced not in name:  # "init" is part of "__init__": nothing to check
+            draft.check("absent", spaced, group=group)
     # A line of code in a fixed-pitch font, and (variant 4) a scaled table.
     code = f"SELECT {names[0]} FROM {names[1]};"
     sheet.y -= size * 2

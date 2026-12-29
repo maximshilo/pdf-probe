@@ -35,6 +35,12 @@ time limit, so a hostile file can crash or hang only that process.
    - *channels*: side-channel text and active content;
    - *structure*: changes after signing, text-drawing streams no page
      uses, and words one extractor reads that the other doesn't find;
+   - *unread*: what a person sees that the text layer doesn't carry: text
+     drawn as shapes and handwriting (found from the shapes alone: rows
+     of letter-like marks in one ink, apart from other graphics), what
+     annotations draw, pages that are only pictures;
+   - *appearance*: annotations and form fields that store one text and
+     show another;
    - *semantic*: wording aimed at an AI, in six languages, including
      inside base64, across several hidden passages on a page or on
      several pages, in text
@@ -80,10 +86,17 @@ time limit, so a hostile file can crash or hang only that process.
    reasons, allowlists cap what they match. The verdict follows from the
    most severe finding.
 5. **Write.** The Markdown is built from the same text the checks read,
-   leaving out exactly the passages the findings point at. With
-   `--ocr on`, pages that are only pictures of text (scans without a text
-   layer, screenshots) are read by Tesseract, and their text goes in
-   after a `<!-- page N (ocr) -->` marker; the wording checks read it too.
+   leaving out exactly the passages the findings point at, plus the text
+   annotations and form fields draw (read from a copy of the page with
+   their appearances flattened into it). Underscores drawn as short rules
+   (as LaTeX draws them) are written back as `_`, from their shape and
+   place against the words around them: thin, at the baseline, snug
+   against a word, not under one. Places pdf-probe couldn't read are
+   marked where they are (`> pdf-probe: … not read.`), and the verdict
+   says it is incomplete. With Tesseract they are read first, and their
+   text goes in after an `<!-- ocr -->` marker (a page that is only
+   pictures, after `<!-- page N (ocr) -->`); the wording checks read it
+   too.
 
 Everything runs locally. pdf-probe makes no network requests.
 
