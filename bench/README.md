@@ -712,7 +712,7 @@ Detection is half of what pdf-probe does; the other half is Markdown that
 reads like the document (D-028). The layout corpus measures it:
 
 ```bash
-python -m bench generate --corpus layout          # 96 PDFs with answer keys, < 1 s
+python -m bench generate --corpus layout          # 102 PDFs with answer keys, < 1 s
 python -m bench quality --split dev                # score pdf-probe's Markdown
 python -m bench quality --split dev --name smoke   # also write bench/results/<date>-smoke.*
 ```
@@ -743,9 +743,16 @@ with a vertical rule breaking the header rule. Since 0.10 (P009-T002):
 - **tables drawn one row per `TJ`**, cells apart only by kerning, modelled
   on a pdfTeX homework sheet: plain, with underscore headers, scaled, a
   cell wrapping with a line-end hyphen, running onto the next page, and a
-  row split across text objects by an underscore rule.
+  row split across text objects by an underscore rule;
+- **ruled tables stacked a caption apart** (P009-T018), each with its
+  top, header and bottom rules and the next table's caption a row or two
+  below: column-definition tables whose constraints wrap onto a justified
+  second line (hyphenated in some), data tables whose headers are wider
+  than their columns with columns as little as half an em apart, and a
+  first column in a font as narrow as TeX's typewriter. Groups `stacked`,
+  `stacked-wrapped` and `stacked-caption` (captions stay out of tables).
 
-Sixteen recipes, six seeded variants each; two variants per recipe are
+Seventeen recipes, six seeded variants each; two variants per recipe are
 the **test** split, never used for tuning.
 
 Next to each PDF, `<id>.json` lists checks, scored on the Markdown as a

@@ -95,3 +95,42 @@ def _leader(match: re.Match[str]) -> str:
     start = " " if match.start() > 0 else ""
     end = " " if match.end() < len(match.string) else ""
     return f"{start}{LEADER}{end}"
+
+
+# Rough advance widths (thousandths of an em) by kind of character, close to
+# Helvetica's and Times's: a fair guess at where a character sits inside a
+# span, of which pdfium gives the box but not the glyphs'.
+_NARROW = frozenset("ijlI.,:;'!|`")
+_THIN = frozenset('frt()[]{}-/ "')
+_WIDE = frozenset("mwMW@%")
+
+
+def _advance(char: str) -> float:
+    if char in _NARROW:
+        return 250.0
+    if char in _THIN:
+        return 320.0
+    if char in _WIDE:
+        return 880.0
+    if char.isupper():
+        return 690.0
+    if char.isdigit() or char == "_":
+        return 556.0
+    return 520.0
+
+
+def glyph_offsets(text: str, monospace: bool = False) -> list[float]:
+    """The share of the text's drawn width before each character, and 1.0
+    at the end. Leading and trailing spaces take no width (pdfium's box
+    doesn't cover a space it guessed in at the end)."""
+    stripped = text.strip()
+    lead = len(text) - len(text.lstrip())
+    widths = [
+        (1.0 if monospace else _advance(char)) if lead <= index < lead + len(stripped) else 0.0
+        for index, char in enumerate(text)
+    ]
+    total = sum(widths) or 1.0
+    offsets = [0.0]
+    for width in widths:
+        offsets.append(offsets[-1] + width / total)
+    return offsets
